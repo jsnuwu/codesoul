@@ -562,21 +562,23 @@ function renderGlyphs(){
   }
   ctx.globalAlpha=1;
 }
+const eyeAnchor={x:-9.3,y:-1.6,z:.18,radius:4.7};
 function eyeGeometry(){
-  return {x:width*.30,y:height*.22,r:Math.min(width*.195,height*.35)};
+  const [x,y]=project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z);
+  return {x,y,r:eyeAnchor.radius*scale};
 }
 function updateGaze(dt){
   const eye=eyeGeometry();
   const [x,y]=project(player.x,player.y,player.elevation+.85);
-  const targetX=clamp((x-eye.x)/Math.max(1,width*.62),-.95,.95);
-  const targetY=clamp((y-eye.y)/Math.max(1,height*.73),-.8,.8);
+  const targetX=clamp((x-eye.x)/Math.max(1,eye.r*3.25),-.95,.95);
+  const targetY=clamp((y-eye.y)/Math.max(1,eye.r*2.35),-.8,.8);
   const follow=1-Math.exp(-dt*5.2);
   gaze.x+=(targetX-gaze.x)*follow;
   gaze.y+=(targetY-gaze.y)*follow;
 }
 function drawEye(){
   const {x,y,r}=eyeGeometry();
-  if(r<1) return;
+  if(r<1 || x+r*1.14<0 || x-r*1.14>width || y+r*1.14<0 || y-r*1.14>height) return;
   const phase=time%9.4;
   const blink=1-.96*Math.max(0,1-Math.abs(phase-8.99)/.13);
   const gap=r*.34*blink;
@@ -614,7 +616,7 @@ function drawEye(){
   ctx.beginPath();
   ctx.arc(irisX,irisY,iris,0,Math.PI*2);
   ctx.fill();
-  const pitch=clamp(r/39,3,7);
+  const pitch=Math.max(3,r/39);
   const tick=Math.floor(time*5);
   for(let row=-Math.ceil(gap/pitch);row<=Math.ceil(gap/pitch);row++){
     for(let col=-Math.ceil(r/pitch);col<=Math.ceil(r/pitch);col++){
