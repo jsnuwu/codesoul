@@ -59,14 +59,26 @@ export class Game {
     ui.refreshStatus();
   }
 
-  reset() {
+  reset({wake=false}={}) {
     const ui = this.ui;
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
     const combat = this.combat;
     ui.showMenu('');
     world.visited.delete(this.area().id);
-    this.player={x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55,hp:this.maxLife(),flash:0,elevation:0};
+    const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
+    if(checkpoint>=0){
+      this.profile.area=checkpoint;
+      world.visited.delete(this.area().id);
+    }
+    const spawn=checkpoint>=0?this.area().shrine:
+      {x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55};
+    this.player={...spawn,hp:this.maxLife(),flash:0,elevation:world.groundHeight(spawn.x,spawn.y)};
+    if(wake){
+      this.profile.stock.heal=Math.max(2,this.profile.stock.heal);
+      this.profile.stock.focus=Math.max(1,this.profile.stock.focus);
+      sceneRenderer.cameraLift=0;
+    }
     sceneRenderer.camera=[this.player.x*.76,this.player.y*.76];
     world.prepareArea();
     this.stamina=this.maxEnergy();
@@ -82,6 +94,7 @@ export class Game {
     this.active=true;
     ui.result.hidden=true;
     ui.resultButton.dataset.newRun='no';
+    if(wake) this.saveProfile();
   }
 
   restartRun() {
@@ -97,6 +110,7 @@ export class Game {
     this.profile.talents=[];
     this.profile.points=0;
     this.profile.offhand=null;
+    this.profile.checkpoint=null;
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -139,7 +153,7 @@ export class Game {
       if(key===' ' && this.active) e.preventDefault();
       this.keys.add(key);
       if(e.repeat) return;
-      if(key==='e') world.interactWithChest();
+      if(key==='e') world.interact();
       if(key==='f' && this.active) combat.cyclePotion();
       if(key==='x') combat.usePotion();
       if(key==='1') combat.useAbility('pulse');

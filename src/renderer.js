@@ -80,6 +80,27 @@ export class SceneRenderer {
     }
   }
 
+  drawEnemyBars() {
+    const ctx=this.display;
+    for(const foe of this.game.foes){
+      if(foe.boss || foe.hp<=0) continue;
+      const modelHeight=foe.kind==='wisp'?1.38:foe.kind==='stalker'?.82:foe.small?.82:1.61;
+      const hop=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
+      const leap=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
+      const [x,y]=this.project(foe.x,foe.y,foe.elevation+modelHeight+hop+leap);
+      if(x<-30 || x>this.width+30 || y<0 || y>this.height+10) continue;
+      const length=Math.max(23,Math.min(52,this.scale*(foe.small?.65:.85)));
+      ctx.fillStyle='#101619ed';
+      ctx.fillRect(x-length/2-1,y-7,length+2,6);
+      ctx.fillStyle=foe.alert?'#d57f69':'#b57663';
+      ctx.fillRect(x-length/2,y-6,length*foe.hp/foe.maxHp,4);
+      if(foe.posture>0){
+        ctx.fillStyle='#d5bc8c';
+        ctx.fillRect(x-length/2,y,length*foe.posture/foe.postureMax,2);
+      }
+    }
+  }
+
   draw(dt) {
     const game = this.game;
     const sceneRenderer = this;
@@ -105,6 +126,10 @@ export class SceneRenderer {
     backgroundEye.updateGaze(dt);
     backgroundEye.drawEye();
     for(let x=-mapRadius;x<mapRadius;x++) for(let y=-mapRadius;y<mapRadius;y++) terrain.tile(x,y);
+    const lamps=game.profile.area===1?[{x:-3.8,y:1.55},{x:2.9,y:-.54},{x:7.25,y:1.67}]:
+      game.profile.area===2?[{x:-5,y:1.61},{x:2.65,y:.71}]:[];
+    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
+    terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes) models.drawFoeTell(foe);
     const swing=weapons[combat.swingWeapon];
     if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
@@ -116,7 +141,11 @@ export class SceneRenderer {
     if(combat.pulseTime>0) sceneRenderer.ring(game.player,.7+(1-combat.pulseTime/.4)*2.1,'#93b7f55b');
     if(combat.wardTime>0) sceneRenderer.ring(game.player,.7,'#c7c78148');
     if(game.profile.area===0) terrain.hill();
+    const shrine=game.area().shrine;
     const scenery=[
+      {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
+      ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
+      ...(game.profile.area===1?[{x:7.85,y:.55,draw:()=>terrain.arch(7.85,.55)}]:[]),
       {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
       {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
       {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
@@ -167,11 +196,11 @@ export class SceneRenderer {
       sceneRenderer.display.fillStyle='#e7c994';
       sceneRenderer.display.fillText(label,x,y+1);
     }
+    sceneRenderer.drawEnemyBars();
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);
     ui.energy.toggleAttribute('data-sprint',combat.sprinting);
-    const enemyHealth=game.foes.reduce((hp,foe)=>hp+foe.hp,0);
-    if(ui.boss.value!==enemyHealth) ui.boss.value=enemyHealth;
+    ui.updateEncounterBar();
   }
 }

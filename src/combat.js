@@ -75,6 +75,19 @@ export class Combat {
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }
     actor.hp=Math.max(0,actor.hp-damage);
+    if(actor!==game.player && actor.hp>0){
+      actor.alert=true;
+      actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
+      actor.posture=(actor.posture||0)+damage*.8;
+      actor.postureDelay=1.4;
+      if(actor.posture>=actor.postureMax){
+        actor.posture=0;
+        actor.stagger=actor.boss?1.06:.68;
+        actor.windup=actor.lunge=0;
+        actor.recovery=.28;
+        if(actor.boss) game.ui.notify('Haltung des Hüters gebrochen');
+      }
+    }
     actor.flash = .18;
     for(let i=0;i<20;i++){
       game.particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
@@ -168,6 +181,18 @@ export class Combat {
     const combat = this;
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
+    foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
+    if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
+    if(foe.stagger>0){
+      foe.stagger=Math.max(0,foe.stagger-dt);
+      return;
+    }
+    if(foe.boss && !foe.phaseTwo && foe.hp<=foe.maxHp*.5){
+      foe.phaseTwo=true;
+      foe.windup=0;
+      foe.recovery=.45;
+      game.ui.notify('Der Hüter des Auges erwacht');
+    }
     if(foe.hop>0){
       world.move(foe,foe.launch,dt*4.2);
       foe.hop=Math.max(0,foe.hop-dt);
@@ -184,8 +209,9 @@ export class Combat {
       return;
     }
     const gap=distance(game.player,foe);
+    if(foe.boss && !foe.alert && gap<5.5) foe.alert=true;
     if(gap>5.5 && !foe.alert && foe.windup<=0) return;
-    foe.alert=gap<8.5;
+    foe.alert=foe.boss?foe.alert:gap<8.5;
     if(foe.windup>0){
       foe.windup-=dt;
       if(foe.windup>0) return;
@@ -198,19 +224,38 @@ export class Combat {
         foe.recovery=1.15;
       } else {
         foe.impact=.27;
-        if(combat.playerCanBeHit() && gap<(foe.small?1.05:2.28)) combat.hurt(game.player,foe.damage,'#ff8368');
-        foe.recovery=foe.small?.72:.82;
+        if(foe.pattern==='wave'){
+          for(let i=0;i<8;i++){
+            const direction=foe.attackDirection+i*Math.PI/4;
+            combat.projectiles.push({x:foe.x+Math.cos(direction)*.64,
+              y:foe.y+Math.sin(direction)*.64,direction,damage:24,life:1.04});
+          }
+        } else {
+          const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
+          if(combat.playerCanBeHit() && gap<reach) combat.hurt(game.player,foe.damage,'#ff8368');
+        }
+        foe.recovery=foe.small?.72:foe.phaseTwo?1.03:.82;
       }
     } else if(foe.recovery>0){
       foe.recovery-=dt;
     } else {
+      if(foe.phaseTwo && gap<5.4 && (foe.nextWave??true)){
+        foe.pattern='wave';
+        foe.nextWave=false;
+        foe.windupLength=1.18;
+        foe.windup=foe.windupLength;
+        foe.attackDirection=facing(foe,game.player);
+        return;
+      }
       const range=foe.kind==='wisp'?4.2:foe.kind==='stalker'?2.9:foe.small?.82:1.75;
       if(gap>range){
         world.move(foe,facing(foe,game.player),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
       } else if(foe.kind==='wisp' && gap<1.6){
         world.move(foe,facing(foe,game.player)+Math.PI,dt*foe.speed);
       } else {
-        foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.hp<80?.62:.87;
+        foe.pattern='slam';
+        if(foe.phaseTwo) foe.nextWave=true;
+        foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.phaseTwo?.72:foe.hp<80?.62:.87;
         foe.windup=foe.windupLength;
         foe.attackDirection=facing(foe,game.player);
       }
@@ -262,7 +307,8 @@ export class Combat {
     if(dx || dy){
       if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
       if(!game.attack && !game.roll){
-        world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05));
+        const wading=world.floodwater(game.player.x,game.player.y);
+      world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
         const exit=world.nearbyExit();
         if(exit && Math.abs(game.player.x)>mapLimit-.12 && Math.cos(game.aim)*exit.direction>.4) world.travel(exit);
       }
@@ -294,6 +340,7 @@ export class Combat {
       game.active=false;
       ui.resultButton.textContent='Am Pfad erwachen';
       ui.resultButton.dataset.newRun='no';
+      ui.resultButton.dataset.wake='yes';
       ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
       ui.result.querySelector('h2').textContent='Du bist gefallen';
       ui.result.hidden=false;

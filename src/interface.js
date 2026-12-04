@@ -61,13 +61,13 @@ export class GameInterface {
   }
 
   updateEncounterBar() {
-    const game = this.game;
-    const ui = this;
-    ui.boss.parentElement.hidden=!game.foes.length;
-    ui.boss.max=game.foes.reduce((sum,foe)=>sum+foe.maxHp,0)||1;
-    ui.bossName.textContent=game.foes.some(foe=>!foe.small&&!foe.kind)?
-      (game.profile.area===2?'Hüter des Auges':'Steingolem'):
-      (game.foes.some(foe=>foe.kind)?'Kreaturen des Gebiets':game.foes.length===1?'Steinsprössling':'Steinsprösslinge');
+    const foe=this.game.foes.find(enemy=>enemy.boss && enemy.hp>0 && (enemy.alert || enemy.hp<enemy.maxHp));
+    this.boss.parentElement.hidden=!foe;
+    if(!foe) return;
+    if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
+    if(this.boss.value!==foe.hp) this.boss.value=foe.hp;
+    const title=foe.phaseTwo?'Hüter des Auges · Erwacht':'Hüter des Auges';
+    if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 
   menuButton(label, detail, run, {disabled=false,selected=false}={}) {
@@ -222,9 +222,10 @@ export class GameInterface {
     const combat = game.combat;
     const ui = this;
     const chest=game.active && !ui.menuType && world.nearbyChest();
+    const shrine=game.active && !ui.menuType && world.nearbyShrine();
     const exit=game.active && !ui.menuType && world.nearbyExit();
     const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
-      exit?'[E] Nach '+areas[exit.index].name:'';
+      shrine?'[E] Am Schrein rasten':exit?'[E] Nach '+areas[exit.index].name:'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
@@ -246,7 +247,8 @@ export class GameInterface {
     }
     this.resultButton.onclick = () => {
       if (this.resultButton.dataset.newRun === "yes") this.game.restartRun();
-      else this.game.reset();
+      else this.game.reset({wake:this.resultButton.dataset.wake === "yes"});
+    this.resultButton.dataset.wake = "no";
     };
     document.querySelector("#restartRun").onclick = () => this.game.restartRun();
   }

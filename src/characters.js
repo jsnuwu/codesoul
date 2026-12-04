@@ -194,9 +194,9 @@ export class CharacterRenderer {
     const step=foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
     const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
     const slam=foe.impact>0?foe.impact/.27:0;
-    const pose=charge*(small?.18:.47);
+    const pose=charge*(small?.18:.47)-(foe.stagger>0?.23:0);
     const rock=foe.flash?['#ded7be','#938277','#716365']:
-      small?['#898b79','#666a5e','#454f48']:['#858080','#625b62','#46414b'];
+      small?['#898b79','#666a5e','#454f48']:foe.phaseTwo?['#a37b86','#763e56','#4a3041']:['#858080','#625b62','#46414b'];
     const moss=['#9aaa78','#668050','#435d3d'];
     const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
     const pieces=[];
@@ -262,9 +262,10 @@ export class CharacterRenderer {
       sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],
         foe.kind==='wisp'?'#d87bba3f':'#eb93593f');
     } else if(foe.windup>0 || foe.impact>0){
-      const reach=foe.small?1.05:2.28;
+      const reach=foe.pattern==='wave'?1.65:foe.small?1.05:foe.phaseTwo?2.75:2.28;
       const echo=foe.impact>0;
-      sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,echo?'#ffa37569':'#e15e373f');
+      sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,
+        foe.pattern==='wave'?'#ca7ee655':echo?'#ffa37569':'#e15e373f');
       for(let i=0;i<16;i++){
         const a=i/16*Math.PI*2+game.time*.4;
         sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));

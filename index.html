@@ -114,7 +114,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
   <progress id="energy" max="100" aria-label="Ausdauer"></progress>
 </header>
-<section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben der Gegner"></progress></section>
+<section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben des Bosses"></progress></section>
 <div class="loadout" aria-label="Aktive Ausrüstung">
   <div class="slot"><kbd>Q</kbd><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
   <div class="slot"><kbd>X</kbd><div><span class="slot-label">Trinken</span><strong id="potionText"></strong></div></div>
@@ -135,7 +135,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
   <div id="menuContent"></div>
 </section></div>
-<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Öffne Kisten und Übergänge mit E.</p><button class="primary">Duell beginnen</button></section></div>
+<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p><button class="primary">Duell beginnen</button></section></div>
 <script type="module">
 // src/data.js
 const weapons = {
@@ -180,7 +180,7 @@ const mapRadius = 10;
 const mapLimit = mapRadius-.65;
 
 const areas = [
-  {id:'meadow',name:'Mooswiese',treasure:[
+  {id:'meadow',name:'Mooswiese',shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
@@ -192,10 +192,11 @@ const areas = [
     {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
     {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'}
   ]},
-  {id:'ford',name:'Versunkene Furt',treasure:[
+  {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
     {x:-4.6,y:1.55,loot:{heal:2}},
-    {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}}
+    {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
+    {id:'bank',x:7.7,y:6.25,loot:{heal:1,focus:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
@@ -203,11 +204,11 @@ const areas = [
     {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
     {x:7.45,y:4.8,hp:72,damage:17,speed:2.85,kind:'stalker'}
   ]},
-  {id:'sanctum',name:'Schrein des Auges',treasure:[
+  {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},treasure:[
     {x:-4.6,y:1.55,loot:{heal:2,focus:2}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}}
   ],encounter:[
-    {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true},
+    {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true,boss:true},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
@@ -237,7 +238,7 @@ const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
   armorOwned:[],armor:{head:null,body:null},offhand:null,
-  runCleared:[],claimedLoot:[],level:1,xp:0
+  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -251,6 +252,7 @@ class SaveStore {
       return {
         ...defaultProfile(),...saved,
         area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
+        checkpoint:areas.some(area=>area.id===saved.checkpoint)?saved.checkpoint:null,
         cleared:Array.isArray(saved.cleared)?saved.cleared:[],
         runCleared:Array.isArray(saved.runCleared)?saved.runCleared:
           Array.isArray(saved.cleared)?saved.cleared.slice():[],
@@ -341,15 +343,42 @@ class World {
       Math.abs(game.player.elevation-chest.z)<.65);
   }
 
-  interactWithChest() {
+  nearbyShrine() {
+    const {player} = this.game;
+    const shrine = this.game.area().shrine;
+    return distance(player, shrine)<1.35 ? shrine : null;
+  }
+
+  restAtShrine() {
+    const {game} = this;
+    if(game.attack || game.roll ||
+       game.foes.some(foe=>foe.alert && distance(game.player,foe)<3.15)){
+      game.ui.notify('Rasten geht erst, wenn du außer Gefahr bist');
+      return;
+    }
+    game.profile.checkpoint=game.area().id;
+    game.player.hp=game.maxLife();
+    game.stamina=game.maxEnergy();
+    game.profile.stock.heal=Math.max(2,game.profile.stock.heal);
+    game.profile.stock.focus=Math.max(1,game.profile.stock.focus);
+    game.combat.cooldowns.pulse=game.combat.cooldowns.ward=0;
+    game.combat.projectiles=[];
+    game.saveProfile();
+    game.ui.notify('Rastschrein aktiviert · Leben und Tränke aufgefüllt');
+  }
+
+  interact() {
     const game = this.game;
     const ui = game.ui;
     const world = this;
     if(!game.active || ui.menuType) return;
     const chest=world.nearbyChest();
     if(!chest){
-      const exit=world.nearbyExit();
-      if(exit) world.travel(exit);
+      if(world.nearbyShrine()) world.restAtShrine();
+      else {
+        const exit=world.nearbyExit();
+        if(exit) world.travel(exit);
+      }
       return;
     }
     if(chest.state==='closed'){
@@ -398,6 +427,18 @@ class World {
     const solid=actor===game.player || game.foes.includes(actor);
     if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
     if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
+  }
+
+  causeway(x, y) {
+    return this.game.profile.area===1 && x>-7.3 && x<9.5 &&
+      Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02;
+  }
+
+  floodwater(x, y) {
+    if(this.game.profile.area!==1 || this.causeway(x,y)) return false;
+    const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
+    const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
+    return north || south;
   }
 
   groundHeight(x, y) {
@@ -484,6 +525,19 @@ class Combat {
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }
     actor.hp=Math.max(0,actor.hp-damage);
+    if(actor!==game.player && actor.hp>0){
+      actor.alert=true;
+      actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
+      actor.posture=(actor.posture||0)+damage*.8;
+      actor.postureDelay=1.4;
+      if(actor.posture>=actor.postureMax){
+        actor.posture=0;
+        actor.stagger=actor.boss?1.06:.68;
+        actor.windup=actor.lunge=0;
+        actor.recovery=.28;
+        if(actor.boss) game.ui.notify('Haltung des Hüters gebrochen');
+      }
+    }
     actor.flash = .18;
     for(let i=0;i<20;i++){
       game.particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
@@ -577,6 +631,18 @@ class Combat {
     const combat = this;
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
+    foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
+    if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
+    if(foe.stagger>0){
+      foe.stagger=Math.max(0,foe.stagger-dt);
+      return;
+    }
+    if(foe.boss && !foe.phaseTwo && foe.hp<=foe.maxHp*.5){
+      foe.phaseTwo=true;
+      foe.windup=0;
+      foe.recovery=.45;
+      game.ui.notify('Der Hüter des Auges erwacht');
+    }
     if(foe.hop>0){
       world.move(foe,foe.launch,dt*4.2);
       foe.hop=Math.max(0,foe.hop-dt);
@@ -593,8 +659,9 @@ class Combat {
       return;
     }
     const gap=distance(game.player,foe);
+    if(foe.boss && !foe.alert && gap<5.5) foe.alert=true;
     if(gap>5.5 && !foe.alert && foe.windup<=0) return;
-    foe.alert=gap<8.5;
+    foe.alert=foe.boss?foe.alert:gap<8.5;
     if(foe.windup>0){
       foe.windup-=dt;
       if(foe.windup>0) return;
@@ -607,19 +674,38 @@ class Combat {
         foe.recovery=1.15;
       } else {
         foe.impact=.27;
-        if(combat.playerCanBeHit() && gap<(foe.small?1.05:2.28)) combat.hurt(game.player,foe.damage,'#ff8368');
-        foe.recovery=foe.small?.72:.82;
+        if(foe.pattern==='wave'){
+          for(let i=0;i<8;i++){
+            const direction=foe.attackDirection+i*Math.PI/4;
+            combat.projectiles.push({x:foe.x+Math.cos(direction)*.64,
+              y:foe.y+Math.sin(direction)*.64,direction,damage:24,life:1.04});
+          }
+        } else {
+          const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
+          if(combat.playerCanBeHit() && gap<reach) combat.hurt(game.player,foe.damage,'#ff8368');
+        }
+        foe.recovery=foe.small?.72:foe.phaseTwo?1.03:.82;
       }
     } else if(foe.recovery>0){
       foe.recovery-=dt;
     } else {
+      if(foe.phaseTwo && gap<5.4 && (foe.nextWave??true)){
+        foe.pattern='wave';
+        foe.nextWave=false;
+        foe.windupLength=1.18;
+        foe.windup=foe.windupLength;
+        foe.attackDirection=facing(foe,game.player);
+        return;
+      }
       const range=foe.kind==='wisp'?4.2:foe.kind==='stalker'?2.9:foe.small?.82:1.75;
       if(gap>range){
         world.move(foe,facing(foe,game.player),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
       } else if(foe.kind==='wisp' && gap<1.6){
         world.move(foe,facing(foe,game.player)+Math.PI,dt*foe.speed);
       } else {
-        foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.hp<80?.62:.87;
+        foe.pattern='slam';
+        if(foe.phaseTwo) foe.nextWave=true;
+        foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.phaseTwo?.72:foe.hp<80?.62:.87;
         foe.windup=foe.windupLength;
         foe.attackDirection=facing(foe,game.player);
       }
@@ -671,7 +757,8 @@ class Combat {
     if(dx || dy){
       if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
       if(!game.attack && !game.roll){
-        world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05));
+        const wading=world.floodwater(game.player.x,game.player.y);
+      world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
         const exit=world.nearbyExit();
         if(exit && Math.abs(game.player.x)>mapLimit-.12 && Math.cos(game.aim)*exit.direction>.4) world.travel(exit);
       }
@@ -703,6 +790,7 @@ class Combat {
       game.active=false;
       ui.resultButton.textContent='Am Pfad erwachen';
       ui.resultButton.dataset.newRun='no';
+      ui.resultButton.dataset.wake='yes';
       ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
       ui.result.querySelector('h2').textContent='Du bist gefallen';
       ui.result.hidden=false;
@@ -772,13 +860,13 @@ class GameInterface {
   }
 
   updateEncounterBar() {
-    const game = this.game;
-    const ui = this;
-    ui.boss.parentElement.hidden=!game.foes.length;
-    ui.boss.max=game.foes.reduce((sum,foe)=>sum+foe.maxHp,0)||1;
-    ui.bossName.textContent=game.foes.some(foe=>!foe.small&&!foe.kind)?
-      (game.profile.area===2?'Hüter des Auges':'Steingolem'):
-      (game.foes.some(foe=>foe.kind)?'Kreaturen des Gebiets':game.foes.length===1?'Steinsprössling':'Steinsprösslinge');
+    const foe=this.game.foes.find(enemy=>enemy.boss && enemy.hp>0 && (enemy.alert || enemy.hp<enemy.maxHp));
+    this.boss.parentElement.hidden=!foe;
+    if(!foe) return;
+    if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
+    if(this.boss.value!==foe.hp) this.boss.value=foe.hp;
+    const title=foe.phaseTwo?'Hüter des Auges · Erwacht':'Hüter des Auges';
+    if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 
   menuButton(label, detail, run, {disabled=false,selected=false}={}) {
@@ -933,9 +1021,10 @@ class GameInterface {
     const combat = game.combat;
     const ui = this;
     const chest=game.active && !ui.menuType && world.nearbyChest();
+    const shrine=game.active && !ui.menuType && world.nearbyShrine();
     const exit=game.active && !ui.menuType && world.nearbyExit();
     const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
-      exit?'[E] Nach '+areas[exit.index].name:'';
+      shrine?'[E] Am Schrein rasten':exit?'[E] Nach '+areas[exit.index].name:'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
@@ -957,7 +1046,8 @@ class GameInterface {
     }
     this.resultButton.onclick = () => {
       if (this.resultButton.dataset.newRun === "yes") this.game.restartRun();
-      else this.game.reset();
+      else this.game.reset({wake:this.resultButton.dataset.wake === "yes"});
+    this.resultButton.dataset.wake = "no";
     };
     document.querySelector("#restartRun").onclick = () => this.game.restartRun();
   }
@@ -1050,6 +1140,27 @@ class SceneRenderer {
     }
   }
 
+  drawEnemyBars() {
+    const ctx=this.display;
+    for(const foe of this.game.foes){
+      if(foe.boss || foe.hp<=0) continue;
+      const modelHeight=foe.kind==='wisp'?1.38:foe.kind==='stalker'?.82:foe.small?.82:1.61;
+      const hop=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
+      const leap=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
+      const [x,y]=this.project(foe.x,foe.y,foe.elevation+modelHeight+hop+leap);
+      if(x<-30 || x>this.width+30 || y<0 || y>this.height+10) continue;
+      const length=Math.max(23,Math.min(52,this.scale*(foe.small?.65:.85)));
+      ctx.fillStyle='#101619ed';
+      ctx.fillRect(x-length/2-1,y-7,length+2,6);
+      ctx.fillStyle=foe.alert?'#d57f69':'#b57663';
+      ctx.fillRect(x-length/2,y-6,length*foe.hp/foe.maxHp,4);
+      if(foe.posture>0){
+        ctx.fillStyle='#d5bc8c';
+        ctx.fillRect(x-length/2,y,length*foe.posture/foe.postureMax,2);
+      }
+    }
+  }
+
   draw(dt) {
     const game = this.game;
     const sceneRenderer = this;
@@ -1075,6 +1186,10 @@ class SceneRenderer {
     backgroundEye.updateGaze(dt);
     backgroundEye.drawEye();
     for(let x=-mapRadius;x<mapRadius;x++) for(let y=-mapRadius;y<mapRadius;y++) terrain.tile(x,y);
+    const lamps=game.profile.area===1?[{x:-3.8,y:1.55},{x:2.9,y:-.54},{x:7.25,y:1.67}]:
+      game.profile.area===2?[{x:-5,y:1.61},{x:2.65,y:.71}]:[];
+    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
+    terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes) models.drawFoeTell(foe);
     const swing=weapons[combat.swingWeapon];
     if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
@@ -1086,7 +1201,11 @@ class SceneRenderer {
     if(combat.pulseTime>0) sceneRenderer.ring(game.player,.7+(1-combat.pulseTime/.4)*2.1,'#93b7f55b');
     if(combat.wardTime>0) sceneRenderer.ring(game.player,.7,'#c7c78148');
     if(game.profile.area===0) terrain.hill();
+    const shrine=game.area().shrine;
     const scenery=[
+      {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
+      ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
+      ...(game.profile.area===1?[{x:7.85,y:.55,draw:()=>terrain.arch(7.85,.55)}]:[]),
       {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
       {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
       {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
@@ -1137,12 +1256,12 @@ class SceneRenderer {
       sceneRenderer.display.fillStyle='#e7c994';
       sceneRenderer.display.fillText(label,x,y+1);
     }
+    sceneRenderer.drawEnemyBars();
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);
     ui.energy.toggleAttribute('data-sprint',combat.sprinting);
-    const enemyHealth=game.foes.reduce((hp,foe)=>hp+foe.hp,0);
-    if(ui.boss.value!==enemyHealth) ui.boss.value=enemyHealth;
+    ui.updateEncounterBar();
   }
 }
 
@@ -1175,12 +1294,13 @@ class TerrainRenderer {
     const sceneRenderer = game.sceneRenderer;
     const [screenX,screenY]=sceneRenderer.project(x+.5,y+.5);
     if(screenX<-sceneRenderer.scale || screenX>sceneRenderer.width+sceneRenderer.scale || screenY<-sceneRenderer.scale || screenY>sceneRenderer.height+sceneRenderer.scale) return;
-    const path=(x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
+    const causeway=game.world.causeway(x+.5,y+.5);
+    const path=causeway || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
     const edge=Math.sin(x*.92+y*.36)*.8+Math.cos(y*.79-x*.27)*.62;
     const field=!path && (game.profile.area===0?x+edge<=.4 || y+edge<-2.9:game.profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
-    const pond=game.profile.area!==0 && x>=2 && x<=6 && y<=-4 && y>=-7;
+    const pond=game.world.floodwater(x+.5,y+.5) || game.profile.area!==0 && !path && x>=2 && x<=6 && y<=-4 && y>=-7;
     const variation=Math.abs((x*31+y*11+x*y*3)%17)%4;
-    const colors = pond ? ['#21425b','#234663','#1d3952','#294963'] :
+    const colors = pond ? ['#193740','#244953','#1b3c48','#21444b'] :
       field ? ['#2d4034','#304337','#364a3c','#2b3c33'] :
       path ? ['#4d483e','#504a3f','#564d43','#4b473d'] :
       game.profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
@@ -1192,7 +1312,7 @@ class TerrainRenderer {
       const edge=(variation*7%5)*.045;
       const corners=pond?[[0,0],[1,0],[1,1],[0,1]]:
         [[0,.09+edge],[.30,0],[.88,.025],[1,.28],[.98,.83],[.67,1],[.12,.95],[.015,.63]];
-      sceneRenderer.polygon(corners.map(([u,v])=>sceneRenderer.project(x+u,y+v,.003)),colors[pond?variation:field?0:1]);
+      sceneRenderer.polygon(corners.map(([u,v])=>sceneRenderer.project(x+u,y+v,.003)),causeway?'#535650':colors[pond?variation:field?0:1]);
     }
     if(!pond && Math.abs(x*19+y*13+x*y*7)%9===2){
       const px=x+.22,py=y+.38;
@@ -1202,7 +1322,15 @@ class TerrainRenderer {
       const u=x+.53,v=y+.59;
       sceneRenderer.polygon([sceneRenderer.project(u-.24,v-.18),sceneRenderer.project(u+.14,v-.24),sceneRenderer.project(u+.29,v-.02),sceneRenderer.project(u+.16,v+.18),sceneRenderer.project(u-.12,v+.21)],field?'#34483a':'#3b4540');
     }
-    if(path && variation!==0){
+    if(causeway){
+      for(let slab=0;slab<3;slab++){
+        const v=y+slab/3;
+        const u=x+(slab%2)*.08;
+        sceneRenderer.polygon([sceneRenderer.project(u+.025,v+.035,.012),
+          sceneRenderer.project(x+.97,v+.027,.012),sceneRenderer.project(x+.94,v+.308,.012),
+          sceneRenderer.project(u+.042,v+.286,.012)],['#63675d','#53594f','#596157'][(variation+slab)%3]);
+      }
+    } else if(path && variation!==0){
       const u=x+.16+(variation*.19),v=y+.32;
       sceneRenderer.polygon([sceneRenderer.project(u-.21,v-.14),sceneRenderer.project(u+.14,v-.18),sceneRenderer.project(u+.36,v+.02),
         sceneRenderer.project(u+.08,v+.20),sceneRenderer.project(u-.16,v+.13)],'#5d5547');
@@ -1345,6 +1473,73 @@ class TerrainRenderer {
     for(const offset of [.13,.79]){
       terrain.block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
     }
+  }
+
+  lampPool(x, y, reach) {
+    const {sceneRenderer}=this.game;
+    const [px,py]=sceneRenderer.project(x,y,.035);
+    const r=reach*sceneRenderer.scale;
+    const ctx=sceneRenderer.ctx;
+    ctx.save();
+    ctx.translate(px,py);
+    ctx.scale(1,.54);
+    const shade=ctx.createRadialGradient(0,0,0,0,0,r);
+    shade.addColorStop(0,'#e8aa5558');
+    shade.addColorStop(.42,'#bd85413d');
+    shade.addColorStop(1,'#b4883f00');
+    ctx.fillStyle=shade;
+    ctx.fillRect(-r,-r,r*2,r*2);
+    ctx.restore();
+  }
+
+  lantern(x, y) {
+    const {sceneRenderer,time}=this.game;
+    this.block(x-.09,y-.09,0,.18,.18,.66,['#62574a','#43392f','#3b372f']);
+    const [px,py]=sceneRenderer.project(x,y,.74);
+    const ctx=sceneRenderer.ctx;
+    const r=Math.max(2,sceneRenderer.scale*(.16+Math.sin(time*7+x)*.02));
+    const glow=ctx.createRadialGradient(px,py,0,px,py,r);
+    glow.addColorStop(0,'#fff1c3');
+    glow.addColorStop(.34,'#f3bf75b0');
+    glow.addColorStop(1,'#e8954100');
+    ctx.fillStyle=glow;
+    ctx.fillRect(px-r,py-r,r*2,r*2);
+  }
+
+  arch(x, y) {
+    const {sceneRenderer}=this.game;
+    for(const side of [-1,1]){
+      const foot=y+side*1.41;
+      this.block(x-.32,foot-.32,0,.64,.64,.26,['#68746f','#394745','#434e4b']);
+      for(let i=0;i<5;i++){
+        this.block(x-.24+(i%2)*.06,foot-.261,.26+i*.29,.44,.53,.275,
+          i%2?['#566360','#3a4745','#4a5550']:['#606c64','#414d48','#535d54']);
+      }
+    }
+    const p=(angle,r)=>sceneRenderer.project(x+.26,y+Math.cos(angle)*r,1.56+Math.sin(angle)*r*.69);
+    for(let i=0;i<13;i++){
+      const a=i/13*Math.PI+.014,b=(i+1)/13*Math.PI-.014;
+      sceneRenderer.polygon([p(a,1.13),p(b,1.13),p(b,1.64),p(a,1.64)],
+        ['#56615c','#606c64','#6b7369'][i%3]);
+    }
+  }
+
+  shrine(shrine, lit) {
+    const {sceneRenderer,world,time}=this.game;
+    const {x,y}=shrine;
+    const z=world.groundHeight(x,y);
+    this.outcrop(x,y,z,.45,.43,.27,12);
+    this.outcrop(x-.05,y-.04,z+.16,.32,.27,.54,3);
+    const [px,py]=sceneRenderer.project(x-.06,y-.06,z+.75);
+    const ctx=sceneRenderer.ctx;
+    const radius=Math.max(2,sceneRenderer.scale*(lit?.29:.21));
+    const halo=ctx.createRadialGradient(px,py,0,px,py,radius);
+    halo.addColorStop(0,lit?'#ffe9b7cb':'#c6a5677c');
+    halo.addColorStop(1,'#b8884200');
+    ctx.fillStyle=halo;
+    ctx.fillRect(px-radius,py-radius,radius*2,radius*2);
+    sceneRenderer.glyph(x-.12,y-.04,z+.79+Math.sin(time*2)*.025,7,
+      lit?'#ffebc4':'#c6a56d',Math.max(9,sceneRenderer.scale*.23));
   }
 
   waterfall() {
@@ -1572,9 +1767,9 @@ class CharacterRenderer {
     const step=foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
     const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
     const slam=foe.impact>0?foe.impact/.27:0;
-    const pose=charge*(small?.18:.47);
+    const pose=charge*(small?.18:.47)-(foe.stagger>0?.23:0);
     const rock=foe.flash?['#ded7be','#938277','#716365']:
-      small?['#898b79','#666a5e','#454f48']:['#858080','#625b62','#46414b'];
+      small?['#898b79','#666a5e','#454f48']:foe.phaseTwo?['#a37b86','#763e56','#4a3041']:['#858080','#625b62','#46414b'];
     const moss=['#9aaa78','#668050','#435d3d'];
     const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
     const pieces=[];
@@ -1640,9 +1835,10 @@ class CharacterRenderer {
       sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],
         foe.kind==='wisp'?'#d87bba3f':'#eb93593f');
     } else if(foe.windup>0 || foe.impact>0){
-      const reach=foe.small?1.05:2.28;
+      const reach=foe.pattern==='wave'?1.65:foe.small?1.05:foe.phaseTwo?2.75:2.28;
       const echo=foe.impact>0;
-      sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,echo?'#ffa37569':'#e15e373f');
+      sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,
+        foe.pattern==='wave'?'#ca7ee655':echo?'#ffa37569':'#e15e373f');
       for(let i=0;i<16;i++){
         const a=i/16*Math.PI*2+game.time*.4;
         sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));
@@ -2029,14 +2225,26 @@ class Game {
     ui.refreshStatus();
   }
 
-  reset() {
+  reset({wake=false}={}) {
     const ui = this.ui;
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
     const combat = this.combat;
     ui.showMenu('');
     world.visited.delete(this.area().id);
-    this.player={x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55,hp:this.maxLife(),flash:0,elevation:0};
+    const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
+    if(checkpoint>=0){
+      this.profile.area=checkpoint;
+      world.visited.delete(this.area().id);
+    }
+    const spawn=checkpoint>=0?this.area().shrine:
+      {x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55};
+    this.player={...spawn,hp:this.maxLife(),flash:0,elevation:world.groundHeight(spawn.x,spawn.y)};
+    if(wake){
+      this.profile.stock.heal=Math.max(2,this.profile.stock.heal);
+      this.profile.stock.focus=Math.max(1,this.profile.stock.focus);
+      sceneRenderer.cameraLift=0;
+    }
     sceneRenderer.camera=[this.player.x*.76,this.player.y*.76];
     world.prepareArea();
     this.stamina=this.maxEnergy();
@@ -2052,6 +2260,7 @@ class Game {
     this.active=true;
     ui.result.hidden=true;
     ui.resultButton.dataset.newRun='no';
+    if(wake) this.saveProfile();
   }
 
   restartRun() {
@@ -2067,6 +2276,7 @@ class Game {
     this.profile.talents=[];
     this.profile.points=0;
     this.profile.offhand=null;
+    this.profile.checkpoint=null;
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -2109,7 +2319,7 @@ class Game {
       if(key===' ' && this.active) e.preventDefault();
       this.keys.add(key);
       if(e.repeat) return;
-      if(key==='e') world.interactWithChest();
+      if(key==='e') world.interact();
       if(key==='f' && this.active) combat.cyclePotion();
       if(key==='x') combat.usePotion();
       if(key==='1') combat.useAbility('pulse');

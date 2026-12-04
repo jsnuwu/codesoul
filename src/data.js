@@ -40,7 +40,7 @@ export const mapRadius = 10;
 export const mapLimit = mapRadius-.65;
 
 export const areas = [
-  {id:'meadow',name:'Mooswiese',treasure:[
+  {id:'meadow',name:'Mooswiese',shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
@@ -52,10 +52,11 @@ export const areas = [
     {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
     {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'}
   ]},
-  {id:'ford',name:'Versunkene Furt',treasure:[
+  {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
     {x:-4.6,y:1.55,loot:{heal:2}},
-    {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}}
+    {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
+    {id:'bank',x:7.7,y:6.25,loot:{heal:1,focus:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
@@ -63,11 +64,11 @@ export const areas = [
     {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
     {x:7.45,y:4.8,hp:72,damage:17,speed:2.85,kind:'stalker'}
   ]},
-  {id:'sanctum',name:'Schrein des Auges',treasure:[
+  {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},treasure:[
     {x:-4.6,y:1.55,loot:{heal:2,focus:2}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}}
   ],encounter:[
-    {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true},
+    {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true,boss:true},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},

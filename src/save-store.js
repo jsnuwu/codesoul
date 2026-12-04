@@ -4,7 +4,7 @@ const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
   armorOwned:[],armor:{head:null,body:null},offhand:null,
-  runCleared:[],claimedLoot:[],level:1,xp:0
+  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -18,6 +18,7 @@ export class SaveStore {
       return {
         ...defaultProfile(),...saved,
         area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
+        checkpoint:areas.some(area=>area.id===saved.checkpoint)?saved.checkpoint:null,
         cleared:Array.isArray(saved.cleared)?saved.cleared:[],
         runCleared:Array.isArray(saved.runCleared)?saved.runCleared:
           Array.isArray(saved.cleared)?saved.cleared.slice():[],

@@ -1,5 +1,5 @@
 import { weapons, armorItems, potions, mapLimit, areas } from "./data.js";
-import { clamp } from "./math.js";
+import { clamp, distance } from "./math.js";
 import { hillside, hillRadius } from "./landscape.js";
 
 export class World {
@@ -70,15 +70,42 @@ export class World {
       Math.abs(game.player.elevation-chest.z)<.65);
   }
 
-  interactWithChest() {
+  nearbyShrine() {
+    const {player} = this.game;
+    const shrine = this.game.area().shrine;
+    return distance(player, shrine)<1.35 ? shrine : null;
+  }
+
+  restAtShrine() {
+    const {game} = this;
+    if(game.attack || game.roll ||
+       game.foes.some(foe=>foe.alert && distance(game.player,foe)<3.15)){
+      game.ui.notify('Rasten geht erst, wenn du außer Gefahr bist');
+      return;
+    }
+    game.profile.checkpoint=game.area().id;
+    game.player.hp=game.maxLife();
+    game.stamina=game.maxEnergy();
+    game.profile.stock.heal=Math.max(2,game.profile.stock.heal);
+    game.profile.stock.focus=Math.max(1,game.profile.stock.focus);
+    game.combat.cooldowns.pulse=game.combat.cooldowns.ward=0;
+    game.combat.projectiles=[];
+    game.saveProfile();
+    game.ui.notify('Rastschrein aktiviert · Leben und Tränke aufgefüllt');
+  }
+
+  interact() {
     const game = this.game;
     const ui = game.ui;
     const world = this;
     if(!game.active || ui.menuType) return;
     const chest=world.nearbyChest();
     if(!chest){
-      const exit=world.nearbyExit();
-      if(exit) world.travel(exit);
+      if(world.nearbyShrine()) world.restAtShrine();
+      else {
+        const exit=world.nearbyExit();
+        if(exit) world.travel(exit);
+      }
       return;
     }
     if(chest.state==='closed'){
@@ -127,6 +154,18 @@ export class World {
     const solid=actor===game.player || game.foes.includes(actor);
     if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
     if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
+  }
+
+  causeway(x, y) {
+    return this.game.profile.area===1 && x>-7.3 && x<9.5 &&
+      Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02;
+  }
+
+  floodwater(x, y) {
+    if(this.game.profile.area!==1 || this.causeway(x,y)) return false;
+    const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
+    const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
+    return north || south;
   }
 
   groundHeight(x, y) {
