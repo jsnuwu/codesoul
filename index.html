@@ -113,7 +113,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
   <progress id="energy" max="100" aria-label="Ausdauer"></progress>
 </header>
-<section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben der Golems"></progress></section>
+<section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben der Gegner"></progress></section>
 <div class="loadout" aria-label="Aktive Ausrüstung">
   <div class="slot"><kbd>Q</kbd><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
   <div class="slot"><kbd>X</kbd><div><span class="slot-label">Trinken</span><strong id="potionText"></strong></div></div>
@@ -1524,7 +1524,7 @@ function renderGlyphs(){
   layerContext.putImageData(glyphBuffer,0,0);
   ctx.drawImage(glyphLayer,0,0,width,height);
 }
-const eyeAnchor={x:-9.3,y:-1.6,z:.18,radius:4.7};
+const eyeAnchor={x:-11.85,y:-1.4,z:.44,radius:4.7};
 function eyeGeometry(){
   const [x,y]=project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z);
   return {x,y,r:eyeAnchor.radius*scale};
