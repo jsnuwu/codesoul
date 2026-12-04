@@ -205,22 +205,29 @@ function renderGlyphs(){
   ctx.fillStyle='#05080b';
   ctx.globalAlpha=.07+blend*.89;
   ctx.fillRect(0,0,width,height);
-  ctx.globalAlpha=.24+blend*.76;
   const stepX=width/columns, stepY=height/rows;
   ctx.font=(stepY*.99)+'px monospace';
   ctx.textAlign='center';
   ctx.textBaseline='middle';
-  const tick=Math.floor(time*5);
+  const tick=Math.floor(time*(3+blend*3));
   for(let row=0;row<rows;row++){
     for(let col=0;col<columns;col++){
       const index=(row*columns+col)*4;
       const r=pixels[index],g=pixels[index+1],b=pixels[index+2];
       const light=(r*3+g*6+b)/10;
       if(light<24-8*blend) continue;
+      const left=index-(col>0?4:0);
+      const above=index-(row>0?columns*4:0);
+      const edge=clamp(Math.max(
+        Math.abs(r-pixels[left])+Math.abs(g-pixels[left+1])+Math.abs(b-pixels[left+2]),
+        Math.abs(r-pixels[above])+Math.abs(g-pixels[above+1])+Math.abs(b-pixels[above+2])
+      )/105,0,1)*clamp((light-31)/65,0,1);
+      const ambient=.07+clamp((light-25)/135,0,1)*.19;
+      ctx.globalAlpha=(ambient+edge*.37)*(1-blend)+blend;
       const seed=(row*37+col*13) % 97;
       const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
       const step=Math.floor((tick+seed)/3);
-      const character=(seed%10<4+detail*5)
+      const character=(seed%10<4+edge*4+blend*5)
         ? textCode[(step*7+seed*3)%textCode.length]
         : tones[tone];
       ctx.fillStyle='#'+glyphColor(r)+glyphColor(g)+glyphColor(b);
