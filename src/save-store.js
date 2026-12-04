@@ -1,6 +1,9 @@
 import { areas, weapons, normalizeWeaponLoadout } from "./data.js";
 
+const defaultAudio={master:65,music:36,effects:75};
+
 const defaultProfile = ()=>({
+  playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
@@ -26,6 +29,11 @@ export class SaveStore {
       const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
+        playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
+        audio:Object.fromEntries(Object.entries(defaultAudio).map(([id,fallback])=>{
+          const value=saved.audio?.[id];
+          return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
+        })),
         unlocked:saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id)),
         stock:{...defaultProfile().stock,...saved.stock},
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,

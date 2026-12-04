@@ -111,6 +111,16 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 @media(max-width:680px){#menuContent.wheel button{width:27%;padding:5px}}
 
 .machine-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+#menu{z-index:4}
+#menuContent.pause-settings{gap:20px}
+.setting-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;gap:12px}
+.setting-row input[type=text]{min-width:0;width:100%;padding:8px 10px;background:#111a1e;border:1px solid #627269;color:var(--ink);font:inherit}
+.audio-settings{display:grid;gap:12px;margin:0;padding:14px 0 0;border:0;border-top:1px solid var(--line);min-width:0}
+.audio-settings legend{padding:0 10px 0 0;color:var(--gold);font-weight:600}
+.audio-settings .setting-row{grid-template-columns:minmax(0,.95fr) minmax(60px,1.35fr) 3em;font-size:13px}
+.audio-settings input{width:100%;min-width:0;accent-color:var(--gold)}
+.setting-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -136,6 +146,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
   <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
+  <button type="button" data-menu="pause"><kbd>Esc</kbd> Einstellungen</button>
   <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
 </footer>
 <div id="notice" role="status"></div>
@@ -288,7 +299,10 @@ function hillRadius(angle){
 }
 
 // src/save-store.js
+const defaultAudio={master:65,music:36,effects:75};
+
 const defaultProfile = ()=>({
+  playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
@@ -314,6 +328,11 @@ class SaveStore {
       const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
+        playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
+        audio:Object.fromEntries(Object.entries(defaultAudio).map(([id,fallback])=>{
+          const value=saved.audio?.[id];
+          return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
+        })),
         unlocked:saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id)),
         stock:{...defaultProfile().stock,...saved.stock},
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
@@ -344,6 +363,123 @@ class SaveStore {
     } catch {
       // A blocked storage backend should not interrupt the current game.
     }
+  }
+}
+
+// src/audio.js
+const soundVoices={
+  step:[['sine',112,53,.075,.16]],
+  swing:[['triangle',280,82,.15,.25]],
+  hit:[['triangle',154,42,.13,.29],['square',99,52,.055,.064]],
+  hurt:[['triangle',130,37,.23,.33]],
+  roll:[['triangle',205,51,.24,.21]],
+  drink:[['sine',185,355,.14,.21],['sine',251,498,.12,.12,.09]],
+  light:[['triangle',340,640,.13,.17]],
+  can:[['sine',1030,814,.13,.20],['triangle',1420,1040,.11,.08,.08]],
+  loot:[['sine',440,660,.19,.24],['sine',660,880,.33,.13,.12]],
+  shrine:[['sine',196,196,.65,.25],['triangle',294,294,.8,.092,.13]],
+  ability:[['triangle',288,92,.42,.26],['sine',104,52,.6,.21]],
+  death:[['triangle',145,43,.75,.22],['sine',106,43,1.1,.23]],
+  reel:[['triangle',420,120,.12,.13],['triangle',500,160,.12,.14,.19],
+    ['triangle',630,179,.12,.15,.42],['triangle',740,340,.12,.16,.71]],
+  loss:[['triangle',207,100,.42,.22]],
+  even:[['sine',392,330,.3,.2]],
+  win:[['sine',392,523,.3,.23],['triangle',523,784,.45,.16,.15]]
+};
+
+const areaNotes=[[55,65.41,49],[49,58.27,43.65],[41.2,46.25,36.71],[46.25,55,41.2]];
+
+class GameAudio {
+  constructor(game){
+    this.game=game;
+    this.context=null;
+    this.nextPhrase=0;
+    this.nextStep=0;
+    this.phrase=0;
+  }
+
+  unlock(){
+    const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+    if(!Audio) return;
+    if(!this.context){
+      let context;
+      try{
+        context=new Audio();
+      }catch{
+        return;
+      }
+      this.context=context;
+      this.master=context.createGain();
+      this.music=context.createGain();
+      this.effects=context.createGain();
+      this.music.connect(this.master);
+      this.effects.connect(this.master);
+      this.master.connect(context.destination);
+      this.refresh(true);
+    }
+    if(this.context.state==='suspended') this.context.resume().catch(()=>{});
+  }
+
+  refresh(immediate=false){
+    if(!this.context) return;
+    const {master,music,effects}=this.game.profile.audio;
+    const now=this.context.currentTime;
+    for(const [bus,value] of [[this.master,master],[this.music,music],[this.effects,effects]]){
+      if(immediate) bus.gain.setValueAtTime(value/100,now);
+      else bus.gain.setTargetAtTime(value/100,now,.035);
+    }
+  }
+
+  voice(bus,type,from,to,length,volume,start,fadeIn=.012){
+    const context=this.context;
+    const oscillator=context.createOscillator();
+    const envelope=context.createGain();
+    oscillator.type=type;
+    oscillator.frequency.setValueAtTime(from,start);
+    oscillator.frequency.exponentialRampToValueAtTime(to,start+length);
+    envelope.gain.setValueAtTime(.0001,start);
+    envelope.gain.exponentialRampToValueAtTime(volume,start+fadeIn);
+    envelope.gain.exponentialRampToValueAtTime(.0001,start+length);
+    oscillator.connect(envelope);
+    envelope.connect(bus);
+    oscillator.onended=()=>{
+      oscillator.disconnect();
+      envelope.disconnect();
+    };
+    oscillator.start(start);
+    oscillator.stop(start+length+.015);
+  }
+
+  play(name,offset=0){
+    if(this.context?.state!=='running') return;
+    const {master,effects}=this.game.profile.audio;
+    if(!master || !effects) return;
+    const now=this.context.currentTime+offset;
+    for(const [type,from,to,length,volume,delay=0] of soundVoices[name]){
+      this.voice(this.effects,type,from,to,length,volume,now+delay);
+    }
+  }
+
+  step(sprinting){
+    if(this.context?.state!=='running' || this.nextStep>this.context.currentTime) return;
+    this.nextStep=this.context.currentTime+(sprinting?.29:.43);
+    this.play('step');
+  }
+
+  update(){
+    if(this.context?.state!=='running' || document.hidden) return;
+    const {master,music}=this.game.profile.audio;
+    if(!master || !music) return;
+    const now=this.context.currentTime;
+    if(now<this.nextPhrase) return;
+    const notes=areaNotes[this.game.profile.area];
+    const root=notes[this.phrase%notes.length];
+    this.phrase++;
+    this.nextPhrase=now+3.1;
+    this.voice(this.music,'sine',root,root,4.0,.22,now,.63);
+    this.voice(this.music,'triangle',root*1.5,root*1.5,3.8,.07,now+.22,.78);
+    const accent=root*(this.phrase%2===0?4:3);
+    this.voice(this.music,'sine',accent,accent,2.1,.075,now+.8,.08);
   }
 }
 
@@ -517,6 +653,8 @@ class World {
     }
     profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;
+    game.audio.play('reel');
+    game.audio.play(outcome==='won'?'win':outcome==='lost'?'loss':'even',1.35);
     game.saveProfile();
   }
 
@@ -549,6 +687,7 @@ class World {
     game.combat.cooldowns.pulse=game.combat.cooldowns.ward=0;
     game.combat.projectiles=[];
     game.saveProfile();
+    game.audio.play('shrine');
     game.ui.notify('Rastschrein aktiviert · Leben und Verbrauchsitems aufgefüllt');
   }
 
@@ -601,6 +740,7 @@ class World {
     chest.state='empty';
     game.profile.collected.push(chest.id);
     if(freshReward) game.profile.claimedLoot.push(chest.id);
+    if(collectedNow.length) game.audio.play('loot');
     ui.notify(collectedNow.length?collectedNow.map(([id,count])=>
       (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
       'Diese Ausrüstung hast du bereits');
@@ -716,6 +856,7 @@ class Combat {
         game.stamina=Math.min(game.maxEnergy(),game.stamina+amount);
       }
       game.profile.stock[use.id]--;
+      game.audio.play(use.id==='heal'?'light':'drink');
       game.saveProfile();
     }
     if(use.elapsed>=item.duration) this.finishItem();
@@ -733,6 +874,7 @@ class Combat {
       height:player.elevation+.69,time,angle:aim+.91
     });
     if(this.emptyCans.length>20) this.emptyCans.shift();
+    this.game.audio.play('can',.43);
   }
 
   strike() {
@@ -750,6 +892,7 @@ class Combat {
     combat.swingSide=side;
     combat.nextSide=-side;
     game.attack=weapon.duration;
+    game.audio.play('swing');
   }
 
   dodge() {
@@ -762,6 +905,7 @@ class Combat {
     if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
     game.stamina-=cost;
     game.roll=rollDuration;
+    game.audio.play('roll');
   }
 
   hurt(actor, damage, color) {
@@ -773,6 +917,7 @@ class Combat {
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }
     actor.hp=Math.max(0,actor.hp-damage);
+    game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
       actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
@@ -857,6 +1002,7 @@ class Combat {
     if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
     game.stamina-=ability.cost;
     combat.cooldowns[id]=ability.recharge;
+    game.audio.play('ability');
     if(id==='ward'){
       combat.wardTime=4;
       ui.notify('Steinhaut aktiv');
@@ -1011,7 +1157,9 @@ class Combat {
     if((dx || dy) && !game.attack && !game.roll && !combat.usingItem){
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
+      const {x,y}=game.player;
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
+      if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting);
       const exit=world.exitAlong(game.aim);
       if(exit) world.travel(exit);
     }
@@ -1037,6 +1185,7 @@ class Combat {
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
       game.active=false;
+      game.audio.play('death');
       ui.resultButton.textContent='Am Pfad erwachen';
       ui.resultButton.dataset.newRun='no';
       ui.resultButton.dataset.wake='yes';
@@ -1292,6 +1441,57 @@ class GameInterface {
     }
   }
 
+  drawPause() {
+    const {game}=this;
+    const nameLabel=document.createElement('label');
+    nameLabel.className='setting-row';
+    const nameText=document.createElement('span');
+    nameText.textContent='Spielername';
+    const name=document.createElement('input');
+    name.type='text';
+    name.maxLength=24;
+    name.autocomplete='off';
+    name.placeholder='Name über deiner Figur';
+    name.value=game.profile.playerName;
+    name.addEventListener('input',()=>{
+      game.profile.playerName=name.value.trim().slice(0,24);
+      game.saveProfile();
+    });
+    nameLabel.append(nameText,name);
+    this.menuContent.append(nameLabel);
+
+    const audio=document.createElement('fieldset');
+    audio.className='audio-settings';
+    const heading=document.createElement('legend');
+    heading.textContent='Audio';
+    audio.append(heading);
+    for(const [id,title] of [['master','Gesamtlautstärke'],['music','Musik'],['effects','Soundeffekte']]){
+      const row=document.createElement('label');
+      row.className='setting-row';
+      const label=document.createElement('span');
+      label.textContent=title;
+      const slider=document.createElement('input');
+      slider.type='range';
+      slider.min=0;
+      slider.max=100;
+      slider.value=game.profile.audio[id];
+      slider.setAttribute('aria-label',title);
+      const value=document.createElement('span');
+      value.className='setting-value';
+      value.setAttribute('aria-hidden','true');
+      value.textContent=slider.value+' %';
+      slider.addEventListener('input',()=>{
+        game.profile.audio[id]=Number(slider.value);
+        value.textContent=slider.value+' %';
+        game.audio.refresh();
+        game.saveProfile();
+      });
+      row.append(label,slider,value);
+      audio.append(row);
+    }
+    this.menuContent.append(audio);
+  }
+
   showMenu(type) {
     const game = this.game;
     const ui = this;
@@ -1299,10 +1499,14 @@ class GameInterface {
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine'}[type];
+    ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',pause:'Einstellungen'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',pause:'pause-settings'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='machine'){
+    if(type==='pause'){
+      ui.menuDetail.textContent=game.active?'Spiel pausiert':'';
+      ui.drawPause();
+    } else if(type==='machine'){
       ui.drawMachine();
     } else if(type==='bag'){
       ui.drawInventory();
@@ -1595,6 +1799,23 @@ class SceneRenderer {
     }
   }
 
+  drawPlayerName() {
+    const {profile,player}=this.game;
+    if(!profile.playerName) return;
+    const [x,y]=this.project(player.x,player.y,player.elevation+1.68);
+    const ctx=this.display;
+    ctx.save();
+    ctx.font='600 13px system-ui';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    const width=ctx.measureText(profile.playerName).width+14;
+    ctx.fillStyle='#0a1119de';
+    ctx.fillRect(x-width/2,y-9,width,18);
+    ctx.fillStyle='#f0e2c6';
+    ctx.fillText(profile.playerName,x,y);
+    ctx.restore();
+  }
+
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
@@ -1703,7 +1924,7 @@ class SceneRenderer {
       if(alpha<.025) continue;
       this.ctx.globalAlpha=alpha;
       const isPlayer=item===game.player;
-      const radius=item.draw?.69:item.boss?.97:item.small?.39:.57;
+      const radius=item.shadowRadius??(item.draw?.69:item.boss?.97:item.small?.39:.57);
       this.lighting.contact(item.x,item.y,world.groundHeight(item.x,item.y)+.018,
         isPlayer?.49:radius,item.draw?1.38:1.04);
     }
@@ -1754,6 +1975,7 @@ class SceneRenderer {
       sceneRenderer.display.fillText(label,x,y+1);
     }
     sceneRenderer.drawEnemyBars();
+    sceneRenderer.drawPlayerName();
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);
@@ -2088,7 +2310,7 @@ class TerrainRenderer {
     const fall=Math.min(1,age/.43);
     const bounce=Math.max(0,1-Math.abs(age-.49)/.06)*.075;
     const z=ground+(can.height-ground)*(1-fall*fall)+bounce;
-    return {x,y,draw:()=>{
+    return {x,y,shadowRadius:.10,draw:()=>{
       const [px,py]=sceneRenderer.project(x,y,z);
       const {ctx,scale}=sceneRenderer;
       const [endX,endY]=sceneRenderer.project(x+Math.cos(can.angle),y+Math.sin(can.angle),z);
@@ -2972,6 +3194,7 @@ class Game {
   constructor(canvas) {
     this.saveStore = new SaveStore();
     this.profile = this.saveStore.load();
+    this.audio = new GameAudio(this);
     this.keys = new Set();
     this.time = 0;
     this.previous = performance.now();
@@ -3102,6 +3325,7 @@ class Game {
     this.previous = now;
     this.time += dt;
     this.combat.update(dt);
+    this.audio.update();
     this.ui.updatePrompts();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
     for(const a of [this.player,...this.foes]){
@@ -3118,14 +3342,23 @@ class Game {
     const world = this.world;
     const combat = this.combat;
     const sceneRenderer = this.sceneRenderer;
+    window.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true});
     window.addEventListener('keydown', e => {
+      this.audio.unlock();
       const key = e.key.toLowerCase();
-      const screens={q:'wheel',i:'bag',k:'skills'};
-      if(key in screens || key==='escape'){
-        if(e.repeat) return;
-        if(ui.menuType || this.active){
+      if(key==='escape'){
+        if(!e.repeat){
           e.preventDefault();
-          ui.showMenu(key==='escape'||ui.menuType===screens[key]?'':screens[key]);
+          ui.showMenu(ui.menuType?'':'pause');
+        }
+        return;
+      }
+      if(ui.menuType==='pause') return;
+      const screens={q:'wheel',i:'bag',k:'skills'};
+      if(key in screens){
+        if(!e.repeat && (ui.menuType || this.active)){
+          e.preventDefault();
+          ui.showMenu(ui.menuType===screens[key]?'':screens[key]);
         }
         return;
       }

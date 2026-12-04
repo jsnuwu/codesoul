@@ -237,6 +237,57 @@ export class GameInterface {
     }
   }
 
+  drawPause() {
+    const {game}=this;
+    const nameLabel=document.createElement('label');
+    nameLabel.className='setting-row';
+    const nameText=document.createElement('span');
+    nameText.textContent='Spielername';
+    const name=document.createElement('input');
+    name.type='text';
+    name.maxLength=24;
+    name.autocomplete='off';
+    name.placeholder='Name über deiner Figur';
+    name.value=game.profile.playerName;
+    name.addEventListener('input',()=>{
+      game.profile.playerName=name.value.trim().slice(0,24);
+      game.saveProfile();
+    });
+    nameLabel.append(nameText,name);
+    this.menuContent.append(nameLabel);
+
+    const audio=document.createElement('fieldset');
+    audio.className='audio-settings';
+    const heading=document.createElement('legend');
+    heading.textContent='Audio';
+    audio.append(heading);
+    for(const [id,title] of [['master','Gesamtlautstärke'],['music','Musik'],['effects','Soundeffekte']]){
+      const row=document.createElement('label');
+      row.className='setting-row';
+      const label=document.createElement('span');
+      label.textContent=title;
+      const slider=document.createElement('input');
+      slider.type='range';
+      slider.min=0;
+      slider.max=100;
+      slider.value=game.profile.audio[id];
+      slider.setAttribute('aria-label',title);
+      const value=document.createElement('span');
+      value.className='setting-value';
+      value.setAttribute('aria-hidden','true');
+      value.textContent=slider.value+' %';
+      slider.addEventListener('input',()=>{
+        game.profile.audio[id]=Number(slider.value);
+        value.textContent=slider.value+' %';
+        game.audio.refresh();
+        game.saveProfile();
+      });
+      row.append(label,slider,value);
+      audio.append(row);
+    }
+    this.menuContent.append(audio);
+  }
+
   showMenu(type) {
     const game = this.game;
     const ui = this;
@@ -244,10 +295,14 @@ export class GameInterface {
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine'}[type];
+    ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',pause:'Einstellungen'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',pause:'pause-settings'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='machine'){
+    if(type==='pause'){
+      ui.menuDetail.textContent=game.active?'Spiel pausiert':'';
+      ui.drawPause();
+    } else if(type==='machine'){
       ui.drawMachine();
     } else if(type==='bag'){
       ui.drawInventory();

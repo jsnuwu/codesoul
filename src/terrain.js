@@ -325,7 +325,7 @@ export class TerrainRenderer {
     const fall=Math.min(1,age/.43);
     const bounce=Math.max(0,1-Math.abs(age-.49)/.06)*.075;
     const z=ground+(can.height-ground)*(1-fall*fall)+bounce;
-    return {x,y,draw:()=>{
+    return {x,y,shadowRadius:.10,draw:()=>{
       const [px,py]=sceneRenderer.project(x,y,z);
       const {ctx,scale}=sceneRenderer;
       const [endX,endY]=sceneRenderer.project(x+Math.cos(can.angle),y+Math.sin(can.angle),z);

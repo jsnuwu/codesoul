@@ -84,6 +84,23 @@ export class SceneRenderer {
     }
   }
 
+  drawPlayerName() {
+    const {profile,player}=this.game;
+    if(!profile.playerName) return;
+    const [x,y]=this.project(player.x,player.y,player.elevation+1.68);
+    const ctx=this.display;
+    ctx.save();
+    ctx.font='600 13px system-ui';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    const width=ctx.measureText(profile.playerName).width+14;
+    ctx.fillStyle='#0a1119de';
+    ctx.fillRect(x-width/2,y-9,width,18);
+    ctx.fillStyle='#f0e2c6';
+    ctx.fillText(profile.playerName,x,y);
+    ctx.restore();
+  }
+
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
@@ -192,7 +209,7 @@ export class SceneRenderer {
       if(alpha<.025) continue;
       this.ctx.globalAlpha=alpha;
       const isPlayer=item===game.player;
-      const radius=item.draw?.69:item.boss?.97:item.small?.39:.57;
+      const radius=item.shadowRadius??(item.draw?.69:item.boss?.97:item.small?.39:.57);
       this.lighting.contact(item.x,item.y,world.groundHeight(item.x,item.y)+.018,
         isPlayer?.49:radius,item.draw?1.38:1.04);
     }
@@ -243,6 +260,7 @@ export class SceneRenderer {
       sceneRenderer.display.fillText(label,x,y+1);
     }
     sceneRenderer.drawEnemyBars();
+    sceneRenderer.drawPlayerName();
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);

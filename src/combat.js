@@ -54,6 +54,7 @@ export class Combat {
         game.stamina=Math.min(game.maxEnergy(),game.stamina+amount);
       }
       game.profile.stock[use.id]--;
+      game.audio.play(use.id==='heal'?'light':'drink');
       game.saveProfile();
     }
     if(use.elapsed>=item.duration) this.finishItem();
@@ -71,6 +72,7 @@ export class Combat {
       height:player.elevation+.69,time,angle:aim+.91
     });
     if(this.emptyCans.length>20) this.emptyCans.shift();
+    this.game.audio.play('can',.43);
   }
 
   strike() {
@@ -88,6 +90,7 @@ export class Combat {
     combat.swingSide=side;
     combat.nextSide=-side;
     game.attack=weapon.duration;
+    game.audio.play('swing');
   }
 
   dodge() {
@@ -100,6 +103,7 @@ export class Combat {
     if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
     game.stamina-=cost;
     game.roll=rollDuration;
+    game.audio.play('roll');
   }
 
   hurt(actor, damage, color) {
@@ -111,6 +115,7 @@ export class Combat {
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }
     actor.hp=Math.max(0,actor.hp-damage);
+    game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
       actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
@@ -195,6 +200,7 @@ export class Combat {
     if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
     game.stamina-=ability.cost;
     combat.cooldowns[id]=ability.recharge;
+    game.audio.play('ability');
     if(id==='ward'){
       combat.wardTime=4;
       ui.notify('Steinhaut aktiv');
@@ -349,7 +355,9 @@ export class Combat {
     if((dx || dy) && !game.attack && !game.roll && !combat.usingItem){
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
+      const {x,y}=game.player;
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
+      if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting);
       const exit=world.exitAlong(game.aim);
       if(exit) world.travel(exit);
     }
@@ -375,6 +383,7 @@ export class Combat {
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
       game.active=false;
+      game.audio.play('death');
       ui.resultButton.textContent='Am Pfad erwachen';
       ui.resultButton.dataset.newRun='no';
       ui.resultButton.dataset.wake='yes';

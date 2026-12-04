@@ -9,11 +9,13 @@ import { CharacterRenderer } from "./characters.js";
 import { GlyphRenderer } from "./glyphs.js";
 import { BackgroundEye } from "./eye.js";
 import { SaveStore } from "./save-store.js";
+import { GameAudio } from "./audio.js";
 
 export class Game {
   constructor(canvas) {
     this.saveStore = new SaveStore();
     this.profile = this.saveStore.load();
+    this.audio = new GameAudio(this);
     this.keys = new Set();
     this.time = 0;
     this.previous = performance.now();
@@ -144,6 +146,7 @@ export class Game {
     this.previous = now;
     this.time += dt;
     this.combat.update(dt);
+    this.audio.update();
     this.ui.updatePrompts();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
     for(const a of [this.player,...this.foes]){
@@ -160,14 +163,23 @@ export class Game {
     const world = this.world;
     const combat = this.combat;
     const sceneRenderer = this.sceneRenderer;
+    window.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true});
     window.addEventListener('keydown', e => {
+      this.audio.unlock();
       const key = e.key.toLowerCase();
-      const screens={q:'wheel',i:'bag',k:'skills'};
-      if(key in screens || key==='escape'){
-        if(e.repeat) return;
-        if(ui.menuType || this.active){
+      if(key==='escape'){
+        if(!e.repeat){
           e.preventDefault();
-          ui.showMenu(key==='escape'||ui.menuType===screens[key]?'':screens[key]);
+          ui.showMenu(ui.menuType?'':'pause');
+        }
+        return;
+      }
+      if(ui.menuType==='pause') return;
+      const screens={q:'wheel',i:'bag',k:'skills'};
+      if(key in screens){
+        if(!e.repeat && (ui.menuType || this.active)){
+          e.preventDefault();
+          ui.showMenu(ui.menuType===screens[key]?'':screens[key]);
         }
         return;
       }

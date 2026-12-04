@@ -106,3 +106,13 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 @media(max-width:680px){#menuContent.wheel button{width:27%;padding:5px}}
 
 .machine-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+#menu{z-index:4}
+#menuContent.pause-settings{gap:20px}
+.setting-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;gap:12px}
+.setting-row input[type=text]{min-width:0;width:100%;padding:8px 10px;background:#111a1e;border:1px solid #627269;color:var(--ink);font:inherit}
+.audio-settings{display:grid;gap:12px;margin:0;padding:14px 0 0;border:0;border-top:1px solid var(--line);min-width:0}
+.audio-settings legend{padding:0 10px 0 0;color:var(--gold);font-weight:600}
+.audio-settings .setting-row{grid-template-columns:minmax(0,.95fr) minmax(60px,1.35fr) 3em;font-size:13px}
+.audio-settings input{width:100%;min-width:0;accent-color:var(--gold)}
+.setting-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}

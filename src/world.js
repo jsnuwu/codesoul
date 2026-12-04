@@ -171,6 +171,8 @@ export class World {
     }
     profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;
+    game.audio.play('reel');
+    game.audio.play(outcome==='won'?'win':outcome==='lost'?'loss':'even',1.35);
     game.saveProfile();
   }
 
@@ -203,6 +205,7 @@ export class World {
     game.combat.cooldowns.pulse=game.combat.cooldowns.ward=0;
     game.combat.projectiles=[];
     game.saveProfile();
+    game.audio.play('shrine');
     game.ui.notify('Rastschrein aktiviert · Leben und Verbrauchsitems aufgefüllt');
   }
 
@@ -255,6 +258,7 @@ export class World {
     chest.state='empty';
     game.profile.collected.push(chest.id);
     if(freshReward) game.profile.claimedLoot.push(chest.id);
+    if(collectedNow.length) game.audio.play('loot');
     ui.notify(collectedNow.length?collectedNow.map(([id,count])=>
       (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
       'Diese Ausrüstung hast du bereits');
