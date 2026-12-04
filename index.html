@@ -272,22 +272,94 @@ function waterfall(){
   }
 }
 function actor(a,hostile){
-  const colors = a.flash ? ['#fff0ce','#e2ad87','#b37263'] :
-    hostile ? ['#df9f7a','#813f39','#b45e50'] : ['#e2f5df','#648b7f','#96c0af'];
-  const s=hostile?1.18:1;
-  const {x,y,elevation}=a;
-  ring(a,.46*s,'#090f14aa');
-  block(x-.28*s,y-.18*s,elevation,.2*s,.29*s,.45*s,colors);
-  block(x+.08*s,y-.18*s,elevation,.2*s,.29*s,.45*s,colors);
-  block(x-.33*s,y-.24*s,elevation+.41*s,.66*s,.47*s,.56*s,colors);
-  block(x-.18*s,y-.16*s,elevation+.97*s,.36*s,.32*s,.29*s,colors);
-  const dir=hostile?facing(enemy,player):aim;
-  const swing=hostile ? (windup ? -.65 : 0) : (attack ? (.46-attack)*7-1.1 : -.28);
-  const [sx,sy]=project(x+Math.cos(dir)*.32,y+Math.sin(dir)*.32,elevation+.72*s);
-  const [ex,ey]=project(x+Math.cos(dir+swing)*(hostile?1.05:.95),y+Math.sin(dir+swing)*(hostile?1.05:.95),elevation+(.58+(windup&&hostile?.72:0))*s);
-  ctx.strokeStyle=hostile?'#ffb886':'#c6fff0';
-  ctx.lineWidth=Math.max(2,scale*.055);
-  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+  const size=hostile?1.22:1;
+  const direction=hostile?facing(enemy,player):aim;
+  const moving=active && (hostile ? !windup && recovery<=0 && distance(player,enemy)>1.65 :
+    (keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')) && !attack && !roll);
+  const stride=moving?Math.sin(time*15)*.14:0;
+  const lean=hostile?(windup?-.09:0):(roll?.24:0);
+  const heightScale=!hostile&&roll?.72:1;
+  const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
+  const faces=[];
+  const palette=a.flash
+    ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
+    : hostile
+      ? {steel:['#c18770','#7d4644','#482f38'],trim:['#e8b17b','#b87350','#754839'],cloth:['#824543','#522e39','#3a242d']}
+      : {steel:['#c4dad4','#6e9795','#395a60'],trim:['#e5e3bd','#a4bcae','#547878'],cloth:['#739a8e','#456962','#294846']};
+  function point(side,front,height){
+    const shift=front+lean*height;
+    return [
+      a.x+(forwardX*shift-forwardY*side)*size,
+      a.y+(forwardY*shift+forwardX*side)*size,
+      a.elevation+height*size*heightScale
+    ];
+  }
+  function face(points,color){
+    const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
+    faces.push({points:points.map(p=>project(...p)),color,depth});
+  }
+  function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
+    function section(w,d,z){
+      return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>point(side+u/2,front+v/2,z));
+    }
+    const low=section(lowerWidth,lowerDepth,height), high=section(upperWidth,upperDepth,height+thickness);
+    for(let i=0;i<4;i++){
+      const next=(i+1)%4;
+      face([low[i],low[next],high[next],high[i]],colors[1+i%2]);
+    }
+    face(high,colors[0]);
+  }
+  ring(a,.46*size,'#090f14aa');
+  for(const leg of [-1,1]){
+    const foot=leg*stride;
+    armor(leg*.14,foot+.06,.02,.17,.33,.15,.25,.13,palette.steel);
+    armor(leg*.14,foot*.55,.13,.145,.16,.17,.18,.35,palette.cloth);
+  }
+  if(!hostile){
+    armor(0,-.17,.23,.55,.09,.28,.13,.69,palette.cloth);
+    armor(0,-.03,.39,.45,.28,.36,.25,.27,palette.cloth);
+  }
+  armor(0,0,.49,.38,.27,hostile?.61:.46,hostile?.37:.3,.39,palette.steel);
+  armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
+  armor(0,.17,.64,hostile?.31:.23,.05,.35,.075,.19,palette.trim);
+  for(const side of [-1,1]){
+    const shoulder=side*(hostile?.35:.27);
+    armor(shoulder,0,.76,hostile?.31:.19,.29,hostile?.23:.14,.22,.21,palette.steel);
+    armor(shoulder,side*.018,.58,.135,.17,.13,.17,.23,palette.cloth);
+    armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.trim);
+  }
+  armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
+  armor(0,0,.98,hostile?.31:.26,.27,.25,.24,.21,palette.steel);
+  armor(0,0,1.19,.25,.24,.14,.13,.085,palette.trim);
+  armor(0,.13,1.067,.21,.038,.21,.043,.039,['#152127','#18252b','#12191e']);
+  if(hostile){
+    armor(-.12,-.015,1.19,.068,.12,.02,.055,.14,palette.trim);
+    armor(.12,-.015,1.19,.068,.12,.02,.055,.14,palette.trim);
+  }
+  const swing=hostile?(windup?-.67:0):(attack?(.46-attack)*7-1.1:-.28);
+  const grip=point(hostile?.42:.335,.22,.61);
+  const bladeAngle=direction+swing;
+  const length=hostile?.91:.79;
+  const bladeWidth=hostile?.175:.092;
+  const bladeRise=hostile&&windup?.8:.045;
+  const sword=(along,width,rise)=>{
+    const x=grip[0]+(Math.cos(bladeAngle)*along-Math.sin(bladeAngle)*width)*size;
+    const y=grip[1]+(Math.sin(bladeAngle)*along+Math.cos(bladeAngle)*width)*size;
+    return [x,y,grip[2]+rise*size];
+  };
+  const tip=sword(length,0,bladeRise);
+  const ridge=sword(length*.84,0,bladeRise*.83+.026);
+  const base=sword(.15,0,bladeRise*.12);
+  for(const edge of [-1,1]){
+    face([base,sword(.15,edge*bladeWidth*.47,bladeRise*.12),
+      sword(length*.79,edge*bladeWidth*.5,bladeRise*.78),tip,ridge],
+      edge<0?palette.trim[0]:palette.steel[1]);
+  }
+  face([sword(.08,-bladeWidth,.01),sword(.08,bladeWidth,.01),
+    sword(.15,bladeWidth,.055),sword(.15,-bladeWidth,.055)],palette.trim[1]);
+  for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
+    polygon(panel.points,panel.color);
+  }
 }
 function glyphColor(value){
   return Math.min(15,Math.round((value*1.55+8)/17)).toString(16);
