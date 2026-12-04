@@ -15,8 +15,8 @@ export class CharacterRenderer {
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
     const direction=game.aim;
-    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !use;
-    const stride=moving?Math.sin(game.time*(combat.sprinting?21:15))*(combat.sprinting?.22:.14):0;
+    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll;
+    const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const turn=rollPhase*Math.PI*2;
     const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:0;
@@ -212,15 +212,24 @@ export class CharacterRenderer {
         }
       }
       if(weapon===weapons.axe){
-        strip(-.11,.88,.025,.018,wood);
-        const edge=[
-          [.78,-.16],[.83,-.22],[.90,-.21],[.98,-.16],
-          [1.035,-.08],[1.055,.02],[1.035,.13],[.975,.20]
-        ];
+        const haft=['#99734d','#56402e'];
+        strip(-.16,-.075,.034,.027,haft);
+        strip(-.075,.56,.027,.035,haft);
+        strip(.56,weapon.length+.035,.035,.026,haft);
+
+        const neck=[pos(.65,.069,.055),pos(.82,.064,.055),pos(.82,-.09,.064),pos(.66,-.09,.062)];
+        face(neck,'#7f8988');
+        face([pos(.65,.069,.012),pos(.82,.064,.012),neck[1],neck[0]],'#4b5555');
+        const edge=[[.57,-.286],[.67,-.319],[.77,-.327],[.88,-.309],[.96,-.263]];
         for(let i=1;i<edge.length;i++){
           const [u0,v0]=edge[i-1],[u1,v1]=edge[i];
-          face([pos(.68,.015,.045),pos(u0,v0,.03),pos(u1,v1,.03)],metal[i%2]);
-          face([pos(u0-.021,v0,.041),pos(u0,v0,.03),pos(u1,v1,.03),pos(u1-.022,v1,.041)],metal[2]);
+          const near=pos(u0,v0+.038,.061);
+          const far=pos(u1,v1+.038,.061);
+          const edgeNear=pos(u0,v0,.027);
+          const edgeFar=pos(u1,v1,.027);
+          face([pos(.73,-.072,.066),near,far],'#879393');
+          face([near,edgeNear,edgeFar,far],'#cdd3d0');
+          face([edgeNear,pos(u0,v0+.012,0),pos(u1,v1+.012,0),edgeFar],'#485455');
         }
       } else if(weapon===weapons.spear){
         strip(-.18,weapon.length*.76,.025,.014,wood);

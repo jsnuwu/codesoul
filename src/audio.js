@@ -91,9 +91,9 @@ export class GameAudio {
     }
   }
 
-  step(sprinting){
+  step(sprinting,usingItem){
     if(this.context?.state!=='running' || this.nextStep>this.context.currentTime) return;
-    this.nextStep=this.context.currentTime+(sprinting?.29:.43);
+    this.nextStep=this.context.currentTime+(usingItem?.64:sprinting?.29:.43);
     this.play('step');
   }
 

@@ -352,12 +352,13 @@ export class Combat {
       game.stamina=Math.max(0,game.stamina-dt*20);
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
-    if((dx || dy) && !game.attack && !game.roll && !combat.usingItem){
+    if((dx || dy) && !game.attack && !game.roll){
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
-      world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
-      if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting);
+      const speed=combat.usingItem?2:combat.sprinting?6.65:4.05;
+      world.move(game.player,game.aim,dt*speed*(wading?.74:1));
+      if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=world.exitAlong(game.aim);
       if(exit) world.travel(exit);
     }
