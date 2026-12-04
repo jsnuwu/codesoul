@@ -325,7 +325,7 @@ export class TerrainRenderer {
     sceneRenderer.polygon([project(-.36,.98),project(.36,.98),project(.36,.58),project(-.36,.58)],'#131d1a');
     const symbols=world.machineReels();
     const {ctx}=sceneRenderer;
-    const captionColor=profile.armorRoll==='won'?'#ffcd81':'#a9d2a4';
+    const captionColor=profile.machineRoll?.outcome==='won'?'#ffcd81':'#a9d2a4';
     ctx.save();
     ctx.fillStyle=captionColor;
     ctx.textAlign='center';

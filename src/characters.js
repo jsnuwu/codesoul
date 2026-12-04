@@ -11,6 +11,7 @@ export class CharacterRenderer {
     const combat = game.combat;
     const sceneRenderer = game.sceneRenderer;
     const use=combat.usingItem;
+    const unarmed=game.profile.weapon==='fists';
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
     const direction=game.aim;
@@ -119,6 +120,18 @@ export class CharacterRenderer {
         }
         continue;
       }
+      if(unarmed){
+        const punch=game.attack && combat.swingSide===side?
+          Math.sin(Math.PI*(1-game.attack/weapons.fists.duration)):0;
+        const handSide=shoulder*(1-.45*punch);
+        const handFront=.24+.57*punch;
+        const handHeight=.73+.14*punch;
+        face([point(shoulder-.053,.06,.794),point(shoulder+.053,.06,.794),
+          point(handSide+.057,handFront,handHeight),point(handSide-.057,handFront,handHeight)],
+          palette.cloth[1]);
+        armor(handSide,handFront,handHeight-.042,.113,.113,.106,.106,.091,palette.cloth);
+        continue;
+      }
       armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
       armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
       armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
@@ -221,7 +234,7 @@ export class CharacterRenderer {
           [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
       }
     }
-    if(!use) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
+    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
     if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       sceneRenderer.polygon(panel.points,panel.color);

@@ -104,3 +104,5 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .machine-reels span{text-align:center;background:#182820;border:1px solid #667059;color:#f6d79a;font:600 clamp(25px,7vw,46px)/1.6 monospace}
 #menuContent.armor-machine p{color:#f3d9a3;min-height:1.4em}
 @media(max-width:680px){#menuContent.wheel button{width:27%;padding:5px}}
+
+.machine-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

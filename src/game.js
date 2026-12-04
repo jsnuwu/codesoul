@@ -1,4 +1,4 @@
-import { weapons, mapLimit, areas } from "./data.js";
+import { weapons, mapLimit, areas, normalizeWeaponLoadout } from "./data.js";
 import { clamp, facing } from "./math.js";
 import { World } from "./world.js";
 import { Combat } from "./combat.js";
@@ -67,6 +67,7 @@ export class Game {
 
   saveProfile() {
     const ui = this.ui;
+    normalizeWeaponLoadout(this.profile);
     this.saveStore.write(this.profile);
     ui.refreshStatus();
   }

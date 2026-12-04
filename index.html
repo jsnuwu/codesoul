@@ -109,6 +109,8 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .machine-reels span{text-align:center;background:#182820;border:1px solid #667059;color:#f6d79a;font:600 clamp(25px,7vw,46px)/1.6 monospace}
 #menuContent.armor-machine p{color:#f3d9a3;min-height:1.4em}
 @media(max-width:680px){#menuContent.wheel button{width:27%;padding:5px}}
+
+.machine-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -142,15 +144,24 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
   <div id="menuContent"></div>
 </section></div>
-<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Der Rüstungsautomat steht gleich am Start. Erkunde danach die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p><button class="primary">Duell beginnen</button><button type="button" class="primary" id="keepExploring" hidden>Weiter erkunden</button></section></div>
+<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Der Spielautomat steht gleich am Start. Erkunde danach die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p><button class="primary">Duell beginnen</button><button type="button" class="primary" id="keepExploring" hidden>Weiter erkunden</button></section></div>
 <script type="module">
 // src/data.js
 const weapons = {
+  fists:{name:'Fäuste',tier:0,damage:12,reach:1.04,cost:12,duration:.32,impact:.20,color:'#cacfcc'},
   blade:{name:'Wanderklinge',tier:0,damage:24,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
   axe:{name:'Spaltaxt',tier:1,damage:46,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#ffc58b'},
   spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
   ember:{name:'Glutklinge',tier:2,damage:40,reach:2.38,cost:25,duration:.49,impact:.29,length:1.04,width:.12,color:'#ffc581'}
 };
+
+function normalizeWeaponLoadout(profile) {
+  if(!profile.unlocked.includes(profile.weapon)){
+    profile.weapon=(profile.unlocked.includes(profile.offhand)?profile.offhand:profile.unlocked[0])||'fists';
+  }
+  if(!profile.unlocked.includes(profile.offhand) || profile.weapon===profile.offhand) profile.offhand=null;
+  return profile;
+}
 
 const weaponTiers = [
   {name:'Gewöhnlich',color:'#b8c5c6'},
@@ -168,7 +179,7 @@ const armorItems = {
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
-const armorMachine = {x:-1.6,y:.62};
+const armorMachine = {x:-1.6,y:.62,loss:.40,keep:.25};
 
 const armorSlots = {head:'Kopf',body:'Körper'};
 
@@ -280,7 +291,7 @@ function hillRadius(angle){
 const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
-  armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,armorRoll:null,
+  armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[]
 });
@@ -290,19 +301,24 @@ const saveKey = 'nullschrein-progress-v1';
 class SaveStore {
   load(){
     try{
-      const saved=JSON.parse(localStorage.getItem(saveKey));
-      if(!saved || !Array.isArray(saved.unlocked) || !Array.isArray(saved.talents) ||
-         !Array.isArray(saved.collected)) return defaultProfile();
+      const stored=JSON.parse(localStorage.getItem(saveKey));
+      if(!stored || !Array.isArray(stored.unlocked) || !Array.isArray(stored.talents) ||
+         !Array.isArray(stored.collected)) return defaultProfile();
+      const {armorRoll,...saved}=stored;
       const echo=saved.echo;
       const clears=Array.isArray(saved.runCleared)?saved.runCleared:
         Array.isArray(saved.cleared)?saved.cleared:[];
-      const legacyArmor=saved.armorRoll===undefined;
+      const legacyArmor=armorRoll===undefined && saved.machineRoll===undefined;
+      const previousRoll=['lost','kept','won'].includes(armorRoll)?
+        {outcome:armorRoll,stake:'starter',prize:armorRoll==='won'?{id:'jackpot',count:1}:null}:null;
       const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
-      return {
+      return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
+        unlocked:saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id)),
+        stock:{...defaultProfile().stock,...saved.stock},
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
         armor:{head:saved.armor?.head??null,body:saved.armor?.body??(legacyArmor?'starter':null)},
-        armorRoll:['lost','kept','won'].includes(saved.armorRoll)?saved.armorRoll:null,
+        machineRoll:saved.machineRoll??previousRoll,
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
@@ -316,7 +332,7 @@ class SaveStore {
         claimedLoot:Array.isArray(saved.claimedLoot)?saved.claimedLoot:
           saved.collected.filter(id=>typeof id==='string'),
         collected:saved.collected.filter(id=>typeof id==='string')
-      };
+      });
     }catch{
       return defaultProfile();
     }
@@ -446,25 +462,66 @@ class World {
   machineReels() {
     const {time,profile}=this.game;
     const results={lost:['0','0','0'],kept:['0','1','0'],won:['+','+','+']};
-    const result=results[profile.armorRoll]||['?','?','?'];
+    const result=results[profile.machineRoll?.outcome]||['?','?','?'];
     const symbols=['0','1','+','<>'];
     return result.map((symbol,i)=>this.machineUntil-time>(2-i)*.18
       ?symbols[(Math.floor(time*(12+i*3))+i)%symbols.length]:symbol);
   }
 
-  spinArmorMachine() {
+  machineStakes() {
+    const {stock,unlocked,armorOwned}=this.game.profile;
+    return [
+      ...Object.keys(potions).filter(id=>stock[id]>0),
+      ...unlocked,
+      ...armorOwned
+    ];
+  }
+
+  machinePrize(id) {
+    const {profile}=this.game;
+    if(id in potions) return {id,count:2};
+    const armor=armorItems[id];
+    let upgrade;
+    if(armor){
+      upgrade=Object.keys(armorItems).filter(candidate=>armorItems[candidate].slot===armor.slot &&
+        armorItems[candidate].guard>armor.guard && !profile.armorOwned.includes(candidate))
+        .sort((a,b)=>armorItems[a].guard-armorItems[b].guard)[0];
+      if(id==='starter' && !profile.armorOwned.includes('jackpot')) upgrade='jackpot';
+    } else {
+      upgrade=Object.keys(weapons).find(candidate=>weapons[candidate].tier>weapons[id].tier &&
+        !profile.unlocked.includes(candidate));
+    }
+    return upgrade?{id:upgrade,count:1}:{id:'heal',count:2,keepStake:true};
+  }
+
+  spinArmorMachine(id) {
     const {game}=this;
     const {profile}=game;
-    if(!game.active || game.ui.menuType!=='machine' || !this.nearbyMachine() || this.machineUntil>game.time || profile.armorRoll || !profile.armorOwned.includes('starter')) return;
+    if(!game.active || game.ui.menuType!=='machine' || !this.nearbyMachine() ||
+       this.machineUntil>game.time || !this.machineStakes().includes(id)) return;
     const roll=Math.random();
-    profile.armorRoll=roll<.3?'lost':roll<.55?'kept':'won';
-    if(profile.armorRoll!=='kept'){
-      profile.armorOwned=profile.armorOwned.filter(id=>id!=='starter');
-      if(profile.armorRoll==='won' && !profile.armorOwned.includes('jackpot')) profile.armorOwned.push('jackpot');
-      if(!profile.armor.body || profile.armor.body==='starter'){
-        profile.armor.body=profile.armorRoll==='won'?'jackpot':null;
+    const outcome=roll<armorMachine.loss?'lost':roll<armorMachine.loss+armorMachine.keep?'kept':'won';
+    const prize=outcome==='won'?this.machinePrize(id):null;
+    const takesStake=outcome==='lost' || Boolean(prize && !prize.keepStake);
+    if(takesStake){
+      if(id in potions){
+        profile.stock[id]--;
+      } else if(id in armorItems){
+        profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
+        const {slot}=armorItems[id];
+        if(profile.armor[slot]===id) profile.armor[slot]=prize?.id??null;
+      } else {
+        profile.unlocked=profile.unlocked.filter(owned=>owned!==id);
+        if(profile.weapon===id && prize) profile.weapon=prize.id;
+        if(profile.offhand===id) profile.offhand=prize?.id??null;
       }
     }
+    if(prize){
+      if(prize.id in potions) profile.stock[prize.id]+=prize.count;
+      else if(prize.id in armorItems) profile.armorOwned.push(prize.id);
+      else profile.unlocked.push(prize.id);
+    }
+    profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;
     game.saveProfile();
   }
@@ -673,9 +730,10 @@ class Combat {
     const game = this.game;
     const combat = this;
     const ui = game.ui;
-    const alternate=Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
+    const unarmed=game.profile.weapon==='fists';
+    const alternate=unarmed || Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
     const side=alternate?combat.nextSide:1;
-    const id=side<0?game.profile.offhand:game.profile.weapon;
+    const id=side<0 && !unarmed?game.profile.offhand:game.profile.weapon;
     const weapon=weapons[id];
     if(!game.active || ui.menuType || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem) return;
     game.stamina-=weapon.cost;
@@ -941,17 +999,12 @@ class Combat {
       game.stamina=Math.max(0,game.stamina-dt*20);
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
-    if(dx || dy){
-      if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
-      if(!game.attack && !game.roll && !combat.usingItem){
-        const wading=world.floodwater(game.player.x,game.player.y);
+    if((dx || dy) && !game.attack && !game.roll && !combat.usingItem){
+      game.aim=Math.atan2(dy,dx)-Math.PI/4;
+      const wading=world.floodwater(game.player.x,game.player.y);
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
-        const exit=world.exitAlong(game.aim);
-        if(exit) world.travel(exit);
-      }
-    } else if(!game.attack && !game.roll && game.foes.length) {
-      const nearest=game.foes.reduce((closest,foe)=>distance(game.player,foe)<distance(game.player,closest)?foe:closest);
-      game.aim = facing(game.player,nearest);
+      const exit=world.exitAlong(game.aim);
+      if(exit) world.travel(exit);
     }
     if(game.roll){
       world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI)));
@@ -993,10 +1046,14 @@ class Combat {
 }
 
 // src/interface.js
-const armorRollMessages={
-  lost:'Verloren · Dein Flickwams ist weg',
-  kept:'Unentschieden · Du behältst dein Flickwams',
-  won:'Jackpot · Vergoldeter Schuppenpanzer (19 % Schutz)'
+const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
+const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
+const machineOutcomeText=roll=>{
+  if(!roll) return '';
+  const stake=machineItemName(roll.stake);
+  if(roll.outcome==='lost') return 'Verloren · '+stake+' abgegeben';
+  if(roll.outcome==='kept') return 'Einsatz behalten · '+stake;
+  return 'Jackpot · '+machinePrizeText(roll.prize)+(roll.prize.keepStake?' dazugewonnen':' gewonnen');
 };
 
 class GameInterface {
@@ -1096,14 +1153,15 @@ class GameInterface {
 
   weaponStats(item) {
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    return weaponTiers[item.tier].name+' · '+damage+' Schaden · '+item.cost+' AP · '+
+    return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m';
   }
 
   drawMachine() {
-    const {game}=this;
-    const {profile,world}=game;
-    this.menuDetail.textContent='Ein Versuch pro Spielstand. Einsatz: dein Flickwams (6 % Schutz).';
+    const loss=Math.round(armorMachine.loss*100);
+    const keep=Math.round(armorMachine.keep*100);
+    this.menuDetail.textContent='Pro Dreh ein Item · '+loss+' % Verlust · '+keep+
+      ' % Einsatz zurück · '+(100-loss-keep)+' % Jackpot';
     this.machineReels=document.createElement('div');
     this.machineReels.className='machine-reels';
     this.machineReels.setAttribute('aria-hidden','true');
@@ -1112,10 +1170,10 @@ class GameInterface {
     this.machineResult=document.createElement('p');
     this.machineResult.setAttribute('role','status');
     this.menuContent.append(this.machineResult);
-    this.machineButton=this.menuButton('Flickwams einsetzen','30 % Verlust · 25 % behalten · 45 % Jackpot',()=>{
-      world.spinArmorMachine();
-      this.updateMachine();
-    });
+    this.machineItems=document.createElement('div');
+    this.machineItems.className='machine-items';
+    this.menuContent.append(this.machineItems);
+    this.machineRolling=null;
     this.updateMachine();
   }
 
@@ -1128,9 +1186,33 @@ class GameInterface {
       const reel=this.machineReels.children[i];
       if(reel.textContent!==symbols[i]) reel.textContent=symbols[i];
     }
-    const result=rolling?'Die Walzen drehen sich …':armorRollMessages[profile.armorRoll]||'';
+    const result=rolling?machineItemName(profile.machineRoll.stake)+' im Einsatz …':
+      machineOutcomeText(profile.machineRoll);
     if(this.machineResult.textContent!==result) this.machineResult.textContent=result;
-    this.machineButton.disabled=Boolean(profile.armorRoll)||!profile.armorOwned.includes('starter');
+    if(this.machineRolling===rolling) return;
+    this.machineRolling=rolling;
+    if(rolling){
+      for(const button of this.machineItems.children) button.disabled=true;
+      return;
+    }
+    const stakes=world.machineStakes();
+    this.machineItems.replaceChildren();
+    if(!stakes.length){
+      const empty=document.createElement('p');
+      empty.textContent='Kein Einsatz mehr übrig. Du kannst mit den Fäusten weiterkämpfen.';
+      this.machineItems.append(empty);
+      return;
+    }
+    for(const id of stakes){
+      const prize=world.machinePrize(id);
+      const stock=id in potions?' · '+profile.stock[id]+' im Vorrat':'';
+      const label=machineItemName(id)+' einsetzen'+stock;
+      const button=this.menuButton(label,'Jackpot: '+machinePrizeText(prize)+(prize.keepStake?' zusätzlich':''),()=>{
+        world.spinArmorMachine(id);
+        this.updateMachine();
+      });
+      this.machineItems.append(button);
+    }
   }
 
   drawInventory() {
@@ -1168,12 +1250,12 @@ class GameInterface {
       ui.showMenu('bag');
     },{disabled:!offhand,selected:Boolean(offhand)});
     const armory=group('Waffen','inventory-group');
-    for(const id of game.profile.unlocked){
+    for(const id of game.profile.unlocked.length?game.profile.unlocked:['fists']){
       const item=weapons[id];
       const primary=game.profile.weapon===id;
       entry(armory,item.name,(primary?'Haupthand · ':'')+ui.weaponStats(item),
         ()=>ui.equip('weapon',id),{selected:primary,weapon:item});
-      if(game.profile.talents.includes('dual') && id!==game.profile.weapon){
+      if(id!=='fists' && game.profile.talents.includes('dual') && id!==game.profile.weapon){
         entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
           game.profile.offhand=id;
           game.saveProfile();
@@ -1209,7 +1291,7 @@ class GameInterface {
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Rüstungsautomat'}[type];
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine'}[type];
     ui.menuContent.replaceChildren();
     if(type==='machine'){
@@ -1236,9 +1318,11 @@ class GameInterface {
     } else {
       ui.menuDetail.textContent='Wähle deine Waffe und dein Schnellitem.';
       const entries=[
-        ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
-          game.profile.unlocked.includes(id)?ui.weaponStats(item):weaponTiers[item.tier].name+' · In einer Kiste',
-          !game.profile.unlocked.includes(id)]),
+        ...Object.entries(weapons).filter(([id])=>id!=='fists' || game.profile.weapon==='fists').map(([id,item])=>{
+          const available=id==='fists'||game.profile.unlocked.includes(id);
+          return ['weapon',id,item.name,available?ui.weaponStats(item):
+            weaponTiers[item.tier].name+' · Nicht im Inventar',!available];
+        }),
         ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
           item.restore+' · ×'+game.profile.stock[id],false])
       ];
@@ -1576,7 +1660,7 @@ class SceneRenderer {
       if(this.worldReveal.visibility(foe.x,foe.y)>.12) models.drawFoeTell(foe);
     }
     const swing=weapons[combat.swingWeapon];
-    if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
+    if(game.attack>0 && combat.swingWeapon!=='fists' && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const a=game.aim+(i-6)*.15;
         sceneRenderer.glyph(game.player.x+swing.reach*.8*Math.cos(a),game.player.y+swing.reach*.8*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
@@ -1995,7 +2079,7 @@ class TerrainRenderer {
     sceneRenderer.polygon([project(-.36,.98),project(.36,.98),project(.36,.58),project(-.36,.58)],'#131d1a');
     const symbols=world.machineReels();
     const {ctx}=sceneRenderer;
-    const captionColor=profile.armorRoll==='won'?'#ffcd81':'#a9d2a4';
+    const captionColor=profile.machineRoll?.outcome==='won'?'#ffcd81':'#a9d2a4';
     ctx.save();
     ctx.fillStyle=captionColor;
     ctx.textAlign='center';
@@ -2135,6 +2219,7 @@ class CharacterRenderer {
     const combat = game.combat;
     const sceneRenderer = game.sceneRenderer;
     const use=combat.usingItem;
+    const unarmed=game.profile.weapon==='fists';
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
     const direction=game.aim;
@@ -2243,6 +2328,18 @@ class CharacterRenderer {
         }
         continue;
       }
+      if(unarmed){
+        const punch=game.attack && combat.swingSide===side?
+          Math.sin(Math.PI*(1-game.attack/weapons.fists.duration)):0;
+        const handSide=shoulder*(1-.45*punch);
+        const handFront=.24+.57*punch;
+        const handHeight=.73+.14*punch;
+        face([point(shoulder-.053,.06,.794),point(shoulder+.053,.06,.794),
+          point(handSide+.057,handFront,handHeight),point(handSide-.057,handFront,handHeight)],
+          palette.cloth[1]);
+        armor(handSide,handFront,handHeight-.042,.113,.113,.106,.106,.091,palette.cloth);
+        continue;
+      }
       armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
       armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
       armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
@@ -2345,7 +2442,7 @@ class CharacterRenderer {
           [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
       }
     }
-    if(!use) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
+    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
     if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       sceneRenderer.polygon(panel.points,panel.color);
@@ -2887,6 +2984,7 @@ class Game {
 
   saveProfile() {
     const ui = this.ui;
+    normalizeWeaponLoadout(this.profile);
     this.saveStore.write(this.profile);
     ui.refreshStatus();
   }

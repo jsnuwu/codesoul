@@ -116,25 +116,66 @@ export class World {
   machineReels() {
     const {time,profile}=this.game;
     const results={lost:['0','0','0'],kept:['0','1','0'],won:['+','+','+']};
-    const result=results[profile.armorRoll]||['?','?','?'];
+    const result=results[profile.machineRoll?.outcome]||['?','?','?'];
     const symbols=['0','1','+','<>'];
     return result.map((symbol,i)=>this.machineUntil-time>(2-i)*.18
       ?symbols[(Math.floor(time*(12+i*3))+i)%symbols.length]:symbol);
   }
 
-  spinArmorMachine() {
+  machineStakes() {
+    const {stock,unlocked,armorOwned}=this.game.profile;
+    return [
+      ...Object.keys(potions).filter(id=>stock[id]>0),
+      ...unlocked,
+      ...armorOwned
+    ];
+  }
+
+  machinePrize(id) {
+    const {profile}=this.game;
+    if(id in potions) return {id,count:2};
+    const armor=armorItems[id];
+    let upgrade;
+    if(armor){
+      upgrade=Object.keys(armorItems).filter(candidate=>armorItems[candidate].slot===armor.slot &&
+        armorItems[candidate].guard>armor.guard && !profile.armorOwned.includes(candidate))
+        .sort((a,b)=>armorItems[a].guard-armorItems[b].guard)[0];
+      if(id==='starter' && !profile.armorOwned.includes('jackpot')) upgrade='jackpot';
+    } else {
+      upgrade=Object.keys(weapons).find(candidate=>weapons[candidate].tier>weapons[id].tier &&
+        !profile.unlocked.includes(candidate));
+    }
+    return upgrade?{id:upgrade,count:1}:{id:'heal',count:2,keepStake:true};
+  }
+
+  spinArmorMachine(id) {
     const {game}=this;
     const {profile}=game;
-    if(!game.active || game.ui.menuType!=='machine' || !this.nearbyMachine() || this.machineUntil>game.time || profile.armorRoll || !profile.armorOwned.includes('starter')) return;
+    if(!game.active || game.ui.menuType!=='machine' || !this.nearbyMachine() ||
+       this.machineUntil>game.time || !this.machineStakes().includes(id)) return;
     const roll=Math.random();
-    profile.armorRoll=roll<.3?'lost':roll<.55?'kept':'won';
-    if(profile.armorRoll!=='kept'){
-      profile.armorOwned=profile.armorOwned.filter(id=>id!=='starter');
-      if(profile.armorRoll==='won' && !profile.armorOwned.includes('jackpot')) profile.armorOwned.push('jackpot');
-      if(!profile.armor.body || profile.armor.body==='starter'){
-        profile.armor.body=profile.armorRoll==='won'?'jackpot':null;
+    const outcome=roll<armorMachine.loss?'lost':roll<armorMachine.loss+armorMachine.keep?'kept':'won';
+    const prize=outcome==='won'?this.machinePrize(id):null;
+    const takesStake=outcome==='lost' || Boolean(prize && !prize.keepStake);
+    if(takesStake){
+      if(id in potions){
+        profile.stock[id]--;
+      } else if(id in armorItems){
+        profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
+        const {slot}=armorItems[id];
+        if(profile.armor[slot]===id) profile.armor[slot]=prize?.id??null;
+      } else {
+        profile.unlocked=profile.unlocked.filter(owned=>owned!==id);
+        if(profile.weapon===id && prize) profile.weapon=prize.id;
+        if(profile.offhand===id) profile.offhand=prize?.id??null;
       }
     }
+    if(prize){
+      if(prize.id in potions) profile.stock[prize.id]+=prize.count;
+      else if(prize.id in armorItems) profile.armorOwned.push(prize.id);
+      else profile.unlocked.push(prize.id);
+    }
+    profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;
     game.saveProfile();
   }

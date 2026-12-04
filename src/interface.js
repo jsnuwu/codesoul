@@ -1,9 +1,13 @@
-import { areas, abilitySpecs, weapons, weaponTiers, armorItems, armorSlots, potions, talents } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, potions, talents } from "./data.js";
 
-const armorRollMessages={
-  lost:'Verloren · Dein Flickwams ist weg',
-  kept:'Unentschieden · Du behältst dein Flickwams',
-  won:'Jackpot · Vergoldeter Schuppenpanzer (19 % Schutz)'
+const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
+const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
+const machineOutcomeText=roll=>{
+  if(!roll) return '';
+  const stake=machineItemName(roll.stake);
+  if(roll.outcome==='lost') return 'Verloren · '+stake+' abgegeben';
+  if(roll.outcome==='kept') return 'Einsatz behalten · '+stake;
+  return 'Jackpot · '+machinePrizeText(roll.prize)+(roll.prize.keepStake?' dazugewonnen':' gewonnen');
 };
 
 export class GameInterface {
@@ -103,14 +107,15 @@ export class GameInterface {
 
   weaponStats(item) {
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    return weaponTiers[item.tier].name+' · '+damage+' Schaden · '+item.cost+' AP · '+
+    return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m';
   }
 
   drawMachine() {
-    const {game}=this;
-    const {profile,world}=game;
-    this.menuDetail.textContent='Ein Versuch pro Spielstand. Einsatz: dein Flickwams (6 % Schutz).';
+    const loss=Math.round(armorMachine.loss*100);
+    const keep=Math.round(armorMachine.keep*100);
+    this.menuDetail.textContent='Pro Dreh ein Item · '+loss+' % Verlust · '+keep+
+      ' % Einsatz zurück · '+(100-loss-keep)+' % Jackpot';
     this.machineReels=document.createElement('div');
     this.machineReels.className='machine-reels';
     this.machineReels.setAttribute('aria-hidden','true');
@@ -119,10 +124,10 @@ export class GameInterface {
     this.machineResult=document.createElement('p');
     this.machineResult.setAttribute('role','status');
     this.menuContent.append(this.machineResult);
-    this.machineButton=this.menuButton('Flickwams einsetzen','30 % Verlust · 25 % behalten · 45 % Jackpot',()=>{
-      world.spinArmorMachine();
-      this.updateMachine();
-    });
+    this.machineItems=document.createElement('div');
+    this.machineItems.className='machine-items';
+    this.menuContent.append(this.machineItems);
+    this.machineRolling=null;
     this.updateMachine();
   }
 
@@ -135,9 +140,33 @@ export class GameInterface {
       const reel=this.machineReels.children[i];
       if(reel.textContent!==symbols[i]) reel.textContent=symbols[i];
     }
-    const result=rolling?'Die Walzen drehen sich …':armorRollMessages[profile.armorRoll]||'';
+    const result=rolling?machineItemName(profile.machineRoll.stake)+' im Einsatz …':
+      machineOutcomeText(profile.machineRoll);
     if(this.machineResult.textContent!==result) this.machineResult.textContent=result;
-    this.machineButton.disabled=Boolean(profile.armorRoll)||!profile.armorOwned.includes('starter');
+    if(this.machineRolling===rolling) return;
+    this.machineRolling=rolling;
+    if(rolling){
+      for(const button of this.machineItems.children) button.disabled=true;
+      return;
+    }
+    const stakes=world.machineStakes();
+    this.machineItems.replaceChildren();
+    if(!stakes.length){
+      const empty=document.createElement('p');
+      empty.textContent='Kein Einsatz mehr übrig. Du kannst mit den Fäusten weiterkämpfen.';
+      this.machineItems.append(empty);
+      return;
+    }
+    for(const id of stakes){
+      const prize=world.machinePrize(id);
+      const stock=id in potions?' · '+profile.stock[id]+' im Vorrat':'';
+      const label=machineItemName(id)+' einsetzen'+stock;
+      const button=this.menuButton(label,'Jackpot: '+machinePrizeText(prize)+(prize.keepStake?' zusätzlich':''),()=>{
+        world.spinArmorMachine(id);
+        this.updateMachine();
+      });
+      this.machineItems.append(button);
+    }
   }
 
   drawInventory() {
@@ -175,12 +204,12 @@ export class GameInterface {
       ui.showMenu('bag');
     },{disabled:!offhand,selected:Boolean(offhand)});
     const armory=group('Waffen','inventory-group');
-    for(const id of game.profile.unlocked){
+    for(const id of game.profile.unlocked.length?game.profile.unlocked:['fists']){
       const item=weapons[id];
       const primary=game.profile.weapon===id;
       entry(armory,item.name,(primary?'Haupthand · ':'')+ui.weaponStats(item),
         ()=>ui.equip('weapon',id),{selected:primary,weapon:item});
-      if(game.profile.talents.includes('dual') && id!==game.profile.weapon){
+      if(id!=='fists' && game.profile.talents.includes('dual') && id!==game.profile.weapon){
         entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
           game.profile.offhand=id;
           game.saveProfile();
@@ -216,7 +245,7 @@ export class GameInterface {
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Rüstungsautomat'}[type];
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine'}[type];
     ui.menuContent.replaceChildren();
     if(type==='machine'){
@@ -243,9 +272,11 @@ export class GameInterface {
     } else {
       ui.menuDetail.textContent='Wähle deine Waffe und dein Schnellitem.';
       const entries=[
-        ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
-          game.profile.unlocked.includes(id)?ui.weaponStats(item):weaponTiers[item.tier].name+' · In einer Kiste',
-          !game.profile.unlocked.includes(id)]),
+        ...Object.entries(weapons).filter(([id])=>id!=='fists' || game.profile.weapon==='fists').map(([id,item])=>{
+          const available=id==='fists'||game.profile.unlocked.includes(id);
+          return ['weapon',id,item.name,available?ui.weaponStats(item):
+            weaponTiers[item.tier].name+' · Nicht im Inventar',!available];
+        }),
         ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
           item.restore+' · ×'+game.profile.stock[id],false])
       ];

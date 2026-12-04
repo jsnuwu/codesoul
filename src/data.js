@@ -1,9 +1,18 @@
 export const weapons = {
+  fists:{name:'Fäuste',tier:0,damage:12,reach:1.04,cost:12,duration:.32,impact:.20,color:'#cacfcc'},
   blade:{name:'Wanderklinge',tier:0,damage:24,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
   axe:{name:'Spaltaxt',tier:1,damage:46,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#ffc58b'},
   spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
   ember:{name:'Glutklinge',tier:2,damage:40,reach:2.38,cost:25,duration:.49,impact:.29,length:1.04,width:.12,color:'#ffc581'}
 };
+
+export function normalizeWeaponLoadout(profile) {
+  if(!profile.unlocked.includes(profile.weapon)){
+    profile.weapon=(profile.unlocked.includes(profile.offhand)?profile.offhand:profile.unlocked[0])||'fists';
+  }
+  if(!profile.unlocked.includes(profile.offhand) || profile.weapon===profile.offhand) profile.offhand=null;
+  return profile;
+}
 
 export const weaponTiers = [
   {name:'Gewöhnlich',color:'#b8c5c6'},
@@ -21,7 +30,7 @@ export const armorItems = {
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
-export const armorMachine = {x:-1.6,y:.62};
+export const armorMachine = {x:-1.6,y:.62,loss:.40,keep:.25};
 
 export const armorSlots = {head:'Kopf',body:'Körper'};
 

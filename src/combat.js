@@ -62,9 +62,10 @@ export class Combat {
     const game = this.game;
     const combat = this;
     const ui = game.ui;
-    const alternate=Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
+    const unarmed=game.profile.weapon==='fists';
+    const alternate=unarmed || Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
     const side=alternate?combat.nextSide:1;
-    const id=side<0?game.profile.offhand:game.profile.weapon;
+    const id=side<0 && !unarmed?game.profile.offhand:game.profile.weapon;
     const weapon=weapons[id];
     if(!game.active || ui.menuType || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem) return;
     game.stamina-=weapon.cost;
@@ -330,17 +331,12 @@ export class Combat {
       game.stamina=Math.max(0,game.stamina-dt*20);
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
-    if(dx || dy){
-      if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
-      if(!game.attack && !game.roll && !combat.usingItem){
-        const wading=world.floodwater(game.player.x,game.player.y);
+    if((dx || dy) && !game.attack && !game.roll && !combat.usingItem){
+      game.aim=Math.atan2(dy,dx)-Math.PI/4;
+      const wading=world.floodwater(game.player.x,game.player.y);
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
-        const exit=world.exitAlong(game.aim);
-        if(exit) world.travel(exit);
-      }
-    } else if(!game.attack && !game.roll && game.foes.length) {
-      const nearest=game.foes.reduce((closest,foe)=>distance(game.player,foe)<distance(game.player,closest)?foe:closest);
-      game.aim = facing(game.player,nearest);
+      const exit=world.exitAlong(game.aim);
+      if(exit) world.travel(exit);
     }
     if(game.roll){
       world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI)));

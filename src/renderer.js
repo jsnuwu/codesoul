@@ -157,7 +157,7 @@ export class SceneRenderer {
       if(this.worldReveal.visibility(foe.x,foe.y)>.12) models.drawFoeTell(foe);
     }
     const swing=weapons[combat.swingWeapon];
-    if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
+    if(game.attack>0 && combat.swingWeapon!=='fists' && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const a=game.aim+(i-6)*.15;
         sceneRenderer.glyph(game.player.x+swing.reach*.8*Math.cos(a),game.player.y+swing.reach*.8*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
