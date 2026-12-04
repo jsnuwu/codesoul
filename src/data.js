@@ -8,7 +8,8 @@ export const armorItems = {
   woven:{name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
   guard:{name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
   hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
-  helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']}
+  helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
+  reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
 export const armorSlots = {head:'Kopf',body:'Körper'};
@@ -35,7 +36,7 @@ export const talents = {
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
 };
 
-export const mapRadius = 10;
+export const mapRadius = 13;
 
 export const mapLimit = mapRadius-.65;
 
@@ -44,13 +45,15 @@ export const areas = [
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
-    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}}
+    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}},
+    {id:'root',x:-9.75,y:7.8,loot:{heal:2,focus:1}}
   ],encounter:[
     {x:1.6,y:-1.6,hp:64,damage:13,speed:1.75,small:true,variant:0},
     {x:3.85,y:1.65,hp:52,damage:12,speed:1.6,small:true,variant:1},
     {x:4.6,y:-3.15,hp:49,damage:10,speed:2.05,small:true,variant:2},
     {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
-    {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'}
+    {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'},
+    {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
@@ -75,7 +78,28 @@ export const areas = [
     {x:7.2,y:-4.65,hp:92,damage:22,speed:2.1,kind:'wisp'},
     {x:-5.15,y:5.7,hp:88,damage:19,speed:3.4,kind:'stalker'},
     {x:5.65,y:6.4,hp:91,damage:21,speed:2.03,kind:'wisp'}
-  ]}
+  ]},
+  {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
+    shrine:{x:1.62,y:-8.5},treasure:[
+      {id:'reed',x:7.75,y:5.4,loot:{reed:1,sigil:1}},
+      {id:'vault',x:-7.6,y:5.9,loot:{heal:2,focus:2}}
+    ],encounter:[
+      {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
+      {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
+      {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
+      {x:8.4,y:5.05,hp:126,damage:24,speed:1.83,splits:true},
+      {x:-6.85,y:4.5,hp:73,damage:16,speed:2.54,kind:'stalker'}
+    ]}
+];
+
+const east=mapLimit-.25;
+const west=-east;
+export const routes=[
+  [{index:1,x:east,y:.55,dx:1,dy:0}],
+  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
+    {index:3,x:1.55,y:east,dx:0,dy:1}],
+  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:3,x:-.8,y:east,dx:0,dy:1}],
+  [{index:1,x:1.55,y:west,dx:0,dy:-1},{index:2,x:east,y:.55,dx:1,dy:0}]
 ];
 
 export const glyphs = '01ABCDEF{}[]<>/+=.';

@@ -1,4 +1,4 @@
-import { weapons, armorItems, rollDuration, abilitySpecs, potions, talents, mapLimit, glyphs } from "./data.js";
+import { weapons, armorItems, rollDuration, abilitySpecs, potions, talents, glyphs } from "./data.js";
 import { facing, distance, angleDelta } from "./math.js";
 
 export class Combat {
@@ -140,6 +140,7 @@ export class Combat {
         ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
         ui.resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
         ui.result.hidden=false;
+        ui.exploreButton.hidden=false;
         game.active=false;
       } else {
         ui.notify(game.area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
@@ -309,8 +310,8 @@ export class Combat {
       if(!game.attack && !game.roll){
         const wading=world.floodwater(game.player.x,game.player.y);
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
-        const exit=world.nearbyExit();
-        if(exit && Math.abs(game.player.x)>mapLimit-.12 && Math.cos(game.aim)*exit.direction>.4) world.travel(exit);
+        const exit=world.exitAlong(game.aim);
+        if(exit) world.travel(exit);
       }
     } else if(!game.attack && !game.roll && game.foes.length) {
       const nearest=game.foes.reduce((closest,foe)=>distance(game.player,foe)<distance(game.player,closest)?foe:closest);
@@ -341,6 +342,7 @@ export class Combat {
       ui.resultButton.textContent='Am Pfad erwachen';
       ui.resultButton.dataset.newRun='no';
       ui.resultButton.dataset.wake='yes';
+      ui.exploreButton.hidden=true;
       ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
       ui.result.querySelector('h2').textContent='Du bist gefallen';
       ui.result.hidden=false;

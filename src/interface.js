@@ -27,6 +27,7 @@ export class GameInterface {
     this.menuContent = document.querySelector('#menuContent');
     this.closeMenu = document.querySelector('#closeMenu');
     this.resultButton = this.result.querySelector('button');
+    this.exploreButton=document.querySelector('#keepExploring');
     this.menuType = "";
     this.hintUntil = 0;
   }
@@ -241,6 +242,11 @@ export class GameInterface {
   }
 
   bindControls() {
+    this.exploreButton.onclick=()=>{
+      this.game.active=true;
+      this.result.hidden=true;
+      this.exploreButton.hidden=true;
+    };
     this.closeMenu.onclick = () => this.showMenu("");
     for (const button of document.querySelectorAll(".controls [data-menu]")) {
       button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
@@ -258,5 +264,6 @@ export class GameInterface {
     this.result.querySelector("h2").textContent = "Betritt den Schrein";
     this.resultButton.textContent = complete ? "Neuen Durchlauf starten" : "Erkundung beginnen";
     this.resultButton.dataset.newRun = complete ? "yes" : "no";
+    this.exploreButton.hidden=!complete;
   }
 }

@@ -4,7 +4,7 @@ const root = new URL('../', import.meta.url);
 const read = file => readFile(new URL(file, root), 'utf8');
 const modules = [
   'data', 'math', 'landscape', 'save-store', 'world', 'combat', 'interface',
-  'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'main'
+  'world-reveal', 'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'main'
 ];
 
 const [template, css, ...sources] = await Promise.all([

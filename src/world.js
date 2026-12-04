@@ -1,4 +1,4 @@
-import { weapons, armorItems, potions, mapLimit, areas } from "./data.js";
+import { weapons, armorItems, potions, mapLimit, routes } from "./data.js";
 import { clamp, distance } from "./math.js";
 import { hillside, hillRadius } from "./landscape.js";
 
@@ -10,11 +10,16 @@ export class World {
   }
 
   exits() {
-    const game = this.game;
-    return [
-      game.profile.area>0?{direction:-1,x:-mapLimit+.25,y:.55,index:game.profile.area-1}:null,
-      game.profile.area<areas.length-1?{direction:1,x:mapLimit-.25,y:.55,index:game.profile.area+1}:null
-    ].filter(Boolean);
+    return routes[this.game.profile.area];
+  }
+
+  exitAlong(angle) {
+    const exit=this.nearbyExit();
+    if(!exit) return null;
+    const player=this.game.player;
+    const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
+    const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
+    return edge>.12 && direction>.4?exit:null;
   }
 
   nearbyExit() {
@@ -46,17 +51,20 @@ export class World {
     const sceneRenderer = game.sceneRenderer;
     const combat = game.combat;
     const ui = game.ui;
+    const from=game.profile.area;
+    const arrival=routes[exit.index].find(route=>route.index===from);
     world.visited.set(game.area().id,game.foes);
     game.profile.area=exit.index;
-    game.player.x=-exit.direction*(mapLimit-1.05);
-    game.player.y=.55;
+    game.player.x=arrival.x-arrival.dx*.84;
+    game.player.y=arrival.y-arrival.dy*.84;
     game.player.elevation=world.groundHeight(game.player.x,game.player.y);
     sceneRenderer.camera=[game.player.x*.76,game.player.y*.76];
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
     game.attack=game.roll=0;
-    game.aim=exit.direction>0?0:Math.PI;
+    game.aim=Math.atan2(-arrival.dy,-arrival.dx);
+    game.sceneRenderer.worldReveal.reset(game.player,game.aim);
     world.prepareArea();
     game.saveProfile();
     ui.notify(game.area().name);
@@ -157,12 +165,26 @@ export class World {
   }
 
   causeway(x, y) {
-    return this.game.profile.area===1 && x>-7.3 && x<9.5 &&
-      Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02;
+    const area=this.game.profile.area;
+    if(area===1){
+      return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
+        y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
+    }
+    if(area===3){
+      return y<.65 && Math.abs(x-1.55-Math.sin(y*.51)*.65)<1.15 ||
+        x>1.3 && Math.abs(y-.55-Math.sin(x*.41)*.38)<1.11;
+    }
+    return false;
   }
 
   floodwater(x, y) {
-    if(this.game.profile.area!==1 || this.causeway(x,y)) return false;
+    const area=this.game.profile.area;
+    if(this.causeway(x,y)) return false;
+    if(area===3){
+      return Math.hypot((x+3.1)/5.5,(y+4.3)/5.5)<1 ||
+        Math.hypot((x-3.1)/4.3,(y-4.8)/3.7)<1;
+    }
+    if(area!==1) return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
     return north || south;

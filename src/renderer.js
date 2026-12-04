@@ -1,3 +1,4 @@
+import { WorldReveal, revealRadius } from './world-reveal.js';
 import { weapons, mapRadius, areas, glyphs } from "./data.js";
 import { clamp } from "./math.js";
 
@@ -12,6 +13,7 @@ export class SceneRenderer {
     this.targetZoom = 1;
     this.camera = [0, 0];
     this.cameraLift = 0;
+    this.worldReveal = new WorldReveal();
     this.lastDraw = -Infinity;
   }
 
@@ -84,6 +86,9 @@ export class SceneRenderer {
     const ctx=this.display;
     for(const foe of this.game.foes){
       if(foe.boss || foe.hp<=0) continue;
+      const alpha=this.worldReveal.visibility(foe.x,foe.y);
+      if(alpha<.2) continue;
+      ctx.globalAlpha=alpha;
       const modelHeight=foe.kind==='wisp'?1.38:foe.kind==='stalker'?.82:foe.small?.82:1.61;
       const hop=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
       const leap=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
@@ -99,6 +104,7 @@ export class SceneRenderer {
         ctx.fillRect(x-length/2,y,length*foe.posture/foe.postureMax,2);
       }
     }
+    ctx.globalAlpha=1;
   }
 
   draw(dt) {
@@ -123,14 +129,29 @@ export class SceneRenderer {
     background.addColorStop(0,game.profile.area===2?'#30272f':'#21302e');background.addColorStop(1,'#090d12');
     sceneRenderer.ctx.fillStyle=background;sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     sceneRenderer.scale=Math.min(sceneRenderer.width/27,sceneRenderer.height/17)*sceneRenderer.zoom;
+    this.worldReveal.update(game.player,dt);
     backgroundEye.updateGaze(dt);
     backgroundEye.drawEye();
-    for(let x=-mapRadius;x<mapRadius;x++) for(let y=-mapRadius;y<mapRadius;y++) terrain.tile(x,y);
-    const lamps=game.profile.area===1?[{x:-3.8,y:1.55},{x:2.9,y:-.54},{x:7.25,y:1.67}]:
-      game.profile.area===2?[{x:-5,y:1.61},{x:2.65,y:.71}]:[];
+    const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
+    const maxX=Math.min(mapRadius,Math.ceil(game.player.x+revealRadius));
+    const minY=Math.max(-mapRadius,Math.floor(game.player.y-revealRadius));
+    const maxY=Math.min(mapRadius,Math.ceil(game.player.y+revealRadius));
+    for(let x=minX;x<maxX;x++){
+      for(let y=minY;y<maxY;y++){
+        const alpha=this.worldReveal.visibility(x+.5,y+.5);
+        if(alpha<.015) continue;
+        this.ctx.globalAlpha=alpha;
+        terrain.tile(x,y);
+        if(alpha<.985) this.worldReveal.drawFragments(this,x,y,alpha,game.time);
+      }
+    }
+    this.ctx.globalAlpha=1;
+    const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
-    for(const foe of game.foes) models.drawFoeTell(foe);
+    for(const foe of game.foes){
+      if(this.worldReveal.visibility(foe.x,foe.y)>.12) models.drawFoeTell(foe);
+    }
     const swing=weapons[combat.swingWeapon];
     if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
@@ -145,7 +166,7 @@ export class SceneRenderer {
     const scenery=[
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
-      ...(game.profile.area===1?[{x:7.85,y:.55,draw:()=>terrain.arch(7.85,.55)}]:[]),
+      ...terrain.regionalScenery(),
       {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
       {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
       {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
@@ -158,12 +179,16 @@ export class SceneRenderer {
       {x:-6.42,y:4.6,draw:()=>terrain.outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
     ];
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+      const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
+      if(alpha<.02) continue;
+      this.ctx.globalAlpha=alpha;
       if(item===game.player) models.actor(item);
       else if(item.draw) item.draw();
       else if(item.kind==='stalker') models.drawStalker(item);
       else if(item.kind==='wisp') models.drawWisp(item);
       else models.golem(item);
     }
+    this.ctx.globalAlpha=1;
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
@@ -189,7 +214,8 @@ export class SceneRenderer {
     for(const exit of world.exits()){
       const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
       if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
-      const label=(exit.direction<0?'‹ ':'› ')+areas[exit.index].name;
+      if(this.worldReveal.visibility(exit.x,exit.y)<.2) continue;
+      const label=areas[exit.index].name;
       const labelWidth=sceneRenderer.display.measureText(label).width+18;
       sceneRenderer.display.fillStyle='#14191de8';
       sceneRenderer.display.fillRect(x-labelWidth/2,y-14,labelWidth,23);

@@ -135,7 +135,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
   <div id="menuContent"></div>
 </section></div>
-<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p><button class="primary">Duell beginnen</button></section></div>
+<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p><button class="primary">Duell beginnen</button><button type="button" class="primary" id="keepExploring" hidden>Weiter erkunden</button></section></div>
 <script type="module">
 // src/data.js
 const weapons = {
@@ -148,7 +148,8 @@ const armorItems = {
   woven:{name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
   guard:{name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
   hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
-  helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']}
+  helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
+  reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
 const armorSlots = {head:'Kopf',body:'Körper'};
@@ -175,7 +176,7 @@ const talents = {
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
 };
 
-const mapRadius = 10;
+const mapRadius = 13;
 
 const mapLimit = mapRadius-.65;
 
@@ -184,13 +185,15 @@ const areas = [
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
-    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}}
+    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}},
+    {id:'root',x:-9.75,y:7.8,loot:{heal:2,focus:1}}
   ],encounter:[
     {x:1.6,y:-1.6,hp:64,damage:13,speed:1.75,small:true,variant:0},
     {x:3.85,y:1.65,hp:52,damage:12,speed:1.6,small:true,variant:1},
     {x:4.6,y:-3.15,hp:49,damage:10,speed:2.05,small:true,variant:2},
     {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
-    {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'}
+    {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'},
+    {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
@@ -215,7 +218,28 @@ const areas = [
     {x:7.2,y:-4.65,hp:92,damage:22,speed:2.1,kind:'wisp'},
     {x:-5.15,y:5.7,hp:88,damage:19,speed:3.4,kind:'stalker'},
     {x:5.65,y:6.4,hp:91,damage:21,speed:2.03,kind:'wisp'}
-  ]}
+  ]},
+  {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
+    shrine:{x:1.62,y:-8.5},treasure:[
+      {id:'reed',x:7.75,y:5.4,loot:{reed:1,sigil:1}},
+      {id:'vault',x:-7.6,y:5.9,loot:{heal:2,focus:2}}
+    ],encounter:[
+      {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
+      {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
+      {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
+      {x:8.4,y:5.05,hp:126,damage:24,speed:1.83,splits:true},
+      {x:-6.85,y:4.5,hp:73,damage:16,speed:2.54,kind:'stalker'}
+    ]}
+];
+
+const east=mapLimit-.25;
+const west=-east;
+const routes=[
+  [{index:1,x:east,y:.55,dx:1,dy:0}],
+  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
+    {index:3,x:1.55,y:east,dx:0,dy:1}],
+  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:3,x:-.8,y:east,dx:0,dy:1}],
+  [{index:1,x:1.55,y:west,dx:0,dy:-1},{index:2,x:east,y:.55,dx:1,dy:0}]
 ];
 
 const glyphs = '01ABCDEF{}[]<>/+=.';
@@ -283,11 +307,16 @@ class World {
   }
 
   exits() {
-    const game = this.game;
-    return [
-      game.profile.area>0?{direction:-1,x:-mapLimit+.25,y:.55,index:game.profile.area-1}:null,
-      game.profile.area<areas.length-1?{direction:1,x:mapLimit-.25,y:.55,index:game.profile.area+1}:null
-    ].filter(Boolean);
+    return routes[this.game.profile.area];
+  }
+
+  exitAlong(angle) {
+    const exit=this.nearbyExit();
+    if(!exit) return null;
+    const player=this.game.player;
+    const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
+    const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
+    return edge>.12 && direction>.4?exit:null;
   }
 
   nearbyExit() {
@@ -319,17 +348,20 @@ class World {
     const sceneRenderer = game.sceneRenderer;
     const combat = game.combat;
     const ui = game.ui;
+    const from=game.profile.area;
+    const arrival=routes[exit.index].find(route=>route.index===from);
     world.visited.set(game.area().id,game.foes);
     game.profile.area=exit.index;
-    game.player.x=-exit.direction*(mapLimit-1.05);
-    game.player.y=.55;
+    game.player.x=arrival.x-arrival.dx*.84;
+    game.player.y=arrival.y-arrival.dy*.84;
     game.player.elevation=world.groundHeight(game.player.x,game.player.y);
     sceneRenderer.camera=[game.player.x*.76,game.player.y*.76];
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
     game.attack=game.roll=0;
-    game.aim=exit.direction>0?0:Math.PI;
+    game.aim=Math.atan2(-arrival.dy,-arrival.dx);
+    game.sceneRenderer.worldReveal.reset(game.player,game.aim);
     world.prepareArea();
     game.saveProfile();
     ui.notify(game.area().name);
@@ -430,12 +462,26 @@ class World {
   }
 
   causeway(x, y) {
-    return this.game.profile.area===1 && x>-7.3 && x<9.5 &&
-      Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02;
+    const area=this.game.profile.area;
+    if(area===1){
+      return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
+        y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
+    }
+    if(area===3){
+      return y<.65 && Math.abs(x-1.55-Math.sin(y*.51)*.65)<1.15 ||
+        x>1.3 && Math.abs(y-.55-Math.sin(x*.41)*.38)<1.11;
+    }
+    return false;
   }
 
   floodwater(x, y) {
-    if(this.game.profile.area!==1 || this.causeway(x,y)) return false;
+    const area=this.game.profile.area;
+    if(this.causeway(x,y)) return false;
+    if(area===3){
+      return Math.hypot((x+3.1)/5.5,(y+4.3)/5.5)<1 ||
+        Math.hypot((x-3.1)/4.3,(y-4.8)/3.7)<1;
+    }
+    if(area!==1) return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
     return north || south;
@@ -590,6 +636,7 @@ class Combat {
         ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
         ui.resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
         ui.result.hidden=false;
+        ui.exploreButton.hidden=false;
         game.active=false;
       } else {
         ui.notify(game.area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
@@ -759,8 +806,8 @@ class Combat {
       if(!game.attack && !game.roll){
         const wading=world.floodwater(game.player.x,game.player.y);
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
-        const exit=world.nearbyExit();
-        if(exit && Math.abs(game.player.x)>mapLimit-.12 && Math.cos(game.aim)*exit.direction>.4) world.travel(exit);
+        const exit=world.exitAlong(game.aim);
+        if(exit) world.travel(exit);
       }
     } else if(!game.attack && !game.roll && game.foes.length) {
       const nearest=game.foes.reduce((closest,foe)=>distance(game.player,foe)<distance(game.player,closest)?foe:closest);
@@ -791,6 +838,7 @@ class Combat {
       ui.resultButton.textContent='Am Pfad erwachen';
       ui.resultButton.dataset.newRun='no';
       ui.resultButton.dataset.wake='yes';
+      ui.exploreButton.hidden=true;
       ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
       ui.result.querySelector('h2').textContent='Du bist gefallen';
       ui.result.hidden=false;
@@ -826,6 +874,7 @@ class GameInterface {
     this.menuContent = document.querySelector('#menuContent');
     this.closeMenu = document.querySelector('#closeMenu');
     this.resultButton = this.result.querySelector('button');
+    this.exploreButton=document.querySelector('#keepExploring');
     this.menuType = "";
     this.hintUntil = 0;
   }
@@ -1040,6 +1089,11 @@ class GameInterface {
   }
 
   bindControls() {
+    this.exploreButton.onclick=()=>{
+      this.game.active=true;
+      this.result.hidden=true;
+      this.exploreButton.hidden=true;
+    };
     this.closeMenu.onclick = () => this.showMenu("");
     for (const button of document.querySelectorAll(".controls [data-menu]")) {
       button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
@@ -1057,6 +1111,72 @@ class GameInterface {
     this.result.querySelector("h2").textContent = "Betritt den Schrein";
     this.resultButton.textContent = complete ? "Neuen Durchlauf starten" : "Erkundung beginnen";
     this.resultButton.dataset.newRun = complete ? "yes" : "no";
+    this.exploreButton.hidden=!complete;
+  }
+}
+
+// src/world-reveal.js
+const fragments = '01<>[]{}#/+=.';
+const edgeWidth = 2.45;
+const revealRadius = 14;
+
+class WorldReveal {
+  constructor() {
+    this.x = this.y = 0;
+    this.dx = 1;
+    this.dy = 0;
+  }
+
+  reset(player, angle) {
+    this.x = player.x;
+    this.y = player.y;
+    this.dx = Math.cos(angle);
+    this.dy = Math.sin(angle);
+  }
+
+  update(player, dt) {
+    const vx = player.x - this.x;
+    const vy = player.y - this.y;
+    const distance = Math.hypot(vx, vy);
+    if (distance > 0.006) {
+      const follow = 1 - Math.exp(-dt * 6.5);
+      this.dx += (vx / distance - this.dx) * follow;
+      this.dy += (vy / distance - this.dy) * follow;
+    }
+    this.x = player.x;
+    this.y = player.y;
+  }
+
+  visibility(x, y) {
+    const vx = x - this.x;
+    const vy = y - this.y;
+    const distance = Math.hypot(vx, vy);
+    const ahead = distance > 0 ? (vx * this.dx + vy * this.dy) / distance : 0;
+    const rim = 10.4 + ahead * 2.65;
+    const irregularity = Math.sin(x * 1.71 + y * .44) * .32 +
+      Math.sin(y * 2.31 - x * 1.16) * .26;
+    const fade = clamp((rim - distance + irregularity) / edgeWidth, 0, 1);
+    return fade * fade * (3 - 2 * fade);
+  }
+
+  drawFragments(renderer, x, y, opacity, time) {
+    const intensity = Math.sin(Math.PI * opacity);
+    if (intensity < .06) return;
+    const ctx = renderer.ctx;
+    const tick = Math.floor(time * 10);
+    ctx.font = Math.max(8, Math.min(20, renderer.scale * .21)) + 'px monospace';
+    ctx.fillStyle = '#86ae99';
+    for (let i = 0; i < 4; i++) {
+      const seed = Math.abs(x * 91 + y * 137 + i * 19);
+      const drift = ((tick + seed) % 20) / 20;
+      const px = x + ((seed * 7) % 17) / 17;
+      const py = y + ((seed * 3) % 13) / 13;
+      const [sx, sy] = renderer.project(px, py, .045 + drift * .29);
+      if (sx < -20 || sx > renderer.width + 20 || sy < -20 || sy > renderer.height + 20) continue;
+      ctx.globalAlpha = intensity * (.26 + (1 - drift) * .58);
+      ctx.fillText(fragments[(seed + Math.floor(tick / 2)) % fragments.length], sx, sy);
+    }
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -1072,6 +1192,7 @@ class SceneRenderer {
     this.targetZoom = 1;
     this.camera = [0, 0];
     this.cameraLift = 0;
+    this.worldReveal = new WorldReveal();
     this.lastDraw = -Infinity;
   }
 
@@ -1144,6 +1265,9 @@ class SceneRenderer {
     const ctx=this.display;
     for(const foe of this.game.foes){
       if(foe.boss || foe.hp<=0) continue;
+      const alpha=this.worldReveal.visibility(foe.x,foe.y);
+      if(alpha<.2) continue;
+      ctx.globalAlpha=alpha;
       const modelHeight=foe.kind==='wisp'?1.38:foe.kind==='stalker'?.82:foe.small?.82:1.61;
       const hop=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
       const leap=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
@@ -1159,6 +1283,7 @@ class SceneRenderer {
         ctx.fillRect(x-length/2,y,length*foe.posture/foe.postureMax,2);
       }
     }
+    ctx.globalAlpha=1;
   }
 
   draw(dt) {
@@ -1183,14 +1308,29 @@ class SceneRenderer {
     background.addColorStop(0,game.profile.area===2?'#30272f':'#21302e');background.addColorStop(1,'#090d12');
     sceneRenderer.ctx.fillStyle=background;sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     sceneRenderer.scale=Math.min(sceneRenderer.width/27,sceneRenderer.height/17)*sceneRenderer.zoom;
+    this.worldReveal.update(game.player,dt);
     backgroundEye.updateGaze(dt);
     backgroundEye.drawEye();
-    for(let x=-mapRadius;x<mapRadius;x++) for(let y=-mapRadius;y<mapRadius;y++) terrain.tile(x,y);
-    const lamps=game.profile.area===1?[{x:-3.8,y:1.55},{x:2.9,y:-.54},{x:7.25,y:1.67}]:
-      game.profile.area===2?[{x:-5,y:1.61},{x:2.65,y:.71}]:[];
+    const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
+    const maxX=Math.min(mapRadius,Math.ceil(game.player.x+revealRadius));
+    const minY=Math.max(-mapRadius,Math.floor(game.player.y-revealRadius));
+    const maxY=Math.min(mapRadius,Math.ceil(game.player.y+revealRadius));
+    for(let x=minX;x<maxX;x++){
+      for(let y=minY;y<maxY;y++){
+        const alpha=this.worldReveal.visibility(x+.5,y+.5);
+        if(alpha<.015) continue;
+        this.ctx.globalAlpha=alpha;
+        terrain.tile(x,y);
+        if(alpha<.985) this.worldReveal.drawFragments(this,x,y,alpha,game.time);
+      }
+    }
+    this.ctx.globalAlpha=1;
+    const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
-    for(const foe of game.foes) models.drawFoeTell(foe);
+    for(const foe of game.foes){
+      if(this.worldReveal.visibility(foe.x,foe.y)>.12) models.drawFoeTell(foe);
+    }
     const swing=weapons[combat.swingWeapon];
     if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
@@ -1205,7 +1345,7 @@ class SceneRenderer {
     const scenery=[
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
-      ...(game.profile.area===1?[{x:7.85,y:.55,draw:()=>terrain.arch(7.85,.55)}]:[]),
+      ...terrain.regionalScenery(),
       {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
       {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
       {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
@@ -1218,12 +1358,16 @@ class SceneRenderer {
       {x:-6.42,y:4.6,draw:()=>terrain.outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
     ];
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+      const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
+      if(alpha<.02) continue;
+      this.ctx.globalAlpha=alpha;
       if(item===game.player) models.actor(item);
       else if(item.draw) item.draw();
       else if(item.kind==='stalker') models.drawStalker(item);
       else if(item.kind==='wisp') models.drawWisp(item);
       else models.golem(item);
     }
+    this.ctx.globalAlpha=1;
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
@@ -1249,7 +1393,8 @@ class SceneRenderer {
     for(const exit of world.exits()){
       const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
       if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
-      const label=(exit.direction<0?'‹ ':'› ')+areas[exit.index].name;
+      if(this.worldReveal.visibility(exit.x,exit.y)<.2) continue;
+      const label=areas[exit.index].name;
       const labelWidth=sceneRenderer.display.measureText(label).width+18;
       sceneRenderer.display.fillStyle='#14191de8';
       sceneRenderer.display.fillRect(x-labelWidth/2,y-14,labelWidth,23);
@@ -1295,7 +1440,8 @@ class TerrainRenderer {
     const [screenX,screenY]=sceneRenderer.project(x+.5,y+.5);
     if(screenX<-sceneRenderer.scale || screenX>sceneRenderer.width+sceneRenderer.scale || screenY<-sceneRenderer.scale || screenY>sceneRenderer.height+sceneRenderer.scale) return;
     const causeway=game.world.causeway(x+.5,y+.5);
-    const path=causeway || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
+    const branch=game.profile.area===2 && y>3 && Math.abs(x+.8+Math.sin(y*.66)*.37)<1.05;
+    const path=causeway || branch || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
     const edge=Math.sin(x*.92+y*.36)*.8+Math.cos(y*.79-x*.27)*.62;
     const field=!path && (game.profile.area===0?x+edge<=.4 || y+edge<-2.9:game.profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
     const pond=game.world.floodwater(x+.5,y+.5) || game.profile.area!==0 && !path && x>=2 && x<=6 && y<=-4 && y>=-7;
@@ -1306,7 +1452,7 @@ class TerrainRenderer {
       game.profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
       game.profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
       ['#39353b','#3e383d','#413b40','#373338'];
-    const baseColor=game.profile.area===0?'#303a37':game.profile.area===1?'#293639':'#38343b';
+    const baseColor=['#303a37','#293639','#38343b','#252f32'][game.profile.area];
     sceneRenderer.polygon([sceneRenderer.project(x,y),sceneRenderer.project(x+1.005,y),sceneRenderer.project(x+1.005,y+1.005),sceneRenderer.project(x,y+1.005)],baseColor);
     if(field || path || pond){
       const edge=(variation*7%5)*.045;
@@ -1472,6 +1618,43 @@ class TerrainRenderer {
     }
     for(const offset of [.13,.79]){
       terrain.block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
+    }
+  }
+
+  regionalLights() {
+    const area=this.game.area().id;
+    const lights={
+      meadow:[[-8.75,7.53]],
+      ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10]],
+      sanctum:[[-5,1.61],[2.65,.71],[-1.95,9.42]],
+      archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]]
+    };
+    return lights[area].map(([x,y])=>({x,y}));
+  }
+
+  regionalScenery() {
+    const area=this.game.area().id;
+    if(area==='ford') return [{x:11.1,y:.55,draw:()=>this.arch(11.1,.55)}];
+    if(area==='archive'){
+      return [
+        {x:5.7,y:.55,draw:()=>this.arch(5.7,.55)},
+        ...[[-6,-4.8],[-3.5,-1.8],[-7.6,4.98],[7.3,4.3],[9.2,4.6]]
+          .map(([x,y],i)=>({x,y,draw:()=>this.archivePillar(x,y,i)})),
+        {x:8.83,y:6.25,draw:()=>this.outcrop(8.83,6.25,0,1.37,.96,1.64,4)}
+      ];
+    }
+    if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[1,-10.67],[9.8,-5.7]]
+      .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
+    return [{x:-2.1,y:11.35,draw:()=>this.archivePillar(-2.1,11.35,2)}];
+  }
+
+  archivePillar(x,y,seed) {
+    this.block(x-.52,y-.48,0,1.04,.96,.20,['#53696a','#2b3c40','#364a50']);
+    this.block(x-.38,y-.36,.19,.76,.72,.18,['#697c78','#374e50','#485b5b']);
+    this.outcrop(x,y,.34,.44,.43,1.12+(seed%3)*.17,seed+4);
+    const renderer=this.game.sceneRenderer;
+    for(let i=0;i<4;i++){
+      renderer.glyph(x-.14+i*.08,y+.34,.53+(i%2)*.2,i+seed,'#8fae9a',Math.max(8,renderer.scale*.14));
     }
   }
 
@@ -2200,7 +2383,7 @@ class Game {
   }
 
   runComplete() {
-    return areas.every(section=>this.profile.runCleared.includes(section.id));
+    return areas.every(section=>section.optional || this.profile.runCleared.includes(section.id));
   }
 
   maxLife() {
@@ -2237,7 +2420,7 @@ class Game {
       this.profile.area=checkpoint;
       world.visited.delete(this.area().id);
     }
-    const spawn=checkpoint>=0?this.area().shrine:
+    const spawn=checkpoint>=0?this.area().shrine:this.area().entry||
       {x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55};
     this.player={...spawn,hp:this.maxLife(),flash:0,elevation:world.groundHeight(spawn.x,spawn.y)};
     if(wake){
@@ -2254,11 +2437,13 @@ class Game {
     combat.sprinting=false;
     combat.sprintDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
+    sceneRenderer.worldReveal.reset(this.player,this.aim);
     this.attack=this.roll=combat.wardTime=combat.pulseTime=0;
     combat.cooldowns.pulse=combat.cooldowns.ward=0;
     combat.nextSide=1;
     this.active=true;
     ui.result.hidden=true;
+    ui.exploreButton.hidden=true;
     ui.resultButton.dataset.newRun='no';
     if(wake) this.saveProfile();
   }

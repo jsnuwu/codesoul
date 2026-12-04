@@ -34,7 +34,7 @@ export class Game {
   }
 
   runComplete() {
-    return areas.every(section=>this.profile.runCleared.includes(section.id));
+    return areas.every(section=>section.optional || this.profile.runCleared.includes(section.id));
   }
 
   maxLife() {
@@ -71,7 +71,7 @@ export class Game {
       this.profile.area=checkpoint;
       world.visited.delete(this.area().id);
     }
-    const spawn=checkpoint>=0?this.area().shrine:
+    const spawn=checkpoint>=0?this.area().shrine:this.area().entry||
       {x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55};
     this.player={...spawn,hp:this.maxLife(),flash:0,elevation:world.groundHeight(spawn.x,spawn.y)};
     if(wake){
@@ -88,11 +88,13 @@ export class Game {
     combat.sprinting=false;
     combat.sprintDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
+    sceneRenderer.worldReveal.reset(this.player,this.aim);
     this.attack=this.roll=combat.wardTime=combat.pulseTime=0;
     combat.cooldowns.pulse=combat.cooldowns.ward=0;
     combat.nextSide=1;
     this.active=true;
     ui.result.hidden=true;
+    ui.exploreButton.hidden=true;
     ui.resultButton.dataset.newRun='no';
     if(wake) this.saveProfile();
   }

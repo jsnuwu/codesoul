@@ -29,7 +29,8 @@ export class TerrainRenderer {
     const [screenX,screenY]=sceneRenderer.project(x+.5,y+.5);
     if(screenX<-sceneRenderer.scale || screenX>sceneRenderer.width+sceneRenderer.scale || screenY<-sceneRenderer.scale || screenY>sceneRenderer.height+sceneRenderer.scale) return;
     const causeway=game.world.causeway(x+.5,y+.5);
-    const path=causeway || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
+    const branch=game.profile.area===2 && y>3 && Math.abs(x+.8+Math.sin(y*.66)*.37)<1.05;
+    const path=causeway || branch || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
     const edge=Math.sin(x*.92+y*.36)*.8+Math.cos(y*.79-x*.27)*.62;
     const field=!path && (game.profile.area===0?x+edge<=.4 || y+edge<-2.9:game.profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
     const pond=game.world.floodwater(x+.5,y+.5) || game.profile.area!==0 && !path && x>=2 && x<=6 && y<=-4 && y>=-7;
@@ -40,7 +41,7 @@ export class TerrainRenderer {
       game.profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
       game.profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
       ['#39353b','#3e383d','#413b40','#373338'];
-    const baseColor=game.profile.area===0?'#303a37':game.profile.area===1?'#293639':'#38343b';
+    const baseColor=['#303a37','#293639','#38343b','#252f32'][game.profile.area];
     sceneRenderer.polygon([sceneRenderer.project(x,y),sceneRenderer.project(x+1.005,y),sceneRenderer.project(x+1.005,y+1.005),sceneRenderer.project(x,y+1.005)],baseColor);
     if(field || path || pond){
       const edge=(variation*7%5)*.045;
@@ -206,6 +207,43 @@ export class TerrainRenderer {
     }
     for(const offset of [.13,.79]){
       terrain.block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
+    }
+  }
+
+  regionalLights() {
+    const area=this.game.area().id;
+    const lights={
+      meadow:[[-8.75,7.53]],
+      ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10]],
+      sanctum:[[-5,1.61],[2.65,.71],[-1.95,9.42]],
+      archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]]
+    };
+    return lights[area].map(([x,y])=>({x,y}));
+  }
+
+  regionalScenery() {
+    const area=this.game.area().id;
+    if(area==='ford') return [{x:11.1,y:.55,draw:()=>this.arch(11.1,.55)}];
+    if(area==='archive'){
+      return [
+        {x:5.7,y:.55,draw:()=>this.arch(5.7,.55)},
+        ...[[-6,-4.8],[-3.5,-1.8],[-7.6,4.98],[7.3,4.3],[9.2,4.6]]
+          .map(([x,y],i)=>({x,y,draw:()=>this.archivePillar(x,y,i)})),
+        {x:8.83,y:6.25,draw:()=>this.outcrop(8.83,6.25,0,1.37,.96,1.64,4)}
+      ];
+    }
+    if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[1,-10.67],[9.8,-5.7]]
+      .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
+    return [{x:-2.1,y:11.35,draw:()=>this.archivePillar(-2.1,11.35,2)}];
+  }
+
+  archivePillar(x,y,seed) {
+    this.block(x-.52,y-.48,0,1.04,.96,.20,['#53696a','#2b3c40','#364a50']);
+    this.block(x-.38,y-.36,.19,.76,.72,.18,['#697c78','#374e50','#485b5b']);
+    this.outcrop(x,y,.34,.44,.43,1.12+(seed%3)*.17,seed+4);
+    const renderer=this.game.sceneRenderer;
+    for(let i=0;i<4;i++){
+      renderer.glyph(x-.14+i*.08,y+.34,.53+(i%2)*.2,i+seed,'#8fae9a',Math.max(8,renderer.scale*.14));
     }
   }
 
