@@ -17,6 +17,12 @@ const samples = document.createElement('canvas');
 const sampler = samples.getContext('2d', {willReadFrequently:true});
 const tones = ' .,:;+ox%#@';
 const textCode = '0123456789ABCDEF{}[]<>/+=';
+const codeFragments = [
+  '<?php $hp -= $dmg;', 'fn step($dt) => $x;', '$tile["height"] ?? 0',
+  'const pos = {x, y};', 'if (hp <= 0) break;', 'let v = dx * dt;',
+  'SELECT hp FROM actor;', 'UPDATE tile SET z=1;', 'def move(dx, dy):',
+  'for p in particles:', 'fn sample(x: f32)', '0xFF & (flags >> 2)'
+];
 const life = document.querySelector('#life');
 const energy = document.querySelector('#energy');
 const boss = document.querySelector('#boss');
@@ -31,8 +37,8 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const reveal = () => clamp((zoom-1.05)/1.8,0,1);
 function reset(){
-  player = {x:-2,y:2,hp:100,flash:0};
-  enemy = {x:2,y:-2,hp:160,flash:0};
+  player = {x:-2,y:2,hp:100,flash:0,elevation:0};
+  enemy = {x:2,y:-2,hp:160,flash:0,elevation:0};
   stamina = 100;
   particles = [];
   aim = facing(player,enemy);
@@ -71,7 +77,6 @@ result.querySelector('button').onclick = reset;
 const obstacles = [
   {x:-4.6,y:1.55,w:1.05,d:.74},
   {x:-4.85,y:-1.6,w:.58,d:.58},
-  {x:-6.45,y:-6.45,w:3.65,d:3.45},
   {x:1.7,y:-6.5,w:4.7,d:3.05}
 ];
 function blocked(x,y){
@@ -88,7 +93,7 @@ function hurt(actor, damage, color){
   actor.hp = Math.max(0,actor.hp-damage);
   actor.flash = .18;
   for(let i=0;i<20;i++){
-    particles.push({x:actor.x,y:actor.y,z:.8,dir:Math.random()*6.28,
+    particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
       speed:1+Math.random()*4,age:.35+Math.random()*.4,color,glyph:glyphs[i%glyphs.length]});
   }
 }
@@ -106,14 +111,14 @@ function update(dt){
   const dy = +keys.has('s')-keys.has('w');
   if(dx || dy){
     if(!attack && !roll) aim = Math.atan2(dy,dx)-Math.PI/4;
-    if(!attack && !roll) move(player,aim,dt*3.2);
+    if(!attack && !roll) move(player,aim,dt*4.05);
   } else if(!attack && !roll) {
     aim = facing(player,enemy);
   }
   if(roll){
     move(player,aim,dt*9.5);
     roll = Math.max(0,roll-dt);
-    particles.push({x:player.x,y:player.y,z:.3,dir:aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
+    particles.push({x:player.x,y:player.y,z:player.elevation+.3,dir:aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
   }
   if(attack){
     const previous = attack;
@@ -133,7 +138,7 @@ function update(dt){
     } else if(recovery>0){
       recovery -= dt;
     } else if(distance(player,enemy)>1.65){
-      move(enemy,facing(enemy,player),dt*(enemy.hp<80?2.45:1.75));
+      move(enemy,facing(enemy,player),dt*(enemy.hp<80?3.05:2.2));
     } else {
       windup = enemy.hp<80?.58:.84;
     }
@@ -194,7 +199,7 @@ function tile(x,y){
 function ring(actor,r,color){
   const pts=Array.from({length:48},(_,i) => {
     const a=i/48*Math.PI*2;
-    return project(actor.x+Math.cos(a)*r,actor.y+Math.sin(a)*r,.025);
+    return project(actor.x+Math.cos(a)*r,actor.y+Math.sin(a)*r,groundHeight(actor.x,actor.y)+.025);
   });
   polygon(pts,color);
 }
@@ -204,14 +209,23 @@ function block(x,y,z,w,d,h,colors){
   polygon([b,c,project(x+w,y+d,z),project(x+w,y,z)],colors[2]);
   polygon([a,b,c,f],colors[0]);
 }
-function hill(){
-  const bands=[
+const hillside=[
     {x:-6.45,y:-6.45,w:3.65,d:3.45,z:0,h:.32},
     {x:-6.05,y:-6.16,w:2.9,d:2.75,z:.32,h:.38},
     {x:-5.65,y:-5.88,w:2.1,d:2.04,z:.7,h:.39},
     {x:-5.28,y:-5.54,w:1.22,d:1.3,z:1.09,h:.35}
-  ];
-  for(const band of bands){
+];
+function groundHeight(x,y){
+  let z=0;
+  for(const band of hillside){
+    if(x>=band.x && x<=band.x+band.w && y>=band.y && y<=band.y+band.d){
+      z=band.z+band.h;
+    }
+  }
+  return z;
+}
+function hill(){
+  for(const band of hillside){
     block(band.x,band.y,band.z,band.w,band.d,band.h,['#536548','#465349','#37433a']);
   }
 }
@@ -261,16 +275,16 @@ function actor(a,hostile){
   const colors = a.flash ? ['#fff0ce','#e2ad87','#b37263'] :
     hostile ? ['#df9f7a','#813f39','#b45e50'] : ['#e2f5df','#648b7f','#96c0af'];
   const s=hostile?1.18:1;
-  const {x,y}=a;
+  const {x,y,elevation}=a;
   ring(a,.46*s,'#090f14aa');
-  block(x-.28*s,y-.18*s,0,.2*s,.29*s,.45*s,colors);
-  block(x+.08*s,y-.18*s,0,.2*s,.29*s,.45*s,colors);
-  block(x-.33*s,y-.24*s,.41*s,.66*s,.47*s,.56*s,colors);
-  block(x-.18*s,y-.16*s,.97*s,.36*s,.32*s,.29*s,colors);
+  block(x-.28*s,y-.18*s,elevation,.2*s,.29*s,.45*s,colors);
+  block(x+.08*s,y-.18*s,elevation,.2*s,.29*s,.45*s,colors);
+  block(x-.33*s,y-.24*s,elevation+.41*s,.66*s,.47*s,.56*s,colors);
+  block(x-.18*s,y-.16*s,elevation+.97*s,.36*s,.32*s,.29*s,colors);
   const dir=hostile?facing(enemy,player):aim;
   const swing=hostile ? (windup ? -.65 : 0) : (attack ? (.46-attack)*7-1.1 : -.28);
-  const [sx,sy]=project(x+Math.cos(dir)*.32,y+Math.sin(dir)*.32,.72*s);
-  const [ex,ey]=project(x+Math.cos(dir+swing)*(hostile?1.05:.95),y+Math.sin(dir+swing)*(hostile?1.05:.95),(.58+(windup&&hostile?.72:0))*s);
+  const [sx,sy]=project(x+Math.cos(dir)*.32,y+Math.sin(dir)*.32,elevation+.72*s);
+  const [ex,ey]=project(x+Math.cos(dir+swing)*(hostile?1.05:.95),y+Math.sin(dir+swing)*(hostile?1.05:.95),elevation+(.58+(windup&&hostile?.72:0))*s);
   ctx.strokeStyle=hostile?'#ffb886':'#c6fff0';
   ctx.lineWidth=Math.max(2,scale*.055);
   ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
@@ -320,9 +334,11 @@ function renderGlyphs(){
       const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
       const step=water?Math.floor(time*7+col*.25-row*.4+700):
         living?Math.floor((tick+col*.8+row*.36)/2):0;
-      const character=(seed%10<4+edge*4+blend*5 || living || water)
-        ? material[(step+seed*3)%material.length]
-        : tones[tone];
+      const code=codeFragments[(row*7+Math.floor(col/22)*3)%codeFragments.length];
+      let character=tones[tone];
+      if(living || water) character=material[(step+seed*3)%material.length];
+      else if(blend>.45 && light>38) character=code[col%22%code.length];
+      else if(seed%10<4+edge*4+blend*5) character=textCode[seed*3%textCode.length];
       ctx.fillStyle='#'+glyphColor(r)+glyphColor(g)+glyphColor(b);
       ctx.fillText(character,(col+.5)*stepX,(row+.53)*stepY);
     }
@@ -347,17 +363,17 @@ function draw(){
     ring(enemy,2.28,'#e15e373f');
     for(let i=0;i<22;i++){
       const a=i/22*6.28+time*.4;
-      glyph(enemy.x+2.28*Math.cos(a),enemy.y+2.28*Math.sin(a),.04,i,'#ff9b72',Math.max(8,scale*.22));
+      glyph(enemy.x+2.28*Math.cos(a),enemy.y+2.28*Math.sin(a),enemy.elevation+.04,i,'#ff9b72',Math.max(8,scale*.22));
     }
   }
   if(attack>.16&&attack<.34){
     for(let i=0;i<13;i++){
       const a=aim+(i-6)*.15;
-      glyph(player.x+1.6*Math.cos(a),player.y+1.6*Math.sin(a),.6,i,'#a8ffe2',Math.max(9,scale*.27));
+      glyph(player.x+1.6*Math.cos(a),player.y+1.6*Math.sin(a),player.elevation+.6,i,'#a8ffe2',Math.max(9,scale*.27));
     }
   }
+  hill();
   const scenery=[
-    {x:-4.7,y:-4.7,draw:hill},
     {x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)},
     {x:-4.1,y:1.91,draw:()=>crate(-4.6,1.55)},
     {x:3.82,y:-5.5,draw:waterfall},
@@ -389,6 +405,10 @@ function frame(now){
   const dt=Math.min(.034,(now-previous)/1000);
   previous=now;time+=dt;
   update(dt);
+  for(const a of [player,enemy]){
+    const target=groundHeight(a.x,a.y);
+    a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
+  }
   const blend=1-Math.exp(-dt*8);
   zoom+=(targetZoom-zoom)*blend;
   camera[0]+=(player.x*.76-camera[0])*blend;
