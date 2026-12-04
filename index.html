@@ -68,9 +68,21 @@ canvas.addEventListener('wheel', e => {
   targetZoom = clamp(targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
 },{passive:false});
 result.querySelector('button').onclick = reset;
+const obstacles = [
+  {x:-4.6,y:1.55,w:1.05,d:.74},
+  {x:-4.85,y:-1.6,w:.58,d:.58},
+  {x:-6.45,y:-6.45,w:3.65,d:3.45},
+  {x:1.7,y:-6.5,w:4.7,d:3.05}
+];
+function blocked(x,y){
+  return obstacles.some(o=>x>o.x-.24 && x<o.x+o.w+.24 && y>o.y-.24 && y<o.y+o.d+.24);
+}
 function move(actor,angle,amount){
-  actor.x = clamp(actor.x+Math.cos(angle)*amount,-6.3,6.3);
-  actor.y = clamp(actor.y+Math.sin(angle)*amount,-6.3,6.3);
+  const nextX=clamp(actor.x+Math.cos(angle)*amount,-6.3,6.3);
+  const nextY=clamp(actor.y+Math.sin(angle)*amount,-6.3,6.3);
+  const solid=actor===player || actor===enemy;
+  if(!solid || !blocked(nextX,actor.y)) actor.x=nextX;
+  if(!solid || !blocked(actor.x,nextY)) actor.y=nextY;
 }
 function hurt(actor, damage, color){
   actor.hp = Math.max(0,actor.hp-damage);
@@ -152,8 +164,32 @@ function glyph(x,y,z,seed,color,size){
   ctx.fillText(glyphs[(seed+Math.floor(time*5+seed*.71))%glyphs.length],sx,sy);
 }
 function tile(x,y){
-  polygon([project(x,y),project(x+.97,y),project(x+.97,y+.97),project(x,y+.97)],
-    ['#283736','#2c3b39','#30423f','#2a3937'][((x*13+y*7)%4+4)%4]);
+  const field = x<=-2 || y<=-4;
+  const pond = x>=2 && y<=-4;
+  const variation=((x*13+y*7)%4+4)%4;
+  const colors = pond ? ['#21425b','#234663','#1d3952','#294963'] :
+    field ? ['#293e31','#2d4934','#345238','#273d2c'] :
+    ['#283736','#2c3b39','#30423f','#2a3937'];
+  polygon([project(x,y),project(x+.99,y),project(x+.99,y+.99),project(x,y+.99)],colors[variation]);
+  if(pond){
+    for(let i=0;i<3;i++){
+      const drift=(time*.46+i*.31+variation*.13)%1;
+      const [a,b]=project(x+.15+i*.24,y+drift,.012);
+      ctx.fillStyle=i===0?'#416982':'#345974';
+      ctx.fillRect(a,b,scale*.19,Math.max(1,scale*.022));
+    }
+  } else if(field){
+    for(let i=0;i<7;i++){
+      const [a,b]=project(x+.1+(i*17%8)*.1,y+.1+(i*13%9)*.1,.01);
+      const sway=Math.sin(time*1.65+x*.4+y*.71+i*.15)*scale*.04;
+      ctx.strokeStyle=i%3?'#3e5b3d':'#5b7450';
+      ctx.lineWidth=Math.max(.6,scale*.018);
+      ctx.beginPath();
+      ctx.moveTo(a,b);
+      ctx.lineTo(a+sway+scale*.035,b-scale*(.06+i%3*.02));
+      ctx.stroke();
+    }
+  }
 }
 function ring(actor,r,color){
   const pts=Array.from({length:48},(_,i) => {
@@ -167,6 +203,59 @@ function block(x,y,z,w,d,h,colors){
   polygon([f,c,project(x+w,y+d,z),project(x,y+d,z)],colors[1]);
   polygon([b,c,project(x+w,y+d,z),project(x+w,y,z)],colors[2]);
   polygon([a,b,c,f],colors[0]);
+}
+function hill(){
+  const bands=[
+    {x:-6.45,y:-6.45,w:3.65,d:3.45,z:0,h:.32},
+    {x:-6.05,y:-6.16,w:2.9,d:2.75,z:.32,h:.38},
+    {x:-5.65,y:-5.88,w:2.1,d:2.04,z:.7,h:.39},
+    {x:-5.28,y:-5.54,w:1.22,d:1.3,z:1.09,h:.35}
+  ];
+  for(const band of bands){
+    block(band.x,band.y,band.z,band.w,band.d,band.h,['#536548','#465349','#37433a']);
+  }
+}
+function tree(x,y){
+  block(x-.14,y-.14,0,.28,.28,1.9,['#876543','#564029','#61482e']);
+  const sway=Math.sin(time*1.4)*.06;
+  const canopy=[
+    [-.85,-.54,1.42,1.66,1.32,.42],
+    [-.68,-.52,1.84,1.33,1.2,.43],
+    [-.49,-.41,2.27,.93,.87,.41],
+    [-.27,-.28,2.68,.54,.56,.34]
+  ];
+  for(const [a,b,z,w,d,height] of canopy){
+    block(x+a+sway*z,y+b,z,w,d,height,['#608052','#375734','#466944']);
+  }
+}
+function crate(x,y){
+  block(x,y,0,1.05,.74,.72,['#ad8655','#785635','#89643b']);
+  for(const offset of [.13,.79]){
+    block(x+offset,y-.012,.7,.12,.765,.035,['#d2ad71','#4d4438','#615644']);
+    block(x+offset,y+.725,.03,.12,.035,.67,['#b89b72','#53483b','#615644']);
+  }
+}
+function waterfall(){
+  block(2.05,-6.43,0,3.8,1.03,1.95,['#57656d','#3a4b59','#303b45']);
+  block(3.13,-6.44,1.95,1.36,1.09,.075,['#517995','#385a73','#35546c']);
+  polygon([project(3.13,-5.38,1.99),project(4.49,-5.38,1.99),
+    project(4.54,-5.22,.04),project(3.08,-5.22,.04)],'#406681');
+  ctx.lineWidth=Math.max(1,scale*.028);
+  for(let i=0;i<34;i++){
+    const x=3.14+(i*19%37)/37*1.34;
+    const fall=(time*2.7+i*.37)%1;
+    const z=1.98*(1-fall);
+    const [a,b]=project(x,-5.34+fall*.14,z);
+    const [c,d]=project(x+.022,-5.3+fall*.14,Math.max(.02,z-.19));
+    ctx.strokeStyle=i%3?'#648ca6':'#9bc7dc';
+    ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
+  }
+  for(let i=0;i<17;i++){
+    const spread=(time*1.7+i*.163)%1;
+    const [x,y]=project(3.82+(i%9-4)*(.12+spread*.075),-5.22+spread*.62,.045);
+    ctx.fillStyle=i%2?'#789eb4':'#a0c4d2';
+    ctx.fillRect(x,y,scale*.055,scale*.026);
+  }
 }
 function actor(a,hostile){
   const colors = a.flash ? ['#fff0ce','#e2ad87','#b37263'] :
@@ -222,13 +311,17 @@ function renderGlyphs(){
         Math.abs(r-pixels[left])+Math.abs(g-pixels[left+1])+Math.abs(b-pixels[left+2]),
         Math.abs(r-pixels[above])+Math.abs(g-pixels[above+1])+Math.abs(b-pixels[above+2])
       )/105,0,1)*clamp((light-31)/65,0,1);
-      const ambient=.07+clamp((light-25)/135,0,1)*.19;
-      ctx.globalAlpha=(ambient+edge*.37)*(1-blend)+blend;
-      const seed=(row*37+col*13) % 97;
+      const living=g>r*1.19 && g>b*1.1;
+      const water=b>g*1.13 && g>r*1.19;
+      const material=living?'|/\\Yv':water?'~_()/-':textCode;
+      const ambient=.08+clamp((light-25)/135,0,1)*.18;
+      ctx.globalAlpha=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
+      const seed=(row*37+col*13)%97;
       const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
-      const step=Math.floor((tick+seed)/3);
-      const character=(seed%10<4+edge*4+blend*5)
-        ? textCode[(step*7+seed*3)%textCode.length]
+      const step=water?Math.floor(time*7+col*.25-row*.4+700):
+        living?Math.floor((tick+col*.8+row*.36)/2):0;
+      const character=(seed%10<4+edge*4+blend*5 || living || water)
+        ? material[(step+seed*3)%material.length]
         : tones[tone];
       ctx.fillStyle='#'+glyphColor(r)+glyphColor(g)+glyphColor(b);
       ctx.fillText(character,(col+.5)*stepX,(row+.53)*stepY);
@@ -263,12 +356,17 @@ function draw(){
       glyph(player.x+1.6*Math.cos(a),player.y+1.6*Math.sin(a),.6,i,'#a8ffe2',Math.max(9,scale*.27));
     }
   }
-  const scenery=[];
-  for(const x of [-6.6,-3.3,0,3.3,6.05]) scenery.push({x,y:-6.65});
-  for(const y of [-3.3,0,3.3,6.05]) scenery.push({x:-6.65,y});
+  const scenery=[
+    {x:-4.7,y:-4.7,draw:hill},
+    {x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)},
+    {x:-4.1,y:1.91,draw:()=>crate(-4.6,1.55)},
+    {x:3.82,y:-5.5,draw:waterfall},
+    {x:.15,y:-6.25,draw:()=>block(.15,-6.25,0,.6,.6,1.8,['#677274','#424e56','#4a575d'])},
+    {x:-6.42,y:4.6,draw:()=>block(-6.42,4.6,0,.58,.58,1.54,['#677274','#424e56','#4a575d'])}
+  ];
   for(const item of [...scenery,player,enemy].sort((a,b)=>a.x+a.y-b.x-b.y)){
     if(item===player || item===enemy) actor(item,item===enemy);
-    else block(item.x,item.y,0,.52,.52,1.9,['#5a7475','#31464e','#40575d']);
+    else item.draw();
   }
   for(const p of particles){
     const [x,y]=project(p.x,p.y,p.z);
