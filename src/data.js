@@ -41,14 +41,14 @@ export const abilitySpecs = {
   ward:{name:'Steinhaut',cost:22,recharge:12}
 };
 
-export const potions = {heal:{name:'Zigarette',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Energy',restore:'60 AP',amount:60,duration:.89,commit:.61}};
+export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
 
 export const talents = {
   vigor:{name:'Vitalität',effect:'+25 maximales Leben'},
   breath:{name:'Tiefer Atem',effect:'+20 maximale Ausdauer'},
   edge:{name:'Geschärfte Klinge',effect:'+20 % Waffenschaden'},
   renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
-  tonic:{name:'Alchemie',effect:'+50 % Wirkung von Zigarette und Energy',requires:'vigor'},
+  tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
   pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · 30 AP',requires:'dual'},
   ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · 22 AP',requires:'tonic'},

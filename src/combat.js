@@ -28,7 +28,7 @@ export class Combat {
     const ui = game.ui;
     if(!game.active || ui.menuType || game.roll || game.attack || this.usingItem) return;
     const id=game.profile.potion;
-    if(!game.profile.stock[id]){ui.notify(id==='heal'?'Keine Zigarette übrig':'Kein Energy übrig');return;}
+    if(!game.profile.stock[id]){ui.notify(id==='heal'?'Kein Heiltrank übrig':'Kein Ausdauertrank übrig');return;}
     if(id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy()){
       ui.notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
       return;
