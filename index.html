@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nullschrein</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e11;color:#e5eee8;font:14px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}header,footer,.boss{position:absolute;pointer-events:none}header{top:26px;left:28px}h1{font:30px Georgia;letter-spacing:.08em;margin:0 0 15px}progress{display:block;width:180px;height:7px;margin:6px 0;appearance:none;border:0;background:#263137}progress::-webkit-progress-bar{background:#263137}progress::-webkit-progress-value{background:#d67463}#energy::-webkit-progress-value{background:#83b994}.boss{bottom:76px;left:50%;transform:translateX(-50%);text-align:center;letter-spacing:.19em}.boss progress{width:min(380px,75vw)}footer{bottom:18px;width:100%;text-align:center;color:#b9c9c4;padding:0 12px}#result{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#090e13d9}#result[hidden]{display:none}button{background:#e5eee8;color:#101619;border:0;padding:12px 20px;font:inherit;cursor:pointer}
+</style>
+<canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
+<header><h1>Nullschrein</h1><progress id="life" max="100" aria-label="Leben"></progress><progress id="energy" max="100" aria-label="Ausdauer"></progress></header>
+<div class="boss">DER WÄCHTER<progress id="boss" max="160" aria-label="Leben des Wächters"></progress></div>
+<footer>WASD · Bewegen　 /　 J oder Linksklick · Angriff　 /　 Leertaste · Rolle　 /　 Mausrad · Zoom　 /　 R · Neustart</footer>
+<div id="result" hidden><h2></h2><p>WASD · Bewegen / J · Angriff / Leertaste · Rolle / Mausrad · Zoom</p><button>Noch einmal</button></div>
+<script>
+'use strict';
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const life = document.querySelector('#life');
+const energy = document.querySelector('#energy');
+const boss = document.querySelector('#boss');
+const result = document.querySelector('#result');
+const keys = new Set();
+const glyphs = '01ABCDEF{}[]<>/+=.';
+let player, enemy, stamina, particles, aim, attack, roll, windup, recovery, active;
+let zoom = 1, targetZoom = 1, camera = [0,0], width, height, scale, time = 0;
+const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
+const reveal = () => clamp((zoom-1.05)/1.8,0,1);
+function reset(){
+  player = {x:-2,y:2,hp:100,flash:0};
+  enemy = {x:2,y:-2,hp:160,flash:0};
+  stamina = 100;
+  particles = [];
+  aim = facing(player,enemy);
+  attack = roll = windup = 0;
+  recovery = .6;
+  active = true;
+  result.hidden = true;
+}
+function strike(){
+  if(!active || stamina<22 || attack || roll) return;
+  stamina -= 22;
+  attack = .46;
+}
+function dodge(){
+  if(!active || stamina<27 || roll || attack) return;
+  stamina -= 27;
+  roll = .29;
+}
+window.addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+  if (key === ' ') e.preventDefault();
+  keys.add(key);
+  if(e.repeat) return;
+  if(key === 'j') strike();
+  if(key === ' ') dodge();
+  if(key === 'r') reset();
+});
+window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => keys.clear());
+canvas.addEventListener('pointerdown', e => { if(e.button===0) strike(); });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  targetZoom = clamp(targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
+},{passive:false});
+result.querySelector('button').onclick = reset;
+function move(actor,angle,amount){
+  actor.x = clamp(actor.x+Math.cos(angle)*amount,-6.3,6.3);
+  actor.y = clamp(actor.y+Math.sin(angle)*amount,-6.3,6.3);
+}
+function hurt(actor, damage, color){
+  actor.hp = Math.max(0,actor.hp-damage);
+  actor.flash = .18;
+  for(let i=0;i<20;i++){
+    particles.push({x:actor.x,y:actor.y,z:.8,dir:Math.random()*6.28,
+      speed:1+Math.random()*4,age:.35+Math.random()*.4,color,glyph:glyphs[i%glyphs.length]});
+  }
+}
+function update(dt){
+  for(const p of particles){
+    move(p,p.dir,dt*p.speed);
+    p.z += dt;
+    p.age -= dt;
+  }
+  particles = particles.filter(p => p.age>0);
+  player.flash = Math.max(0,player.flash-dt);
+  enemy.flash = Math.max(0,enemy.flash-dt);
+  if(!active) return;
+  const dx = +keys.has('d')-keys.has('a');
+  const dy = +keys.has('s')-keys.has('w');
+  if(dx || dy){
+    if(!attack && !roll) aim = Math.atan2(dy,dx)-Math.PI/4;
+    if(!attack && !roll) move(player,aim,dt*3.2);
+  } else if(!attack && !roll) {
+    aim = facing(player,enemy);
+  }
+  if(roll){
+    move(player,aim,dt*9.5);
+    roll = Math.max(0,roll-dt);
+    particles.push({x:player.x,y:player.y,z:.3,dir:aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
+  }
+  if(attack){
+    const previous = attack;
+    attack = Math.max(0,attack-dt);
+    if(previous>.29 && attack<=.29 && distance(player,enemy)<2.05 &&
+       Math.abs(angleDelta(facing(player,enemy),aim))<1.05){
+      hurt(enemy,27,'#b3ffed');
+    }
+  }
+  if(enemy.hp>0){
+    if(windup>0){
+      windup -= dt;
+      if(windup<=0){
+        if(!roll && distance(player,enemy)<2.28) hurt(player,34,'#ff8368');
+        recovery = .72;
+      }
+    } else if(recovery>0){
+      recovery -= dt;
+    } else if(distance(player,enemy)>1.65){
+      move(enemy,facing(enemy,player),dt*(enemy.hp<80?2.45:1.75));
+    } else {
+      windup = enemy.hp<80?.58:.84;
+    }
+  }
+  if(!attack && !roll) stamina = Math.min(100,stamina+dt*31);
+  if(!player.hp || !enemy.hp){
+    active = false;
+    result.querySelector('button').textContent = 'Noch einmal';
+    result.querySelector('h2').textContent = player.hp ? 'Der Wächter ist gefallen' : 'Du bist gefallen';
+    result.hidden = false;
+  }
+}
+function project(x,y,z=0){
+  const u=x-camera[0], v=y-camera[1];
+  return [width/2+(u-v)*scale*.866,height*.52+(u+v)*scale*.46-z*scale];
+}
+function polygon(points,color){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  points.forEach(([x,y],i) => i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.closePath();
+  ctx.fill();
+}
+function glyph(x,y,z,seed,color,size){
+  const [sx,sy]=project(x,y,z);
+  ctx.fillStyle = color;
+  ctx.font = size+'px monospace';
+  ctx.fillText(glyphs[(seed+Math.floor(time*5+seed*.71))%glyphs.length],sx,sy);
+}
+function tile(x,y){
+  polygon([project(x,y),project(x+.97,y),project(x+.97,y+.97),project(x,y+.97)],
+    ['#222d32','#273438','#2a393c','#243135'][((x*13+y*7)%4+4)%4]);
+  const alpha=reveal();
+  if(alpha<.03) return;
+  ctx.globalAlpha=alpha*.57;
+  for(let i=0;i<12;i++){
+    glyph(x+.1+(i%4)*.2,y+.16+Math.floor(i/4)*.25,.01,
+      Math.abs(x*137+y*41+i*17),'#86c7b2',Math.max(7,scale*.17));
+  }
+  ctx.globalAlpha=1;
+}
+function ring(actor,r,color){
+  const pts=Array.from({length:48},(_,i) => {
+    const a=i/48*Math.PI*2;
+    return project(actor.x+Math.cos(a)*r,actor.y+Math.sin(a)*r,.025);
+  });
+  polygon(pts,color);
+}
+function block(x,y,z,w,d,h,colors){
+  const a=project(x,y,z+h),b=project(x+w,y,z+h),c=project(x+w,y+d,z+h),f=project(x,y+d,z+h);
+  polygon([f,c,project(x+w,y+d,z),project(x,y+d,z)],colors[1]);
+  polygon([b,c,project(x+w,y+d,z),project(x+w,y,z)],colors[2]);
+  polygon([a,b,c,f],colors[0]);
+  ctx.globalAlpha=reveal()*.82;
+  if(ctx.globalAlpha>.03){
+    for(let i=0;i<8;i++){
+      glyph(x+w*(.12+(i%4)*.22),y+d+.015,z+h*(.15+Math.floor(i/4)*.44),i+5,'#c7ffed',Math.max(7,scale*.145));
+    }
+  }
+  ctx.globalAlpha=1;
+}
+function actor(a,hostile){
+  const colors = a.flash ? ['#fff0ce','#e2ad87','#b37263'] :
+    hostile ? ['#df9f7a','#813f39','#b45e50'] : ['#b2d8ca','#416c72','#639995'];
+  const s=hostile?1.18:1;
+  const {x,y}=a;
+  ring(a,.46*s,'#090f14aa');
+  block(x-.28*s,y-.18*s,0,.2*s,.29*s,.45*s,colors);
+  block(x+.08*s,y-.18*s,0,.2*s,.29*s,.45*s,colors);
+  block(x-.33*s,y-.24*s,.41*s,.66*s,.47*s,.56*s,colors);
+  block(x-.18*s,y-.16*s,.97*s,.36*s,.32*s,.29*s,colors);
+  const dir=hostile?facing(enemy,player):aim;
+  const swing=hostile ? (windup ? -.65 : 0) : (attack ? (.46-attack)*7-1.1 : -.28);
+  const [sx,sy]=project(x+Math.cos(dir)*.32,y+Math.sin(dir)*.32,.72*s);
+  const [ex,ey]=project(x+Math.cos(dir+swing)*(hostile?1.05:.95),y+Math.sin(dir+swing)*(hostile?1.05:.95),(.58+(windup&&hostile?.72:0))*s);
+  ctx.strokeStyle=hostile?'#ffb886':'#c6fff0';
+  ctx.lineWidth=Math.max(2,scale*.055);
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+}
+function draw(){
+  const ratio=Math.min(devicePixelRatio||1,2);
+  width=canvas.clientWidth; height=canvas.clientHeight;
+  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
+    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  }
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  const background=ctx.createRadialGradient(width*.5,height*.48,30,width*.5,height*.5,Math.max(width,height)*.65);
+  background.addColorStop(0,'#1c3033');background.addColorStop(1,'#080d12');
+  ctx.fillStyle=background;ctx.fillRect(0,0,width,height);
+  scale=Math.min(width/24,height/15)*zoom;
+  for(let x=-7;x<7;x++) for(let y=-7;y<7;y++) tile(x,y);
+  if(windup>0){
+    ring(enemy,2.28,'#e15e373f');
+    for(let i=0;i<22;i++){
+      const a=i/22*6.28+time*.4;
+      glyph(enemy.x+2.28*Math.cos(a),enemy.y+2.28*Math.sin(a),.04,i,'#ff9b72',Math.max(8,scale*.22));
+    }
+  }
+  if(attack>.16&&attack<.34){
+    for(let i=0;i<13;i++){
+      const a=aim+(i-6)*.15;
+      glyph(player.x+1.6*Math.cos(a),player.y+1.6*Math.sin(a),.6,i,'#a8ffe2',Math.max(9,scale*.27));
+    }
+  }
+  const scenery=[];
+  for(const x of [-6.6,-3.3,0,3.3,6.05]) scenery.push({x,y:-6.65});
+  for(const y of [-3.3,0,3.3,6.05]) scenery.push({x:-6.65,y});
+  for(const item of [...scenery,player,enemy].sort((a,b)=>a.x+a.y-b.x-b.y)){
+    if(item===player || item===enemy) actor(item,item===enemy);
+    else block(item.x,item.y,0,.52,.52,1.9,['#5a7475','#31464e','#40575d']);
+  }
+  for(const p of particles){
+    const [x,y]=project(p.x,p.y,p.z);
+    ctx.globalAlpha=Math.min(1,p.age*4);
+    ctx.font=Math.max(9,scale*.24)+'px monospace';
+    ctx.fillStyle=p.color;ctx.fillText(p.glyph,x,y);
+  }
+  ctx.globalAlpha=1;
+  life.value=player.hp; energy.value=stamina; boss.value=enemy.hp;
+}
+reset();
+active = false;
+result.hidden = false;
+result.querySelector('h2').textContent = 'Betritt den Nullschrein';
+result.querySelector('button').textContent = 'Duell beginnen';
+let previous=performance.now();
+function frame(now){
+  const dt=Math.min(.034,(now-previous)/1000);
+  previous=now;time+=dt;
+  update(dt);
+  const blend=1-Math.exp(-dt*8);
+  zoom+=(targetZoom-zoom)*blend;
+  camera[0]+=(player.x*.76-camera[0])*blend;
+  camera[1]+=(player.y*.76-camera[1])*blend;
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>
