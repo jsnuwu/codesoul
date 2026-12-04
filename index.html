@@ -2,33 +2,121 @@
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nullschrein</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#080e11;color:#e5eee8;font:14px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}header,footer,.boss{position:absolute;pointer-events:none}header{top:26px;left:28px}h1{font:30px Georgia;letter-spacing:.08em;margin:0 0 15px}progress{display:block;width:180px;height:7px;margin:6px 0;appearance:none;border:0;background:#263137}progress::-webkit-progress-bar{background:#263137}progress::-webkit-progress-value{background:#d67463}#energy::-webkit-progress-value{background:#83b994}.boss{bottom:76px;left:50%;transform:translateX(-50%);text-align:center;letter-spacing:.19em}.boss progress{width:min(380px,75vw)}footer{bottom:18px;width:100%;text-align:center;color:#b9c9c4;padding:0 12px}#result{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#090e13d9}#result[hidden]{display:none}button{background:#e5eee8;color:#101619;border:0;padding:12px 20px;font:inherit;cursor:pointer}
-#status{margin-top:10px;line-height:1.55;color:#d4dfd9}
-#notice{position:absolute;top:24px;right:28px;max-width:39vw;color:#f0d7a4;text-align:right;pointer-events:none}
-#interact{position:absolute;bottom:115px;left:50%;transform:translateX(-50%);background:#101a1de8;color:#f0d7a4;padding:8px 13px;pointer-events:none}
-#menu{position:absolute;inset:0;display:grid;place-items:center;background:#090e13be;padding:16px}
-#menu[hidden],#interact[hidden]{display:none}
-.panel{width:min(600px,100%);max-height:88dvh;overflow:auto;background:#111b20;border:1px solid #536963;padding:24px}
-.panel h2{margin:0 0 16px;font:26px Georgia}
-.panel p{color:#afc4bb;margin:0 0 12px}
-#menuContent{display:grid;gap:8px;margin:12px 0}
-#menuContent button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#24363a;color:#e5eee8;border:1px solid #485f5c}
-#menuContent button:disabled{opacity:.55;cursor:default}
-#menuContent button[data-equipped]{border-color:#e0bb77}
-#menuContent button span{font-size:12px;color:#c5d5cd}
-#menuContent.wheel{display:block;position:relative;width:min(365px,100%);height:260px;margin:auto}
-#menuContent.wheel button{position:absolute;transform:translate(-50%,-50%);width:32%;min-height:54px;padding:8px;display:grid;gap:3px}
-#menuContent.wheel .wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#ddc593}
-@media(max-width:680px){header{left:12px;top:12px}h1{font-size:22px}#notice{right:12px;top:12px}footer{font-size:11px}}
+:root{color-scheme:dark;--ink:#f0ecdf;--muted:#a9b5b0;--gold:#dcc18c;--line:#465552;--deep:#10191c;--life:#e38274;--energy:#90c4a4}
+*{box-sizing:border-box}
+body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh}
+[hidden]{display:none!important}
+button{color:inherit;font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+kbd{display:inline-grid;place-items:center;min-width:1.55em;padding:.1em .32em;border:1px solid #53615b;border-radius:3px;background:#1a2426;color:#e8e4da;font:11px/1.25 monospace}
+.hud,.boss,.loadout,.controls,#notice,#interact{position:absolute}
+.hud,.boss,.loadout,#notice,#interact{pointer-events:none}
+.hud{top:24px;left:26px;width:min(224px,46vw);padding:3px 14px 12px 0;background:linear-gradient(90deg,#090e12ab,transparent)}
+.hud h1{font:500 clamp(20px,3vw,31px)/1 Georgia,serif;letter-spacing:.045em;margin:0 0 11px}
+.meta,.meter-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.meta strong{color:var(--gold);font:600 12px/1.2 system-ui}
+.meter-head{margin:5px 0 3px}
+.meter-head span:nth-child(2){font-variant-numeric:tabular-nums;color:#d7dfd8}
+progress{display:block;width:100%;height:6px;appearance:none;border:0;background:#293738;color:var(--bar,var(--gold))}
+progress::-webkit-progress-bar{background:#293738}
+progress::-webkit-progress-value{background:var(--bar,var(--gold))}
+progress::-moz-progress-bar{background:var(--bar,var(--gold))}
+#life{--bar:var(--life)}#energy{--bar:var(--energy)}#xp{height:3px;margin:6px 0 11px}
+.boss{left:50%;bottom:122px;transform:translateX(-50%);width:min(410px,58vw);text-align:center}
+.boss-label{font:15px Georgia,serif;letter-spacing:.12em;color:#e9dfcb;text-shadow:0 2px 6px #000;margin-bottom:8px}
+.boss progress{height:5px;--bar:#d87964;box-shadow:0 2px 12px #080c10}
+.loadout{left:26px;bottom:67px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:min(320px,40vw)}
+.slot{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;min-width:0;background:#10191eeb;border:1px solid #65746b77;border-left:2px solid #bca879;padding:7px 9px}
+.slot-label,.slot strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot-label{font-size:10px;color:var(--muted)}
+.slot strong{font-size:12px;font-weight:600}
+.controls{bottom:0;left:0;right:0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px 13px;background:#0b1419ea;border-top:1px solid #42524e75;padding:10px 12px;color:var(--muted);font-size:11px}
+.controls span,.controls button{white-space:nowrap}
+.controls button{border:0;background:transparent;padding:0;color:#e2ded1;font-size:11px}
+.controls button:hover{color:var(--gold)}
+#notice,#interact{z-index:2;background:#111b20ee;border:1px solid #8e785b88;color:#f0d7a4;padding:9px 13px;box-shadow:0 5px 16px #0006}
+#notice{top:24px;right:26px;max-width:42vw}
+#notice:empty{display:none}
+#interact{left:50%;bottom:166px;transform:translateX(-50%);white-space:nowrap}
+#menu,#result{position:absolute;inset:0;display:grid;place-items:center;background:#080d13b8;padding:16px;z-index:3}
+.panel{width:min(650px,100%);max-height:88dvh;overflow:auto;background:linear-gradient(160deg,#1d292c,#111a1e 54%);border:1px solid #627269;box-shadow:0 20px 70px #0009;padding:clamp(16px,4vw,27px)}
+.panel-header{display:flex;justify-content:space-between;align-items:start;gap:12px;padding-bottom:13px;border-bottom:1px solid var(--line)}
+.panel h2{margin:0;font:500 clamp(23px,3vw,34px)/1.07 Georgia,serif}
+.panel p{color:var(--muted);margin:7px 0 0;font-size:13px}
+#closeMenu,.primary{background:#d7be8d;color:#181710;border:1px solid #f1d9a8;padding:8px 12px;white-space:nowrap}
+#closeMenu:hover,.primary:hover{background:#f0d49d}
+#menuContent{display:grid;gap:8px;margin-top:17px}
+#menuContent button{width:100%;display:grid;align-content:center;gap:4px;text-align:left;background:#1b292e;color:var(--ink);border:1px solid #475b57;padding:10px 12px;min-height:54px}
+#menuContent button:hover:not(:disabled){background:#2c3c3e;border-color:var(--gold)}
+#menuContent button:disabled{color:#c1cac5;cursor:default;background:#141e22}
+#menuContent button[data-equipped]{border-color:#d6b77d;background:#343129;color:#fff0d3}
+#menuContent button span{font-size:11px;color:#aabbb4}
+.inventory-group h3{margin:4px 0 8px;color:var(--gold);font-size:12px;font-weight:600}
+.inventory-group{display:grid;gap:6px}
+#menuContent.inventory{grid-template-columns:1fr 1fr;align-items:start;gap:14px}
+#menuContent.wheel{display:block;position:relative;width:min(490px,100%);height:300px;margin:10px auto 0}
+.wheel::before{content:"";position:absolute;inset:11% 22%;border:1px solid #94816377;border-radius:50%;background:radial-gradient(ellipse,#34413d55,transparent 71%)}
+#menuContent.wheel button{position:absolute;transform:translate(-50%,-50%);width:29%;min-height:58px;padding:8px}
+.wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34%;text-align:center}
+.wheelCenter strong,.wheelCenter span{display:block;overflow-wrap:anywhere}
+.wheelCenter strong{color:#f2d9a8;font-size:14px}
+.wheelCenter span{color:var(--muted);font-size:11px}
+#menuContent.skill-tree{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 10px}
+.skill-tree button{position:relative}
+.skill-tree button[data-skill="vigor"]{grid-area:1/1}
+.skill-tree button[data-skill="edge"]{grid-area:1/2}
+.skill-tree button[data-skill="breath"]{grid-area:1/3}
+.skill-tree button[data-skill="tonic"]{grid-area:2/1}
+.skill-tree button[data-skill="renewal"]{grid-area:2/3}
+.skill-tree button[data-child]::before{content:"";position:absolute;height:20px;width:1px;background:#8b7b62;bottom:100%;left:50%}
+.start-panel{width:min(470px,100%);text-align:center}
+.start-panel h2{font-size:clamp(29px,5vw,47px)}
+.start-panel .primary{margin-top:22px;min-width:145px}
+@media(max-width:680px){
+  .hud{left:12px;top:12px}
+  #notice{right:12px;top:12px;font-size:12px}
+  .loadout{left:12px;bottom:81px;width:min(255px,72vw)}
+  .boss{bottom:144px;width:min(310px,72vw)}
+  #interact{bottom:178px;font-size:12px}
+  .controls{gap:4px 8px;padding:8px}
+  #menuContent.wheel{height:255px}
+  #menuContent.wheel button{width:30%;font-size:12px}
+  #menuContent button span{font-size:10px}
+  #menuContent.skill-tree button{padding:7px 6px;font-size:12px}
+}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
-<header><h1>Nullschrein</h1><progress id="life" max="100" aria-label="Leben"></progress><progress id="energy" max="100" aria-label="Ausdauer"></progress><div id="status"></div></header>
-<div class="boss">DER STEINGOLEM<progress id="boss" max="160" aria-label="Leben der Golems"></progress></div>
-<footer>WASD Bewegen · J/Linksklick Angriff · Leertaste Rolle · Mausrad Zoom · E Beute · Q Ausrüstung · F Trank wechseln · X trinken · I Inventar · K Talente</footer>
+<header class="hud">
+  <h1>Nullschrein</h1>
+  <div class="meta"><strong id="level"></strong><span id="round"></span></div>
+  <div class="meta"><span>Erfahrung</span><span id="xpText"></span></div>
+  <progress id="xp" max="80" aria-label="Erfahrung"></progress>
+  <div class="meter-head"><span>Leben</span><span id="lifeText"></span></div>
+  <progress id="life" max="100" aria-label="Leben"></progress>
+  <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
+  <progress id="energy" max="100" aria-label="Ausdauer"></progress>
+</header>
+<section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben der Golems"></progress></section>
+<div class="loadout" aria-label="Aktive Ausrüstung">
+  <div class="slot"><kbd>Q</kbd><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
+  <div class="slot"><kbd>X</kbd><div><span class="slot-label">Trinken</span><strong id="potionText"></strong></div></div>
+</div>
+<footer class="controls" aria-label="Steuerung">
+  <span><kbd>WASD</kbd> Bewegen</span><span><kbd>J</kbd> Angriff</span>
+  <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
+  <span><kbd>E</kbd> Beute</span><span><kbd>F</kbd> Trank wechseln</span>
+  <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
+  <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
+  <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
+</footer>
 <div id="notice" role="status"></div>
 <div id="interact" hidden></div>
-<div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle"><h2 id="menuTitle"></h2><p id="menuDetail"></p><div id="menuContent"></div><button id="closeMenu">Zurück zum Spiel</button></section></div>
-<div id="result" hidden><h2></h2><p>Öffne Kisten mit E und rüste deine Beute mit Q aus.</p><button>Noch einmal</button></div>
+<div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
+  <div id="menuContent"></div>
+</section></div>
+<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Öffne Kisten mit E und rüste deine Beute mit Q aus.</p><button class="primary">Duell beginnen</button></section></div>
 <script>
 'use strict';
 const canvas = document.querySelector('canvas');
@@ -57,14 +145,22 @@ const keys = new Set();
 const gaze={x:0,y:0};
 const glyphs = '01ABCDEF{}[]<>/+=.';
 let player, foes, stamina, particles, aim, attack, roll, active;
-const bossName = boss.previousSibling;
+const bossName = document.querySelector('#bossName');
 let zoom = 1, targetZoom = 1, camera = [0,0], width, height, scale, time = 0;
 const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
 const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const reveal = () => clamp((zoom-1.05)/1.8,0,1);
-const status=document.querySelector('#status');
+const levelLabel=document.querySelector('#level');
+const roundLabel=document.querySelector('#round');
+const xpBar=document.querySelector('#xp');
+const xpText=document.querySelector('#xpText');
+const lifeText=document.querySelector('#lifeText');
+const energyText=document.querySelector('#energyText');
+const weaponText=document.querySelector('#weaponText');
+const potionText=document.querySelector('#potionText');
+const resultNote=result.querySelector('p');
 const notice=document.querySelector('#notice');
 const interact=document.querySelector('#interact');
 const menu=document.querySelector('#menu');
@@ -118,8 +214,19 @@ function saveProfile(){
 function refreshStatus(){
   life.max=maxLife();
   energy.max=maxEnergy();
-  status.textContent='Lvl '+profile.level+' · XP '+profile.xp+'/'+xpTarget()+
-    ' · Runde '+profile.stage+' | '+equipped().name+' | '+potions[profile.potion].name+' ×'+profile.stock[profile.potion];
+  levelLabel.textContent='Stufe '+profile.level;
+  roundLabel.textContent='Runde '+profile.stage;
+  xpBar.max=xpTarget();
+  xpBar.value=profile.xp;
+  xpText.textContent=profile.xp+' / '+xpTarget()+' XP';
+  weaponText.textContent=equipped().name;
+  potionText.textContent=potions[profile.potion].name+' ×'+profile.stock[profile.potion];
+}
+function updateMeter(bar,label,value){
+  const shown=Math.ceil(value);
+  if(bar.value!==shown) bar.value=shown;
+  const text=shown+' / '+bar.max;
+  if(label.textContent!==text) label.textContent=text;
 }
 function notify(text){
   notice.textContent=text;
@@ -211,14 +318,15 @@ function showMenu(type){
   menu.hidden=!type;
   if(!type) return;
   menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree'}[type];
-  menuContent.classList.toggle('wheel',type==='wheel');
+  menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree'}[type];
   menuContent.replaceChildren();
   if(type==='skills'){
     menuDetail.textContent=profile.points+' Talentpunkte verfügbar';
     for(const [id,talent] of Object.entries(talents)){
       const learned=profile.talents.includes(id);
       const locked=talent.requires && !profile.talents.includes(talent.requires);
-      menuButton(talent.name,learned?'Gelernt':locked?'Braucht '+talents[talent.requires].name:talent.effect,()=>{
+      const detail=talent.effect+(learned?' · Gelernt':locked?' · Braucht '+talents[talent.requires].name:'');
+      const button=menuButton(talent.name,detail,()=>{
         profile.talents.push(id);
         profile.points--;
         if(id==='vigor') player.hp+=25;
@@ -226,6 +334,8 @@ function showMenu(type){
         saveProfile();
         showMenu(type);
       },{disabled:learned||locked||!profile.points,selected:learned});
+      button.dataset.skill=id;
+      if(talent.requires) button.dataset.child='';
     }
   } else {
     menuDetail.textContent=type==='wheel'?'Wähle die aktive Waffe und den schnellen Trank.':'Waffen und Tränke aus deinen Kisten.';
@@ -236,24 +346,46 @@ function showMenu(type){
       ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
         item.restore+' · ×'+profile.stock[id],false])
     ];
+    const groups={};
+    if(type==='bag'){
+      for(const [kind,title] of [['weapon','Waffen'],['potion','Tränke']]){
+        const group=document.createElement('section');
+        const heading=document.createElement('h3');
+        group.className='inventory-group';
+        heading.textContent=title;
+        group.append(heading);
+        menuContent.append(group);
+        groups[kind]=group;
+      }
+    }
+    const positions=[[50,13],[84,37],[16,37],[24,80],[76,80]];
     entries.forEach(([kind,id,label,info,disabled],index)=>{
       const button=menuButton(label,info,()=>equip(kind,id),{disabled,selected:profile[kind]===id});
       if(type==='wheel'){
-        const angle=(index*.4-.5)*Math.PI;
-        button.style.left=(50+37*Math.cos(angle))+'%';
-        button.style.top=(50+38*Math.sin(angle))+'%';
+        const [left,top]=positions[index];
+        button.style.left=left+'%';
+        button.style.top=top+'%';
+      } else {
+        groups[kind].append(button);
       }
     });
     if(type==='wheel'){
       const label=document.createElement('div');
       label.className='wheelCenter';
-      label.textContent='Ausgerüstet';
+      const weapon=document.createElement('strong');
+      const potion=document.createElement('span');
+      weapon.textContent=equipped().name;
+      potion.textContent=potions[profile.potion].name+' ×'+profile.stock[profile.potion];
+      label.append(weapon,potion);
       menuContent.append(label);
     }
   }
   closeMenu.focus();
 }
 closeMenu.onclick=()=>showMenu('');
+for(const button of document.querySelectorAll('.controls [data-menu]')){
+  button.onclick=()=>{if(active) showMenu(button.dataset.menu);};
+}
 function reset(){
   if(stageComplete){
     profile.stage++;
@@ -269,7 +401,7 @@ function reset(){
   const bossHp=160+(profile.stage-1)*22;
   player = {x:-2,y:2,hp:maxLife(),flash:0,elevation:0};
   foes = [{x:2,y:-2,hp:bossHp,flash:0,elevation:0,windup:0,recovery:.6,small:false}];
-  bossName.textContent='DER STEINGOLEM';
+  bossName.textContent='Der Steingolem';
   boss.max=bossHp;
   stamina=maxEnergy();
   refreshStatus();
@@ -392,7 +524,7 @@ function update(dt){
           flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
           hop:.48,launch:launch+i*Math.PI*2/3
         }));
-        bossName.textContent='DREI STEINSPRÖSSLINGE';
+        bossName.textContent='Drei Steinsprösslinge';
         boss.max=foes.reduce((sum,foe)=>sum+foe.hp,0);
       } else {
         foes=foes.filter(foe=>foe.hp>0);
@@ -426,6 +558,7 @@ function update(dt){
     active = false;
     stageComplete=Boolean(player.hp && !foes.length);
     result.querySelector('button').textContent=stageComplete?'Nächste Runde':'Erneut versuchen';
+    resultNote.textContent=stageComplete?'Runde '+profile.stage+' abgeschlossen.':'Deine Ausrüstung und Erfahrung bleiben gespeichert.';
     result.querySelector('h2').textContent = player.hp ? 'Die Golems sind gefallen' : 'Du bist gefallen';
     result.hidden = false;
   }
@@ -1009,7 +1142,10 @@ function draw(dt){
   ctx.globalAlpha=1;
   renderGlyphs();
   display.drawImage(scene,0,0);
-  life.value=player.hp; energy.value=stamina; boss.value=foes.reduce((hp,foe)=>hp+foe.hp,0);
+  updateMeter(life,lifeText,player.hp);
+  updateMeter(energy,energyText,stamina);
+  const enemyHealth=foes.reduce((hp,foe)=>hp+foe.hp,0);
+  if(boss.value!==enemyHealth) boss.value=enemyHealth;
 }
 reset();
 active = false;
@@ -1023,7 +1159,7 @@ function frame(now){
   previous=now;time+=dt;
   update(dt);
   const chest=active && !menuType && nearbyChest();
-  const prompt=chest?(chest.state==='closed'?'E · Kiste öffnen':'E · Beute einsammeln'):'';
+  const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):'';
   if(interact.textContent!==prompt){
     interact.textContent=prompt;
     interact.hidden=!prompt;
