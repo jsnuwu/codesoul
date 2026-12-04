@@ -1,4 +1,4 @@
-import { weapons, armorItems, potions, mapLimit, routes } from "./data.js";
+import { weapons, armorItems, potions, armorMachine, mapLimit, routes } from "./data.js";
 import { clamp, distance } from "./math.js";
 import { hillside, hillRadius } from "./landscape.js";
 
@@ -7,6 +7,7 @@ export class World {
     this.game = game;
     this.chests = [];
     this.visited = new Map();
+    this.machineUntil = 0;
   }
 
   exits() {
@@ -108,6 +109,36 @@ export class World {
     ui.notify(game.area().name);
   }
 
+  nearbyMachine() {
+    return this.game.profile.area===0 && distance(this.game.player,armorMachine)<1.55;
+  }
+
+  machineReels() {
+    const {time,profile}=this.game;
+    const results={lost:['0','0','0'],kept:['0','1','0'],won:['+','+','+']};
+    const result=results[profile.armorRoll]||['?','?','?'];
+    const symbols=['0','1','+','<>'];
+    return result.map((symbol,i)=>this.machineUntil-time>(2-i)*.18
+      ?symbols[(Math.floor(time*(12+i*3))+i)%symbols.length]:symbol);
+  }
+
+  spinArmorMachine() {
+    const {game}=this;
+    const {profile}=game;
+    if(!game.active || game.ui.menuType!=='machine' || !this.nearbyMachine() || this.machineUntil>game.time || profile.armorRoll || !profile.armorOwned.includes('starter')) return;
+    const roll=Math.random();
+    profile.armorRoll=roll<.3?'lost':roll<.55?'kept':'won';
+    if(profile.armorRoll!=='kept'){
+      profile.armorOwned=profile.armorOwned.filter(id=>id!=='starter');
+      if(profile.armorRoll==='won' && !profile.armorOwned.includes('jackpot')) profile.armorOwned.push('jackpot');
+      if(!profile.armor.body || profile.armor.body==='starter'){
+        profile.armor.body=profile.armorRoll==='won'?'jackpot':null;
+      }
+    }
+    this.machineUntil=game.time+1.35;
+    game.saveProfile();
+  }
+
   nearbyChest() {
     const game = this.game;
     const world = this;
@@ -137,16 +168,21 @@ export class World {
     game.combat.cooldowns.pulse=game.combat.cooldowns.ward=0;
     game.combat.projectiles=[];
     game.saveProfile();
-    game.ui.notify('Rastschrein aktiviert · Leben und Tränke aufgefüllt');
+    game.ui.notify('Rastschrein aktiviert · Leben und Verbrauchsitems aufgefüllt');
   }
 
   interact() {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType) return;
+    if(!game.active || ui.menuType || game.combat.usingItem) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
+    if(world.nearbyMachine() && !game.attack && !game.roll &&
+       !game.foes.some(foe=>foe.alert && distance(game.player,foe)<3.15)){
+      ui.showMenu('machine');
+      return;
+    }
     const chest=world.nearbyChest();
     if(!chest){
       if(world.nearbyShrine()) world.restAtShrine();
@@ -157,7 +193,8 @@ export class World {
       return;
     }
     if(chest.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss)){
-      ui.notify('Die Schilfwache hält diese Kiste versiegelt');
+      ui.notify(chest.requiresBoss==='archive-keeper'?
+        'Die Schilfwache hält diese Kiste versiegelt':'Der Hüter des Auges hält diese Kiste versiegelt');
       return;
     }
     if(chest.state==='closed'){
@@ -193,6 +230,7 @@ export class World {
     const game = this.game;
     const treePresent=game.profile.area!==2;
     const waterfallPresent=game.profile.area!==0;
+    if(game.profile.area===0 && Math.hypot(x-armorMachine.x,y-armorMachine.y)<.52) return true;
     if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
     if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
     return game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);

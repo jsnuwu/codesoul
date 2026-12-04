@@ -98,6 +98,8 @@ export class Game {
     this.particles=[];
     combat.projectiles=[];
     combat.sprinting=false;
+    combat.usingItem=null;
+    combat.smokeTime=0;
     combat.sprintDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     sceneRenderer.worldReveal.reset(this.player,this.aim);
@@ -141,6 +143,7 @@ export class Game {
     this.time += dt;
     this.combat.update(dt);
     this.ui.updatePrompts();
+    if(this.ui.menuType==='machine') this.ui.updateMachine();
     for(const a of [this.player,...this.foes]){
       const target=this.world.groundHeight(a.x,a.y);
       a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));

@@ -3,7 +3,7 @@ import { areas } from "./data.js";
 const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
-  armorOwned:[],armor:{head:null,body:null},offhand:null,
+  armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,armorRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[]
 });
@@ -19,8 +19,13 @@ export class SaveStore {
       const echo=saved.echo;
       const clears=Array.isArray(saved.runCleared)?saved.runCleared:
         Array.isArray(saved.cleared)?saved.cleared:[];
+      const legacyArmor=saved.armorRoll===undefined;
+      const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
       return {
         ...defaultProfile(),...saved,
+        armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
+        armor:{head:saved.armor?.head??null,body:saved.armor?.body??(legacyArmor?'starter':null)},
+        armorRoll:['lost','kept','won'].includes(saved.armorRoll)?saved.armorRoll:null,
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,

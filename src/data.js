@@ -1,16 +1,27 @@
 export const weapons = {
-  blade:{name:'Wanderklinge',damage:27,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
-  axe:{name:'Spaltaxt',damage:44,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#ffc58b'},
-  spear:{name:'Dornspeer',damage:24,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'}
+  blade:{name:'Wanderklinge',tier:0,damage:24,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
+  axe:{name:'Spaltaxt',tier:1,damage:46,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#ffc58b'},
+  spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
+  ember:{name:'Glutklinge',tier:2,damage:40,reach:2.38,cost:25,duration:.49,impact:.29,length:1.04,width:.12,color:'#ffc581'}
 };
 
+export const weaponTiers = [
+  {name:'Gewöhnlich',color:'#b8c5c6'},
+  {name:'Selten',color:'#9cc9fb'},
+  {name:'Legendär',color:'#ffc581'}
+];
+
 export const armorItems = {
+  starter:{name:'Flickwams',slot:'body',guard:.06,colors:['#787673','#4f4944','#35312f']},
+  jackpot:{name:'Vergoldeter Schuppenpanzer',slot:'body',guard:.19,colors:['#c3a773','#887250','#5a4837']},
   woven:{name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
   guard:{name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
   hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
   helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
+
+export const armorMachine = {x:-1.6,y:.62};
 
 export const armorSlots = {head:'Kopf',body:'Körper'};
 
@@ -21,14 +32,14 @@ export const abilitySpecs = {
   ward:{name:'Steinhaut',cost:22,recharge:12}
 };
 
-export const potions = {heal:{name:'Heiltrank',restore:'45 LP'},focus:{name:'Ausdauertrank',restore:'60 AP'}};
+export const potions = {heal:{name:'Zigarette',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Energy',restore:'60 AP',amount:60,duration:.89,commit:.61}};
 
 export const talents = {
   vigor:{name:'Vitalität',effect:'+25 maximales Leben'},
   breath:{name:'Tiefer Atem',effect:'+20 maximale Ausdauer'},
   edge:{name:'Geschärfte Klinge',effect:'+20 % Waffenschaden'},
   renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
-  tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'},
+  tonic:{name:'Alchemie',effect:'+50 % Wirkung von Zigarette und Energy',requires:'vigor'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
   pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · 30 AP',requires:'dual'},
   ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · 22 AP',requires:'tonic'},
@@ -69,7 +80,8 @@ export const areas = [
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},treasure:[
     {x:-4.6,y:1.55,loot:{heal:2,focus:2}},
-    {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}}
+    {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
+    {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
     {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},

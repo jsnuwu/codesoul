@@ -1,4 +1,10 @@
-import { areas, abilitySpecs, weapons, armorItems, armorSlots, potions, talents } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorItems, armorSlots, potions, talents } from "./data.js";
+
+const armorRollMessages={
+  lost:'Verloren · Dein Flickwams ist weg',
+  kept:'Unentschieden · Du behältst dein Flickwams',
+  won:'Jackpot · Vergoldeter Schuppenpanzer (19 % Schutz)'
+};
 
 export class GameInterface {
   constructor(game) {
@@ -43,6 +49,7 @@ export class GameInterface {
     ui.playerXpBar.max=game.xpNeeded();
     ui.playerXpBar.value=game.profile.xp;
     ui.areaProgress.textContent=game.profile.runCleared.includes(game.area().id)?'Gesichert':'';
+    ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
     ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
   }
@@ -94,6 +101,45 @@ export class GameInterface {
     ui.showMenu(ui.menuType);
   }
 
+  weaponStats(item) {
+    const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
+    return weaponTiers[item.tier].name+' · '+damage+' Schaden · '+item.cost+' AP · '+
+      item.reach.toLocaleString('de-DE')+' m';
+  }
+
+  drawMachine() {
+    const {game}=this;
+    const {profile,world}=game;
+    this.menuDetail.textContent='Ein Versuch pro Spielstand. Einsatz: dein Flickwams (6 % Schutz).';
+    this.machineReels=document.createElement('div');
+    this.machineReels.className='machine-reels';
+    this.machineReels.setAttribute('aria-hidden','true');
+    for(let i=0;i<3;i++) this.machineReels.append(document.createElement('span'));
+    this.menuContent.append(this.machineReels);
+    this.machineResult=document.createElement('p');
+    this.machineResult.setAttribute('role','status');
+    this.menuContent.append(this.machineResult);
+    this.machineButton=this.menuButton('Flickwams einsetzen','30 % Verlust · 25 % behalten · 45 % Jackpot',()=>{
+      world.spinArmorMachine();
+      this.updateMachine();
+    });
+    this.updateMachine();
+  }
+
+  updateMachine() {
+    const {game}=this;
+    const {world,profile}=game;
+    const rolling=world.machineUntil>game.time;
+    const symbols=world.machineReels();
+    for(let i=0;i<3;i++){
+      const reel=this.machineReels.children[i];
+      if(reel.textContent!==symbols[i]) reel.textContent=symbols[i];
+    }
+    const result=rolling?'Die Walzen drehen sich …':armorRollMessages[profile.armorRoll]||'';
+    if(this.machineResult.textContent!==result) this.machineResult.textContent=result;
+    this.machineButton.disabled=Boolean(profile.armorRoll)||!profile.armorOwned.includes('starter');
+  }
+
   drawInventory() {
     const game = this.game;
     const ui = this;
@@ -108,7 +154,9 @@ export class GameInterface {
       return section;
     }
     function entry(section,title,info,action,options){
-      section.append(ui.menuButton(title,info,action,options));
+      const button=ui.menuButton(title,info,action,options);
+      if(options?.weapon) button.style.setProperty('--weapon-color',weaponTiers[options.weapon.tier].color);
+      section.append(button);
     }
     const slots=group('Ausgerüstet','pack-gear');
     for(const [slot,label] of Object.entries(armorSlots)){
@@ -128,7 +176,10 @@ export class GameInterface {
     },{disabled:!offhand,selected:Boolean(offhand)});
     const armory=group('Waffen','inventory-group');
     for(const id of game.profile.unlocked){
-      entry(armory,weapons[id].name,game.profile.weapon===id?'Haupthand':'Als Haupthand ausrüsten',()=>ui.equip('weapon',id),{selected:game.profile.weapon===id});
+      const item=weapons[id];
+      const primary=game.profile.weapon===id;
+      entry(armory,item.name,(primary?'Haupthand · ':'')+ui.weaponStats(item),
+        ()=>ui.equip('weapon',id),{selected:primary,weapon:item});
       if(game.profile.talents.includes('dual') && id!==game.profile.weapon){
         entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
           game.profile.offhand=id;
@@ -137,7 +188,7 @@ export class GameInterface {
         },{selected:offhand===id});
       }
     }
-    const satchel=group('Tränke','inventory-group');
+    const satchel=group('Verbrauchsitems','inventory-group');
     for(const [id,item] of Object.entries(potions)){
       entry(satchel,item.name,item.restore+' · ×'+game.profile.stock[id],()=>ui.equip('potion',id),{selected:game.profile.potion===id});
     }
@@ -165,10 +216,12 @@ export class GameInterface {
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree'}[type];
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Rüstungsautomat'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='bag'){
+    if(type==='machine'){
+      ui.drawMachine();
+    } else if(type==='bag'){
       ui.drawInventory();
     } else if(type==='skills'){
       ui.menuDetail.textContent=game.profile.points+' Talentpunkte verfügbar';
@@ -182,26 +235,26 @@ export class GameInterface {
           if(id==='vigor') game.player.hp+=25;
           if(id==='breath') game.stamina+=20;
           game.saveProfile();
-          showMenu(type);
+          ui.showMenu(type);
         },{disabled:learned||locked||!game.profile.points,selected:learned});
         button.dataset.skill=id;
         if(talent.requires) button.dataset.child='';
       }
     } else {
-      ui.menuDetail.textContent=type==='wheel'?'Wähle die aktive Waffe und den schnellen Trank.':'Waffen und Tränke aus deinen Kisten.';
+      ui.menuDetail.textContent='Wähle deine Waffe und dein Schnellitem.';
       const entries=[
         ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
-          game.profile.unlocked.includes(id)?item.damage+' Schaden · '+item.cost+' AP':'In einer Kiste',
+          game.profile.unlocked.includes(id)?ui.weaponStats(item):weaponTiers[item.tier].name+' · In einer Kiste',
           !game.profile.unlocked.includes(id)]),
         ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
           item.restore+' · ×'+game.profile.stock[id],false])
       ];
-      const positions=[[50,13],[84,37],[16,37],[24,80],[76,80]];
       entries.forEach(([kind,id,label,info,disabled],index)=>{
         const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id});
-        const [left,top]=positions[index];
-        button.style.left=left+'%';
-        button.style.top=top+'%';
+        if(kind==='weapon') button.style.setProperty('--weapon-color',weaponTiers[weapons[id].tier].color);
+        const angle=index*2*Math.PI/entries.length-Math.PI/2;
+        button.style.left=(50+40*Math.cos(angle))+'%';
+        button.style.top=(50+35*Math.sin(angle))+'%';
       });
       if(type==='wheel'){
         const label=document.createElement('div');
@@ -223,11 +276,13 @@ export class GameInterface {
     const combat = game.combat;
     const ui = this;
     const echo=game.active && !ui.menuType && world.nearbyEcho();
+    const machine=game.active && !ui.menuType && !combat.usingItem && world.nearbyMachine();
     const chest=game.active && !ui.menuType && world.nearbyChest();
     const shrine=game.active && !ui.menuType && world.nearbyShrine();
     const exit=game.active && !ui.menuType && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const prompt=echo?'[E] '+echo.xp+' XP bergen':
+      machine?'[E] Rüstungsautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){

@@ -1,5 +1,5 @@
-import { weapons, armorItems, rollDuration } from "./data.js";
-import { facing } from "./math.js";
+import { weapons, armorItems, potions, rollDuration } from "./data.js";
+import { clamp, facing } from "./math.js";
 
 export class CharacterRenderer {
   constructor(game) {
@@ -10,19 +10,22 @@ export class CharacterRenderer {
     const game = this.game;
     const combat = game.combat;
     const sceneRenderer = game.sceneRenderer;
+    const use=combat.usingItem;
+    const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
     const direction=game.aim;
-    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll;
+    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !use;
     const stride=moving?Math.sin(game.time*(combat.sprinting?21:15))*(combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const turn=rollPhase*Math.PI*2;
     const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:0;
     const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
     const faces=[];
+    const bladeSparks=[];
     const palette=a.flash
       ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
       : {steel:['#c0c6c3','#7c8790','#353f4b'],trim:['#cfbd9d','#847965','#534e4c'],cloth:['#677478','#48575f','#293740']};
-    if(!a.flash && game.profile.armor.body) palette.steel=armorItems[game.profile.armor.body].colors;
+    if(!a.flash) palette.steel=armorItems[game.profile.armor.body]?.colors||palette.cloth;
     function point(side,front,height){
       const vertical=height-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
@@ -98,6 +101,24 @@ export class CharacterRenderer {
       } else {
         armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
       }
+      if(lift && (side===1 || use.id==='heal')){
+        const handSide=shoulder*(1-.79*lift);
+        const handFront=.095+.18*lift;
+        const handHeight=.54+.49*lift;
+        const pin=(offset,front,height)=>point(handSide+offset,handFront+front,handHeight+height);
+        face([point(shoulder-.06,.045,.79),point(shoulder+.06,.045,.79),pin(.052,-.015,0),pin(-.052,-.015,0)],palette.cloth[1]);
+        armor(handSide,handFront,handHeight,.092,.084,.085,.076,.085,palette.cloth);
+        if(use.id==='focus'){
+          const rise=.16*(1-.67*lift);
+          const tilt=.14*lift;
+          face([pin(-.065,0,.035),pin(.065,0,.035),pin(.068,-tilt,rise+.047),pin(-.068,-tilt,rise+.047)],'#52836a');
+          face([pin(-.066,-tilt,rise+.046),pin(.067,-tilt,rise+.046),pin(.063,-tilt-.06,rise+.063),pin(-.06,-tilt-.06,rise+.063)],'#c4e7d2');
+          face([pin(-.063,-.004,.065),pin(.061,-.004,.065),pin(.067,-tilt*.36,.074+rise*.36),pin(-.064,-tilt*.36,.074+rise*.36)],'#94d6ac');
+        } else if(side<0 && !use.committed){
+          armor(handSide,handFront,handHeight+.067,.075,.05,.075,.05,.097,palette.trim);
+        }
+        continue;
+      }
       armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
       armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
       armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
@@ -143,7 +164,8 @@ export class CharacterRenderer {
       const grip=point(side*.335,.22,.61);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const metal=['#c8d3d8','#768891','#ece6cb'];
+      const metal=weapon.tier===2?['#e3bc88','#8f5746','#fff0bf']:
+        weapon.tier===1?['#baceda','#758d9f',weapon.color]:['#b5c3c6','#707e86','#d7d8ca'];
       const wood=['#746052','#4b3b37'];
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
       function strip(x0,x1,r0,r1,colors){
@@ -151,6 +173,18 @@ export class CharacterRenderer {
         face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
       }
       function blade(sections){
+        if(weapon.tier===2){
+          for(let i=1;i<sections.length;i++){
+            const [u0,w0,c0,z0]=sections[i-1];
+            const [u1,w1,c1,z1]=sections[i];
+            const pulse=.027+Math.sin(game.time*6+i*.8)*.009;
+            const edge0=w0+pulse, edge1=w1+pulse;
+            face([pos(u0,c0-edge0,z0-.019),pos(u1,c1-edge1,z1-.019),
+              pos(u1,c1+edge1,z1-.019),pos(u0,c0+edge0,z0-.019)],'#ed9c544d');
+            const drift=Math.sin(game.time*4+i*2.7)*.095;
+            bladeSparks.push({point:pos(u1-.07,c1+drift,z1+.095),seed:i});
+          }
+        }
         for(let i=1;i<sections.length;i++){
           const [u0,w0,c0,z0]=sections[i-1];
           const [u1,w1,c1,z1]=sections[i];
@@ -187,11 +221,56 @@ export class CharacterRenderer {
           [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
       }
     }
-    drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
-    if(game.profile.offhand) drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
+    if(!use) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
+    if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       sceneRenderer.polygon(panel.points,panel.color);
     }
+    for(const spark of bladeSparks){
+      sceneRenderer.glyph(...spark.point,spark.seed,'#ffb96cd9',Math.max(6,sceneRenderer.scale*.16));
+    }
+    if(combat.smokeTime>0 && !game.roll){
+      this.drawCigarette(point(.035,.146,1.063),point(.035,.32,1.075),combat.smokeTime);
+    } else if(use?.id==='heal' && !use.committed && !combat.smokeTime){
+      const grip=point(.27*(1-.79*lift),.098+.18*lift,.59+.49*lift);
+      this.drawCigarette(grip,point(.27*(1-.79*lift),.24+.18*lift,.59+.49*lift),0);
+      if(use.elapsed>.34){
+        const flame=point(.052,.37,1.10);
+        const [fx,fy]=sceneRenderer.project(...flame);
+        const flicker=Math.sin(game.time*65)*.34;
+        sceneRenderer.polygon([[fx-2,fy+2],[fx-1,fy-2],[fx+flicker,fy-5],[fx+2,fy],[fx+1,fy+2]],'#ffad68');
+        sceneRenderer.glyph(...point(.07,.41,1.15),1,'#ffd899',Math.max(6,sceneRenderer.scale*.19));
+      }
+    }
+  }
+
+  drawCigarette(start,tip,smokeTime) {
+    const {sceneRenderer,time}=this.game;
+    const {ctx,scale}=sceneRenderer;
+    const [x,y]=sceneRenderer.project(...tip);
+    ctx.strokeStyle='#e3d3b9';
+    ctx.lineWidth=Math.max(1,scale*.048);
+    ctx.beginPath();
+    ctx.moveTo(...sceneRenderer.project(...start));
+    ctx.lineTo(x,y);
+    ctx.stroke();
+    if(!smokeTime) return;
+    ctx.fillStyle='#ffae6f';
+    ctx.beginPath();
+    ctx.arc(x,y,Math.max(1.35,scale*.048),0,Math.PI*2);
+    ctx.fill();
+    const fade=Math.min(smokeTime*2,1);
+    ctx.save();
+    for(let i=0;i<4;i++){
+      const rise=(time*1.35+i*.25)%1;
+      const offset=Math.sin(rise*4+time*2)*scale*.09;
+      ctx.globalAlpha=fade*(1-rise)*.53;
+      ctx.fillStyle='#b8c2bf';
+      ctx.beginPath();
+      ctx.arc(x+offset,y-scale*rise*.6,Math.max(1,scale*(.038+rise*.075)),0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   golem(foe) {

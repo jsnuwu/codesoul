@@ -315,6 +315,28 @@ export class TerrainRenderer {
     ctx.restore();
   }
 
+  armorMachine({x,y}) {
+    const {sceneRenderer,world,profile}=this.game;
+    const z=world.groundHeight(x,y);
+    this.block(x-.52,y-.38,z,1.04,.76,.14,['#787261','#4d4a3e','#323a35']);
+    this.block(x-.42,y-.29,z+.14,.84,.59,.98,['#766345','#433e34','#313530']);
+    this.block(x-.47,y-.30,z+1.12,.94,.62,.12,['#af9160','#716347','#493f34']);
+    const project=(offset,height)=>sceneRenderer.project(x+offset,y+.307,z+height);
+    sceneRenderer.polygon([project(-.36,.98),project(.36,.98),project(.36,.58),project(-.36,.58)],'#131d1a');
+    const symbols=world.machineReels();
+    const {ctx}=sceneRenderer;
+    const captionColor=profile.armorRoll==='won'?'#ffcd81':'#a9d2a4';
+    ctx.save();
+    ctx.fillStyle=captionColor;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.font='600 '+Math.max(7,sceneRenderer.scale*.24)+'px monospace';
+    symbols.forEach((value,i)=>ctx.fillText(value,...project((i-1)*.23,.77)));
+    ctx.restore();
+    this.block(x+.43,y-.04,z+.36,.055,.055,.40,['#b7a488','#80725c','#514a40']);
+    this.block(x+.39,y-.075,z+.75,.135,.13,.115,['#c77856','#9b493e','#65382f']);
+  }
+
   lantern(x, y) {
     const {sceneRenderer,time}=this.game;
     this.block(x-.09,y-.09,0,.18,.18,.66,['#62574a','#43392f','#3b372f']);

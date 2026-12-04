@@ -11,6 +11,8 @@ export class Combat {
     this.pulseTime = 0;
     this.projectiles = [];
     this.sprinting = false;
+    this.usingItem = null;
+    this.smokeTime = 0;
     this.sprintDelay = 0;
     this.cooldowns = {pulse: 0, ward: 0};
   }
@@ -24,19 +26,36 @@ export class Combat {
   usePotion() {
     const game = this.game;
     const ui = game.ui;
-    if(!game.active || ui.menuType || game.roll || game.attack) return;
+    if(!game.active || ui.menuType || game.roll || game.attack || this.usingItem) return;
     const id=game.profile.potion;
-    if(!game.profile.stock[id]){ui.notify('Kein '+potions[id].name+' übrig');return;}
+    if(!game.profile.stock[id]){ui.notify(id==='heal'?'Keine Zigarette übrig':'Kein Energy übrig');return;}
     if(id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy()){
       ui.notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
       return;
     }
-    const boost=game.profile.talents.includes('tonic')?1.5:1;
-    if(id==='heal') game.player.hp=Math.min(game.maxLife(),game.player.hp+45*boost);
-    else game.stamina=Math.min(game.maxEnergy(),game.stamina+60*boost);
-    game.profile.stock[id]--;
-    ui.notify(potions[id].name+' benutzt');
-    game.saveProfile();
+    this.usingItem={id,elapsed:0,committed:false};
+  }
+
+  updateItem(dt) {
+    this.smokeTime=Math.max(0,this.smokeTime-dt);
+    const use=this.usingItem;
+    if(!use) return;
+    const {game}=this;
+    const item=potions[use.id];
+    use.elapsed+=dt;
+    if(!use.committed && use.elapsed>=item.commit){
+      use.committed=true;
+      const amount=item.amount*(game.profile.talents.includes('tonic')?1.5:1);
+      if(use.id==='heal'){
+        game.player.hp=Math.min(game.maxLife(),game.player.hp+amount);
+        this.smokeTime=3.5;
+      } else {
+        game.stamina=Math.min(game.maxEnergy(),game.stamina+amount);
+      }
+      game.profile.stock[use.id]--;
+      game.saveProfile();
+    }
+    if(use.elapsed>=item.duration) this.usingItem=null;
   }
 
   strike() {
@@ -47,7 +66,7 @@ export class Combat {
     const side=alternate?combat.nextSide:1;
     const id=side<0?game.profile.offhand:game.profile.weapon;
     const weapon=weapons[id];
-    if(!game.active || ui.menuType || game.stamina<weapon.cost || game.attack || game.roll) return;
+    if(!game.active || ui.menuType || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem) return;
     game.stamina-=weapon.cost;
     combat.swingWeapon=id;
     combat.swingSide=side;
@@ -59,7 +78,7 @@ export class Combat {
     const game = this.game;
     const ui = game.ui;
     const cost=game.profile.talents.includes('tumble')?20:27;
-    if(!game.active || ui.menuType || game.stamina<cost || game.roll || game.attack) return;
+    if(!game.active || ui.menuType || game.stamina<cost || game.roll || game.attack || this.usingItem) return;
     const dx=+game.keys.has('d')-game.keys.has('a');
     const dy=+game.keys.has('s')-game.keys.has('w');
     if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
@@ -71,6 +90,7 @@ export class Combat {
     const game = this.game;
     const combat = this;
     if(actor===game.player){
+      combat.usingItem=null;
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }
@@ -152,7 +172,7 @@ export class Combat {
     const game = this.game;
     const ui = game.ui;
     const combat = this;
-    if(!game.active || ui.menuType || game.attack || game.roll) return;
+    if(!game.active || ui.menuType || game.attack || game.roll || combat.usingItem) return;
     const ability=abilitySpecs[id];
     if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
     if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
@@ -298,20 +318,21 @@ export class Combat {
     game.particles = game.particles.filter(p => p.age>0);
     game.player.flash = Math.max(0,game.player.flash-dt);
     if(!game.active || ui.menuType) return;
+    combat.updateItem(dt);
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.pulseTime=Math.max(0,combat.pulseTime-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     const dx = +game.keys.has('d')-game.keys.has('a');
     const dy = +game.keys.has('s')-game.keys.has('w');
     combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
-    combat.sprinting=Boolean((dx||dy) && game.keys.has('shift') && !game.attack && !game.roll && combat.sprintDelay===0 && game.stamina>0);
+    combat.sprinting=Boolean((dx||dy) && game.keys.has('shift') && !game.attack && !game.roll && !combat.usingItem && combat.sprintDelay===0 && game.stamina>0);
     if(combat.sprinting){
       game.stamina=Math.max(0,game.stamina-dt*20);
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
     if(dx || dy){
       if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
-      if(!game.attack && !game.roll){
+      if(!game.attack && !game.roll && !combat.usingItem){
         const wading=world.floodwater(game.player.x,game.player.y);
       world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05)*(wading?.74:1));
         const exit=world.exitAlong(game.aim);
@@ -340,7 +361,7 @@ export class Combat {
     }
     for(const foe of game.foes) combat.updateFoe(foe,dt);
     combat.updateProjectiles(dt);
-    if(!game.attack && !game.roll && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
+    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
       game.active=false;
       ui.resultButton.textContent='Am Pfad erwachen';

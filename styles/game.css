@@ -97,3 +97,10 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .skill-tree button[data-skill="tumble"]{grid-area:4/3}
 .abilities{position:absolute;right:26px;bottom:68px;display:grid;gap:4px;text-align:right;font-size:12px;color:#dfcfae;pointer-events:none}
 @media(max-width:680px){.abilities{bottom:190px;right:12px;font-size:10px}.pack-gear{grid-template-columns:1fr}}
+
+#menuContent button[style*="--weapon-color"]{color:var(--weapon-color);box-shadow:inset 3px 0 var(--weapon-color)}
+#menuContent.wheel button{width:26%}
+.machine-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;background:#0a1012;border:1px solid #78694d}
+.machine-reels span{text-align:center;background:#182820;border:1px solid #667059;color:#f6d79a;font:600 clamp(25px,7vw,46px)/1.6 monospace}
+#menuContent.armor-machine p{color:#f3d9a3;min-height:1.4em}
+@media(max-width:680px){#menuContent.wheel button{width:27%;padding:5px}}
