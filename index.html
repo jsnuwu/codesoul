@@ -15,14 +15,14 @@ kbd{display:inline-grid;place-items:center;min-width:1.55em;padding:.1em .32em;b
 .hud{top:24px;left:26px;width:min(224px,46vw);padding:3px 14px 12px 0;background:linear-gradient(90deg,#090e12ab,transparent)}
 .hud h1{font:500 clamp(20px,3vw,31px)/1 Georgia,serif;letter-spacing:.045em;margin:0 0 11px}
 .meta,.meter-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
-.meta strong{color:var(--gold);font:600 12px/1.2 system-ui}
+.meta strong{color:var(--gold);font:600 13px/1.2 system-ui}
 .meter-head{margin:5px 0 3px}
 .meter-head span:nth-child(2){font-variant-numeric:tabular-nums;color:#d7dfd8}
 progress{display:block;width:100%;height:6px;appearance:none;border:0;background:#293738;color:var(--bar,var(--gold))}
 progress::-webkit-progress-bar{background:#293738}
 progress::-webkit-progress-value{background:var(--bar,var(--gold))}
 progress::-moz-progress-bar{background:var(--bar,var(--gold))}
-#life{--bar:var(--life)}#energy{--bar:var(--energy)}#xp{height:3px;margin:6px 0 11px}
+#life{--bar:var(--life)}#energy{--bar:var(--energy)}
 .boss{left:50%;bottom:122px;transform:translateX(-50%);width:min(410px,58vw);text-align:center}
 .boss-label{font:15px Georgia,serif;letter-spacing:.12em;color:#e9dfcb;text-shadow:0 2px 6px #000;margin-bottom:8px}
 .boss progress{height:5px;--bar:#d87964;box-shadow:0 2px 12px #080c10}
@@ -89,9 +89,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
   <h1>Nullschrein</h1>
-  <div class="meta"><strong id="level"></strong><span id="round"></span></div>
-  <div class="meta"><span>Erfahrung</span><span id="xpText"></span></div>
-  <progress id="xp" max="80" aria-label="Erfahrung"></progress>
+  <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span></div>
   <div class="meter-head"><span>Leben</span><span id="lifeText"></span></div>
   <progress id="life" max="100" aria-label="Leben"></progress>
   <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
@@ -105,7 +103,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 <footer class="controls" aria-label="Steuerung">
   <span><kbd>WASD</kbd> Bewegen</span><span><kbd>J</kbd> Angriff</span>
   <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
-  <span><kbd>E</kbd> Beute</span><span><kbd>F</kbd> Trank wechseln</span>
+  <span><kbd>E</kbd> Beute / Übergang</span><span><kbd>F</kbd> Trank wechseln</span>
   <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
   <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
@@ -116,7 +114,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
   <div id="menuContent"></div>
 </section></div>
-<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Öffne Kisten mit E und rüste deine Beute mit Q aus.</p><button class="primary">Duell beginnen</button></section></div>
+<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Öffne Kisten und Übergänge mit E.</p><button class="primary">Duell beginnen</button></section></div>
 <script>
 'use strict';
 const canvas = document.querySelector('canvas');
@@ -152,10 +150,8 @@ const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const reveal = () => clamp((zoom-1.05)/1.8,0,1);
-const levelLabel=document.querySelector('#level');
-const roundLabel=document.querySelector('#round');
-const xpBar=document.querySelector('#xp');
-const xpText=document.querySelector('#xpText');
+const areaName=document.querySelector('#areaName');
+const areaProgress=document.querySelector('#areaProgress');
 const lifeText=document.querySelector('#lifeText');
 const energyText=document.querySelector('#energyText');
 const weaponText=document.querySelector('#weaponText');
@@ -181,14 +177,30 @@ const talents={
   renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
   tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'}
 };
-const treasure=[
-  {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
-  {x:4.7,y:3.85,loot:{spear:1,focus:2}},
-  {x:-5.05,y:-5.14,loot:{heal:2,focus:2}}
+const areas=[
+  {id:'meadow',name:'Mooswiese',treasure:[
+    {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
+    {x:-5.05,y:-5.14,loot:{focus:2}}
+  ],encounter:[
+    {x:1.6,y:-1.6,hp:64,damage:13,speed:1.75,small:true,variant:0},
+    {x:3.85,y:1.65,hp:52,damage:12,speed:1.6,small:true,variant:1}
+  ]},
+  {id:'ford',name:'Versunkene Furt',treasure:[
+    {x:4.7,y:3.85,loot:{spear:1,focus:2}},
+    {x:-4.6,y:1.55,loot:{heal:2}}
+  ],encounter:[
+    {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true}
+  ]},
+  {id:'sanctum',name:'Schrein des Auges',treasure:[
+    {x:-4.6,y:1.55,loot:{heal:2,focus:2}}
+  ],encounter:[
+    {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true},
+    {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2}
+  ]}
 ];
 const defaultProfile=()=>({
-  level:1,xp:0,points:0,stage:1,weapon:'blade',potion:'heal',
-  unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],rewarded:[]
+  area:0,points:0,weapon:'blade',potion:'heal',
+  unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[]
 });
 const saveKey='nullschrein-progress-v1';
 function loadProfile(){
@@ -196,15 +208,20 @@ function loadProfile(){
     const saved=JSON.parse(localStorage.getItem(saveKey));
     if(!saved || !Array.isArray(saved.unlocked) || !Array.isArray(saved.talents) ||
        !Array.isArray(saved.collected)) return defaultProfile();
-    return {...defaultProfile(),...saved};
+    return {
+      ...defaultProfile(),...saved,
+      area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
+      cleared:Array.isArray(saved.cleared)?saved.cleared:[],
+      collected:saved.collected.filter(id=>typeof id==='string')
+    };
   }catch{
     return defaultProfile();
   }
 }
-let profile=loadProfile(), menuType='', hintUntil=0, chests=[], swingWeapon='blade', stageComplete=false;
-const rewardedFoes=new Set(profile.rewarded);
-const xpTarget=()=>80+(profile.level-1)*35;
-const maxLife=()=>100+(profile.level-1)*5+(profile.talents.includes('vigor')?25:0);
+let profile=loadProfile(), menuType='', hintUntil=0, chests=[], swingWeapon='blade';
+const visited=new Map();
+const area=()=>areas[profile.area];
+const maxLife=()=>100+(profile.talents.includes('vigor')?25:0);
 const maxEnergy=()=>100+(profile.talents.includes('breath')?20:0);
 const equipped=()=>weapons[profile.weapon];
 function saveProfile(){
@@ -214,11 +231,8 @@ function saveProfile(){
 function refreshStatus(){
   life.max=maxLife();
   energy.max=maxEnergy();
-  levelLabel.textContent='Stufe '+profile.level;
-  roundLabel.textContent='Runde '+profile.stage;
-  xpBar.max=xpTarget();
-  xpBar.value=profile.xp;
-  xpText.textContent=profile.xp+' / '+xpTarget()+' XP';
+  areaName.textContent=area().name;
+  areaProgress.textContent=profile.cleared.includes(area().id)?'Gesichert':'';
   weaponText.textContent=equipped().name;
   potionText.textContent=potions[profile.potion].name+' ×'+profile.stock[profile.potion];
 }
@@ -232,22 +246,48 @@ function notify(text){
   notice.textContent=text;
   hintUntil=time+3.8;
 }
-function gainXp(amount){
-  profile.xp+=amount;
-  let advanced=false;
-  while(profile.xp>=xpTarget()){
-    profile.xp-=xpTarget();
-    profile.level++;
-    profile.points++;
-    advanced=true;
-  }
-  if(advanced){
-    player.hp=Math.min(maxLife(),player.hp+5);
-    notify('Stufe '+profile.level+' erreicht · K für den Skilltree');
-  } else {
-    notify('+'+amount+' XP');
-  }
+function exits(){
+  return [
+    profile.area>0?{direction:-1,x:-5.9,y:.55,index:profile.area-1}:null,
+    profile.area<areas.length-1?{direction:1,x:5.9,y:.55,index:profile.area+1}:null
+  ].filter(Boolean);
+}
+function nearbyExit(){
+  return exits().find(exit=>Math.abs(player.x-exit.x)<1.02 && Math.abs(player.y-exit.y)<1.15);
+}
+function prepareArea(){
+  chests=area().treasure.map((entry,index)=>{
+    const id=area().id+'-'+index;
+    return {...entry,id,z:groundHeight(entry.x+.52,entry.y+.37),
+      state:profile.collected.includes(id)?'empty':'closed'};
+  });
+  const encounter=area().encounter;
+  foes=profile.cleared.includes(area().id)?[]:(visited.get(area().id)||
+    encounter.map((foe,i)=>({
+      ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
+    })));
+  updateEncounterBar();
+}
+function updateEncounterBar(){
+  boss.parentElement.hidden=!foes.length;
+  boss.max=foes.reduce((sum,foe)=>sum+foe.maxHp,0)||1;
+  bossName.textContent=foes.some(foe=>!foe.small)?
+    (profile.area===2?'Hüter des Auges':'Steingolem'):
+    (foes.length===1?'Steinsprössling':'Steinsprösslinge');
+}
+function travel(exit){
+  visited.set(area().id,foes);
+  profile.area=exit.index;
+  player.x=-exit.direction*5.45;
+  player.y=.55;
+  player.elevation=groundHeight(player.x,player.y);
+  camera=[player.x*.76,player.y*.76];
+  particles=[];
+  attack=roll=0;
+  aim=exit.direction>0?0:Math.PI;
+  prepareArea();
   saveProfile();
+  notify(area().name);
 }
 function nearbyChest(){
   return chests.find(chest=>chest.state!=='empty' &&
@@ -257,7 +297,11 @@ function nearbyChest(){
 function interactWithChest(){
   if(!active || menuType) return;
   const chest=nearbyChest();
-  if(!chest) return;
+  if(!chest){
+    const exit=nearbyExit();
+    if(exit) travel(exit);
+    return;
+  }
   if(chest.state==='closed'){
     chest.state='open';
     notify('Kiste geöffnet');
@@ -387,29 +431,18 @@ for(const button of document.querySelectorAll('.controls [data-menu]')){
   button.onclick=()=>{if(active) showMenu(button.dataset.menu);};
 }
 function reset(){
-  if(stageComplete){
-    profile.stage++;
-    stageComplete=false;
-    rewardedFoes.clear();
-    profile.rewarded=[];
-    profile.collected=[];
-    saveProfile();
-  }
   showMenu('');
-  chests=treasure.map((entry,id)=>({...entry,id,z:groundHeight(entry.x+.52,entry.y+.37),
-    state:profile.collected.includes(id)?'empty':'closed'}));
-  const bossHp=160+(profile.stage-1)*22;
-  player = {x:-2,y:2,hp:maxLife(),flash:0,elevation:0};
-  foes = [{x:2,y:-2,hp:bossHp,flash:0,elevation:0,windup:0,recovery:.6,small:false}];
-  bossName.textContent='Der Steingolem';
-  boss.max=bossHp;
+  visited.delete(area().id);
+  player={x:profile.area===0?-2:-5.3,y:profile.area===0?2:.55,hp:maxLife(),flash:0,elevation:0};
+  camera=[player.x*.76,player.y*.76];
+  prepareArea();
   stamina=maxEnergy();
   refreshStatus();
-  particles = [];
-  aim = facing(player,foes[0]);
-  attack = roll = 0;
-  active = true;
-  result.hidden = true;
+  particles=[];
+  aim=foes.length?facing(player,foes[0]):0;
+  attack=roll=0;
+  active=true;
+  result.hidden=true;
 }
 function strike(){
   const weapon=equipped();
@@ -453,13 +486,12 @@ canvas.addEventListener('wheel', e => {
   targetZoom = clamp(targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
 },{passive:false});
 result.querySelector('button').onclick = reset;
-const obstacles = [
-  ...treasure.map(chest=>({x:chest.x,y:chest.y,w:1.05,d:.74})),
-  {x:-4.85,y:-1.6,w:.58,d:.58},
-  {x:1.7,y:-6.5,w:4.7,d:3.05}
-];
 function blocked(x,y){
-  return obstacles.some(o=>x>o.x-.24 && x<o.x+o.w+.24 && y>o.y-.24 && y<o.y+o.d+.24);
+  const treePresent=profile.area!==2;
+  const waterfallPresent=profile.area!==0;
+  if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
+  if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
+  return area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
 }
 function move(actor,angle,amount){
   const nextX=clamp(actor.x+Math.cos(angle)*amount,-6.3,6.3);
@@ -489,8 +521,12 @@ function update(dt){
   const dy = +keys.has('s')-keys.has('w');
   if(dx || dy){
     if(!attack && !roll) aim = Math.atan2(dy,dx)-Math.PI/4;
-    if(!attack && !roll) move(player,aim,dt*4.05);
-  } else if(!attack && !roll) {
+    if(!attack && !roll){
+      move(player,aim,dt*4.05);
+      const exit=nearbyExit();
+      if(exit && Math.abs(player.x)>6.18 && Math.cos(aim)*exit.direction>.4) travel(exit);
+    }
+  } else if(!attack && !roll && foes.length) {
     const nearest=foes.reduce((closest,foe)=>distance(player,foe)<distance(player,closest)?foe:closest);
     aim = facing(player,nearest);
   }
@@ -508,26 +544,25 @@ function update(dt){
         if(!foe.hop && distance(player,foe)<weapon.reach &&
            Math.abs(angleDelta(facing(player,foe),aim))<1.05) hurt(foe,Math.round(weapon.damage*(profile.talents.includes('edge')?1.2:1)),weapon.color);
       }
-      for(const foe of foes){
-        const id=foe.small?'sprout-'+foe.variant:'golem';
-        if(!foe.hp && !rewardedFoes.has(id)){
-          rewardedFoes.add(id);
-          profile.rewarded=[...rewardedFoes];
-          gainXp(foe.small?28:72);
-        }
-      }
-      const fallen=foes.find(foe=>!foe.small && !foe.hp);
+      const fallen=foes.find(foe=>foe.splits && !foe.hp);
+      foes=foes.filter(foe=>foe.hp>0);
       if(fallen){
         const launch=facing(player,fallen);
-        foes=Array.from({length:3},(_,i)=>({
-          x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp:36+(profile.stage-1)*5,
+        const hp=profile.area===2?54:34;
+        foes.push(...Array.from({length:3},(_,i)=>({
+          x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp,maxHp:hp,
+          damage:profile.area===2?17:11,speed:profile.area===2?2.65:2.15,
           flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
           hop:.48,launch:launch+i*Math.PI*2/3
-        }));
-        bossName.textContent='Drei Steinsprösslinge';
-        boss.max=foes.reduce((sum,foe)=>sum+foe.hp,0);
-      } else {
-        foes=foes.filter(foe=>foe.hp>0);
+        })));
+        updateEncounterBar();
+      }
+      if(!foes.length && !profile.cleared.includes(area().id)){
+        profile.cleared.push(area().id);
+        profile.points++;
+        updateEncounterBar();
+        saveProfile();
+        notify(area().name+' gesichert · +1 Talentpunkt');
       }
     }
   }
@@ -542,25 +577,24 @@ function update(dt){
     if(foe.windup>0){
       foe.windup-=dt;
       if(foe.windup<=0){
-        if(!roll && distance(player,foe)<reach) hurt(player,foe.small?12:34,'#ff8368');
+        if(!roll && distance(player,foe)<reach) hurt(player,foe.damage,'#ff8368');
         foe.recovery=foe.small?.72:.82;
       }
     } else if(foe.recovery>0){
       foe.recovery-=dt;
     } else if(distance(player,foe)>(foe.small?.82:1.75)){
-      move(foe,facing(foe,player),dt*(foe.small?2.75:foe.hp<80?2.65:1.95));
+      move(foe,facing(foe,player),dt*(foe.speed+(foe.small||foe.hp>foe.maxHp/2?0:.45)));
     } else {
       foe.windup=foe.small?.43:foe.hp<80?.62:.87;
     }
   }
   if(!attack && !roll) stamina = Math.min(maxEnergy(),stamina+dt*(profile.talents.includes('renewal')?40.3:31));
-  if(!player.hp || !foes.length){
-    active = false;
-    stageComplete=Boolean(player.hp && !foes.length);
-    result.querySelector('button').textContent=stageComplete?'Nächste Runde':'Erneut versuchen';
-    resultNote.textContent=stageComplete?'Runde '+profile.stage+' abgeschlossen.':'Deine Ausrüstung und Erfahrung bleiben gespeichert.';
-    result.querySelector('h2').textContent = player.hp ? 'Die Golems sind gefallen' : 'Du bist gefallen';
-    result.hidden = false;
+  if(!player.hp){
+    active=false;
+    result.querySelector('button').textContent='Am Pfad erwachen';
+    resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
+    result.querySelector('h2').textContent='Du bist gefallen';
+    result.hidden=false;
   }
 }
 function project(x,y,z=0){
@@ -581,12 +615,16 @@ function glyph(x,y,z,seed,color,size){
   ctx.fillText(glyphs[(seed+Math.floor(time*5+seed*.71))%glyphs.length],sx,sy);
 }
 function tile(x,y){
-  const field = x<=-2 || y<=-4;
-  const pond = x>=2 && y<=-4;
+  const path=(x<=-4 || x>=4) && y>=-1 && y<=1;
+  const field=!path && (profile.area===0?x<=0 || y<=-3:profile.area===1?x<=-2 || y<=-4:y>=2 && x<=-3);
+  const pond=profile.area!==0 && x>=2 && y<=-4;
   const variation=((x*13+y*7)%4+4)%4;
   const colors = pond ? ['#21425b','#234663','#1d3952','#294963'] :
     field ? ['#293e31','#2d4934','#345238','#273d2c'] :
-    ['#283736','#2c3b39','#30423f','#2a3937'];
+    path ? ['#534d40','#5a5141','#5d5344','#51483e'] :
+    profile.area===0?['#303e37','#35433a','#394940','#313d35']:
+    profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
+    ['#39343e','#423843','#463b47','#38323b'];
   polygon([project(x,y),project(x+.99,y),project(x+.99,y+.99),project(x,y+.99)],colors[variation]);
   if(pond){
     for(let i=0;i<3;i++){
@@ -628,6 +666,7 @@ const hillside=[
     {x:-5.28,y:-5.54,w:1.22,d:1.3,z:1.09,h:.35}
 ];
 function groundHeight(x,y){
+  if(profile.area!==0) return 0;
   let z=0;
   for(const band of hillside){
     if(x>=band.x && x<=band.x+band.w && y>=band.y && y<=band.y+band.d){
@@ -1120,11 +1159,12 @@ function draw(dt){
       glyph(player.x+swing.reach*.8*Math.cos(a),player.y+swing.reach*.8*Math.sin(a),player.elevation+.6,i,swing.color,Math.max(9,scale*.27));
     }
   }
-  hill();
+  if(profile.area===0) hill();
   const scenery=[
-    {x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)},
+    ...(profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)}]:[]),
     ...chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>crate(chest)})),
-    {x:3.82,y:-5.5,draw:waterfall},
+    ...(profile.area>0?[{x:3.82,y:-5.5,draw:waterfall}]:[]),
+    ...(profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>block(x,-5.7,0,.7,.7,2.4,['#746776','#453e4a','#5a4f5c'])})):[]),
     {x:.15,y:-6.25,draw:()=>block(.15,-6.25,0,.6,.6,1.8,['#677274','#424e56','#4a575d'])},
     {x:-6.42,y:4.6,draw:()=>block(-6.42,4.6,0,.58,.58,1.54,['#677274','#424e56','#4a575d'])}
   ];
@@ -1142,6 +1182,20 @@ function draw(dt){
   ctx.globalAlpha=1;
   renderGlyphs();
   display.drawImage(scene,0,0);
+  display.setTransform(ratio,0,0,ratio,0,0);
+  display.font='600 12px system-ui';
+  display.textAlign='center';
+  for(const exit of exits()){
+    const [x,y]=project(exit.x,exit.y,.25);
+    if(x<0||x>width||y<0||y>height) continue;
+    const label=(exit.direction<0?'‹ ':'› ')+areas[exit.index].name;
+    const labelWidth=display.measureText(label).width+18;
+    display.fillStyle='#14191de8';
+    display.fillRect(x-labelWidth/2,y-14,labelWidth,23);
+    display.fillStyle='#e7c994';
+    display.fillText(label,x,y+1);
+  }
+  display.setTransform(1,0,0,1,0,0);
   updateMeter(life,lifeText,player.hp);
   updateMeter(energy,energyText,stamina);
   const enemyHealth=foes.reduce((hp,foe)=>hp+foe.hp,0);
@@ -1159,7 +1213,9 @@ function frame(now){
   previous=now;time+=dt;
   update(dt);
   const chest=active && !menuType && nearbyChest();
-  const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):'';
+  const exit=active && !menuType && nearbyExit();
+  const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
+    exit?'[E] Nach '+areas[exit.index].name:'';
   if(interact.textContent!==prompt){
     interact.textContent=prompt;
     interact.hidden=!prompt;
