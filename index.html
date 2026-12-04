@@ -13,6 +13,10 @@
 'use strict';
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
+const samples = document.createElement('canvas');
+const sampler = samples.getContext('2d', {willReadFrequently:true});
+const tones = ' .,:;+ox%#@';
+const textCode = '0123456789ABCDEF{}[]<>/+=';
 const life = document.querySelector('#life');
 const energy = document.querySelector('#energy');
 const boss = document.querySelector('#boss');
@@ -149,15 +153,7 @@ function glyph(x,y,z,seed,color,size){
 }
 function tile(x,y){
   polygon([project(x,y),project(x+.97,y),project(x+.97,y+.97),project(x,y+.97)],
-    ['#222d32','#273438','#2a393c','#243135'][((x*13+y*7)%4+4)%4]);
-  const alpha=reveal();
-  if(alpha<.03) return;
-  ctx.globalAlpha=alpha*.57;
-  for(let i=0;i<12;i++){
-    glyph(x+.1+(i%4)*.2,y+.16+Math.floor(i/4)*.25,.01,
-      Math.abs(x*137+y*41+i*17),'#86c7b2',Math.max(7,scale*.17));
-  }
-  ctx.globalAlpha=1;
+    ['#283736','#2c3b39','#30423f','#2a3937'][((x*13+y*7)%4+4)%4]);
 }
 function ring(actor,r,color){
   const pts=Array.from({length:48},(_,i) => {
@@ -171,17 +167,10 @@ function block(x,y,z,w,d,h,colors){
   polygon([f,c,project(x+w,y+d,z),project(x,y+d,z)],colors[1]);
   polygon([b,c,project(x+w,y+d,z),project(x+w,y,z)],colors[2]);
   polygon([a,b,c,f],colors[0]);
-  ctx.globalAlpha=reveal()*.82;
-  if(ctx.globalAlpha>.03){
-    for(let i=0;i<8;i++){
-      glyph(x+w*(.12+(i%4)*.22),y+d+.015,z+h*(.15+Math.floor(i/4)*.44),i+5,'#c7ffed',Math.max(7,scale*.145));
-    }
-  }
-  ctx.globalAlpha=1;
 }
 function actor(a,hostile){
   const colors = a.flash ? ['#fff0ce','#e2ad87','#b37263'] :
-    hostile ? ['#df9f7a','#813f39','#b45e50'] : ['#b2d8ca','#416c72','#639995'];
+    hostile ? ['#df9f7a','#813f39','#b45e50'] : ['#e2f5df','#648b7f','#96c0af'];
   const s=hostile?1.18:1;
   const {x,y}=a;
   ring(a,.46*s,'#090f14aa');
@@ -196,6 +185,47 @@ function actor(a,hostile){
   ctx.strokeStyle=hostile?'#ffb886':'#c6fff0';
   ctx.lineWidth=Math.max(2,scale*.055);
   ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+}
+function glyphColor(value){
+  return Math.min(15,Math.round((value*1.55+8)/17)).toString(16);
+}
+function renderGlyphs(){
+  const detail = reveal();
+  const cellWidth = Math.max(5,width/185) + detail*7;
+  const cellHeight = cellWidth*1.52;
+  const columns = Math.max(1,Math.floor(width/cellWidth));
+  const rows = Math.max(1,Math.floor(height/cellHeight));
+  if(samples.width!==columns || samples.height!==rows){
+    samples.width=columns;
+    samples.height=rows;
+  }
+  sampler.drawImage(canvas,0,0,columns,rows);
+  const pixels=sampler.getImageData(0,0,columns,rows).data;
+  ctx.fillStyle=detail>.75?'rgba(5,8,11,.96)':'rgba(5,8,11,.84)';
+  ctx.fillRect(0,0,width,height);
+  const stepX=width/columns, stepY=height/rows;
+  ctx.font=(stepY*.99)+'px monospace';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  const tick=Math.floor(time*5);
+  for(let row=0;row<rows;row++){
+    for(let col=0;col<columns;col++){
+      const index=(row*columns+col)*4;
+      const r=pixels[index],g=pixels[index+1],b=pixels[index+2];
+      const light=(r*3+g*6+b)/10;
+      if(light<16) continue;
+      const seed=(row*37+col*13) % 97;
+      const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
+      const step=Math.floor((tick+seed)/3);
+      const character=(seed%10<3+detail*6)
+        ? textCode[(step*7+seed*3)%textCode.length]
+        : tones[tone];
+      ctx.fillStyle='#'+glyphColor(r)+glyphColor(g)+glyphColor(b);
+      ctx.fillText(character,(col+.5)*stepX,(row+.53)*stepY);
+    }
+  }
+  ctx.textAlign='start';
+  ctx.textBaseline='alphabetic';
 }
 function draw(){
   const ratio=Math.min(devicePixelRatio||1,2);
@@ -236,6 +266,7 @@ function draw(){
     ctx.fillStyle=p.color;ctx.fillText(p.glyph,x,y);
   }
   ctx.globalAlpha=1;
+  renderGlyphs();
   life.value=player.hp; energy.value=stamina; boss.value=enemy.hp;
 }
 reset();
@@ -244,6 +275,7 @@ result.hidden = false;
 result.querySelector('h2').textContent = 'Betritt den Nullschrein';
 result.querySelector('button').textContent = 'Duell beginnen';
 let previous=performance.now();
+let lastDraw = -Infinity;
 function frame(now){
   const dt=Math.min(.034,(now-previous)/1000);
   previous=now;time+=dt;
@@ -252,7 +284,10 @@ function frame(now){
   zoom+=(targetZoom-zoom)*blend;
   camera[0]+=(player.x*.76-camera[0])*blend;
   camera[1]+=(player.y*.76-camera[1])*blend;
-  draw();
+  if(now-lastDraw>=30){
+    draw();
+    lastDraw=now;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
