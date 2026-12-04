@@ -2302,7 +2302,8 @@ class BackgroundEye {
   eyeGeometry() {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
-    const [x,y]=sceneRenderer.project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z);
+    const drift = Math.sin(game.time * 2 * Math.PI / 5.8) * .10;
+    const [x,y]=sceneRenderer.project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z+drift);
     return {x,y,r:eyeAnchor.radius*sceneRenderer.scale};
   }
 
