@@ -6,7 +6,7 @@
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header><h1>Nullschrein</h1><progress id="life" max="100" aria-label="Leben"></progress><progress id="energy" max="100" aria-label="Ausdauer"></progress></header>
-<div class="boss">DER WÄCHTER<progress id="boss" max="160" aria-label="Leben des Wächters"></progress></div>
+<div class="boss">DER STEINGOLEM<progress id="boss" max="160" aria-label="Leben der Golems"></progress></div>
 <footer>WASD · Bewegen　 /　 J oder Linksklick · Angriff　 /　 Leertaste · Rolle　 /　 Mausrad · Zoom　 /　 R · Neustart</footer>
 <div id="result" hidden><h2></h2><p>WASD · Bewegen / J · Angriff / Leertaste · Rolle / Mausrad · Zoom</p><button>Noch einmal</button></div>
 <script>
@@ -29,7 +29,8 @@ const boss = document.querySelector('#boss');
 const result = document.querySelector('#result');
 const keys = new Set();
 const glyphs = '01ABCDEF{}[]<>/+=.';
-let player, enemy, stamina, particles, aim, attack, roll, windup, recovery, active;
+let player, foes, stamina, particles, aim, attack, roll, active;
+const bossName = boss.previousSibling;
 let zoom = 1, targetZoom = 1, camera = [0,0], width, height, scale, time = 0;
 const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
 const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
@@ -38,12 +39,13 @@ const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const reveal = () => clamp((zoom-1.05)/1.8,0,1);
 function reset(){
   player = {x:-2,y:2,hp:100,flash:0,elevation:0};
-  enemy = {x:2,y:-2,hp:160,flash:0,elevation:0};
+  foes = [{x:2,y:-2,hp:160,flash:0,elevation:0,windup:0,recovery:.6,small:false}];
+  bossName.textContent='DER STEINGOLEM';
+  boss.max=160;
   stamina = 100;
   particles = [];
-  aim = facing(player,enemy);
-  attack = roll = windup = 0;
-  recovery = .6;
+  aim = facing(player,foes[0]);
+  attack = roll = 0;
   active = true;
   result.hidden = true;
 }
@@ -85,7 +87,7 @@ function blocked(x,y){
 function move(actor,angle,amount){
   const nextX=clamp(actor.x+Math.cos(angle)*amount,-6.3,6.3);
   const nextY=clamp(actor.y+Math.sin(angle)*amount,-6.3,6.3);
-  const solid=actor===player || actor===enemy;
+  const solid=actor===player || foes.includes(actor);
   if(!solid || !blocked(nextX,actor.y)) actor.x=nextX;
   if(!solid || !blocked(actor.x,nextY)) actor.y=nextY;
 }
@@ -105,7 +107,6 @@ function update(dt){
   }
   particles = particles.filter(p => p.age>0);
   player.flash = Math.max(0,player.flash-dt);
-  enemy.flash = Math.max(0,enemy.flash-dt);
   if(!active) return;
   const dx = +keys.has('d')-keys.has('a');
   const dy = +keys.has('s')-keys.has('w');
@@ -113,7 +114,8 @@ function update(dt){
     if(!attack && !roll) aim = Math.atan2(dy,dx)-Math.PI/4;
     if(!attack && !roll) move(player,aim,dt*4.05);
   } else if(!attack && !roll) {
-    aim = facing(player,enemy);
+    const nearest=foes.reduce((closest,foe)=>distance(player,foe)<distance(player,closest)?foe:closest);
+    aim = facing(player,nearest);
   }
   if(roll){
     move(player,aim,dt*9.5);
@@ -123,31 +125,53 @@ function update(dt){
   if(attack){
     const previous = attack;
     attack = Math.max(0,attack-dt);
-    if(previous>.29 && attack<=.29 && distance(player,enemy)<2.05 &&
-       Math.abs(angleDelta(facing(player,enemy),aim))<1.05){
-      hurt(enemy,27,'#b3ffed');
+    if(previous>.29 && attack<=.29){
+      for(const foe of foes){
+        if(!foe.hop && distance(player,foe)<2.05 &&
+           Math.abs(angleDelta(facing(player,foe),aim))<1.05) hurt(foe,27,'#b3ffed');
+      }
+      const fallen=foes.find(foe=>!foe.small && !foe.hp);
+      if(fallen){
+        const launch=facing(player,fallen);
+        foes=Array.from({length:3},(_,i)=>({
+          x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp:36,
+          flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
+          hop:.48,launch:launch+i*Math.PI*2/3
+        }));
+        bossName.textContent='DREI STEINSPRÖSSLINGE';
+        boss.max=108;
+      } else {
+        foes=foes.filter(foe=>foe.hp>0);
+      }
     }
   }
-  if(enemy.hp>0){
-    if(windup>0){
-      windup -= dt;
-      if(windup<=0){
-        if(!roll && distance(player,enemy)<2.28) hurt(player,34,'#ff8368');
-        recovery = .72;
+  for(const foe of foes){
+    foe.flash=Math.max(0,foe.flash-dt);
+    if(foe.hop>0){
+      move(foe,foe.launch,dt*4.2);
+      foe.hop=Math.max(0,foe.hop-dt);
+      continue;
+    }
+    const reach=foe.small?1.05:2.28;
+    if(foe.windup>0){
+      foe.windup-=dt;
+      if(foe.windup<=0){
+        if(!roll && distance(player,foe)<reach) hurt(player,foe.small?12:34,'#ff8368');
+        foe.recovery=foe.small?.72:.82;
       }
-    } else if(recovery>0){
-      recovery -= dt;
-    } else if(distance(player,enemy)>1.65){
-      move(enemy,facing(enemy,player),dt*(enemy.hp<80?3.05:2.2));
+    } else if(foe.recovery>0){
+      foe.recovery-=dt;
+    } else if(distance(player,foe)>(foe.small?.82:1.75)){
+      move(foe,facing(foe,player),dt*(foe.small?2.75:foe.hp<80?2.65:1.95));
     } else {
-      windup = enemy.hp<80?.58:.84;
+      foe.windup=foe.small?.43:foe.hp<80?.62:.87;
     }
   }
   if(!attack && !roll) stamina = Math.min(100,stamina+dt*31);
-  if(!player.hp || !enemy.hp){
+  if(!player.hp || !foes.length){
     active = false;
     result.querySelector('button').textContent = 'Noch einmal';
-    result.querySelector('h2').textContent = player.hp ? 'Der Wächter ist gefallen' : 'Du bist gefallen';
+    result.querySelector('h2').textContent = player.hp ? 'Die Golems sind gefallen' : 'Du bist gefallen';
     result.hidden = false;
   }
 }
@@ -271,21 +295,18 @@ function waterfall(){
     ctx.fillRect(x,y,scale*.055,scale*.026);
   }
 }
-function actor(a,hostile){
-  const size=hostile?1.22:1;
-  const direction=hostile?facing(enemy,player):aim;
-  const moving=active && (hostile ? !windup && recovery<=0 && distance(player,enemy)>1.65 :
-    (keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')) && !attack && !roll);
+function actor(a){
+  const size=1;
+  const direction=aim;
+  const moving=active && (keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')) && !attack && !roll;
   const stride=moving?Math.sin(time*15)*.14:0;
-  const lean=hostile?(windup?-.09:0):(roll?.24:0);
-  const heightScale=!hostile&&roll?.72:1;
+  const lean=roll?.24:0;
+  const heightScale=roll?.72:1;
   const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
   const faces=[];
   const palette=a.flash
     ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
-    : hostile
-      ? {steel:['#c18770','#7d4644','#482f38'],trim:['#e8b17b','#b87350','#754839'],cloth:['#824543','#522e39','#3a242d']}
-      : {steel:['#a4a8aa','#666b73','#363e49'],trim:['#d4c2b4','#8d7b83','#54505d'],cloth:['#686b73','#444951','#303740']};
+    : {steel:['#a4a8aa','#666b73','#363e49'],trim:['#d4c2b4','#8d7b83','#54505d'],cloth:['#686b73','#444951','#303740']};
   function point(side,front,height){
     const shift=front+lean*height;
     return [
@@ -315,7 +336,7 @@ function actor(a,hostile){
     armor(leg*.14,foot+.06,.02,.17,.33,.15,.25,.13,palette.steel);
     armor(leg*.14,foot*.55,.13,.145,.16,.17,.18,.35,palette.cloth);
   }
-  if(!hostile){
+  {
     for(let i=0;i<5;i++){
       const side=(i-2)*.103;
       const hem=.12+(i*3%5)*.045;
@@ -329,38 +350,30 @@ function actor(a,hostile){
     }
     armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
   }
-  armor(0,0,.49,.38,.27,hostile?.61:.46,hostile?.37:.3,.39,palette.steel);
+  armor(0,0,.49,.38,.27,.46,.3,.39,palette.steel);
   armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
-  if(hostile){
-    armor(0,.17,.64,.31,.05,.35,.075,.19,palette.trim);
-  } else {
+  {
     face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
       point(.06,.158,.616)],palette.cloth[0]);
   }
   for(const side of [-1,1]){
-    const shoulder=side*(hostile?.35:.27);
-    if(hostile || side<0){
-      armor(shoulder,0,.76,hostile?.31:.24,.29,hostile?.23:.16,.22,.21,palette.steel);
-      if(!hostile) armor(shoulder,.05,.934,.18,.19,.076,.12,.038,palette.trim);
+    const shoulder=side*.27;
+    if(side<0){
+      armor(shoulder,0,.76,.24,.29,.16,.22,.21,palette.steel);
+      armor(shoulder,.05,.934,.18,.19,.076,.12,.038,palette.trim);
     } else {
       armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
     }
     armor(shoulder,side*.018,.58,.135,.17,.13,.17,.23,palette.cloth);
-    armor(shoulder,.095,.54,.15,.18,.15,.16,.115,hostile?palette.trim:palette.cloth);
-    if(!hostile){
+    armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
+    {
       for(const height of [.60,.67,.73]){
         armor(shoulder,.025,height,.145,.176,.143,.174,.02,palette.steel);
       }
     }
   }
   armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
-  if(hostile){
-    armor(0,0,.98,.31,.27,.25,.24,.21,palette.steel);
-    armor(0,0,1.19,.25,.24,.14,.13,.085,palette.trim);
-    armor(0,.13,1.067,.21,.038,.21,.043,.039,['#152127','#18252b','#12191e']);
-    armor(-.12,-.015,1.19,.068,.12,.02,.055,.14,palette.trim);
-    armor(.12,-.015,1.19,.068,.12,.02,.055,.14,palette.trim);
-  } else {
+  {
     const veil=['#525660','#30333b','#23282f'];
     armor(0,0,.95,.195,.19,.19,.19,.23,veil);
     armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
@@ -384,29 +397,91 @@ function actor(a,hostile){
     }
     face(crown,veil[0]);
   }
-  const swing=hostile?(windup?-.67:0):(attack?(.46-attack)*7-1.1:-.28);
-  const grip=point(hostile?.42:.335,.22,.61);
+  const swing=attack?(.46-attack)*7-1.1:-.28;
+  const grip=point(.335,.22,.61);
   const bladeAngle=direction+swing;
-  const length=hostile?.91:.88;
-  const bladeWidth=hostile?.175:.105;
-  const bladeRise=hostile&&windup?.8:.045;
+  const length=.88;
+  const bladeWidth=.105;
+  const bladeRise=.045;
   const sword=(along,width,rise)=>{
     const x=grip[0]+(Math.cos(bladeAngle)*along-Math.sin(bladeAngle)*width)*size;
     const y=grip[1]+(Math.sin(bladeAngle)*along+Math.cos(bladeAngle)*width)*size;
     return [x,y,grip[2]+rise*size];
   };
-  const tip=sword(length,hostile?0:-.095,bladeRise+(hostile?0:.045));
+  const tip=sword(length,-.095,bladeRise+.045);
   const ridge=sword(length*.84,0,bladeRise*.83+.026);
   const base=sword(.15,0,bladeRise*.12);
   for(const edge of [-1,1]){
     face([base,sword(.15,edge*bladeWidth*.47,bladeRise*.12),
-      sword(length*.79,edge*bladeWidth*.5-(hostile?0:.035),bladeRise*.78),tip,ridge],
+      sword(length*.79,edge*bladeWidth*.5-.035,bladeRise*.78),tip,ridge],
       edge<0?palette.trim[0]:palette.steel[1]);
   }
   face([sword(.08,-bladeWidth,.01),sword(.08,bladeWidth,.01),
     sword(.15,bladeWidth,.055),sword(.15,-bladeWidth,.055)],palette.trim[1]);
   for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
     polygon(panel.points,panel.color);
+  }
+}
+function golem(foe){
+  const small=foe.small;
+  const scaleFactor=small?[.54,.48,.52][foe.variant]:1.21;
+  const facingAngle=facing(foe,player);
+  const c=Math.cos(facingAngle),s=Math.sin(facingAngle);
+  const launchHeight=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
+  const step=foe.windup||foe.recovery>0?0:Math.sin(time*(small?17:10))*.105;
+  const pose=foe.windup>0?(small?.09:.18):0;
+  const rock=foe.flash?['#ded7be','#938277','#716365']:
+    small?['#898b79','#666a5e','#454f48']:['#858080','#625b62','#46414b'];
+  const moss=['#9aaa78','#668050','#435d3d'];
+  const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
+  const pieces=[];
+  function boulder(side,front,z,w,d,height,colors){
+    const bevel=.26;
+    const footprint=[[-.5+bevel,-.5],[.5-bevel,-.5],[.5,-.5+bevel],
+      [.5,.5-bevel],[.5-bevel,.5],[-.5+bevel,.5],[-.5,.5-bevel],[-.5,-.5+bevel]];
+    function section(rise,spread){
+      return footprint.map(([u,v])=>{
+        const localSide=(side+u*w*spread)*scaleFactor;
+        const localFront=(front+v*d*spread)*scaleFactor;
+        return [foe.x+c*localFront-s*localSide,foe.y+s*localFront+c*localSide,
+          foe.elevation+launchHeight+(z+rise*height)*scaleFactor];
+      });
+    }
+    function add(points,color){
+      const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
+      pieces.push({depth,points:points.map(p=>project(...p)),color});
+    }
+    const base=section(0,.68),middle=section(.38,1),crown=section(1,.68);
+    for(let i=0;i<8;i++){
+      const n=(i+1)%8;
+      add([base[i],base[n],middle[n],middle[i]],colors[2]);
+      add([middle[i],middle[n],crown[n],crown[i]],colors[i%3===0?0:1]);
+    }
+    add(crown,colors[0]);
+  }
+  ring(foe,(small?.36:.62),'#090f14aa');
+  for(const side of [-1,1]){
+    boulder(side*.23,side*step,.018,.39,.45,.28,rock);
+    boulder(side*.48,.02+pose,.35+pose,.36,.33,.32,rock);
+    if(!small) boulder(side*.45,-.04,.61+pose,.48,.44,.38,rock);
+  }
+  boulder(0,0,.24,.89,.58,.61,rock);
+  boulder(0,.11,.73,.60,.44,small?.39:.49,rock);
+  if(small){
+    boulder(-.11,.07,1.02,.52,.37,.14,moss);
+    boulder(.27,-.06,.53,.27,.25,.13,moss);
+  } else {
+    boulder(-.34,-.03,.857,.28,.26,.12,['#a88a70','#866452','#624d48']);
+  }
+  for(const piece of pieces.sort((a,b)=>a.depth-b.depth)) polygon(piece.points,piece.color);
+  if(c+s>-.24){
+    for(const eye of [-1,1]){
+      const x=foe.x+(c*.315-s*eye*.125)*scaleFactor;
+      const y=foe.y+(s*.315+c*eye*.125)*scaleFactor;
+      const [px,py]=project(x,y,foe.elevation+launchHeight+(small?.91:.94)*scaleFactor);
+      ctx.fillStyle=glow;
+      ctx.fillRect(px-scale*.04,py,scale*(small?.07:.105),Math.max(1,scale*.039));
+    }
   }
 }
 function glyphColor(value){
@@ -479,11 +554,13 @@ function draw(){
   ctx.fillStyle=background;ctx.fillRect(0,0,width,height);
   scale=Math.min(width/24,height/15)*zoom;
   for(let x=-7;x<7;x++) for(let y=-7;y<7;y++) tile(x,y);
-  if(windup>0){
-    ring(enemy,2.28,'#e15e373f');
-    for(let i=0;i<22;i++){
-      const a=i/22*6.28+time*.4;
-      glyph(enemy.x+2.28*Math.cos(a),enemy.y+2.28*Math.sin(a),enemy.elevation+.04,i,'#ff9b72',Math.max(8,scale*.22));
+  for(const foe of foes){
+    if(foe.windup<=0) continue;
+    const reach=foe.small?1.05:2.28;
+    ring(foe,reach,'#e15e373f');
+    for(let i=0;i<(foe.small?12:22);i++){
+      const a=i/(foe.small?12:22)*Math.PI*2+time*.4;
+      glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,scale*.22));
     }
   }
   if(attack>.16&&attack<.34){
@@ -500,9 +577,10 @@ function draw(){
     {x:.15,y:-6.25,draw:()=>block(.15,-6.25,0,.6,.6,1.8,['#677274','#424e56','#4a575d'])},
     {x:-6.42,y:4.6,draw:()=>block(-6.42,4.6,0,.58,.58,1.54,['#677274','#424e56','#4a575d'])}
   ];
-  for(const item of [...scenery,player,enemy].sort((a,b)=>a.x+a.y-b.x-b.y)){
-    if(item===player || item===enemy) actor(item,item===enemy);
-    else item.draw();
+  for(const item of [...scenery,player,...foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+    if(item===player) actor(item);
+    else if(item.draw) item.draw();
+    else golem(item);
   }
   for(const p of particles){
     const [x,y]=project(p.x,p.y,p.z);
@@ -512,7 +590,7 @@ function draw(){
   }
   ctx.globalAlpha=1;
   renderGlyphs();
-  life.value=player.hp; energy.value=stamina; boss.value=enemy.hp;
+  life.value=player.hp; energy.value=stamina; boss.value=foes.reduce((hp,foe)=>hp+foe.hp,0);
 }
 reset();
 active = false;
@@ -525,7 +603,7 @@ function frame(now){
   const dt=Math.min(.034,(now-previous)/1000);
   previous=now;time+=dt;
   update(dt);
-  for(const a of [player,enemy]){
+  for(const a of [player,...foes]){
     const target=groundHeight(a.x,a.y);
     a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
   }
