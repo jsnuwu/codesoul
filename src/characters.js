@@ -243,7 +243,10 @@ export class CharacterRenderer {
     }
     boulder(0,slam*.13,.24+pose*.12,.89,.58,.61,rock);
     boulder(0,.11,.73,.60,.44,small?.39:.49,rock);
-    if(small){
+    if(foe.bossId==='archive-keeper'){
+      boulder(-.28,-.05,1.09,.61,.41,.19,moss);
+      boulder(.38,-.11,.91,.39,.34,.19,moss);
+    } else if(small){
       boulder(-.11,.07,1.02,.52,.37,.14,moss);
       boulder(.27,-.06,.53,.27,.25,.13,moss);
     } else {
@@ -273,10 +276,19 @@ export class CharacterRenderer {
       sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],
         foe.kind==='wisp'?'#d87bba3f':'#eb93593f');
     } else if(foe.windup>0 || foe.impact>0){
+      if(foe.pattern==='wave' && foe.bossId==='archive-keeper' && foe.windup>0){
+        const points=[sceneRenderer.project(foe.x,foe.y,foe.elevation+.034)];
+        for(let i=0;i<9;i++){
+          const angle=foe.attackDirection-.52+i*.13;
+          points.push(sceneRenderer.project(foe.x+Math.cos(angle)*5.5,
+            foe.y+Math.sin(angle)*5.5,foe.elevation+.034));
+        }
+        sceneRenderer.polygon(points,'#86d2b24c');
+      }
       const reach=foe.pattern==='wave'?1.65:foe.small?1.05:foe.phaseTwo?2.75:2.28;
       const echo=foe.impact>0;
       sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,
-        foe.pattern==='wave'?'#ca7ee655':echo?'#ffa37569':'#e15e373f');
+        foe.pattern==='wave'?(foe.bossId==='archive-keeper'?'#7fcaa879':'#ca7ee655'):echo?'#ffa37569':'#e15e373f');
       for(let i=0;i<16;i++){
         const a=i/16*Math.PI*2+game.time*.4;
         sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));

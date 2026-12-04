@@ -15,7 +15,7 @@ export class World {
 
   exitAlong(angle) {
     const exit=this.nearbyExit();
-    if(!exit) return null;
+    if(!exit || this.isShortcutLocked(exit)) return null;
     const player=this.game.player;
     const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
     const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
@@ -26,6 +26,43 @@ export class World {
     const game = this.game;
     const world = this;
     return world.exits().find(exit=>Math.abs(game.player.x-exit.x)<1.02 && Math.abs(game.player.y-exit.y)<1.15);
+  }
+
+  isShortcutLocked(exit) {
+    return Boolean(exit.shortcut && !this.game.profile.shortcuts.includes(exit.shortcut));
+  }
+
+  exitPrompt(exit) {
+    if(this.isShortcutLocked(exit)){
+      return exit.canUnlock?'[E] Schleusentor öffnen':'[E] Schleusentor prüfen';
+    }
+    return '';
+  }
+
+  useExit(exit) {
+    if(!this.isShortcutLocked(exit)){
+      this.travel(exit);
+      return;
+    }
+    if(!exit.canUnlock){
+      this.game.ui.notify('Das Schleusentor lässt sich nur vom Archiv aus öffnen');
+      return;
+    }
+    this.game.profile.shortcuts.push(exit.shortcut);
+    this.game.saveProfile();
+    this.game.ui.notify('Schleusentor geöffnet · Abkürzung zum Schrein');
+  }
+
+  nearbyEcho() {
+    const {profile,player}=this.game;
+    const echo=profile.echo;
+    return echo && echo.area===this.game.area().id && distance(echo,player)<1.06?echo:null;
+  }
+
+  recoverEcho(echo) {
+    this.game.profile.echo=null;
+    const leveled=this.game.gainExperience(echo.xp);
+    this.game.ui.notify(echo.xp+' XP geborgen'+(leveled?' · Lvl '+this.game.profile.level:''));
   }
 
   prepareArea() {
@@ -39,13 +76,14 @@ export class World {
     });
     const encounter=game.area().encounter;
     game.foes=game.profile.runCleared.includes(game.area().id)?[]:(world.visited.get(game.area().id)||
-      encounter.map((foe,i)=>({
+      encounter.filter(foe=>!foe.bossId || !game.profile.defeatedBosses.includes(foe.bossId)).map((foe,i)=>({
         ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
       })));
     ui.updateEncounterBar();
   }
 
   travel(exit) {
+    if(this.isShortcutLocked(exit)) return;
     const game = this.game;
     const world = this;
     const sceneRenderer = game.sceneRenderer;
@@ -107,13 +145,19 @@ export class World {
     const ui = game.ui;
     const world = this;
     if(!game.active || ui.menuType) return;
+    const echo=world.nearbyEcho();
+    if(echo){world.recoverEcho(echo);return;}
     const chest=world.nearbyChest();
     if(!chest){
       if(world.nearbyShrine()) world.restAtShrine();
       else {
         const exit=world.nearbyExit();
-        if(exit) world.travel(exit);
+        if(exit) world.useExit(exit);
       }
+      return;
+    }
+    if(chest.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss)){
+      ui.notify('Die Schilfwache hält diese Kiste versiegelt');
       return;
     }
     if(chest.state==='closed'){

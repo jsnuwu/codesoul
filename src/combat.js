@@ -103,15 +103,15 @@ export class Combat {
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(defeated.length){
       const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
-      game.profile.xp+=xp;
-      let advanced=false;
-      while(game.profile.xp>=game.xpNeeded()){
-        game.profile.xp-=game.xpNeeded();
-        game.profile.level++;
-        advanced=true;
+      for(const foe of defeated){
+        if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
+          game.profile.defeatedBosses.push(foe.bossId);
+        }
       }
-      game.saveProfile();
-      ui.notify(advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP');
+      const advanced=game.gainExperience(xp);
+      const defeatedBoss=defeated.find(foe=>foe.bossId);
+      ui.notify(defeatedBoss?defeatedBoss.name+' besiegt':
+        advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
     if(fallen){
@@ -192,7 +192,7 @@ export class Combat {
       foe.phaseTwo=true;
       foe.windup=0;
       foe.recovery=.45;
-      game.ui.notify('Der Hüter des Auges erwacht');
+      game.ui.notify(foe.bossId==='archive-keeper'?'Die Schilfwache hebt die Flut':'Der Hüter des Auges erwacht');
     }
     if(foe.hop>0){
       world.move(foe,foe.launch,dt*4.2);
@@ -226,10 +226,14 @@ export class Combat {
       } else {
         foe.impact=.27;
         if(foe.pattern==='wave'){
-          for(let i=0;i<8;i++){
-            const direction=foe.attackDirection+i*Math.PI/4;
+          const tide=foe.bossId==='archive-keeper';
+          const rays=tide?5:8;
+          for(let i=0;i<rays;i++){
+            const angle=tide?(i-2)*.24:i*Math.PI/4;
+            const direction=foe.attackDirection+angle;
             combat.projectiles.push({x:foe.x+Math.cos(direction)*.64,
-              y:foe.y+Math.sin(direction)*.64,direction,damage:24,life:1.04});
+              y:foe.y+Math.sin(direction)*.64,direction,damage:tide?17:24,
+              life:tide?.95:1.04,color:tide?'#89ccb4':undefined});
           }
         } else {
           const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
@@ -243,7 +247,7 @@ export class Combat {
       if(foe.phaseTwo && gap<5.4 && (foe.nextWave??true)){
         foe.pattern='wave';
         foe.nextWave=false;
-        foe.windupLength=1.18;
+        foe.windupLength=foe.bossId==='archive-keeper'?.98:1.18;
         foe.windup=foe.windupLength;
         foe.attackDirection=facing(foe,game.player);
         return;
@@ -343,7 +347,13 @@ export class Combat {
       ui.resultButton.dataset.newRun='no';
       ui.resultButton.dataset.wake='yes';
       ui.exploreButton.hidden=true;
-      ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
+      const lost=game.profile.xp;
+      game.profile.echo=lost>0?{area:game.area().id,x:game.player.x,y:game.player.y,xp:lost}:null;
+      game.profile.xp=0;
+      game.saveProfile();
+      ui.resultNote.textContent=lost>0
+        ?lost+' XP sind am Todesort zurückgeblieben. Birg sie mit E, bevor du erneut fällst.'
+        :'Dein Level und deine Ausrüstung bleiben erhalten.';
       ui.result.querySelector('h2').textContent='Du bist gefallen';
       ui.result.hidden=false;
     }

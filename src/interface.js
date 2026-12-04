@@ -67,7 +67,7 @@ export class GameInterface {
     if(!foe) return;
     if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
     if(this.boss.value!==foe.hp) this.boss.value=foe.hp;
-    const title=foe.phaseTwo?'Hüter des Auges · Erwacht':'Hüter des Auges';
+    const title=foe.name+(foe.phaseTwo?' · Erwacht':'');
     if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 
@@ -222,11 +222,14 @@ export class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
+    const echo=game.active && !ui.menuType && world.nearbyEcho();
     const chest=game.active && !ui.menuType && world.nearbyChest();
     const shrine=game.active && !ui.menuType && world.nearbyShrine();
     const exit=game.active && !ui.menuType && world.nearbyExit();
-    const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
-      shrine?'[E] Am Schrein rasten':exit?'[E] Nach '+areas[exit.index].name:'';
+    const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
+    const prompt=echo?'[E] '+echo.xp+' XP bergen':
+      chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
+      shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;

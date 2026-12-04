@@ -167,7 +167,10 @@ export class SceneRenderer {
     if(combat.wardTime>0) sceneRenderer.ring(game.player,.7,'#c7c78148');
     if(game.profile.area===0) terrain.hill();
     const shrine=game.area().shrine;
+    const echo=game.profile.echo;
     const scenery=[
+      ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
+      ...world.exits().filter(exit=>exit.shortcut).map(exit=>({...exit,draw:()=>terrain.sluice(exit,world.isShortcutLocked(exit))})),
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...terrain.regionalScenery(),
@@ -207,7 +210,7 @@ export class SceneRenderer {
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
       const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*.48,shot.y-Math.sin(shot.direction)*.48,z);
-      sceneRenderer.ctx.strokeStyle='#e99cc3';
+      sceneRenderer.ctx.strokeStyle=shot.color||'#e99cc3';
       sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*.045);
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(tailX,tailY);sceneRenderer.ctx.lineTo(x,y);sceneRenderer.ctx.stroke();
       sceneRenderer.ctx.fillStyle='#ffefea';
@@ -230,7 +233,7 @@ export class SceneRenderer {
       const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
       if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
       if(this.worldReveal.visibility(exit.x,exit.y)<.2) continue;
-      const label=areas[exit.index].name;
+      const label=world.isShortcutLocked(exit)?'Schleusentor':areas[exit.index].name;
       const labelWidth=sceneRenderer.display.measureText(label).width+18;
       sceneRenderer.display.fillStyle='#14191de8';
       sceneRenderer.display.fillRect(x-labelWidth/2,y-14,labelWidth,23);

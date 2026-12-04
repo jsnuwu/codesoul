@@ -53,6 +53,18 @@ export class Game {
     return 60+(this.profile.level-1)*35;
   }
 
+  gainExperience(amount) {
+    this.profile.xp+=amount;
+    let advanced=false;
+    while(this.profile.xp>=this.xpNeeded()){
+      this.profile.xp-=this.xpNeeded();
+      this.profile.level++;
+      advanced=true;
+    }
+    this.saveProfile();
+    return advanced;
+  }
+
   saveProfile() {
     const ui = this.ui;
     this.saveStore.write(this.profile);
@@ -113,6 +125,9 @@ export class Game {
     this.profile.points=0;
     this.profile.offhand=null;
     this.profile.checkpoint=null;
+    this.profile.echo=null;
+    this.profile.shortcuts=[];
+    this.profile.defeatedBosses=[];
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();

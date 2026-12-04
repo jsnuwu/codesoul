@@ -347,6 +347,42 @@ export class TerrainRenderer {
     }
   }
 
+  drawEcho(echo) {
+    const {sceneRenderer,world,time}=this.game;
+    const z=world.groundHeight(echo.x,echo.y);
+    const [x,y]=sceneRenderer.project(echo.x,echo.y,z+.04);
+    const ctx=sceneRenderer.ctx;
+    const r=Math.max(2,sceneRenderer.scale*.38);
+    const glow=ctx.createRadialGradient(x,y,0,x,y,r);
+    glow.addColorStop(0,'#e17e658d');
+    glow.addColorStop(1,'#89485200');
+    ctx.fillStyle=glow;
+    ctx.fillRect(x-r,y-r,r*2,r*2);
+    for(let i=0;i<7;i++){
+      const angle=i*Math.PI*2/7;
+      const lift=(time*.48+i*.13)%1;
+      const spread=.17+lift*.2;
+      sceneRenderer.glyph(echo.x+Math.cos(angle)*spread,echo.y+Math.sin(angle)*spread,
+        z+.07+lift*.49,i+3,lift<.7?'#ffc9a2':'#9e655d',Math.max(9,sceneRenderer.scale*.2));
+    }
+  }
+
+  sluice(exit, locked) {
+    const {sceneRenderer}=this.game;
+    const pos=(u,z)=>sceneRenderer.project(exit.x-exit.dy*u,exit.y+exit.dx*u,z);
+    for(const offset of [-1.12,1.12]){
+      this.outcrop(exit.x-exit.dy*offset,exit.y+exit.dx*offset,0,.37,.38,1.82,6);
+    }
+    sceneRenderer.polygon([pos(-1.26,1.51),pos(1.26,1.51),pos(1.28,1.88),pos(-1.28,1.91)],'#657573');
+    if(locked){
+      for(let i=-4;i<=4;i++){
+        const side=i*.226;
+        sceneRenderer.polygon([pos(side-.038,.02),pos(side+.041,.02),
+          pos(side+.044,1.55),pos(side-.040,1.52)],i%2?'#617671':'#4b6260');
+      }
+    }
+  }
+
   shrine(shrine, lit) {
     const {sceneRenderer,world,time}=this.game;
     const {x,y}=shrine;
