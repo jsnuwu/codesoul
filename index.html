@@ -28,6 +28,7 @@ const energy = document.querySelector('#energy');
 const boss = document.querySelector('#boss');
 const result = document.querySelector('#result');
 const keys = new Set();
+const gaze={x:0,y:0};
 const glyphs = '01ABCDEF{}[]<>/+=.';
 let player, foes, stamina, particles, aim, attack, roll, active;
 const bossName = boss.previousSibling;
@@ -542,7 +543,80 @@ function renderGlyphs(){
   ctx.textAlign='start';
   ctx.textBaseline='alphabetic';
 }
-function draw(){
+function eyeGeometry(){
+  return {x:width*.27,y:height*.19,r:Math.min(width*.185,height*.35)};
+}
+function updateGaze(dt){
+  const eye=eyeGeometry();
+  const [x,y]=project(player.x,player.y,player.elevation+.85);
+  const targetX=clamp((x-eye.x)/Math.max(1,width*.62),-.95,.95);
+  const targetY=clamp((y-eye.y)/Math.max(1,height*.73),-.8,.8);
+  const follow=1-Math.exp(-dt*5.2);
+  gaze.x+=(targetX-gaze.x)*follow;
+  gaze.y+=(targetY-gaze.y)*follow;
+}
+function drawEye(){
+  const {x,y,r}=eyeGeometry();
+  if(r<1) return;
+  const phase=time%9.4;
+  const blink=1-.96*Math.max(0,1-Math.abs(phase-8.99)/.13);
+  const gap=r*.34*blink;
+  ctx.save();
+  ctx.translate(x,y);
+  const halo=ctx.createRadialGradient(0,0,r*.1,0,0,r*1.13);
+  halo.addColorStop(0,'#62353648');
+  halo.addColorStop(1,'#441d2600');
+  ctx.fillStyle=halo;
+  ctx.fillRect(-r*1.14,-r*1.14,r*2.28,r*2.28);
+  ctx.beginPath();
+  ctx.moveTo(-r,0);
+  ctx.bezierCurveTo(-r*.57,-gap*1.33,r*.46,-gap*1.59,r,0);
+  ctx.bezierCurveTo(r*.52,gap*1.13,-r*.55,gap*1.02,-r,0);
+  ctx.closePath();
+  const socket=ctx.createLinearGradient(0,-gap,0,gap);
+  socket.addColorStop(0,'#100d17');
+  socket.addColorStop(.52,'#37212a');
+  socket.addColorStop(1,'#140f19');
+  ctx.fillStyle=socket;
+  ctx.fill();
+  ctx.strokeStyle='#6b4048';
+  ctx.lineWidth=Math.max(1,r*.011);
+  ctx.stroke();
+  ctx.clip();
+  const irisX=gaze.x*r*.39;
+  const irisY=gaze.y*r*.16;
+  const iris=r*.32;
+  const glow=ctx.createRadialGradient(irisX,irisY,iris*.16,irisX,irisY,iris);
+  glow.addColorStop(0,'#190f1b');
+  glow.addColorStop(.48,'#602a36');
+  glow.addColorStop(.79,'#854b51');
+  glow.addColorStop(1,'#211821');
+  ctx.fillStyle=glow;
+  ctx.beginPath();
+  ctx.arc(irisX,irisY,iris,0,Math.PI*2);
+  ctx.fill();
+  for(let i=0;i<88;i++){
+    const angle=i*Math.PI/44;
+    const inner=iris*(.34+(i*19%23)*.008);
+    const outer=iris*(.76+(i*13%19)*.011);
+    ctx.strokeStyle=i%5===0?'#ada09d55':i%3===0?'#a56b6566':'#271d2d88';
+    ctx.lineWidth=Math.max(.65,r*.004);
+    ctx.beginPath();
+    ctx.moveTo(irisX+Math.cos(angle)*inner,irisY+Math.sin(angle)*inner);
+    ctx.lineTo(irisX+Math.cos(angle+.04)*outer,irisY+Math.sin(angle+.04)*outer);
+    ctx.stroke();
+  }
+  ctx.fillStyle='#0a0811';
+  ctx.beginPath();
+  ctx.ellipse(irisX,irisY,iris*.29,iris*.48,-.13,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#dfb8ad89';
+  ctx.beginPath();
+  ctx.ellipse(irisX-iris*.18,irisY-iris*.21,iris*.09,iris*.047,-.36,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+function draw(dt){
   const ratio=Math.min(devicePixelRatio||1,2);
   width=canvas.clientWidth; height=canvas.clientHeight;
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
@@ -553,6 +627,8 @@ function draw(){
   background.addColorStop(0,'#1c3033');background.addColorStop(1,'#080d12');
   ctx.fillStyle=background;ctx.fillRect(0,0,width,height);
   scale=Math.min(width/24,height/15)*zoom;
+  updateGaze(dt);
+  drawEye();
   for(let x=-7;x<7;x++) for(let y=-7;y<7;y++) tile(x,y);
   for(const foe of foes){
     if(foe.windup<=0) continue;
@@ -612,7 +688,7 @@ function frame(now){
   camera[0]+=(player.x*.76-camera[0])*blend;
   camera[1]+=(player.y*.76-camera[1])*blend;
   if(now-lastDraw>=30){
-    draw();
+    draw(lastDraw===-Infinity?dt:Math.min(.08,(now-lastDraw)/1000));
     lastDraw=now;
   }
   requestAnimationFrame(frame);
