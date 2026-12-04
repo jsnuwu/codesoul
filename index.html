@@ -191,7 +191,8 @@ function glyphColor(value){
 }
 function renderGlyphs(){
   const detail = reveal();
-  const cellWidth = Math.max(5,width/185) + detail*7;
+  const blend = detail*detail*(3-2*detail);
+  const cellWidth = Math.max(4,width/215) + blend*8;
   const cellHeight = cellWidth*1.52;
   const columns = Math.max(1,Math.floor(width/cellWidth));
   const rows = Math.max(1,Math.floor(height/cellHeight));
@@ -201,8 +202,10 @@ function renderGlyphs(){
   }
   sampler.drawImage(canvas,0,0,columns,rows);
   const pixels=sampler.getImageData(0,0,columns,rows).data;
-  ctx.fillStyle=detail>.75?'rgba(5,8,11,.96)':'rgba(5,8,11,.84)';
+  ctx.fillStyle='#05080b';
+  ctx.globalAlpha=.07+blend*.89;
   ctx.fillRect(0,0,width,height);
+  ctx.globalAlpha=.16+blend*.84;
   const stepX=width/columns, stepY=height/rows;
   ctx.font=(stepY*.99)+'px monospace';
   ctx.textAlign='center';
@@ -213,7 +216,7 @@ function renderGlyphs(){
       const index=(row*columns+col)*4;
       const r=pixels[index],g=pixels[index+1],b=pixels[index+2];
       const light=(r*3+g*6+b)/10;
-      if(light<16) continue;
+      if(light<24-8*blend) continue;
       const seed=(row*37+col*13) % 97;
       const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
       const step=Math.floor((tick+seed)/3);
@@ -224,6 +227,7 @@ function renderGlyphs(){
       ctx.fillText(character,(col+.5)*stepX,(row+.53)*stepY);
     }
   }
+  ctx.globalAlpha=1;
   ctx.textAlign='start';
   ctx.textBaseline='alphabetic';
 }
