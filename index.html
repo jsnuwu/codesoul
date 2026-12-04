@@ -12,7 +12,9 @@
 <script>
 'use strict';
 const canvas = document.querySelector('canvas');
-const ctx = canvas.getContext('2d');
+const display=canvas.getContext('2d',{alpha:false});
+const scene=document.createElement('canvas');
+const ctx=scene.getContext('2d',{alpha:false,willReadFrequently:true});
 const samples = document.createElement('canvas');
 const sampler = samples.getContext('2d', {willReadFrequently:true});
 const tones = ' .,:;+ox%#@';
@@ -485,13 +487,34 @@ function golem(foe){
     }
   }
 }
-function glyphColor(value){
-  return Math.min(15,Math.round((value*1.55+8)/17)).toString(16);
+const glyphCharacters=[...new Set(tones+textCode+codeFragments.join('')+'|/\\Yv~_()-')];
+const glyphIndices=new Map(glyphCharacters.map((char,index)=>[char,index]));
+const glyphHues=[[.86,1,1],[.7,1,.75],[.69,.9,1],[1,.74,.72],[1,.87,.66]];
+const atlas=document.createElement('canvas');
+const glyphWidth=14,glyphHeight=22;
+atlas.width=glyphCharacters.length*glyphWidth;
+atlas.height=glyphHues.length*8*glyphHeight;
+const atlasContext=atlas.getContext('2d');
+atlasContext.font='21px monospace';
+atlasContext.textAlign='center';
+atlasContext.textBaseline='middle';
+for(let hue=0;hue<glyphHues.length;hue++){
+  for(let shade=0;shade<8;shade++){
+    const level=42+shade*29;
+    atlasContext.fillStyle='rgb('+glyphHues[hue].map(channel=>Math.round(channel*level)).join(',')+')';
+    const y=(hue*8+shade+.53)*glyphHeight;
+    glyphCharacters.forEach((char,index)=>atlasContext.fillText(char,(index+.5)*glyphWidth,y));
+  }
+}
+function stampGlyph(char,hue,shade,x,y,w,h){
+  const column=glyphIndices.get(char);
+  if(column===undefined || char===' ') return;
+  ctx.drawImage(atlas,column*glyphWidth,(hue*8+shade)*glyphHeight,glyphWidth,glyphHeight,x,y,w,h);
 }
 function renderGlyphs(){
   const detail = reveal();
   const blend = detail*detail*(3-2*detail);
-  const cellWidth = Math.max(4,width/215) + blend*8;
+  const cellWidth = Math.max(5,width/174) + blend*8;
   const cellHeight = cellWidth*1.52;
   const columns = Math.max(1,Math.floor(width/cellWidth));
   const rows = Math.max(1,Math.floor(height/cellHeight));
@@ -499,15 +522,12 @@ function renderGlyphs(){
     samples.width=columns;
     samples.height=rows;
   }
-  sampler.drawImage(canvas,0,0,columns,rows);
+  sampler.drawImage(scene,0,0,columns,rows);
   const pixels=sampler.getImageData(0,0,columns,rows).data;
   ctx.fillStyle='#05080b';
   ctx.globalAlpha=.07+blend*.89;
   ctx.fillRect(0,0,width,height);
   const stepX=width/columns, stepY=height/rows;
-  ctx.font=(stepY*.99)+'px monospace';
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
   const tick=Math.floor(time*(3+blend*3));
   for(let row=0;row<rows;row++){
     for(let col=0;col<columns;col++){
@@ -535,16 +555,15 @@ function renderGlyphs(){
       if(living || water) character=material[(step+seed*3)%material.length];
       else if(blend>.45 && light>38) character=code[col%22%code.length];
       else if(seed%10<4+edge*4+blend*5) character=textCode[seed*3%textCode.length];
-      ctx.fillStyle='#'+glyphColor(r)+glyphColor(g)+glyphColor(b);
-      ctx.fillText(character,(col+.5)*stepX,(row+.53)*stepY);
+      const hue=living?1:water?2:r>g*1.14?(g>b*1.18?4:3):0;
+      const shade=clamp(Math.round((light*1.48-27)/29),0,7);
+      stampGlyph(character,hue,shade,col*stepX,row*stepY,stepX,stepY);
     }
   }
   ctx.globalAlpha=1;
-  ctx.textAlign='start';
-  ctx.textBaseline='alphabetic';
 }
 function eyeGeometry(){
-  return {x:width*.27,y:height*.19,r:Math.min(width*.185,height*.35)};
+  return {x:width*.30,y:height*.22,r:Math.min(width*.195,height*.35)};
 }
 function updateGaze(dt){
   const eye=eyeGeometry();
@@ -595,17 +614,26 @@ function drawEye(){
   ctx.beginPath();
   ctx.arc(irisX,irisY,iris,0,Math.PI*2);
   ctx.fill();
-  for(let i=0;i<88;i++){
-    const angle=i*Math.PI/44;
-    const inner=iris*(.34+(i*19%23)*.008);
-    const outer=iris*(.76+(i*13%19)*.011);
-    ctx.strokeStyle=i%5===0?'#ada09d55':i%3===0?'#a56b6566':'#271d2d88';
-    ctx.lineWidth=Math.max(.65,r*.004);
-    ctx.beginPath();
-    ctx.moveTo(irisX+Math.cos(angle)*inner,irisY+Math.sin(angle)*inner);
-    ctx.lineTo(irisX+Math.cos(angle+.04)*outer,irisY+Math.sin(angle+.04)*outer);
-    ctx.stroke();
+  const pitch=clamp(r/39,3,7);
+  const tick=Math.floor(time*5);
+  for(let row=-Math.ceil(gap/pitch);row<=Math.ceil(gap/pitch);row++){
+    for(let col=-Math.ceil(r/pitch);col<=Math.ceil(r/pitch);col++){
+      const px=col*pitch;
+      const py=row*pitch;
+      const u=(px-irisX)/iris;
+      const v=(py-irisY)/iris;
+      const radius=Math.hypot(u,v);
+      const angle=Math.atan2(v,u);
+      const seed=Math.abs(row*53+col*19);
+      const iridescent=radius<1;
+      const glyph=textCode[(seed+(seed%5===0?tick:0))%textCode.length];
+      const ray=(Math.sin(angle*29+radius*5)+Math.cos(angle*47-radius*8)+2)*.25;
+      const shade=iridescent?clamp(Math.round(1+ray*6),0,7):seed%3;
+      ctx.globalAlpha=iridescent?.65:.28;
+      stampGlyph(glyph,iridescent && ray>.64?4:3,shade,px,py,pitch,pitch*1.18);
+    }
   }
+  ctx.globalAlpha=1;
   ctx.fillStyle='#0a0811';
   ctx.beginPath();
   ctx.ellipse(irisX,irisY,iris*.29,iris*.48,-.13,0,Math.PI*2);
@@ -617,10 +645,12 @@ function drawEye(){
   ctx.restore();
 }
 function draw(dt){
-  const ratio=Math.min(devicePixelRatio||1,2);
+  const ratio=Math.min(devicePixelRatio||1,1.5,1600/Math.max(1,canvas.clientWidth),1000/Math.max(1,canvas.clientHeight));
   width=canvas.clientWidth; height=canvas.clientHeight;
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
     canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+    scene.width=canvas.width;
+    scene.height=canvas.height;
   }
   ctx.setTransform(ratio,0,0,ratio,0,0);
   const background=ctx.createRadialGradient(width*.5,height*.48,30,width*.5,height*.5,Math.max(width,height)*.65);
@@ -666,6 +696,7 @@ function draw(dt){
   }
   ctx.globalAlpha=1;
   renderGlyphs();
+  display.drawImage(scene,0,0);
   life.value=player.hp; energy.value=stamina; boss.value=foes.reduce((hp,foe)=>hp+foe.hp,0);
 }
 reset();
@@ -676,7 +707,7 @@ result.querySelector('button').textContent = 'Duell beginnen';
 let previous=performance.now();
 let lastDraw = -Infinity;
 function frame(now){
-  const dt=Math.min(.034,(now-previous)/1000);
+  const dt=Math.min(.05,(now-previous)/1000);
   previous=now;time+=dt;
   update(dt);
   for(const a of [player,...foes]){
@@ -687,7 +718,7 @@ function frame(now){
   zoom+=(targetZoom-zoom)*blend;
   camera[0]+=(player.x*.76-camera[0])*blend;
   camera[1]+=(player.y*.76-camera[1])*blend;
-  if(now-lastDraw>=30){
+  if(now-lastDraw>=15){
     draw(lastDraw===-Infinity?dt:Math.min(.08,(now-lastDraw)/1000));
     lastDraw=now;
   }
