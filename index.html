@@ -3,12 +3,32 @@
 <title>Nullschrein</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080e11;color:#e5eee8;font:14px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}header,footer,.boss{position:absolute;pointer-events:none}header{top:26px;left:28px}h1{font:30px Georgia;letter-spacing:.08em;margin:0 0 15px}progress{display:block;width:180px;height:7px;margin:6px 0;appearance:none;border:0;background:#263137}progress::-webkit-progress-bar{background:#263137}progress::-webkit-progress-value{background:#d67463}#energy::-webkit-progress-value{background:#83b994}.boss{bottom:76px;left:50%;transform:translateX(-50%);text-align:center;letter-spacing:.19em}.boss progress{width:min(380px,75vw)}footer{bottom:18px;width:100%;text-align:center;color:#b9c9c4;padding:0 12px}#result{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#090e13d9}#result[hidden]{display:none}button{background:#e5eee8;color:#101619;border:0;padding:12px 20px;font:inherit;cursor:pointer}
+#status{margin-top:10px;line-height:1.55;color:#d4dfd9}
+#notice{position:absolute;top:24px;right:28px;max-width:39vw;color:#f0d7a4;text-align:right;pointer-events:none}
+#interact{position:absolute;bottom:115px;left:50%;transform:translateX(-50%);background:#101a1de8;color:#f0d7a4;padding:8px 13px;pointer-events:none}
+#menu{position:absolute;inset:0;display:grid;place-items:center;background:#090e13be;padding:16px}
+#menu[hidden],#interact[hidden]{display:none}
+.panel{width:min(600px,100%);max-height:88dvh;overflow:auto;background:#111b20;border:1px solid #536963;padding:24px}
+.panel h2{margin:0 0 16px;font:26px Georgia}
+.panel p{color:#afc4bb;margin:0 0 12px}
+#menuContent{display:grid;gap:8px;margin:12px 0}
+#menuContent button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#24363a;color:#e5eee8;border:1px solid #485f5c}
+#menuContent button:disabled{opacity:.55;cursor:default}
+#menuContent button[data-equipped]{border-color:#e0bb77}
+#menuContent button span{font-size:12px;color:#c5d5cd}
+#menuContent.wheel{display:block;position:relative;width:min(365px,100%);height:260px;margin:auto}
+#menuContent.wheel button{position:absolute;transform:translate(-50%,-50%);width:32%;min-height:54px;padding:8px;display:grid;gap:3px}
+#menuContent.wheel .wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#ddc593}
+@media(max-width:680px){header{left:12px;top:12px}h1{font-size:22px}#notice{right:12px;top:12px}footer{font-size:11px}}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
-<header><h1>Nullschrein</h1><progress id="life" max="100" aria-label="Leben"></progress><progress id="energy" max="100" aria-label="Ausdauer"></progress></header>
+<header><h1>Nullschrein</h1><progress id="life" max="100" aria-label="Leben"></progress><progress id="energy" max="100" aria-label="Ausdauer"></progress><div id="status"></div></header>
 <div class="boss">DER STEINGOLEM<progress id="boss" max="160" aria-label="Leben der Golems"></progress></div>
-<footer>WASD · Bewegen　 /　 J oder Linksklick · Angriff　 /　 Leertaste · Rolle　 /　 Mausrad · Zoom　 /　 R · Neustart</footer>
-<div id="result" hidden><h2></h2><p>WASD · Bewegen / J · Angriff / Leertaste · Rolle / Mausrad · Zoom</p><button>Noch einmal</button></div>
+<footer>WASD Bewegen · J/Linksklick Angriff · Leertaste Rolle · Mausrad Zoom · E Beute · Q Ausrüstung · F Trank wechseln · X trinken · I Inventar · K Talente</footer>
+<div id="notice" role="status"></div>
+<div id="interact" hidden></div>
+<div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle"><h2 id="menuTitle"></h2><p id="menuDetail"></p><div id="menuContent"></div><button id="closeMenu">Zurück zum Spiel</button></section></div>
+<div id="result" hidden><h2></h2><p>Öffne Kisten mit E und rüste deine Beute mit Q aus.</p><button>Noch einmal</button></div>
 <script>
 'use strict';
 const canvas = document.querySelector('canvas');
@@ -17,6 +37,10 @@ const scene=document.createElement('canvas');
 const ctx=scene.getContext('2d',{alpha:false,willReadFrequently:true});
 const samples = document.createElement('canvas');
 const sampler = samples.getContext('2d', {willReadFrequently:true});
+const glyphLayer=document.createElement('canvas');
+const layerContext=glyphLayer.getContext('2d');
+let glyphBuffer,glyphPixels;
+let glyphBudget=1;
 const tones = ' .,:;+ox%#@';
 const textCode = '0123456789ABCDEF{}[]<>/+=';
 const codeFragments = [
@@ -40,12 +64,215 @@ const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const reveal = () => clamp((zoom-1.05)/1.8,0,1);
+const status=document.querySelector('#status');
+const notice=document.querySelector('#notice');
+const interact=document.querySelector('#interact');
+const menu=document.querySelector('#menu');
+const menuTitle=document.querySelector('#menuTitle');
+const menuDetail=document.querySelector('#menuDetail');
+const menuContent=document.querySelector('#menuContent');
+const closeMenu=document.querySelector('#closeMenu');
+const weapons={
+  blade:{name:'Wanderklinge',damage:27,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
+  axe:{name:'Spaltaxt',damage:44,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#ffc58b'},
+  spear:{name:'Dornspeer',damage:24,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'}
+};
+const potions={heal:{name:'Heiltrank',restore:'45 LP'},focus:{name:'Ausdauertrank',restore:'60 AP'}};
+const talents={
+  vigor:{name:'Vitalität',effect:'+25 maximales Leben'},
+  breath:{name:'Tiefer Atem',effect:'+20 maximale Ausdauer'},
+  edge:{name:'Geschärfte Klinge',effect:'+20 % Waffenschaden'},
+  renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
+  tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'}
+};
+const treasure=[
+  {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
+  {x:4.7,y:3.85,loot:{spear:1,focus:2}},
+  {x:-5.05,y:-5.14,loot:{heal:2,focus:2}}
+];
+const defaultProfile=()=>({
+  level:1,xp:0,points:0,stage:1,weapon:'blade',potion:'heal',
+  unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],rewarded:[]
+});
+const saveKey='nullschrein-progress-v1';
+function loadProfile(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(saveKey));
+    if(!saved || !Array.isArray(saved.unlocked) || !Array.isArray(saved.talents) ||
+       !Array.isArray(saved.collected)) return defaultProfile();
+    return {...defaultProfile(),...saved};
+  }catch{
+    return defaultProfile();
+  }
+}
+let profile=loadProfile(), menuType='', hintUntil=0, chests=[], swingWeapon='blade', stageComplete=false;
+const rewardedFoes=new Set(profile.rewarded);
+const xpTarget=()=>80+(profile.level-1)*35;
+const maxLife=()=>100+(profile.level-1)*5+(profile.talents.includes('vigor')?25:0);
+const maxEnergy=()=>100+(profile.talents.includes('breath')?20:0);
+const equipped=()=>weapons[profile.weapon];
+function saveProfile(){
+  try{localStorage.setItem(saveKey,JSON.stringify(profile));}catch{}
+  refreshStatus();
+}
+function refreshStatus(){
+  life.max=maxLife();
+  energy.max=maxEnergy();
+  status.textContent='Lvl '+profile.level+' · XP '+profile.xp+'/'+xpTarget()+
+    ' · Runde '+profile.stage+' | '+equipped().name+' | '+potions[profile.potion].name+' ×'+profile.stock[profile.potion];
+}
+function notify(text){
+  notice.textContent=text;
+  hintUntil=time+3.8;
+}
+function gainXp(amount){
+  profile.xp+=amount;
+  let advanced=false;
+  while(profile.xp>=xpTarget()){
+    profile.xp-=xpTarget();
+    profile.level++;
+    profile.points++;
+    advanced=true;
+  }
+  if(advanced){
+    player.hp=Math.min(maxLife(),player.hp+5);
+    notify('Stufe '+profile.level+' erreicht · K für den Skilltree');
+  } else {
+    notify('+'+amount+' XP');
+  }
+  saveProfile();
+}
+function nearbyChest(){
+  return chests.find(chest=>chest.state!=='empty' &&
+    Math.hypot(player.x-chest.x-.52,player.y-chest.y-.37)<1.64 &&
+    Math.abs(player.elevation-chest.z)<.65);
+}
+function interactWithChest(){
+  if(!active || menuType) return;
+  const chest=nearbyChest();
+  if(!chest) return;
+  if(chest.state==='closed'){
+    chest.state='open';
+    notify('Kiste geöffnet');
+    return;
+  }
+  for(const [id,count] of Object.entries(chest.loot)){
+    if(id in weapons){
+      if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
+    } else {
+      profile.stock[id]+=count;
+    }
+  }
+  chest.state='empty';
+  profile.collected.push(chest.id);
+  notify(Object.entries(chest.loot).map(([id,count])=>
+    (count>1?count+'× ':'')+(weapons[id]||potions[id]).name).join(' · '));
+  saveProfile();
+}
+function cyclePotion(){
+  profile.potion=profile.potion==='heal'?'focus':'heal';
+  saveProfile();
+}
+function usePotion(){
+  if(!active || menuType || roll || attack) return;
+  const id=profile.potion;
+  if(!profile.stock[id]){notify('Kein '+potions[id].name+' übrig');return;}
+  if(id==='heal'?player.hp>=maxLife():stamina>=maxEnergy()){
+    notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
+    return;
+  }
+  const boost=profile.talents.includes('tonic')?1.5:1;
+  if(id==='heal') player.hp=Math.min(maxLife(),player.hp+45*boost);
+  else stamina=Math.min(maxEnergy(),stamina+60*boost);
+  profile.stock[id]--;
+  notify(potions[id].name+' benutzt');
+  saveProfile();
+}
+function menuButton(label,detail,run,{disabled=false,selected=false}={}){
+  const button=document.createElement('button');
+  const subtitle=document.createElement('span');
+  button.textContent=label;
+  subtitle.textContent=detail;
+  button.append(subtitle);
+  button.disabled=disabled;
+  if(selected) button.dataset.equipped='';
+  button.addEventListener('click',run);
+  menuContent.append(button);
+  return button;
+}
+function equip(type,id){
+  profile[type]=id;
+  saveProfile();
+  showMenu(menuType);
+}
+function showMenu(type){
+  menuType=type;
+  keys.clear();
+  menu.hidden=!type;
+  if(!type) return;
+  menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree'}[type];
+  menuContent.classList.toggle('wheel',type==='wheel');
+  menuContent.replaceChildren();
+  if(type==='skills'){
+    menuDetail.textContent=profile.points+' Talentpunkte verfügbar';
+    for(const [id,talent] of Object.entries(talents)){
+      const learned=profile.talents.includes(id);
+      const locked=talent.requires && !profile.talents.includes(talent.requires);
+      menuButton(talent.name,learned?'Gelernt':locked?'Braucht '+talents[talent.requires].name:talent.effect,()=>{
+        profile.talents.push(id);
+        profile.points--;
+        if(id==='vigor') player.hp+=25;
+        if(id==='breath') stamina+=20;
+        saveProfile();
+        showMenu(type);
+      },{disabled:learned||locked||!profile.points,selected:learned});
+    }
+  } else {
+    menuDetail.textContent=type==='wheel'?'Wähle die aktive Waffe und den schnellen Trank.':'Waffen und Tränke aus deinen Kisten.';
+    const entries=[
+      ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
+        profile.unlocked.includes(id)?item.damage+' Schaden · '+item.cost+' AP':'In einer Kiste',
+        !profile.unlocked.includes(id)]),
+      ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
+        item.restore+' · ×'+profile.stock[id],false])
+    ];
+    entries.forEach(([kind,id,label,info,disabled],index)=>{
+      const button=menuButton(label,info,()=>equip(kind,id),{disabled,selected:profile[kind]===id});
+      if(type==='wheel'){
+        const angle=(index*.4-.5)*Math.PI;
+        button.style.left=(50+37*Math.cos(angle))+'%';
+        button.style.top=(50+38*Math.sin(angle))+'%';
+      }
+    });
+    if(type==='wheel'){
+      const label=document.createElement('div');
+      label.className='wheelCenter';
+      label.textContent='Ausgerüstet';
+      menuContent.append(label);
+    }
+  }
+  closeMenu.focus();
+}
+closeMenu.onclick=()=>showMenu('');
 function reset(){
-  player = {x:-2,y:2,hp:100,flash:0,elevation:0};
-  foes = [{x:2,y:-2,hp:160,flash:0,elevation:0,windup:0,recovery:.6,small:false}];
+  if(stageComplete){
+    profile.stage++;
+    stageComplete=false;
+    rewardedFoes.clear();
+    profile.rewarded=[];
+    profile.collected=[];
+    saveProfile();
+  }
+  showMenu('');
+  chests=treasure.map((entry,id)=>({...entry,id,z:groundHeight(entry.x+.52,entry.y+.37),
+    state:profile.collected.includes(id)?'empty':'closed'}));
+  const bossHp=160+(profile.stage-1)*22;
+  player = {x:-2,y:2,hp:maxLife(),flash:0,elevation:0};
+  foes = [{x:2,y:-2,hp:bossHp,flash:0,elevation:0,windup:0,recovery:.6,small:false}];
   bossName.textContent='DER STEINGOLEM';
-  boss.max=160;
-  stamina = 100;
+  boss.max=bossHp;
+  stamina=maxEnergy();
+  refreshStatus();
   particles = [];
   aim = facing(player,foes[0]);
   attack = roll = 0;
@@ -53,20 +280,35 @@ function reset(){
   result.hidden = true;
 }
 function strike(){
-  if(!active || stamina<22 || attack || roll) return;
-  stamina -= 22;
-  attack = .46;
+  const weapon=equipped();
+  if(!active || menuType || stamina<weapon.cost || attack || roll) return;
+  stamina-=weapon.cost;
+  swingWeapon=profile.weapon;
+  attack=weapon.duration;
 }
 function dodge(){
-  if(!active || stamina<27 || roll || attack) return;
+  if(!active || menuType || stamina<27 || roll || attack) return;
   stamina -= 27;
   roll = .29;
 }
 window.addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
-  if (key === ' ') e.preventDefault();
+  const screens={q:'wheel',i:'bag',k:'skills'};
+  if(key in screens || key==='escape'){
+    if(e.repeat) return;
+    if(menuType || active){
+      e.preventDefault();
+      showMenu(key==='escape'||menuType===screens[key]?'':screens[key]);
+    }
+    return;
+  }
+  if(menuType) return;
+  if(key===' ' && active) e.preventDefault();
   keys.add(key);
   if(e.repeat) return;
+  if(key==='e') interactWithChest();
+  if(key==='f' && active) cyclePotion();
+  if(key==='x') usePotion();
   if(key === 'j') strike();
   if(key === ' ') dodge();
   if(key === 'r') reset();
@@ -80,7 +322,7 @@ canvas.addEventListener('wheel', e => {
 },{passive:false});
 result.querySelector('button').onclick = reset;
 const obstacles = [
-  {x:-4.6,y:1.55,w:1.05,d:.74},
+  ...treasure.map(chest=>({x:chest.x,y:chest.y,w:1.05,d:.74})),
   {x:-4.85,y:-1.6,w:.58,d:.58},
   {x:1.7,y:-6.5,w:4.7,d:3.05}
 ];
@@ -110,7 +352,7 @@ function update(dt){
   }
   particles = particles.filter(p => p.age>0);
   player.flash = Math.max(0,player.flash-dt);
-  if(!active) return;
+  if(!active || menuType) return;
   const dx = +keys.has('d')-keys.has('a');
   const dy = +keys.has('s')-keys.has('w');
   if(dx || dy){
@@ -126,23 +368,32 @@ function update(dt){
     particles.push({x:player.x,y:player.y,z:player.elevation+.3,dir:aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
   }
   if(attack){
+    const weapon=weapons[swingWeapon];
     const previous = attack;
     attack = Math.max(0,attack-dt);
-    if(previous>.29 && attack<=.29){
+    if(previous>weapon.impact && attack<=weapon.impact){
       for(const foe of foes){
-        if(!foe.hop && distance(player,foe)<2.05 &&
-           Math.abs(angleDelta(facing(player,foe),aim))<1.05) hurt(foe,27,'#b3ffed');
+        if(!foe.hop && distance(player,foe)<weapon.reach &&
+           Math.abs(angleDelta(facing(player,foe),aim))<1.05) hurt(foe,Math.round(weapon.damage*(profile.talents.includes('edge')?1.2:1)),weapon.color);
+      }
+      for(const foe of foes){
+        const id=foe.small?'sprout-'+foe.variant:'golem';
+        if(!foe.hp && !rewardedFoes.has(id)){
+          rewardedFoes.add(id);
+          profile.rewarded=[...rewardedFoes];
+          gainXp(foe.small?28:72);
+        }
       }
       const fallen=foes.find(foe=>!foe.small && !foe.hp);
       if(fallen){
         const launch=facing(player,fallen);
         foes=Array.from({length:3},(_,i)=>({
-          x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp:36,
+          x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp:36+(profile.stage-1)*5,
           flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
           hop:.48,launch:launch+i*Math.PI*2/3
         }));
         bossName.textContent='DREI STEINSPRÖSSLINGE';
-        boss.max=108;
+        boss.max=foes.reduce((sum,foe)=>sum+foe.hp,0);
       } else {
         foes=foes.filter(foe=>foe.hp>0);
       }
@@ -170,10 +421,11 @@ function update(dt){
       foe.windup=foe.small?.43:foe.hp<80?.62:.87;
     }
   }
-  if(!attack && !roll) stamina = Math.min(100,stamina+dt*31);
+  if(!attack && !roll) stamina = Math.min(maxEnergy(),stamina+dt*(profile.talents.includes('renewal')?40.3:31));
   if(!player.hp || !foes.length){
     active = false;
-    result.querySelector('button').textContent = 'Noch einmal';
+    stageComplete=Boolean(player.hp && !foes.length);
+    result.querySelector('button').textContent=stageComplete?'Nächste Runde':'Erneut versuchen';
     result.querySelector('h2').textContent = player.hp ? 'Die Golems sind gefallen' : 'Du bist gefallen';
     result.hidden = false;
   }
@@ -269,11 +521,24 @@ function tree(x,y){
     block(x+a+sway*z,y+b,z,w,d,height,['#608052','#375734','#466944']);
   }
 }
-function crate(x,y){
-  block(x,y,0,1.05,.74,.72,['#ad8655','#785635','#89643b']);
+function crate(chest){
+  const {x,y,z,state}=chest;
+  const oak=['#ad8655','#785635','#89643b'];
+  const trim=['#d2ad71','#4d4438','#615644'];
+  block(x,y,z,1.05,.74,.46,oak);
+  if(state==='closed'){
+    block(x,y,z+.45,1.05,.74,.23,oak);
+    block(x+.46,y+.73,z+.39,.13,.035,.15,trim);
+  } else {
+    block(x,y,z+.46,1.05,.09,.43,oak);
+    block(x+.1,y+.14,z+.44,.85,.46,.017,['#2d241d','#372722','#30251c']);
+    if(state==='open'){
+      const lift=.12+Math.sin(time*4)*.06;
+      glyph(x+.46,y+.32,z+.64+lift,0,'#ffde92',Math.max(14,scale*.42));
+    }
+  }
   for(const offset of [.13,.79]){
-    block(x+offset,y-.012,.7,.12,.765,.035,['#d2ad71','#4d4438','#615644']);
-    block(x+offset,y+.725,.03,.12,.035,.67,['#b89b72','#53483b','#615644']);
+    block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
   }
 }
 function waterfall(){
@@ -400,21 +665,27 @@ function actor(a){
     }
     face(crown,veil[0]);
   }
-  const swing=attack?(.46-attack)*7-1.1:-.28;
+  const weapon=attack?weapons[swingWeapon]:equipped();
+  const swing=attack?(1-attack/weapon.duration)*3.2-1.1:-.28;
   const grip=point(.335,.22,.61);
   const bladeAngle=direction+swing;
-  const length=.88;
-  const bladeWidth=.105;
+  const length=weapon.length;
+  const bladeWidth=weapon.width;
   const bladeRise=.045;
   const sword=(along,width,rise)=>{
     const x=grip[0]+(Math.cos(bladeAngle)*along-Math.sin(bladeAngle)*width)*size;
     const y=grip[1]+(Math.sin(bladeAngle)*along+Math.cos(bladeAngle)*width)*size;
     return [x,y,grip[2]+rise*size];
   };
-  const tip=sword(length,-.095,bladeRise+.045);
+  const tip=sword(length,weapon===weapons.blade?-.095:0,bladeRise+.045);
   const ridge=sword(length*.84,0,bladeRise*.83+.026);
   const base=sword(.15,0,bladeRise*.12);
-  for(const edge of [-1,1]){
+  if(weapon===weapons.axe){
+    face([sword(.47,-.055,0),sword(.79,-.245,.025),sword(.96,-.16,.045),
+      sword(.96,.16,.045),sword(.79,.245,.025),sword(.47,.055,0)],palette.steel[0]);
+    face([sword(.09,-.028,0),sword(.09,.028,0),sword(.85,.028,.018),
+      sword(.85,-.028,.018)],palette.trim[2]);
+  } else for(const edge of [-1,1]){
     face([base,sword(.15,edge*bladeWidth*.47,bladeRise*.12),
       sword(length*.79,edge*bladeWidth*.5-.035,bladeRise*.78),tip,ridge],
       edge<0?palette.trim[0]:palette.steel[1]);
@@ -511,23 +782,53 @@ function stampGlyph(char,hue,shade,x,y,w,h){
   if(column===undefined || char===' ') return;
   ctx.drawImage(atlas,column*glyphWidth,(hue*8+shade)*glyphHeight,glyphWidth,glyphHeight,x,y,w,h);
 }
+const maskWidth=6,maskHeight=9;
+const maskCanvas=document.createElement('canvas');
+maskCanvas.width=glyphCharacters.length*maskWidth;
+maskCanvas.height=maskHeight;
+const maskContext=maskCanvas.getContext('2d',{willReadFrequently:true});
+maskContext.font='9px monospace';
+maskContext.textAlign='center';
+maskContext.textBaseline='middle';
+glyphCharacters.forEach((char,index)=>maskContext.fillText(char,(index+.5)*maskWidth,maskHeight*.53));
+const maskData=maskContext.getImageData(0,0,maskCanvas.width,maskHeight).data;
+const glyphMasks=glyphCharacters.map((char,column)=>{
+  const mask=[];
+  for(let y=0;y<maskHeight;y++){
+    for(let x=0;x<maskWidth;x++){
+      const alpha=maskData[(y*maskCanvas.width+column*maskWidth+x)*4+3];
+      if(alpha>18) mask.push([y,x,alpha]);
+    }
+  }
+  return mask;
+});
+const glyphColors=glyphHues.flatMap(hue=>Array.from({length:8},(_,shade)=>{
+  const level=42+shade*29;
+  const [r,g,b]=hue.map(channel=>Math.round(channel*level));
+  return r|(g<<8)|(b<<16);
+}));
 function renderGlyphs(){
   const detail = reveal();
   const blend = detail*detail*(3-2*detail);
-  const cellWidth = Math.max(5,width/174) + blend*8;
+  const cellWidth = (Math.max(6,width/140) + blend*8)*glyphBudget;
   const cellHeight = cellWidth*1.52;
   const columns = Math.max(1,Math.floor(width/cellWidth));
   const rows = Math.max(1,Math.floor(height/cellHeight));
   if(samples.width!==columns || samples.height!==rows){
     samples.width=columns;
     samples.height=rows;
+    glyphLayer.width=columns*maskWidth;
+    glyphLayer.height=rows*maskHeight;
+    glyphBuffer=layerContext.createImageData(glyphLayer.width,glyphLayer.height);
+    glyphPixels=new Uint32Array(glyphBuffer.data.buffer);
   }
+  glyphPixels.fill(0);
   sampler.drawImage(scene,0,0,columns,rows);
   const pixels=sampler.getImageData(0,0,columns,rows).data;
   ctx.fillStyle='#05080b';
   ctx.globalAlpha=.07+blend*.89;
   ctx.fillRect(0,0,width,height);
-  const stepX=width/columns, stepY=height/rows;
+  const stride=glyphLayer.width;
   const tick=Math.floor(time*(3+blend*3));
   for(let row=0;row<rows;row++){
     for(let col=0;col<columns;col++){
@@ -545,7 +846,7 @@ function renderGlyphs(){
       const water=b>g*1.13 && g>r*1.19;
       const material=living?'|/\\Yv':water?'~_()/-':textCode;
       const ambient=.08+clamp((light-25)/135,0,1)*.18;
-      ctx.globalAlpha=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
+      const opacity=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
       const seed=(row*37+col*13)%97;
       const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
       const step=water?Math.floor(time*7+col*.25-row*.4+700):
@@ -557,10 +858,18 @@ function renderGlyphs(){
       else if(seed%10<4+edge*4+blend*5) character=textCode[seed*3%textCode.length];
       const hue=living?1:water?2:r>g*1.14?(g>b*1.18?4:3):0;
       const shade=clamp(Math.round((light*1.48-27)/29),0,7);
-      stampGlyph(character,hue,shade,col*stepX,row*stepY,stepX,stepY);
+      const mask=glyphMasks[glyphIndices.get(character)];
+      if(!mask) continue;
+      const color=glyphColors[hue*8+shade];
+      const offset=row*maskHeight*stride+col*maskWidth;
+      for(const [dy,dx,alpha] of mask){
+        glyphPixels[offset+dy*stride+dx]=color|(Math.round(alpha*opacity)<<24);
+      }
     }
   }
   ctx.globalAlpha=1;
+  layerContext.putImageData(glyphBuffer,0,0);
+  ctx.drawImage(glyphLayer,0,0,width,height);
 }
 const eyeAnchor={x:-9.3,y:-1.6,z:.18,radius:4.7};
 function eyeGeometry(){
@@ -616,7 +925,7 @@ function drawEye(){
   ctx.beginPath();
   ctx.arc(irisX,irisY,iris,0,Math.PI*2);
   ctx.fill();
-  const pitch=Math.max(3,r/39);
+  const pitch=Math.max(4,r/31);
   const tick=Math.floor(time*5);
   for(let row=-Math.ceil(gap/pitch);row<=Math.ceil(gap/pitch);row++){
     for(let col=-Math.ceil(r/pitch);col<=Math.ceil(r/pitch);col++){
@@ -647,7 +956,7 @@ function drawEye(){
   ctx.restore();
 }
 function draw(dt){
-  const ratio=Math.min(devicePixelRatio||1,1.5,1600/Math.max(1,canvas.clientWidth),1000/Math.max(1,canvas.clientHeight));
+  const ratio=Math.min(devicePixelRatio||1,1,1120/Math.max(1,canvas.clientWidth),820/Math.max(1,canvas.clientHeight));
   width=canvas.clientWidth; height=canvas.clientHeight;
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
     canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
@@ -671,16 +980,17 @@ function draw(dt){
       glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,scale*.22));
     }
   }
-  if(attack>.16&&attack<.34){
+  const swing=weapons[swingWeapon];
+  if(attack>0 && Math.abs(attack-swing.impact)<.095){
     for(let i=0;i<13;i++){
       const a=aim+(i-6)*.15;
-      glyph(player.x+1.6*Math.cos(a),player.y+1.6*Math.sin(a),player.elevation+.6,i,'#a8ffe2',Math.max(9,scale*.27));
+      glyph(player.x+swing.reach*.8*Math.cos(a),player.y+swing.reach*.8*Math.sin(a),player.elevation+.6,i,swing.color,Math.max(9,scale*.27));
     }
   }
   hill();
   const scenery=[
     {x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)},
-    {x:-4.1,y:1.91,draw:()=>crate(-4.6,1.55)},
+    ...chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>crate(chest)})),
     {x:3.82,y:-5.5,draw:waterfall},
     {x:.15,y:-6.25,draw:()=>block(.15,-6.25,0,.6,.6,1.8,['#677274','#424e56','#4a575d'])},
     {x:-6.42,y:4.6,draw:()=>block(-6.42,4.6,0,.58,.58,1.54,['#677274','#424e56','#4a575d'])}
@@ -712,6 +1022,16 @@ function frame(now){
   const dt=Math.min(.05,(now-previous)/1000);
   previous=now;time+=dt;
   update(dt);
+  const chest=active && !menuType && nearbyChest();
+  const prompt=chest?(chest.state==='closed'?'E · Kiste öffnen':'E · Beute einsammeln'):'';
+  if(interact.textContent!==prompt){
+    interact.textContent=prompt;
+    interact.hidden=!prompt;
+  }
+  if(hintUntil && time>hintUntil){
+    notice.textContent='';
+    hintUntil=0;
+  }
   for(const a of [player,...foes]){
     const target=groundHeight(a.x,a.y);
     a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
@@ -721,7 +1041,11 @@ function frame(now){
   camera[0]+=(player.x*.76-camera[0])*blend;
   camera[1]+=(player.y*.76-camera[1])*blend;
   if(now-lastDraw>=15){
+    const started=performance.now();
     draw(lastDraw===-Infinity?dt:Math.min(.08,(now-lastDraw)/1000));
+    const elapsed=performance.now()-started;
+    if(elapsed>15 && glyphBudget<1.6) glyphBudget=Math.min(1.6,glyphBudget+.04);
+    else if(elapsed<8 && glyphBudget>1) glyphBudget=Math.max(1,glyphBudget-.008);
     lastDraw=now;
   }
   requestAnimationFrame(frame);
