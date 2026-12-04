@@ -21,7 +21,7 @@ export class CharacterRenderer {
     const faces=[];
     const palette=a.flash
       ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
-      : {steel:['#a4a8aa','#666b73','#363e49'],trim:['#d4c2b4','#8d7b83','#54505d'],cloth:['#686b73','#444951','#303740']};
+      : {steel:['#c0c6c3','#7c8790','#353f4b'],trim:['#cfbd9d','#847965','#534e4c'],cloth:['#677478','#48575f','#293740']};
     if(!a.flash && game.profile.armor.body) palette.steel=armorItems[game.profile.armor.body].colors;
     function point(side,front,height){
       const vertical=height-.61;
@@ -53,7 +53,7 @@ export class CharacterRenderer {
       }
       face(high,colors[0]);
     }
-    sceneRenderer.ring(a,.46*size,'#090f14aa');
+    sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
       const foot=leg*stride;
       armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
@@ -72,6 +72,13 @@ export class CharacterRenderer {
         face([point(side-.052,.135,.55),point(side+.054,.135,.55),
           point(side+.067,.19+drape,hem+.13),point(side-.037,.176+drape,hem+.07)],
           palette.cloth[i%2]);
+      }
+      for(const side of [-.135,-.045,.055,.145]){
+        const hem=.18+Math.abs(side)*.35;
+        const sway=Math.sin(game.time*(moving?9:2)+side*19)*.026;
+        face([point(side-.019,-.154,.58),point(side+.005,-.156,.57),
+          point(side+.055,-.255+sway,hem),point(side+.016,-.259+sway,hem-.025)],
+          palette.cloth[0]);
       }
       armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
     }
@@ -124,6 +131,10 @@ export class CharacterRenderer {
         face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
       }
       face(crown,veil[0]);
+      for(let i=0;i<brim.length;i+=2){
+        const j=(i+1)%brim.length;
+        face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
+      }
       if(game.profile.armor.head) armor(0,.12,1.008,.20,.09,.16,.08,.14,veil);
     }
     function drawWeapon(weapon,side){
@@ -132,7 +143,7 @@ export class CharacterRenderer {
       const grip=point(side*.335,.22,.61);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const metal=['#c7ccc7','#8d999a','#e4dfcd'];
+      const metal=['#c8d3d8','#768891','#ece6cb'];
       const wood=['#746052','#4b3b37'];
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
       function strip(x0,x1,r0,r1,colors){
@@ -196,7 +207,7 @@ export class CharacterRenderer {
     const slam=foe.impact>0?foe.impact/.27:0;
     const pose=charge*(small?.18:.47)-(foe.stagger>0?.23:0);
     const rock=foe.flash?['#ded7be','#938277','#716365']:
-      small?['#898b79','#666a5e','#454f48']:foe.phaseTwo?['#a37b86','#763e56','#4a3041']:['#858080','#625b62','#46414b'];
+      small?['#929a85','#66776a','#43534f']:foe.phaseTwo?['#ad8790','#7e4f62','#4c3445']:['#9b9b99','#627179','#3d4a54'];
     const moss=['#9aaa78','#668050','#435d3d'];
     const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
     const pieces=[];
@@ -224,7 +235,7 @@ export class CharacterRenderer {
       }
       add(crown,colors[0]);
     }
-    sceneRenderer.ring(foe,(small?.36:.62),'#090f14aa');
+    sceneRenderer.ring(foe,(small?.29:.48),'#090f1460');
     for(const side of [-1,1]){
       boulder(side*.23,side*step,.018,.39,.45,.28,rock);
       boulder(side*.48,.02-pose*.38+slam*.68,.35+pose-slam*.22,.36,.33,.32,rock);

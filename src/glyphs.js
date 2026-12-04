@@ -95,7 +95,7 @@ export class GlyphRenderer {
     typography.sampler.drawImage(sceneRenderer.scene,0,0,columns,rows);
     const pixels=typography.sampler.getImageData(0,0,columns,rows).data;
     sceneRenderer.ctx.fillStyle='#05080b';
-    sceneRenderer.ctx.globalAlpha=.07+blend*.89;
+    sceneRenderer.ctx.globalAlpha=.045+blend*.82;
     sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     const stride=typography.glyphLayer.width;
     const tick=Math.floor(game.time*(3+blend*3));
@@ -111,10 +111,10 @@ export class GlyphRenderer {
           Math.abs(r-pixels[left])+Math.abs(g-pixels[left+1])+Math.abs(b-pixels[left+2]),
           Math.abs(r-pixels[above])+Math.abs(g-pixels[above+1])+Math.abs(b-pixels[above+2])
         )/105,0,1)*clamp((light-31)/65,0,1);
-        const living=g>r*1.19 && g>b*1.1;
-        const water=b>g*1.13 && g>r*1.19;
+        const living=g>r*1.10 && g>b*1.07;
+        const water=b>g*1.065 && g>r*1.16;
         const material=living?'|/\\Yv':water?'~_()/-':textCode;
-        const ambient=.08+clamp((light-25)/135,0,1)*.18;
+        const ambient=.066+clamp((light-24)/135,0,1)*.16;
         const opacity=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
         const seed=(row*37+col*13)%97;
         const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));

@@ -35,19 +35,21 @@ export class TerrainRenderer {
     const field=!path && (game.profile.area===0?x+edge<=.4 || y+edge<-2.9:game.profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
     const pond=game.world.floodwater(x+.5,y+.5) || game.profile.area!==0 && !path && x>=2 && x<=6 && y<=-4 && y>=-7;
     const variation=Math.abs((x*31+y*11+x*y*3)%17)%4;
-    const colors = pond ? ['#193740','#244953','#1b3c48','#21444b'] :
-      field ? ['#2d4034','#304337','#364a3c','#2b3c33'] :
-      path ? ['#4d483e','#504a3f','#564d43','#4b473d'] :
+    const wash=Math.sin(x*.29+y*.21)*.64+Math.sin(y*.61-x*.41)*.36;
+    const tint=Math.max(0,Math.min(3,Math.floor((wash+1)*1.99)));
+    const colors = pond ? ['#1a3945','#1e414e','#244955','#274c55'] :
+      field ? ['#2d4038','#354739','#3b503d','#455944'] :
+      path ? ['#46483f','#4e5046','#555849','#5e5c4d'] :
       game.profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
       game.profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
       ['#39353b','#3e383d','#413b40','#373338'];
-    const baseColor=['#303a37','#293639','#38343b','#252f32'][game.profile.area];
+    const baseColor=['#333f3c','#303c40','#3a3942','#2e3b40'][game.profile.area];
     sceneRenderer.polygon([sceneRenderer.project(x,y),sceneRenderer.project(x+1.005,y),sceneRenderer.project(x+1.005,y+1.005),sceneRenderer.project(x,y+1.005)],baseColor);
     if(field || path || pond){
       const edge=(variation*7%5)*.045;
       const corners=pond?[[0,0],[1,0],[1,1],[0,1]]:
         [[0,.09+edge],[.30,0],[.88,.025],[1,.28],[.98,.83],[.67,1],[.12,.95],[.015,.63]];
-      sceneRenderer.polygon(corners.map(([u,v])=>sceneRenderer.project(x+u,y+v,.003)),causeway?'#535650':colors[pond?variation:field?0:1]);
+      sceneRenderer.polygon(corners.map(([u,v])=>sceneRenderer.project(x+u,y+v,.003)),causeway?'#545851':colors[tint]);
     }
     if(!pond && Math.abs(x*19+y*13+x*y*7)%9===2){
       const px=x+.22,py=y+.38;
@@ -71,23 +73,65 @@ export class TerrainRenderer {
         sceneRenderer.project(u+.08,v+.20),sceneRenderer.project(u-.16,v+.13)],'#5d5547');
     }
     if(pond){
-      for(let i=0;i<3;i++){
-        const drift=(game.time*.46+i*.31+variation*.13)%1;
-        const [a,b]=sceneRenderer.project(x+.15+i*.24,y+drift,.012);
-        sceneRenderer.ctx.fillStyle=i===0?'#416982':'#345974';
-        sceneRenderer.ctx.fillRect(a,b,sceneRenderer.scale*.19,Math.max(1,sceneRenderer.scale*.022));
-      }
+      this.ripples(x,y,variation);
     } else if(field){
-      for(let i=0;i<7;i++){
-        const [a,b]=sceneRenderer.project(x+.1+(i*17%8)*.1,y+.1+(i*13%9)*.1,.01);
-        const sway=Math.sin(game.time*1.65+x*.4+y*.71+i*.15)*sceneRenderer.scale*.04;
-        sceneRenderer.ctx.strokeStyle=i%3?'#465945':'#66755a';
-        sceneRenderer.ctx.lineWidth=Math.max(.6,sceneRenderer.scale*.018);
-        sceneRenderer.ctx.beginPath();
-        sceneRenderer.ctx.moveTo(a,b);
-        sceneRenderer.ctx.lineTo(a+sway+sceneRenderer.scale*.035,b-sceneRenderer.scale*(.06+i%3*.02));
-        sceneRenderer.ctx.stroke();
+      this.grass(x,y,tint);
+    } else if(!path && variation===2){
+      this.gravel(x,y);
+    }
+  }
+
+  ripples(x, y, variant) {
+    const {sceneRenderer,time}=this.game;
+    const ctx=sceneRenderer.ctx;
+    ctx.lineWidth=Math.max(.65,sceneRenderer.scale*.016);
+    for(let i=0;i<3;i++){
+      const drift=(time*.23+i*.29+variant*.137)%1;
+      const u=x+.13+i*.115;
+      const v=y+.12+drift*.75;
+      const width=.22+(i*3%5)*.11;
+      const from=sceneRenderer.project(u,v,.013);
+      const dip=sceneRenderer.project(u+width*.47,v+.047,.014);
+      const to=sceneRenderer.project(u+width,v-.027,.013);
+      ctx.strokeStyle=i===0?'#62a1af68':'#426d8174';
+      ctx.beginPath();
+      ctx.moveTo(...from);
+      ctx.quadraticCurveTo(...dip,...to);
+      ctx.stroke();
+    }
+  }
+
+  grass(x, y, shade) {
+    const {sceneRenderer,time}=this.game;
+    const ctx=sceneRenderer.ctx;
+    const seed=Math.abs(x*71+y*139+x*y*11);
+    const light=['#788364','#7c8768','#889574','#92a07b'][shade];
+    const wind=Math.sin(time*1.72+x*.39+y*.61)*.05;
+    ctx.lineWidth=Math.max(.5,sceneRenderer.scale*.012);
+    for(let band=0;band<2;band++){
+      ctx.strokeStyle=band?light:'#455944';
+      ctx.beginPath();
+      for(let i=0;i<8;i++){
+        const key=seed+i*17+band*51;
+        const u=x+.075+(key*29%101)*.0085;
+        const v=y+.07+(key*43%97)*.0086;
+        const height=.042+(key*13%9)*.013;
+        const root=sceneRenderer.project(u,v,.01);
+        const tip=sceneRenderer.project(u+wind+(i%3-1)*.025,v-.015,height);
+        ctx.moveTo(...root);
+        ctx.lineTo(...tip);
       }
+      ctx.stroke();
+    }
+  }
+
+  gravel(x, y) {
+    const {sceneRenderer}=this.game;
+    const ctx=sceneRenderer.ctx;
+    ctx.fillStyle='#80918a72';
+    for(let i=0;i<4;i++){
+      const [u,v]=sceneRenderer.project(x+.16+i*.18,y+.2+(i*17%7)*.09,.009);
+      ctx.fillRect(u,v,Math.max(1,sceneRenderer.scale*.030),Math.max(1,sceneRenderer.scale*.014));
     }
   }
 
@@ -104,7 +148,7 @@ export class TerrainRenderer {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
     const world = game.world;
-    const colors=['#394438','#424e40','#495745','#53634d'];
+    const colors=['#35453d','#425346','#4d6050','#5b6b56'];
     for(const {patch,shade} of hillPatches){
       sceneRenderer.polygon(patch.map(([x,y])=>sceneRenderer.project(x,y,world.groundHeight(x,y)+.01)),colors[shade]);
     }
@@ -124,7 +168,7 @@ export class TerrainRenderer {
       rings[2].push([x+u*.49-rx*.13,y+v*.52-ry*.075,z+height*(.88+(i*3%5)*.03)]);
     }
     const facets=[];
-    const shades=['#3c4548','#495456','#555d5b','#606760','#6a7068'];
+    const shades=['#303d45','#404d54','#525e63','#697477','#7b8280'];
     for(let band=0;band<2;band++){
       for(let i=0;i<count;i++){
         const n=(i+1)%count;
@@ -191,8 +235,8 @@ export class TerrainRenderer {
     const terrain = this;
     const sceneRenderer = game.sceneRenderer;
     const {x,y,z,state}=chest;
-    const oak=['#ad8655','#785635','#89643b'];
-    const trim=['#d2ad71','#4d4438','#615644'];
+    const oak=['#9d8159','#635045','#7a624b'];
+    const trim=['#b8a790','#4b4846','#595955'];
     terrain.block(x,y,z,1.05,.74,.46,oak);
     if(state==='closed'){
       terrain.block(x,y,z+.45,1.05,.74,.23,oak);
@@ -204,6 +248,13 @@ export class TerrainRenderer {
         const lift=.12+Math.sin(game.time*4)*.06;
         sceneRenderer.glyph(x+.46,y+.32,z+.64+lift,0,'#ffde92',Math.max(14,sceneRenderer.scale*.42));
       }
+    }
+    const frontY=y+.756;
+    for(const height of [.13,.27,.39]){
+      sceneRenderer.polygon([sceneRenderer.project(x+.035,frontY,z+height),
+        sceneRenderer.project(x+1.01,frontY,z+height-.008),
+        sceneRenderer.project(x+1.01,frontY,z+height+.012),
+        sceneRenderer.project(x+.035,frontY,z+height+.018)],'#43372f');
     }
     for(const offset of [.13,.79]){
       terrain.block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);

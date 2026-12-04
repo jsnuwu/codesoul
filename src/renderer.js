@@ -1,3 +1,4 @@
+import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { weapons, mapRadius, areas, glyphs } from "./data.js";
 import { clamp } from "./math.js";
@@ -14,6 +15,7 @@ export class SceneRenderer {
     this.camera = [0, 0];
     this.cameraLift = 0;
     this.worldReveal = new WorldReveal();
+    this.lighting = new SceneLighting(this);
     this.lastDraw = -Infinity;
   }
 
@@ -126,7 +128,9 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     const background=sceneRenderer.ctx.createRadialGradient(sceneRenderer.width*.5,sceneRenderer.height*.48,30,sceneRenderer.width*.5,sceneRenderer.height*.5,Math.max(sceneRenderer.width,sceneRenderer.height)*.65);
-    background.addColorStop(0,game.profile.area===2?'#30272f':'#21302e');background.addColorStop(1,'#090d12');
+    background.addColorStop(0,game.profile.area===2?'#2b2735':'#202f37');
+    background.addColorStop(.56,'#131d27');
+    background.addColorStop(1,'#070d17');
     sceneRenderer.ctx.fillStyle=background;sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     sceneRenderer.scale=Math.min(sceneRenderer.width/27,sceneRenderer.height/17)*sceneRenderer.zoom;
     this.worldReveal.update(game.player,dt);
@@ -178,6 +182,16 @@ export class SceneRenderer {
       {x:.15,y:-6.25,draw:()=>terrain.outcrop(.15,-6.25,0,.66,.42,1.36,4)},
       {x:-6.42,y:4.6,draw:()=>terrain.outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
     ];
+    for(const item of [...scenery,game.player,...game.foes]){
+      const alpha=this.worldReveal.visibility(item.x,item.y);
+      if(alpha<.025) continue;
+      this.ctx.globalAlpha=alpha;
+      const isPlayer=item===game.player;
+      const radius=item.draw?.69:item.boss?.97:item.small?.39:.57;
+      this.lighting.contact(item.x,item.y,world.groundHeight(item.x,item.y)+.018,
+        isPlayer?.49:radius,item.draw?1.38:1.04);
+    }
+    this.ctx.globalAlpha=1;
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
@@ -206,6 +220,7 @@ export class SceneRenderer {
       sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
     }
     sceneRenderer.ctx.globalAlpha=1;
+    this.lighting.finish(game.area().id);
     typography.renderGlyphs();
     sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
