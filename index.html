@@ -205,7 +205,7 @@ function renderGlyphs(){
   ctx.fillStyle='#05080b';
   ctx.globalAlpha=.07+blend*.89;
   ctx.fillRect(0,0,width,height);
-  ctx.globalAlpha=.16+blend*.84;
+  ctx.globalAlpha=.24+blend*.76;
   const stepX=width/columns, stepY=height/rows;
   ctx.font=(stepY*.99)+'px monospace';
   ctx.textAlign='center';
@@ -220,7 +220,7 @@ function renderGlyphs(){
       const seed=(row*37+col*13) % 97;
       const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
       const step=Math.floor((tick+seed)/3);
-      const character=(seed%10<3+detail*6)
+      const character=(seed%10<4+detail*5)
         ? textCode[(step*7+seed*3)%textCode.length]
         : tones[tone];
       ctx.fillStyle='#'+glyphColor(r)+glyphColor(g)+glyphColor(b);
