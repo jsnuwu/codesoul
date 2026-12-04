@@ -115,7 +115,7 @@ export class GameInterface {
     const loss=Math.round(armorMachine.loss*100);
     const keep=Math.round(armorMachine.keep*100);
     this.menuDetail.textContent='Pro Dreh ein Item · '+loss+' % Verlust · '+keep+
-      ' % Einsatz zurück · '+(100-loss-keep)+' % Jackpot';
+      ' % Einsatz zurück · '+(100-loss-keep)+' % Zufallsgewinn plus Einsatz zurück';
     this.machineReels=document.createElement('div');
     this.machineReels.className='machine-reels';
     this.machineReels.setAttribute('aria-hidden','true');
@@ -158,10 +158,9 @@ export class GameInterface {
       return;
     }
     for(const id of stakes){
-      const prize=world.machinePrize(id);
       const stock=id in potions?' · '+profile.stock[id]+' im Vorrat':'';
       const label=machineItemName(id)+' einsetzen'+stock;
-      const button=this.menuButton(label,'Jackpot: '+machinePrizeText(prize)+(prize.keepStake?' zusätzlich':''),()=>{
+      const button=this.menuButton(label,'Möglicher Gewinn: Tränke, Waffe oder Rüstung',()=>{
         world.spinArmorMachine(id);
         this.updateMachine();
       });

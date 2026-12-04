@@ -169,6 +169,7 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
+      ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut).map(exit=>({...exit,draw:()=>terrain.sluice(exit,world.isShortcutLocked(exit))})),

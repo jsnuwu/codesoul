@@ -30,7 +30,7 @@ export const armorItems = {
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
-export const armorMachine = {x:-1.6,y:.62,loss:.40,keep:.25};
+export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 
 export const armorSlots = {head:'Kopf',body:'Körper'};
 

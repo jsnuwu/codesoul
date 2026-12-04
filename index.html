@@ -179,7 +179,7 @@ const armorItems = {
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
-const armorMachine = {x:-1.6,y:.62,loss:.40,keep:.25};
+const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 
 const armorSlots = {head:'Kopf',body:'Körper'};
 
@@ -290,7 +290,7 @@ function hillRadius(angle){
 // src/save-store.js
 const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
-  unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
+  unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[]
@@ -447,6 +447,7 @@ class World {
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
+    combat.emptyCans=[];
     game.attack=game.roll=0;
     game.aim=Math.atan2(-arrival.dy,-arrival.dx);
     game.sceneRenderer.worldReveal.reset(game.player,game.aim);
@@ -477,21 +478,16 @@ class World {
     ];
   }
 
-  machinePrize(id) {
-    const {profile}=this.game;
-    if(id in potions) return {id,count:2};
-    const armor=armorItems[id];
-    let upgrade;
-    if(armor){
-      upgrade=Object.keys(armorItems).filter(candidate=>armorItems[candidate].slot===armor.slot &&
-        armorItems[candidate].guard>armor.guard && !profile.armorOwned.includes(candidate))
-        .sort((a,b)=>armorItems[a].guard-armorItems[b].guard)[0];
-      if(id==='starter' && !profile.armorOwned.includes('jackpot')) upgrade='jackpot';
-    } else {
-      upgrade=Object.keys(weapons).find(candidate=>weapons[candidate].tier>weapons[id].tier &&
-        !profile.unlocked.includes(candidate));
-    }
-    return upgrade?{id:upgrade,count:1}:{id:'heal',count:2,keepStake:true};
+  machinePrize() {
+    const {unlocked,armorOwned}=this.game.profile;
+    const pools=[
+      Object.keys(potions),
+      Object.keys(weapons).filter(id=>id!=='fists' && !unlocked.includes(id)),
+      Object.keys(armorItems).filter(id=>id!=='starter' && !armorOwned.includes(id))
+    ].filter(pool=>pool.length);
+    const pool=pools[Math.floor(Math.random()*pools.length)];
+    const id=pool[Math.floor(Math.random()*pool.length)];
+    return {id,count:id in potions?2:1,keepStake:true};
   }
 
   spinArmorMachine(id) {
@@ -501,19 +497,17 @@ class World {
        this.machineUntil>game.time || !this.machineStakes().includes(id)) return;
     const roll=Math.random();
     const outcome=roll<armorMachine.loss?'lost':roll<armorMachine.loss+armorMachine.keep?'kept':'won';
-    const prize=outcome==='won'?this.machinePrize(id):null;
-    const takesStake=outcome==='lost' || Boolean(prize && !prize.keepStake);
-    if(takesStake){
+    const prize=outcome==='won'?this.machinePrize():null;
+    if(outcome==='lost'){
       if(id in potions){
         profile.stock[id]--;
       } else if(id in armorItems){
         profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
         const {slot}=armorItems[id];
-        if(profile.armor[slot]===id) profile.armor[slot]=prize?.id??null;
+        if(profile.armor[slot]===id) profile.armor[slot]=null;
       } else {
         profile.unlocked=profile.unlocked.filter(owned=>owned!==id);
-        if(profile.weapon===id && prize) profile.weapon=prize.id;
-        if(profile.offhand===id) profile.offhand=prize?.id??null;
+        if(profile.offhand===id) profile.offhand=null;
       }
     }
     if(prize){
@@ -681,6 +675,7 @@ class Combat {
     this.sprinting = false;
     this.usingItem = null;
     this.smokeTime = 0;
+    this.emptyCans = [];
     this.sprintDelay = 0;
     this.cooldowns = {pulse: 0, ward: 0};
   }
@@ -723,7 +718,21 @@ class Combat {
       game.profile.stock[use.id]--;
       game.saveProfile();
     }
-    if(use.elapsed>=item.duration) this.usingItem=null;
+    if(use.elapsed>=item.duration) this.finishItem();
+  }
+
+  finishItem() {
+    const use=this.usingItem;
+    this.usingItem=null;
+    if(use?.id!=='focus' || !use.committed) return;
+    const {aim,player,time}=this.game;
+    const forwardX=Math.cos(aim), forwardY=Math.sin(aim);
+    this.emptyCans.push({
+      x:player.x+.20*forwardX-.23*forwardY,
+      y:player.y+.20*forwardY+.23*forwardX,
+      height:player.elevation+.69,time,angle:aim+.91
+    });
+    if(this.emptyCans.length>20) this.emptyCans.shift();
   }
 
   strike() {
@@ -759,7 +768,7 @@ class Combat {
     const game = this.game;
     const combat = this;
     if(actor===game.player){
-      combat.usingItem=null;
+      combat.finishItem();
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }
@@ -1161,7 +1170,7 @@ class GameInterface {
     const loss=Math.round(armorMachine.loss*100);
     const keep=Math.round(armorMachine.keep*100);
     this.menuDetail.textContent='Pro Dreh ein Item · '+loss+' % Verlust · '+keep+
-      ' % Einsatz zurück · '+(100-loss-keep)+' % Jackpot';
+      ' % Einsatz zurück · '+(100-loss-keep)+' % Zufallsgewinn plus Einsatz zurück';
     this.machineReels=document.createElement('div');
     this.machineReels.className='machine-reels';
     this.machineReels.setAttribute('aria-hidden','true');
@@ -1204,10 +1213,9 @@ class GameInterface {
       return;
     }
     for(const id of stakes){
-      const prize=world.machinePrize(id);
       const stock=id in potions?' · '+profile.stock[id]+' im Vorrat':'';
       const label=machineItemName(id)+' einsetzen'+stock;
-      const button=this.menuButton(label,'Jackpot: '+machinePrizeText(prize)+(prize.keepStake?' zusätzlich':''),()=>{
+      const button=this.menuButton(label,'Möglicher Gewinn: Tränke, Waffe oder Rüstung',()=>{
         world.spinArmorMachine(id);
         this.updateMachine();
       });
@@ -1672,6 +1680,7 @@ class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
+      ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut).map(exit=>({...exit,draw:()=>terrain.sluice(exit,world.isShortcutLocked(exit))})),
@@ -2067,6 +2076,38 @@ class TerrainRenderer {
     ctx.fillStyle=shade;
     ctx.fillRect(-r,-r,r*2,r*2);
     ctx.restore();
+  }
+
+  emptyCan(can) {
+    const {sceneRenderer,time,world}=this.game;
+    const age=time-can.time;
+    const slide=1-Math.pow(1-Math.min(1,age/.56),2);
+    const x=can.x+Math.cos(can.angle)*slide*.49;
+    const y=can.y+Math.sin(can.angle)*slide*.49;
+    const ground=world.groundHeight(x,y)+.06;
+    const fall=Math.min(1,age/.43);
+    const bounce=Math.max(0,1-Math.abs(age-.49)/.06)*.075;
+    const z=ground+(can.height-ground)*(1-fall*fall)+bounce;
+    return {x,y,draw:()=>{
+      const [px,py]=sceneRenderer.project(x,y,z);
+      const {ctx,scale}=sceneRenderer;
+      const [endX,endY]=sceneRenderer.project(x+Math.cos(can.angle),y+Math.sin(can.angle),z);
+      const groundAngle=Math.atan2(endY-py,endX-px);
+      const angle=Math.PI*.5*(1-fall)+groundAngle*fall+Math.sin(fall*Math.PI)*1.8;
+      const length=Math.max(5,scale*.22);
+      const radius=Math.max(1.3,scale*.058);
+      ctx.save();
+      ctx.translate(px,py);
+      ctx.rotate(angle);
+      ctx.fillStyle='#547961';
+      ctx.fillRect(-length/2,-radius,length,radius*2);
+      ctx.fillStyle='#a5d9b8';
+      ctx.fillRect(-length*.18,-radius,length*.38,radius*2);
+      ctx.fillStyle='#d5dad1';
+      ctx.fillRect(-length/2,-radius,Math.max(1,length*.13),radius*2);
+      ctx.fillRect(length*.37,-radius,Math.max(1,length*.13),radius*2);
+      ctx.restore();
+    }};
   }
 
   armorMachine({x,y}) {
@@ -3018,6 +3059,7 @@ class Game {
     combat.sprinting=false;
     combat.usingItem=null;
     combat.smokeTime=0;
+    combat.emptyCans=[];
     combat.sprintDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     sceneRenderer.worldReveal.reset(this.player,this.aim);

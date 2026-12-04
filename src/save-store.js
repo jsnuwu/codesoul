@@ -2,7 +2,7 @@ import { areas, weapons, normalizeWeaponLoadout } from "./data.js";
 
 const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
-  unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
+  unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[]

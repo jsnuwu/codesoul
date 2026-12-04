@@ -101,6 +101,7 @@ export class Game {
     combat.sprinting=false;
     combat.usingItem=null;
     combat.smokeTime=0;
+    combat.emptyCans=[];
     combat.sprintDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     sceneRenderer.worldReveal.reset(this.player,this.aim);

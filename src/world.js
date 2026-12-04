@@ -101,6 +101,7 @@ export class World {
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
+    combat.emptyCans=[];
     game.attack=game.roll=0;
     game.aim=Math.atan2(-arrival.dy,-arrival.dx);
     game.sceneRenderer.worldReveal.reset(game.player,game.aim);
@@ -131,21 +132,16 @@ export class World {
     ];
   }
 
-  machinePrize(id) {
-    const {profile}=this.game;
-    if(id in potions) return {id,count:2};
-    const armor=armorItems[id];
-    let upgrade;
-    if(armor){
-      upgrade=Object.keys(armorItems).filter(candidate=>armorItems[candidate].slot===armor.slot &&
-        armorItems[candidate].guard>armor.guard && !profile.armorOwned.includes(candidate))
-        .sort((a,b)=>armorItems[a].guard-armorItems[b].guard)[0];
-      if(id==='starter' && !profile.armorOwned.includes('jackpot')) upgrade='jackpot';
-    } else {
-      upgrade=Object.keys(weapons).find(candidate=>weapons[candidate].tier>weapons[id].tier &&
-        !profile.unlocked.includes(candidate));
-    }
-    return upgrade?{id:upgrade,count:1}:{id:'heal',count:2,keepStake:true};
+  machinePrize() {
+    const {unlocked,armorOwned}=this.game.profile;
+    const pools=[
+      Object.keys(potions),
+      Object.keys(weapons).filter(id=>id!=='fists' && !unlocked.includes(id)),
+      Object.keys(armorItems).filter(id=>id!=='starter' && !armorOwned.includes(id))
+    ].filter(pool=>pool.length);
+    const pool=pools[Math.floor(Math.random()*pools.length)];
+    const id=pool[Math.floor(Math.random()*pool.length)];
+    return {id,count:id in potions?2:1,keepStake:true};
   }
 
   spinArmorMachine(id) {
@@ -155,19 +151,17 @@ export class World {
        this.machineUntil>game.time || !this.machineStakes().includes(id)) return;
     const roll=Math.random();
     const outcome=roll<armorMachine.loss?'lost':roll<armorMachine.loss+armorMachine.keep?'kept':'won';
-    const prize=outcome==='won'?this.machinePrize(id):null;
-    const takesStake=outcome==='lost' || Boolean(prize && !prize.keepStake);
-    if(takesStake){
+    const prize=outcome==='won'?this.machinePrize():null;
+    if(outcome==='lost'){
       if(id in potions){
         profile.stock[id]--;
       } else if(id in armorItems){
         profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
         const {slot}=armorItems[id];
-        if(profile.armor[slot]===id) profile.armor[slot]=prize?.id??null;
+        if(profile.armor[slot]===id) profile.armor[slot]=null;
       } else {
         profile.unlocked=profile.unlocked.filter(owned=>owned!==id);
-        if(profile.weapon===id && prize) profile.weapon=prize.id;
-        if(profile.offhand===id) profile.offhand=prize?.id??null;
+        if(profile.offhand===id) profile.offhand=null;
       }
     }
     if(prize){

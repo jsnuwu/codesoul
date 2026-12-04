@@ -13,6 +13,7 @@ export class Combat {
     this.sprinting = false;
     this.usingItem = null;
     this.smokeTime = 0;
+    this.emptyCans = [];
     this.sprintDelay = 0;
     this.cooldowns = {pulse: 0, ward: 0};
   }
@@ -55,7 +56,21 @@ export class Combat {
       game.profile.stock[use.id]--;
       game.saveProfile();
     }
-    if(use.elapsed>=item.duration) this.usingItem=null;
+    if(use.elapsed>=item.duration) this.finishItem();
+  }
+
+  finishItem() {
+    const use=this.usingItem;
+    this.usingItem=null;
+    if(use?.id!=='focus' || !use.committed) return;
+    const {aim,player,time}=this.game;
+    const forwardX=Math.cos(aim), forwardY=Math.sin(aim);
+    this.emptyCans.push({
+      x:player.x+.20*forwardX-.23*forwardY,
+      y:player.y+.20*forwardY+.23*forwardX,
+      height:player.elevation+.69,time,angle:aim+.91
+    });
+    if(this.emptyCans.length>20) this.emptyCans.shift();
   }
 
   strike() {
@@ -91,7 +106,7 @@ export class Combat {
     const game = this.game;
     const combat = this;
     if(actor===game.player){
-      combat.usingItem=null;
+      combat.finishItem();
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
     }

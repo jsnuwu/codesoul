@@ -315,6 +315,38 @@ export class TerrainRenderer {
     ctx.restore();
   }
 
+  emptyCan(can) {
+    const {sceneRenderer,time,world}=this.game;
+    const age=time-can.time;
+    const slide=1-Math.pow(1-Math.min(1,age/.56),2);
+    const x=can.x+Math.cos(can.angle)*slide*.49;
+    const y=can.y+Math.sin(can.angle)*slide*.49;
+    const ground=world.groundHeight(x,y)+.06;
+    const fall=Math.min(1,age/.43);
+    const bounce=Math.max(0,1-Math.abs(age-.49)/.06)*.075;
+    const z=ground+(can.height-ground)*(1-fall*fall)+bounce;
+    return {x,y,draw:()=>{
+      const [px,py]=sceneRenderer.project(x,y,z);
+      const {ctx,scale}=sceneRenderer;
+      const [endX,endY]=sceneRenderer.project(x+Math.cos(can.angle),y+Math.sin(can.angle),z);
+      const groundAngle=Math.atan2(endY-py,endX-px);
+      const angle=Math.PI*.5*(1-fall)+groundAngle*fall+Math.sin(fall*Math.PI)*1.8;
+      const length=Math.max(5,scale*.22);
+      const radius=Math.max(1.3,scale*.058);
+      ctx.save();
+      ctx.translate(px,py);
+      ctx.rotate(angle);
+      ctx.fillStyle='#547961';
+      ctx.fillRect(-length/2,-radius,length,radius*2);
+      ctx.fillStyle='#a5d9b8';
+      ctx.fillRect(-length*.18,-radius,length*.38,radius*2);
+      ctx.fillStyle='#d5dad1';
+      ctx.fillRect(-length/2,-radius,Math.max(1,length*.13),radius*2);
+      ctx.fillRect(length*.37,-radius,Math.max(1,length*.13),radius*2);
+      ctx.restore();
+    }};
+  }
+
   armorMachine({x,y}) {
     const {sceneRenderer,world,profile}=this.game;
     const z=world.groundHeight(x,y);
