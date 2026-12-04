@@ -122,6 +122,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
   <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
+  <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
 </footer>
 <div id="notice" role="status"></div>
 <div id="interact" hidden></div>
@@ -244,7 +245,8 @@ const areas=[
 const defaultProfile=()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
-  armorOwned:[],armor:{head:null,body:null},offhand:null
+  armorOwned:[],armor:{head:null,body:null},offhand:null,
+  runCleared:[],claimedLoot:[]
 });
 const saveKey='nullschrein-progress-v1';
 function loadProfile(){
@@ -256,6 +258,10 @@ function loadProfile(){
       ...defaultProfile(),...saved,
       area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
       cleared:Array.isArray(saved.cleared)?saved.cleared:[],
+      runCleared:Array.isArray(saved.runCleared)?saved.runCleared:
+        Array.isArray(saved.cleared)?saved.cleared.slice():[],
+      claimedLoot:Array.isArray(saved.claimedLoot)?saved.claimedLoot:
+        saved.collected.filter(id=>typeof id==='string'),
       collected:saved.collected.filter(id=>typeof id==='string')
     };
   }catch{
@@ -267,6 +273,7 @@ let swingSide=1,nextSide=1,wardTime=0,pulseTime=0;
 const cooldowns={pulse:0,ward:0};
 const visited=new Map();
 const area=()=>areas[profile.area];
+const runComplete=()=>areas.every(section=>profile.runCleared.includes(section.id));
 const maxLife=()=>100+(profile.talents.includes('vigor')?25:0);
 const maxEnergy=()=>100+(profile.talents.includes('breath')?20:0);
 const equipped=()=>weapons[profile.weapon];
@@ -278,7 +285,7 @@ function refreshStatus(){
   life.max=maxLife();
   energy.max=maxEnergy();
   areaName.textContent=area().name;
-  areaProgress.textContent=profile.cleared.includes(area().id)?'Gesichert':'';
+  areaProgress.textContent=profile.runCleared.includes(area().id)?'Gesichert':'';
   weaponText.textContent=equipped().name+(profile.offhand?' + '+weapons[profile.offhand].name:'');
   potionText.textContent=potions[profile.potion].name+' ×'+profile.stock[profile.potion];
 }
@@ -308,7 +315,7 @@ function prepareArea(){
       state:profile.collected.includes(id)?'empty':'closed'};
   });
   const encounter=area().encounter;
-  foes=profile.cleared.includes(area().id)?[]:(visited.get(area().id)||
+  foes=profile.runCleared.includes(area().id)?[]:(visited.get(area().id)||
     encounter.map((foe,i)=>({
       ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
     })));
@@ -354,7 +361,11 @@ function interactWithChest(){
     notify('Kiste geöffnet');
     return;
   }
-  for(const [id,count] of Object.entries(chest.loot)){
+  const freshReward=!profile.claimedLoot.includes(chest.id);
+  const collectedNow=Object.entries(chest.loot).filter(([id])=>
+    id==='sigil'?freshReward:id in weapons?!profile.unlocked.includes(id):
+    id in armorItems?!profile.armorOwned.includes(id):true);
+  for(const [id,count] of collectedNow){
     if(id in weapons){
       if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
     } else if(id in armorItems){
@@ -367,8 +378,10 @@ function interactWithChest(){
   }
   chest.state='empty';
   profile.collected.push(chest.id);
-  notify(Object.entries(chest.loot).map(([id,count])=>
-    (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '));
+  if(freshReward) profile.claimedLoot.push(chest.id);
+  notify(collectedNow.length?collectedNow.map(([id,count])=>
+    (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
+    'Diese Ausrüstung hast du bereits');
   saveProfile();
 }
 function cyclePotion(){
@@ -544,6 +557,18 @@ function reset(){
   nextSide=1;
   active=true;
   result.hidden=true;
+  resultButton.dataset.newRun='no';
+}
+function restartRun(){
+  visited.clear();
+  profile.area=0;
+  profile.runCleared=[];
+  profile.collected=[];
+  zoom=targetZoom=1;
+  cameraLift=0;
+  reset();
+  saveProfile();
+  notify('Neuer Durchlauf · Mooswiese');
 }
 function strike(){
   const alternate=Boolean(profile.offhand && profile.talents.includes('dual'));
@@ -588,7 +613,7 @@ window.addEventListener('keydown', e => {
   if(key==='2') useAbility('ward');
   if(key === 'j') strike();
   if(key === ' ') dodge();
-  if(key === 'r') reset();
+  if(key === 'r') restartRun();
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
@@ -597,7 +622,9 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault();
   targetZoom = clamp(targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
 },{passive:false});
-result.querySelector('button').onclick = reset;
+const resultButton=result.querySelector('button');
+resultButton.onclick=()=>resultButton.dataset.newRun==='yes'?restartRun():reset();
+document.querySelector('#restartRun').onclick=restartRun;
 function blocked(x,y){
   const treePresent=profile.area!==2;
   const waterfallPresent=profile.area!==0;
@@ -640,12 +667,25 @@ function resolveDefeated(){
     })));
     updateEncounterBar();
   }
-  if(!foes.length && !profile.cleared.includes(area().id)){
-    profile.cleared.push(area().id);
-    profile.points++;
+  if(!foes.length && !profile.runCleared.includes(area().id)){
+    profile.runCleared.push(area().id);
+    const firstClear=!profile.cleared.includes(area().id);
+    if(firstClear){
+      profile.cleared.push(area().id);
+      profile.points++;
+    }
     updateEncounterBar();
     saveProfile();
-    notify(area().name+' gesichert · +1 Talentpunkt');
+    if(runComplete()){
+      resultButton.textContent='Neuen Durchlauf starten';
+      resultButton.dataset.newRun='yes';
+      result.querySelector('h2').textContent='Der Nullschrein ist gesichert';
+      resultNote.textContent='Gegner und Kisten kehren zurück. Deine Ausrüstung und Talente bleiben erhalten.';
+      result.hidden=false;
+      active=false;
+    } else {
+      notify(area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
+    }
   }
 }
 function useAbility(id){
@@ -737,7 +777,8 @@ function update(dt){
   if(!attack && !roll) stamina = Math.min(maxEnergy(),stamina+dt*(profile.talents.includes('renewal')?40.3:31));
   if(!player.hp){
     active=false;
-    result.querySelector('button').textContent='Am Pfad erwachen';
+    resultButton.textContent='Am Pfad erwachen';
+    resultButton.dataset.newRun='no';
     resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
     result.querySelector('h2').textContent='Du bist gefallen';
     result.hidden=false;
@@ -1488,7 +1529,8 @@ reset();
 active = false;
 result.hidden = false;
 result.querySelector('h2').textContent = 'Betritt den Nullschrein';
-result.querySelector('button').textContent = 'Duell beginnen';
+resultButton.textContent=runComplete()?'Neuen Durchlauf starten':'Erkundung beginnen';
+resultButton.dataset.newRun=runComplete()?'yes':'no';
 let previous=performance.now();
 let lastDraw = -Infinity;
 function frame(now){
