@@ -1,0 +1,139 @@
+import { weapons, armorItems, potions, mapLimit, areas } from "./data.js";
+import { clamp } from "./math.js";
+import { hillside, hillRadius } from "./landscape.js";
+
+export class World {
+  constructor(game) {
+    this.game = game;
+    this.chests = [];
+    this.visited = new Map();
+  }
+
+  exits() {
+    const game = this.game;
+    return [
+      game.profile.area>0?{direction:-1,x:-mapLimit+.25,y:.55,index:game.profile.area-1}:null,
+      game.profile.area<areas.length-1?{direction:1,x:mapLimit-.25,y:.55,index:game.profile.area+1}:null
+    ].filter(Boolean);
+  }
+
+  nearbyExit() {
+    const game = this.game;
+    const world = this;
+    return world.exits().find(exit=>Math.abs(game.player.x-exit.x)<1.02 && Math.abs(game.player.y-exit.y)<1.15);
+  }
+
+  prepareArea() {
+    const game = this.game;
+    const world = this;
+    const ui = game.ui;
+    world.chests=game.area().treasure.map((entry,index)=>{
+      const id=game.area().id+'-'+(entry.id||index);
+      return {...entry,id,z:world.groundHeight(entry.x+.52,entry.y+.37),
+        state:game.profile.collected.includes(id)?'empty':'closed'};
+    });
+    const encounter=game.area().encounter;
+    game.foes=game.profile.runCleared.includes(game.area().id)?[]:(world.visited.get(game.area().id)||
+      encounter.map((foe,i)=>({
+        ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
+      })));
+    ui.updateEncounterBar();
+  }
+
+  travel(exit) {
+    const game = this.game;
+    const world = this;
+    const sceneRenderer = game.sceneRenderer;
+    const combat = game.combat;
+    const ui = game.ui;
+    world.visited.set(game.area().id,game.foes);
+    game.profile.area=exit.index;
+    game.player.x=-exit.direction*(mapLimit-1.05);
+    game.player.y=.55;
+    game.player.elevation=world.groundHeight(game.player.x,game.player.y);
+    sceneRenderer.camera=[game.player.x*.76,game.player.y*.76];
+    sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
+    game.particles=[];
+    combat.projectiles=[];
+    game.attack=game.roll=0;
+    game.aim=exit.direction>0?0:Math.PI;
+    world.prepareArea();
+    game.saveProfile();
+    ui.notify(game.area().name);
+  }
+
+  nearbyChest() {
+    const game = this.game;
+    const world = this;
+    return world.chests.find(chest=>chest.state!=='empty' &&
+      Math.hypot(game.player.x-chest.x-.52,game.player.y-chest.y-.37)<1.64 &&
+      Math.abs(game.player.elevation-chest.z)<.65);
+  }
+
+  interactWithChest() {
+    const game = this.game;
+    const ui = game.ui;
+    const world = this;
+    if(!game.active || ui.menuType) return;
+    const chest=world.nearbyChest();
+    if(!chest){
+      const exit=world.nearbyExit();
+      if(exit) world.travel(exit);
+      return;
+    }
+    if(chest.state==='closed'){
+      chest.state='open';
+      ui.notify('Kiste geöffnet');
+      return;
+    }
+    const freshReward=!game.profile.claimedLoot.includes(chest.id);
+    const collectedNow=Object.entries(chest.loot).filter(([id])=>
+      id==='sigil'?freshReward:id in weapons?!game.profile.unlocked.includes(id):
+      id in armorItems?!game.profile.armorOwned.includes(id):true);
+    for(const [id,count] of collectedNow){
+      if(id in weapons){
+        if(!game.profile.unlocked.includes(id)) game.profile.unlocked.push(id);
+      } else if(id in armorItems){
+        if(!game.profile.armorOwned.includes(id)) game.profile.armorOwned.push(id);
+      } else if(id==='sigil'){
+        game.profile.points+=count;
+      } else {
+        game.profile.stock[id]+=count;
+      }
+    }
+    chest.state='empty';
+    game.profile.collected.push(chest.id);
+    if(freshReward) game.profile.claimedLoot.push(chest.id);
+    ui.notify(collectedNow.length?collectedNow.map(([id,count])=>
+      (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
+      'Diese Ausrüstung hast du bereits');
+    game.saveProfile();
+  }
+
+  blocked(x, y) {
+    const game = this.game;
+    const treePresent=game.profile.area!==2;
+    const waterfallPresent=game.profile.area!==0;
+    if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
+    if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
+    return game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+  }
+
+  move(actor, angle, amount) {
+    const game = this.game;
+    const world = this;
+    const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
+    const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
+    const solid=actor===game.player || game.foes.includes(actor);
+    if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
+    if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
+  }
+
+  groundHeight(x, y) {
+    const game = this.game;
+    if(game.profile.area!==0) return 0;
+    const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
+    const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));
+    return hillside.height*Math.pow(Math.max(0,1-r*r),1.6);
+  }
+}

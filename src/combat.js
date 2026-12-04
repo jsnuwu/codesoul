@@ -1,0 +1,302 @@
+import { weapons, armorItems, rollDuration, abilitySpecs, potions, talents, mapLimit, glyphs } from "./data.js";
+import { facing, distance, angleDelta } from "./math.js";
+
+export class Combat {
+  constructor(game) {
+    this.game = game;
+    this.swingWeapon = "blade";
+    this.swingSide = 1;
+    this.nextSide = 1;
+    this.wardTime = 0;
+    this.pulseTime = 0;
+    this.projectiles = [];
+    this.sprinting = false;
+    this.sprintDelay = 0;
+    this.cooldowns = {pulse: 0, ward: 0};
+  }
+
+  cyclePotion() {
+    const game = this.game;
+    game.profile.potion=game.profile.potion==='heal'?'focus':'heal';
+    game.saveProfile();
+  }
+
+  usePotion() {
+    const game = this.game;
+    const ui = game.ui;
+    if(!game.active || ui.menuType || game.roll || game.attack) return;
+    const id=game.profile.potion;
+    if(!game.profile.stock[id]){ui.notify('Kein '+potions[id].name+' übrig');return;}
+    if(id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy()){
+      ui.notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
+      return;
+    }
+    const boost=game.profile.talents.includes('tonic')?1.5:1;
+    if(id==='heal') game.player.hp=Math.min(game.maxLife(),game.player.hp+45*boost);
+    else game.stamina=Math.min(game.maxEnergy(),game.stamina+60*boost);
+    game.profile.stock[id]--;
+    ui.notify(potions[id].name+' benutzt');
+    game.saveProfile();
+  }
+
+  strike() {
+    const game = this.game;
+    const combat = this;
+    const ui = game.ui;
+    const alternate=Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
+    const side=alternate?combat.nextSide:1;
+    const id=side<0?game.profile.offhand:game.profile.weapon;
+    const weapon=weapons[id];
+    if(!game.active || ui.menuType || game.stamina<weapon.cost || game.attack || game.roll) return;
+    game.stamina-=weapon.cost;
+    combat.swingWeapon=id;
+    combat.swingSide=side;
+    combat.nextSide=-side;
+    game.attack=weapon.duration;
+  }
+
+  dodge() {
+    const game = this.game;
+    const ui = game.ui;
+    const cost=game.profile.talents.includes('tumble')?20:27;
+    if(!game.active || ui.menuType || game.stamina<cost || game.roll || game.attack) return;
+    const dx=+game.keys.has('d')-game.keys.has('a');
+    const dy=+game.keys.has('s')-game.keys.has('w');
+    if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
+    game.stamina-=cost;
+    game.roll=rollDuration;
+  }
+
+  hurt(actor, damage, color) {
+    const game = this.game;
+    const combat = this;
+    if(actor===game.player){
+      const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
+      damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
+    }
+    actor.hp=Math.max(0,actor.hp-damage);
+    actor.flash = .18;
+    for(let i=0;i<20;i++){
+      game.particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
+        speed:1+Math.random()*4,age:.35+Math.random()*.4,color,glyph:glyphs[i%glyphs.length]});
+    }
+  }
+
+  resolveDefeated() {
+    const game = this.game;
+    const ui = game.ui;
+    const fallen=game.foes.find(foe=>foe.splits && !foe.hp);
+    const defeated=game.foes.filter(foe=>!foe.hp);
+    game.foes=game.foes.filter(foe=>foe.hp>0);
+    if(defeated.length){
+      const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
+      game.profile.xp+=xp;
+      let advanced=false;
+      while(game.profile.xp>=game.xpNeeded()){
+        game.profile.xp-=game.xpNeeded();
+        game.profile.level++;
+        advanced=true;
+      }
+      game.saveProfile();
+      ui.notify(advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP');
+      if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
+    }
+    if(fallen){
+      const launch=facing(game.player,fallen);
+      const hp=game.profile.area===2?54:34;
+      game.foes.push(...Array.from({length:3},(_,i)=>({
+        x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp,maxHp:hp,
+        damage:game.profile.area===2?17:11,speed:game.profile.area===2?2.65:2.15,
+        flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
+        hop:.48,launch:launch+i*Math.PI*2/3
+      })));
+      ui.updateEncounterBar();
+    }
+    if(!game.foes.length && !game.profile.runCleared.includes(game.area().id)){
+      game.profile.runCleared.push(game.area().id);
+      const firstClear=!game.profile.cleared.includes(game.area().id);
+      if(firstClear){
+        game.profile.cleared.push(game.area().id);
+        game.profile.points++;
+      }
+      ui.updateEncounterBar();
+      game.saveProfile();
+      if(game.runComplete()){
+        ui.resultButton.textContent='Neuen Durchlauf starten';
+        ui.resultButton.dataset.newRun='yes';
+        ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
+        ui.resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
+        ui.result.hidden=false;
+        game.active=false;
+      } else {
+        ui.notify(game.area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
+      }
+    }
+  }
+
+  useAbility(id) {
+    const game = this.game;
+    const ui = game.ui;
+    const combat = this;
+    if(!game.active || ui.menuType || game.attack || game.roll) return;
+    const ability=abilitySpecs[id];
+    if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
+    if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
+    if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
+    game.stamina-=ability.cost;
+    combat.cooldowns[id]=ability.recharge;
+    if(id==='ward'){
+      combat.wardTime=4;
+      ui.notify('Steinhaut aktiv');
+    } else {
+      combat.pulseTime=.4;
+      for(const foe of game.foes){
+        if(!foe.hop && distance(game.player,foe)<2.8) combat.hurt(foe,36,'#c8dcff');
+      }
+      combat.resolveDefeated();
+    }
+  }
+
+  playerCanBeHit() {
+    const game = this.game;
+    return !game.roll || game.roll>rollDuration*.87 || game.roll<rollDuration*.19;
+  }
+
+  updateFoe(foe, dt) {
+    const game = this.game;
+    const world = game.world;
+    const combat = this;
+    foe.flash=Math.max(0,foe.flash-dt);
+    foe.impact=Math.max(0,(foe.impact||0)-dt);
+    if(foe.hop>0){
+      world.move(foe,foe.launch,dt*4.2);
+      foe.hop=Math.max(0,foe.hop-dt);
+      return;
+    }
+    if(foe.lunge>0){
+      world.move(foe,foe.attackDirection,dt*8.15);
+      foe.lunge=Math.max(0,foe.lunge-dt);
+      if(!foe.connected && combat.playerCanBeHit() && distance(foe,game.player)<.91){
+        foe.connected=true;
+        combat.hurt(game.player,foe.damage,'#ff8368');
+      }
+      if(!foe.lunge) foe.recovery=.7;
+      return;
+    }
+    const gap=distance(game.player,foe);
+    if(gap>5.5 && !foe.alert && foe.windup<=0) return;
+    foe.alert=gap<8.5;
+    if(foe.windup>0){
+      foe.windup-=dt;
+      if(foe.windup>0) return;
+      if(foe.kind==='stalker'){
+        foe.lunge=.31;
+        foe.connected=false;
+      } else if(foe.kind==='wisp'){
+        combat.projectiles.push({x:foe.x,y:foe.y,direction:foe.attackDirection,damage:foe.damage,life:1.55});
+        foe.impact=.22;
+        foe.recovery=1.15;
+      } else {
+        foe.impact=.27;
+        if(combat.playerCanBeHit() && gap<(foe.small?1.05:2.28)) combat.hurt(game.player,foe.damage,'#ff8368');
+        foe.recovery=foe.small?.72:.82;
+      }
+    } else if(foe.recovery>0){
+      foe.recovery-=dt;
+    } else {
+      const range=foe.kind==='wisp'?4.2:foe.kind==='stalker'?2.9:foe.small?.82:1.75;
+      if(gap>range){
+        world.move(foe,facing(foe,game.player),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
+      } else if(foe.kind==='wisp' && gap<1.6){
+        world.move(foe,facing(foe,game.player)+Math.PI,dt*foe.speed);
+      } else {
+        foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.hp<80?.62:.87;
+        foe.windup=foe.windupLength;
+        foe.attackDirection=facing(foe,game.player);
+      }
+    }
+  }
+
+  updateProjectiles(dt) {
+    const game = this.game;
+    const combat = this;
+    const world = game.world;
+    for(const shot of combat.projectiles){
+      const dx=Math.cos(shot.direction)*7.5*dt,dy=Math.sin(shot.direction)*7.5*dt;
+      shot.x+=dx;
+      shot.y+=dy;
+      shot.life-=dt;
+      if(shot.life<=0 || world.blocked(shot.x,shot.y)){shot.life=0;continue;}
+      if(distance(shot,game.player)<.48){
+        if(combat.playerCanBeHit()) combat.hurt(game.player,shot.damage,'#ffb4a1');
+        shot.life=0;
+      }
+    }
+    combat.projectiles=combat.projectiles.filter(shot=>shot.life>0);
+  }
+
+  update(dt) {
+    const game = this.game;
+    const world = game.world;
+    const ui = game.ui;
+    const combat = this;
+    for(const p of game.particles){
+      world.move(p,p.dir,dt*p.speed);
+      p.z += dt;
+      p.age -= dt;
+    }
+    game.particles = game.particles.filter(p => p.age>0);
+    game.player.flash = Math.max(0,game.player.flash-dt);
+    if(!game.active || ui.menuType) return;
+    for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
+    combat.pulseTime=Math.max(0,combat.pulseTime-dt);
+    combat.wardTime=Math.max(0,combat.wardTime-dt);
+    const dx = +game.keys.has('d')-game.keys.has('a');
+    const dy = +game.keys.has('s')-game.keys.has('w');
+    combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
+    combat.sprinting=Boolean((dx||dy) && game.keys.has('shift') && !game.attack && !game.roll && combat.sprintDelay===0 && game.stamina>0);
+    if(combat.sprinting){
+      game.stamina=Math.max(0,game.stamina-dt*20);
+      if(game.stamina===0) combat.sprintDelay=1.05;
+    }
+    if(dx || dy){
+      if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
+      if(!game.attack && !game.roll){
+        world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05));
+        const exit=world.nearbyExit();
+        if(exit && Math.abs(game.player.x)>mapLimit-.12 && Math.cos(game.aim)*exit.direction>.4) world.travel(exit);
+      }
+    } else if(!game.attack && !game.roll && game.foes.length) {
+      const nearest=game.foes.reduce((closest,foe)=>distance(game.player,foe)<distance(game.player,closest)?foe:closest);
+      game.aim = facing(game.player,nearest);
+    }
+    if(game.roll){
+      world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI)));
+      game.roll = Math.max(0,game.roll-dt);
+      game.particles.push({x:game.player.x,y:game.player.y,z:game.player.elevation+.3,dir:game.aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
+    }
+    if(game.attack){
+      const weapon=weapons[combat.swingWeapon];
+      const previous = game.attack;
+      game.attack = Math.max(0,game.attack-dt);
+      if(previous>weapon.impact && game.attack<=weapon.impact){
+        for(const foe of game.foes){
+          if(!foe.hop && distance(game.player,foe)<weapon.reach &&
+             Math.abs(angleDelta(facing(game.player,foe),game.aim))<1.05) combat.hurt(foe,Math.round(weapon.damage*(game.profile.talents.includes('edge')?1.2:1)),weapon.color);
+        }
+        combat.resolveDefeated();
+      }
+    }
+    for(const foe of game.foes) combat.updateFoe(foe,dt);
+    combat.updateProjectiles(dt);
+    if(!game.attack && !game.roll && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
+    if(!game.player.hp){
+      game.active=false;
+      ui.resultButton.textContent='Am Pfad erwachen';
+      ui.resultButton.dataset.newRun='no';
+      ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
+      ui.result.querySelector('h2').textContent='Du bist gefallen';
+      ui.result.hidden=false;
+    }
+  }
+}

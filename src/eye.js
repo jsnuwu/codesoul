@@ -1,0 +1,135 @@
+import { clamp, distance } from "./math.js";
+
+const eyeAnchor = {x:-11.85,y:-1.4,z:.44,radius:4.7};
+
+const eyeArt = (()=>{
+  const columns=106,rows=48,cellWidth=6,cellHeight=9;
+  const symbols=' .,:;-+=*0123456789ABCDEF%#';
+  function raster(w,h,paint){
+    const bitmap=document.createElement('canvas');
+    bitmap.width=w*cellWidth;
+    bitmap.height=h*cellHeight;
+    const pen=bitmap.getContext('2d');
+    pen.font='10px monospace';
+    pen.textAlign='center';
+    pen.textBaseline='middle';
+    for(let row=0;row<h;row++){
+      for(let col=0;col<w;col++){
+        const color=paint((col+.5-w/2)/w*2,(row+.5-h/2)/h*2,col,row);
+        if(!color) continue;
+        const {light,red,green,blue,opacity}=color;
+        const seed=((col*127+row*173+col*row*71)%251)/250;
+        const density=clamp(Math.round(light*(symbols.length-4)+seed*4),1,symbols.length-1);
+        pen.fillStyle='rgba('+red+','+green+','+blue+','+opacity+')';
+        pen.fillText(symbols[density],(col+.5)*cellWidth,(row+.5)*cellHeight);
+      }
+    }
+    return bitmap;
+  }
+  const socket=raster(columns,rows,(x,y,col,row)=>{
+    const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(x)/.91,1.58)));
+    const upper=-.46*rim-.045*x;
+    const lower=.39*rim-.045*x;
+    const noise=(Math.sin(col*2.7+row*6.37)*.5+.5)*.11;
+    const edgeDistance=Math.min(y-upper,lower-y);
+    if(Math.abs(x)<.91 && edgeDistance>0){
+      const shade=clamp(.24+edgeDistance*3.5+noise-.31*Math.abs(x),.16,1);
+      const vein=Math.max(0,Math.sin(y*63+x*22+Math.sin(x*11)*2)-.84)*(.25+.75*Math.abs(x));
+      return {light:shade,red:Math.round(222*shade+18),
+        green:Math.round(221*shade+15-vein*35),blue:Math.round(203*shade+18-vein*42),opacity:.94};
+    }
+    const contour=Math.min(Math.abs(y-upper),Math.abs(y-lower));
+    const falloff=clamp(1-Math.hypot(x*.79,y*.87),0,1);
+    const crease=Math.exp(-Math.abs(y-upper+.17)*26)*rim;
+    const brow=Math.exp(-Math.abs(y-upper+.31+Math.sin(x*5)*.025)*32)*rim;
+    const lashes=Math.abs(x)<.86 && y<upper && contour<.18 &&
+      Math.sin(col*.91+row*.43+Math.sin(col*.56))>.74;
+    const skin=clamp(falloff*(.62+noise)-crease*.29-brow*.36,0,1);
+    const lid=contour<.05 && Math.abs(x)<.94;
+    const light=lid?.58+noise:lashes?.14:skin;
+    if(light<.10) return null;
+    return {light,red:Math.round(69+light*99),green:Math.round(43+light*84),
+      blue:Math.round(39+light*71),opacity:lid?.84:falloff*.83};
+  });
+  const iris=raster(40,34,(x,y,col,row)=>{
+    const distance=Math.hypot(x,y);
+    if(distance>1) return null;
+    const angle=Math.atan2(y,x);
+    const grain=(Math.sin(col*9.35+row*4.85)*.5+.5)*.11;
+    const fibers=(Math.sin(angle*43+distance*5)+Math.cos(angle*71-distance*12)+2)*.25;
+    const glow=Math.exp(-Math.pow((distance-.65)*3.1,2));
+    const limbus=clamp((1-distance)*9,0,1);
+    const highlight=Math.hypot(x+.25,(y+.27)*1.24);
+    if(highlight<.125) return {light:1,red:253,green:216,blue:203,opacity:.97};
+    if(distance<.34) return {light:.12+grain,red:32,green:25,blue:23,opacity:.88};
+    const intensity=clamp((.36+glow*.42+fibers*.23+grain)*limbus,.13,1);
+    return {light:intensity,red:Math.round(73+intensity*178),
+      green:Math.round(17+intensity*56),blue:Math.round(28+intensity*65),opacity:1};
+  });
+  return {socket,iris};
+})();
+
+export class BackgroundEye {
+  constructor(game) {
+    this.game = game;
+    this.gaze = {x: 0, y: 0};
+  }
+
+  eyeGeometry() {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const [x,y]=sceneRenderer.project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z);
+    return {x,y,r:eyeAnchor.radius*sceneRenderer.scale};
+  }
+
+  updateGaze(dt) {
+    const game = this.game;
+    const backgroundEye = this;
+    const sceneRenderer = game.sceneRenderer;
+    const eye=backgroundEye.eyeGeometry();
+    const [x,y]=sceneRenderer.project(game.player.x,game.player.y,game.player.elevation+.85);
+    const targetX=clamp((x-eye.x)/Math.max(1,eye.r*3.25),-.95,.95);
+    const targetY=clamp((y-eye.y)/Math.max(1,eye.r*2.35),-.8,.8);
+    const follow=1-Math.exp(-dt*5.2);
+    backgroundEye.gaze.x+=(targetX-backgroundEye.gaze.x)*follow;
+    backgroundEye.gaze.y+=(targetY-backgroundEye.gaze.y)*follow;
+  }
+
+  drawEye() {
+    const game = this.game;
+    const backgroundEye = this;
+    const sceneRenderer = game.sceneRenderer;
+    const {x,y,r}=backgroundEye.eyeGeometry();
+    if(r<1 || x+r<0 || x-r>sceneRenderer.width || y+r*.59<0 || y-r*.59>sceneRenderer.height) return;
+    const irisX=backgroundEye.gaze.x*r*.43;
+    const irisY=backgroundEye.gaze.y*r*.12;
+    const irisRadius=r*.36;
+    const openingHeight=r*.565;
+    sceneRenderer.ctx.save();
+    sceneRenderer.ctx.translate(x,y);
+    sceneRenderer.ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
+    sceneRenderer.ctx.beginPath();
+    const rimWidth=r*.91;
+    for(let i=0;i<=36;i++){
+      const u=i/18-1;
+      const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
+      const px=u*rimWidth;
+      const py=(-.46*rim-.045*u)*openingHeight;
+      if(i===0) sceneRenderer.ctx.moveTo(px,py);
+      else sceneRenderer.ctx.lineTo(px,py);
+    }
+    for(let i=36;i>=0;i--){
+      const u=i/18-1;
+      const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
+      sceneRenderer.ctx.lineTo(u*rimWidth,(.39*rim-.045*u)*openingHeight);
+    }
+    sceneRenderer.ctx.closePath();
+    sceneRenderer.ctx.clip();
+    sceneRenderer.ctx.beginPath();
+    sceneRenderer.ctx.ellipse(irisX,irisY,irisRadius,irisRadius*.99,0,0,Math.PI*2);
+    sceneRenderer.ctx.fillStyle='#160f10';
+    sceneRenderer.ctx.fill();
+    sceneRenderer.ctx.drawImage(eyeArt.iris,irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
+    sceneRenderer.ctx.restore();
+  }
+}

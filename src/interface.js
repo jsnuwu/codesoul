@@ -1,0 +1,260 @@
+import { areas, abilitySpecs, weapons, armorItems, armorSlots, potions, talents } from "./data.js";
+
+export class GameInterface {
+  constructor(game) {
+    this.game = game;
+    this.life = document.querySelector('#life');
+    this.energy = document.querySelector('#energy');
+    this.boss = document.querySelector('#boss');
+    this.result = document.querySelector('#result');
+    this.bossName = document.querySelector('#bossName');
+    this.areaName = document.querySelector('#areaName');
+    this.areaProgress = document.querySelector('#areaProgress');
+    this.playerLevelLabel = document.querySelector('#playerLevel');
+    this.playerXpText = document.querySelector('#playerXpText');
+    this.playerXpBar = document.querySelector('#playerXp');
+    this.lifeText = document.querySelector('#lifeText');
+    this.energyText = document.querySelector('#energyText');
+    this.weaponText = document.querySelector('#weaponText');
+    this.potionText = document.querySelector('#potionText');
+    this.resultNote = this.result.querySelector('p');
+    this.abilityStatus = document.querySelector('#abilityStatus');
+    this.notice = document.querySelector('#notice');
+    this.interact = document.querySelector('#interact');
+    this.menu = document.querySelector('#menu');
+    this.menuTitle = document.querySelector('#menuTitle');
+    this.menuDetail = document.querySelector('#menuDetail');
+    this.menuContent = document.querySelector('#menuContent');
+    this.closeMenu = document.querySelector('#closeMenu');
+    this.resultButton = this.result.querySelector('button');
+    this.menuType = "";
+    this.hintUntil = 0;
+  }
+
+  refreshStatus() {
+    const game = this.game;
+    const ui = this;
+    ui.life.max=game.maxLife();
+    ui.energy.max=game.maxEnergy();
+    ui.areaName.textContent=game.area().name;
+    ui.playerLevelLabel.textContent='Lvl '+game.profile.level;
+    ui.playerXpText.textContent=game.profile.xp+' / '+game.xpNeeded()+' XP';
+    ui.playerXpBar.max=game.xpNeeded();
+    ui.playerXpBar.value=game.profile.xp;
+    ui.areaProgress.textContent=game.profile.runCleared.includes(game.area().id)?'Gesichert':'';
+    ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
+  }
+
+  updateMeter(bar, label, value) {
+    const shown=Math.ceil(value);
+    if(bar.value!==shown) bar.value=shown;
+    const text=shown+' / '+bar.max;
+    if(label.textContent!==text) label.textContent=text;
+  }
+
+  notify(text) {
+    const game = this.game;
+    const ui = this;
+    ui.notice.textContent=text;
+    ui.hintUntil=game.time+3.8;
+  }
+
+  updateEncounterBar() {
+    const game = this.game;
+    const ui = this;
+    ui.boss.parentElement.hidden=!game.foes.length;
+    ui.boss.max=game.foes.reduce((sum,foe)=>sum+foe.maxHp,0)||1;
+    ui.bossName.textContent=game.foes.some(foe=>!foe.small&&!foe.kind)?
+      (game.profile.area===2?'Hüter des Auges':'Steingolem'):
+      (game.foes.some(foe=>foe.kind)?'Kreaturen des Gebiets':game.foes.length===1?'Steinsprössling':'Steinsprösslinge');
+  }
+
+  menuButton(label, detail, run, {disabled=false,selected=false}={}) {
+    const ui = this;
+    const button=document.createElement('button');
+    const subtitle=document.createElement('span');
+    button.textContent=label;
+    subtitle.textContent=detail;
+    button.append(subtitle);
+    button.disabled=disabled;
+    if(selected) button.dataset.equipped='';
+    button.addEventListener('click',run);
+    ui.menuContent.append(button);
+    return button;
+  }
+
+  equip(type, id) {
+    const game = this.game;
+    const ui = this;
+    game.profile[type]=id;
+    if(type==='weapon' && game.profile.offhand===id) game.profile.offhand=null;
+    game.saveProfile();
+    ui.showMenu(ui.menuType);
+  }
+
+  drawInventory() {
+    const game = this.game;
+    const ui = this;
+    ui.menuDetail.textContent='Wähle ein Fundstück zum Anlegen. Klicke einen belegten Slot zum Ablegen.';
+    function group(title,className){
+      const section=document.createElement('section');
+      const heading=document.createElement('h3');
+      section.className=className;
+      heading.textContent=title;
+      section.append(heading);
+      ui.menuContent.append(section);
+      return section;
+    }
+    function entry(section,title,info,action,options){
+      section.append(ui.menuButton(title,info,action,options));
+    }
+    const slots=group('Ausgerüstet','pack-gear');
+    for(const [slot,label] of Object.entries(armorSlots)){
+      const id=game.profile.armor[slot];
+      entry(slots,label,id?armorItems[id].name+' · Ablegen':'Leer',()=>{
+        game.profile.armor[slot]=null;
+        game.saveProfile();
+        ui.showMenu('bag');
+      },{disabled:!id,selected:Boolean(id)});
+    }
+    const offhand=game.profile.offhand;
+    entry(slots,'Nebenhand',offhand?weapons[offhand].name+' · Ablegen':
+      game.profile.talents.includes('dual')?'Leer':'Talent: Zwei Klingen',()=>{
+      game.profile.offhand=null;
+      game.saveProfile();
+      ui.showMenu('bag');
+    },{disabled:!offhand,selected:Boolean(offhand)});
+    const armory=group('Waffen','inventory-group');
+    for(const id of game.profile.unlocked){
+      entry(armory,weapons[id].name,game.profile.weapon===id?'Haupthand':'Als Haupthand ausrüsten',()=>ui.equip('weapon',id),{selected:game.profile.weapon===id});
+      if(game.profile.talents.includes('dual') && id!==game.profile.weapon){
+        entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
+          game.profile.offhand=id;
+          game.saveProfile();
+          ui.showMenu('bag');
+        },{selected:offhand===id});
+      }
+    }
+    const satchel=group('Tränke','inventory-group');
+    for(const [id,item] of Object.entries(potions)){
+      entry(satchel,item.name,item.restore+' · ×'+game.profile.stock[id],()=>ui.equip('potion',id),{selected:game.profile.potion===id});
+    }
+    const armorBag=group('Rüstung im Rucksack','inventory-group armor-supplies');
+    if(!game.profile.armorOwned.length){
+      const empty=document.createElement('p');
+      empty.textContent='Rüstung findest du in Kisten.';
+      armorBag.append(empty);
+    }
+    for(const id of game.profile.armorOwned){
+      const item=armorItems[id];
+      const equipped=game.profile.armor[item.slot]===id;
+      entry(armorBag,item.name,armorSlots[item.slot]+' · '+Math.round(item.guard*100)+' % Schutz',()=>{
+        game.profile.armor[item.slot]=equipped?null:id;
+        game.saveProfile();
+        ui.showMenu('bag');
+      },{selected:equipped});
+    }
+  }
+
+  showMenu(type) {
+    const game = this.game;
+    const ui = this;
+    ui.menuType=type;
+    game.keys.clear();
+    ui.menu.hidden=!type;
+    if(!type) return;
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree'}[type];
+    ui.menuContent.replaceChildren();
+    if(type==='bag'){
+      ui.drawInventory();
+    } else if(type==='skills'){
+      ui.menuDetail.textContent=game.profile.points+' Talentpunkte verfügbar';
+      for(const [id,talent] of Object.entries(talents)){
+        const learned=game.profile.talents.includes(id);
+        const locked=talent.requires && !game.profile.talents.includes(talent.requires);
+        const detail=talent.effect+(learned?' · Gelernt':locked?' · Braucht '+talents[talent.requires].name:'');
+        const button=ui.menuButton(talent.name,detail,()=>{
+          game.profile.talents.push(id);
+          game.profile.points--;
+          if(id==='vigor') game.player.hp+=25;
+          if(id==='breath') game.stamina+=20;
+          game.saveProfile();
+          showMenu(type);
+        },{disabled:learned||locked||!game.profile.points,selected:learned});
+        button.dataset.skill=id;
+        if(talent.requires) button.dataset.child='';
+      }
+    } else {
+      ui.menuDetail.textContent=type==='wheel'?'Wähle die aktive Waffe und den schnellen Trank.':'Waffen und Tränke aus deinen Kisten.';
+      const entries=[
+        ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
+          game.profile.unlocked.includes(id)?item.damage+' Schaden · '+item.cost+' AP':'In einer Kiste',
+          !game.profile.unlocked.includes(id)]),
+        ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
+          item.restore+' · ×'+game.profile.stock[id],false])
+      ];
+      const positions=[[50,13],[84,37],[16,37],[24,80],[76,80]];
+      entries.forEach(([kind,id,label,info,disabled],index)=>{
+        const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id});
+        const [left,top]=positions[index];
+        button.style.left=left+'%';
+        button.style.top=top+'%';
+      });
+      if(type==='wheel'){
+        const label=document.createElement('div');
+        label.className='wheelCenter';
+        const weapon=document.createElement('strong');
+        const potion=document.createElement('span');
+        weapon.textContent=game.equipped().name;
+        potion.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
+        label.append(weapon,potion);
+        ui.menuContent.append(label);
+      }
+    }
+    ui.closeMenu.focus();
+  }
+
+  updatePrompts() {
+    const game = this.game;
+    const world = game.world;
+    const combat = game.combat;
+    const ui = this;
+    const chest=game.active && !ui.menuType && world.nearbyChest();
+    const exit=game.active && !ui.menuType && world.nearbyExit();
+    const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
+      exit?'[E] Nach '+areas[exit.index].name:'';
+    if(ui.interact.textContent!==prompt){
+      ui.interact.textContent=prompt;
+      ui.interact.hidden=!prompt;
+    }
+    const powers=['pulse','ward'].filter(id=>game.profile.talents.includes(id)).map(id=>
+      (id==='pulse'?'[1] ':'[2] ')+abilitySpecs[id].name+
+      (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':'')).join(' / ');
+    if(ui.abilityStatus.textContent!==powers) ui.abilityStatus.textContent=powers;
+    if(ui.hintUntil && game.time>ui.hintUntil){
+      ui.notice.textContent='';
+      ui.hintUntil=0;
+    }
+  }
+
+  bindControls() {
+    this.closeMenu.onclick = () => this.showMenu("");
+    for (const button of document.querySelectorAll(".controls [data-menu]")) {
+      button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
+    }
+    this.resultButton.onclick = () => {
+      if (this.resultButton.dataset.newRun === "yes") this.game.restartRun();
+      else this.game.reset();
+    };
+    document.querySelector("#restartRun").onclick = () => this.game.restartRun();
+  }
+
+  showWelcome(complete) {
+    this.result.hidden = false;
+    this.result.querySelector("h2").textContent = "Betritt den Schrein";
+    this.resultButton.textContent = complete ? "Neuen Durchlauf starten" : "Erkundung beginnen";
+    this.resultButton.dataset.newRun = complete ? "yes" : "no";
+  }
+}

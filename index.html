@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Generated from game.html, styles/game.css and src/. Run node scripts/build.mjs. -->
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>codesould</title>
 <style>
@@ -135,79 +136,33 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div id="menuContent"></div>
 </section></div>
 <div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Öffne Kisten und Übergänge mit E.</p><button class="primary">Duell beginnen</button></section></div>
-<script>
-'use strict';
-const canvas = document.querySelector('canvas');
-const display=canvas.getContext('2d',{alpha:false});
-const scene=document.createElement('canvas');
-const ctx=scene.getContext('2d',{alpha:false,willReadFrequently:true});
-const samples = document.createElement('canvas');
-const sampler = samples.getContext('2d', {willReadFrequently:true});
-const glyphLayer=document.createElement('canvas');
-const layerContext=glyphLayer.getContext('2d');
-let glyphBuffer,glyphPixels;
-let glyphBudget=1;
-const tones = ' .,:;+ox%#@';
-const textCode = '0123456789ABCDEF{}[]<>/+=';
-const codeFragments = [
-  '<?php $hp -= $dmg;', 'fn step($dt) => $x;', '$tile["height"] ?? 0',
-  'const pos = {x, y};', 'if (hp <= 0) break;', 'let v = dx * dt;',
-  'SELECT hp FROM actor;', 'UPDATE tile SET z=1;', 'def move(dx, dy):',
-  'for p in particles:', 'fn sample(x: f32)', '0xFF & (flags >> 2)'
-];
-const life = document.querySelector('#life');
-const energy = document.querySelector('#energy');
-const boss = document.querySelector('#boss');
-const result = document.querySelector('#result');
-const keys = new Set();
-const gaze={x:0,y:0};
-const glyphs = '01ABCDEF{}[]<>/+=.';
-let player, foes, stamina, particles, aim, attack, roll, active;
-const bossName = document.querySelector('#bossName');
-let zoom = 1, targetZoom = 1, camera = [0,0], width, height, scale, time = 0;
-let cameraLift=0;
-const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
-const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
-const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
-const reveal = () => clamp((zoom-1.05)/1.8,0,1);
-const areaName=document.querySelector('#areaName');
-const areaProgress=document.querySelector('#areaProgress');
-const playerLevelLabel=document.querySelector('#playerLevel');
-const playerXpText=document.querySelector('#playerXpText');
-const playerXpBar=document.querySelector('#playerXp');
-const lifeText=document.querySelector('#lifeText');
-const energyText=document.querySelector('#energyText');
-const weaponText=document.querySelector('#weaponText');
-const potionText=document.querySelector('#potionText');
-const resultNote=result.querySelector('p');
-const abilityStatus=document.querySelector('#abilityStatus');
-const notice=document.querySelector('#notice');
-const interact=document.querySelector('#interact');
-const menu=document.querySelector('#menu');
-const menuTitle=document.querySelector('#menuTitle');
-const menuDetail=document.querySelector('#menuDetail');
-const menuContent=document.querySelector('#menuContent');
-const closeMenu=document.querySelector('#closeMenu');
-const weapons={
+<script type="module">
+// src/data.js
+const weapons = {
   blade:{name:'Wanderklinge',damage:27,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
   axe:{name:'Spaltaxt',damage:44,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#ffc58b'},
   spear:{name:'Dornspeer',damage:24,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'}
 };
-const armorItems={
+
+const armorItems = {
   woven:{name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
   guard:{name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
   hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
   helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']}
 };
-const armorSlots={head:'Kopf',body:'Körper'};
-const rollDuration=.46;
-const abilitySpecs={
+
+const armorSlots = {head:'Kopf',body:'Körper'};
+
+const rollDuration = .46;
+
+const abilitySpecs = {
   pulse:{name:'Runenstoß',cost:30,recharge:7},
   ward:{name:'Steinhaut',cost:22,recharge:12}
 };
-const potions={heal:{name:'Heiltrank',restore:'45 LP'},focus:{name:'Ausdauertrank',restore:'60 AP'}};
-const talents={
+
+const potions = {heal:{name:'Heiltrank',restore:'45 LP'},focus:{name:'Ausdauertrank',restore:'60 AP'}};
+
+const talents = {
   vigor:{name:'Vitalität',effect:'+25 maximales Leben'},
   breath:{name:'Tiefer Atem',effect:'+20 maximale Ausdauer'},
   edge:{name:'Geschärfte Klinge',effect:'+20 % Waffenschaden'},
@@ -219,9 +174,12 @@ const talents={
   tumble:{name:'Federtritt',effect:'Ausweichrolle kostet 7 AP weniger',requires:'momentum'},
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
 };
-const mapRadius=10;
-const mapLimit=mapRadius-.65;
-const areas=[
+
+const mapRadius = 10;
+
+const mapLimit = mapRadius-.65;
+
+const areas = [
   {id:'meadow',name:'Mooswiese',treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
@@ -258,723 +216,940 @@ const areas=[
     {x:5.65,y:6.4,hp:91,damage:21,speed:2.03,kind:'wisp'}
   ]}
 ];
-const defaultProfile=()=>({
+
+const glyphs = '01ABCDEF{}[]<>/+=.';
+
+// src/math.js
+const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+const facing = (a,b) => Math.atan2(b.y-a.y,b.x-a.x);
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
+
+// src/landscape.js
+const hillside = {x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
+
+function hillRadius(angle){
+  return 1+.08*Math.sin(angle*3+.4)+.065*Math.cos(angle*5);
+}
+
+// src/save-store.js
+const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
   armorOwned:[],armor:{head:null,body:null},offhand:null,
   runCleared:[],claimedLoot:[],level:1,xp:0
 });
-const saveKey='nullschrein-progress-v1';
-function loadProfile(){
-  try{
-    const saved=JSON.parse(localStorage.getItem(saveKey));
-    if(!saved || !Array.isArray(saved.unlocked) || !Array.isArray(saved.talents) ||
-       !Array.isArray(saved.collected)) return defaultProfile();
-    return {
-      ...defaultProfile(),...saved,
-      area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
-      cleared:Array.isArray(saved.cleared)?saved.cleared:[],
-      runCleared:Array.isArray(saved.runCleared)?saved.runCleared:
-        Array.isArray(saved.cleared)?saved.cleared.slice():[],
-      claimedLoot:Array.isArray(saved.claimedLoot)?saved.claimedLoot:
-        saved.collected.filter(id=>typeof id==='string'),
-      collected:saved.collected.filter(id=>typeof id==='string')
-    };
-  }catch{
-    return defaultProfile();
-  }
-}
-let profile=loadProfile(), menuType='', hintUntil=0, chests=[], swingWeapon='blade';
-let swingSide=1,nextSide=1,wardTime=0,pulseTime=0;
-let projectiles=[],sprinting=false,sprintDelay=0;
-const cooldowns={pulse:0,ward:0};
-const visited=new Map();
-const area=()=>areas[profile.area];
-const runComplete=()=>areas.every(section=>profile.runCleared.includes(section.id));
-const maxLife=()=>100+(profile.talents.includes('vigor')?25:0);
-const maxEnergy=()=>100+(profile.talents.includes('breath')?20:0);
-const equipped=()=>weapons[profile.weapon];
-const xpNeeded=()=>60+(profile.level-1)*35;
-function saveProfile(){
-  try{localStorage.setItem(saveKey,JSON.stringify(profile));}catch{}
-  refreshStatus();
-}
-function refreshStatus(){
-  life.max=maxLife();
-  energy.max=maxEnergy();
-  areaName.textContent=area().name;
-  playerLevelLabel.textContent='Lvl '+profile.level;
-  playerXpText.textContent=profile.xp+' / '+xpNeeded()+' XP';
-  playerXpBar.max=xpNeeded();
-  playerXpBar.value=profile.xp;
-  areaProgress.textContent=profile.runCleared.includes(area().id)?'Gesichert':'';
-  weaponText.textContent=equipped().name+(profile.offhand?' + '+weapons[profile.offhand].name:'');
-  potionText.textContent=potions[profile.potion].name+' ×'+profile.stock[profile.potion];
-}
-function updateMeter(bar,label,value){
-  const shown=Math.ceil(value);
-  if(bar.value!==shown) bar.value=shown;
-  const text=shown+' / '+bar.max;
-  if(label.textContent!==text) label.textContent=text;
-}
-function notify(text){
-  notice.textContent=text;
-  hintUntil=time+3.8;
-}
-function exits(){
-  return [
-    profile.area>0?{direction:-1,x:-mapLimit+.25,y:.55,index:profile.area-1}:null,
-    profile.area<areas.length-1?{direction:1,x:mapLimit-.25,y:.55,index:profile.area+1}:null
-  ].filter(Boolean);
-}
-function nearbyExit(){
-  return exits().find(exit=>Math.abs(player.x-exit.x)<1.02 && Math.abs(player.y-exit.y)<1.15);
-}
-function prepareArea(){
-  chests=area().treasure.map((entry,index)=>{
-    const id=area().id+'-'+(entry.id||index);
-    return {...entry,id,z:groundHeight(entry.x+.52,entry.y+.37),
-      state:profile.collected.includes(id)?'empty':'closed'};
-  });
-  const encounter=area().encounter;
-  foes=profile.runCleared.includes(area().id)?[]:(visited.get(area().id)||
-    encounter.map((foe,i)=>({
-      ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
-    })));
-  updateEncounterBar();
-}
-function updateEncounterBar(){
-  boss.parentElement.hidden=!foes.length;
-  boss.max=foes.reduce((sum,foe)=>sum+foe.maxHp,0)||1;
-  bossName.textContent=foes.some(foe=>!foe.small&&!foe.kind)?
-    (profile.area===2?'Hüter des Auges':'Steingolem'):
-    (foes.some(foe=>foe.kind)?'Kreaturen des Gebiets':foes.length===1?'Steinsprössling':'Steinsprösslinge');
-}
-function travel(exit){
-  visited.set(area().id,foes);
-  profile.area=exit.index;
-  player.x=-exit.direction*(mapLimit-1.05);
-  player.y=.55;
-  player.elevation=groundHeight(player.x,player.y);
-  camera=[player.x*.76,player.y*.76];
-  cameraLift=player.elevation*reveal();
-  particles=[];
-  projectiles=[];
-  attack=roll=0;
-  aim=exit.direction>0?0:Math.PI;
-  prepareArea();
-  saveProfile();
-  notify(area().name);
-}
-function nearbyChest(){
-  return chests.find(chest=>chest.state!=='empty' &&
-    Math.hypot(player.x-chest.x-.52,player.y-chest.y-.37)<1.64 &&
-    Math.abs(player.elevation-chest.z)<.65);
-}
-function interactWithChest(){
-  if(!active || menuType) return;
-  const chest=nearbyChest();
-  if(!chest){
-    const exit=nearbyExit();
-    if(exit) travel(exit);
-    return;
-  }
-  if(chest.state==='closed'){
-    chest.state='open';
-    notify('Kiste geöffnet');
-    return;
-  }
-  const freshReward=!profile.claimedLoot.includes(chest.id);
-  const collectedNow=Object.entries(chest.loot).filter(([id])=>
-    id==='sigil'?freshReward:id in weapons?!profile.unlocked.includes(id):
-    id in armorItems?!profile.armorOwned.includes(id):true);
-  for(const [id,count] of collectedNow){
-    if(id in weapons){
-      if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
-    } else if(id in armorItems){
-      if(!profile.armorOwned.includes(id)) profile.armorOwned.push(id);
-    } else if(id==='sigil'){
-      profile.points+=count;
-    } else {
-      profile.stock[id]+=count;
+
+const saveKey = 'nullschrein-progress-v1';
+
+class SaveStore {
+  load(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(saveKey));
+      if(!saved || !Array.isArray(saved.unlocked) || !Array.isArray(saved.talents) ||
+         !Array.isArray(saved.collected)) return defaultProfile();
+      return {
+        ...defaultProfile(),...saved,
+        area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
+        cleared:Array.isArray(saved.cleared)?saved.cleared:[],
+        runCleared:Array.isArray(saved.runCleared)?saved.runCleared:
+          Array.isArray(saved.cleared)?saved.cleared.slice():[],
+        claimedLoot:Array.isArray(saved.claimedLoot)?saved.claimedLoot:
+          saved.collected.filter(id=>typeof id==='string'),
+        collected:saved.collected.filter(id=>typeof id==='string')
+      };
+    }catch{
+      return defaultProfile();
     }
   }
-  chest.state='empty';
-  profile.collected.push(chest.id);
-  if(freshReward) profile.claimedLoot.push(chest.id);
-  notify(collectedNow.length?collectedNow.map(([id,count])=>
-    (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
-    'Diese Ausrüstung hast du bereits');
-  saveProfile();
-}
-function cyclePotion(){
-  profile.potion=profile.potion==='heal'?'focus':'heal';
-  saveProfile();
-}
-function usePotion(){
-  if(!active || menuType || roll || attack) return;
-  const id=profile.potion;
-  if(!profile.stock[id]){notify('Kein '+potions[id].name+' übrig');return;}
-  if(id==='heal'?player.hp>=maxLife():stamina>=maxEnergy()){
-    notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
-    return;
-  }
-  const boost=profile.talents.includes('tonic')?1.5:1;
-  if(id==='heal') player.hp=Math.min(maxLife(),player.hp+45*boost);
-  else stamina=Math.min(maxEnergy(),stamina+60*boost);
-  profile.stock[id]--;
-  notify(potions[id].name+' benutzt');
-  saveProfile();
-}
-function menuButton(label,detail,run,{disabled=false,selected=false}={}){
-  const button=document.createElement('button');
-  const subtitle=document.createElement('span');
-  button.textContent=label;
-  subtitle.textContent=detail;
-  button.append(subtitle);
-  button.disabled=disabled;
-  if(selected) button.dataset.equipped='';
-  button.addEventListener('click',run);
-  menuContent.append(button);
-  return button;
-}
-function equip(type,id){
-  profile[type]=id;
-  if(type==='weapon' && profile.offhand===id) profile.offhand=null;
-  saveProfile();
-  showMenu(menuType);
-}
-function drawInventory(){
-  menuDetail.textContent='Wähle ein Fundstück zum Anlegen. Klicke einen belegten Slot zum Ablegen.';
-  function group(title,className){
-    const section=document.createElement('section');
-    const heading=document.createElement('h3');
-    section.className=className;
-    heading.textContent=title;
-    section.append(heading);
-    menuContent.append(section);
-    return section;
-  }
-  function entry(section,title,info,action,options){
-    section.append(menuButton(title,info,action,options));
-  }
-  const slots=group('Ausgerüstet','pack-gear');
-  for(const [slot,label] of Object.entries(armorSlots)){
-    const id=profile.armor[slot];
-    entry(slots,label,id?armorItems[id].name+' · Ablegen':'Leer',()=>{
-      profile.armor[slot]=null;
-      saveProfile();
-      showMenu('bag');
-    },{disabled:!id,selected:Boolean(id)});
-  }
-  const offhand=profile.offhand;
-  entry(slots,'Nebenhand',offhand?weapons[offhand].name+' · Ablegen':
-    profile.talents.includes('dual')?'Leer':'Talent: Zwei Klingen',()=>{
-    profile.offhand=null;
-    saveProfile();
-    showMenu('bag');
-  },{disabled:!offhand,selected:Boolean(offhand)});
-  const armory=group('Waffen','inventory-group');
-  for(const id of profile.unlocked){
-    entry(armory,weapons[id].name,profile.weapon===id?'Haupthand':'Als Haupthand ausrüsten',()=>equip('weapon',id),{selected:profile.weapon===id});
-    if(profile.talents.includes('dual') && id!==profile.weapon){
-      entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
-        profile.offhand=id;
-        saveProfile();
-        showMenu('bag');
-      },{selected:offhand===id});
+
+  write(profile) {
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(profile));
+    } catch {
+      // A blocked storage backend should not interrupt the current game.
     }
   }
-  const satchel=group('Tränke','inventory-group');
-  for(const [id,item] of Object.entries(potions)){
-    entry(satchel,item.name,item.restore+' · ×'+profile.stock[id],()=>equip('potion',id),{selected:profile.potion===id});
-  }
-  const armorBag=group('Rüstung im Rucksack','inventory-group armor-supplies');
-  if(!profile.armorOwned.length){
-    const empty=document.createElement('p');
-    empty.textContent='Rüstung findest du in Kisten.';
-    armorBag.append(empty);
-  }
-  for(const id of profile.armorOwned){
-    const item=armorItems[id];
-    const equipped=profile.armor[item.slot]===id;
-    entry(armorBag,item.name,armorSlots[item.slot]+' · '+Math.round(item.guard*100)+' % Schutz',()=>{
-      profile.armor[item.slot]=equipped?null:id;
-      saveProfile();
-      showMenu('bag');
-    },{selected:equipped});
-  }
 }
-function showMenu(type){
-  menuType=type;
-  keys.clear();
-  menu.hidden=!type;
-  if(!type) return;
-  menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree'}[type];
-  menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree'}[type];
-  menuContent.replaceChildren();
-  if(type==='bag'){
-    drawInventory();
-  } else if(type==='skills'){
-    menuDetail.textContent=profile.points+' Talentpunkte verfügbar';
-    for(const [id,talent] of Object.entries(talents)){
-      const learned=profile.talents.includes(id);
-      const locked=talent.requires && !profile.talents.includes(talent.requires);
-      const detail=talent.effect+(learned?' · Gelernt':locked?' · Braucht '+talents[talent.requires].name:'');
-      const button=menuButton(talent.name,detail,()=>{
-        profile.talents.push(id);
-        profile.points--;
-        if(id==='vigor') player.hp+=25;
-        if(id==='breath') stamina+=20;
-        saveProfile();
-        showMenu(type);
-      },{disabled:learned||locked||!profile.points,selected:learned});
-      button.dataset.skill=id;
-      if(talent.requires) button.dataset.child='';
-    }
-  } else {
-    menuDetail.textContent=type==='wheel'?'Wähle die aktive Waffe und den schnellen Trank.':'Waffen und Tränke aus deinen Kisten.';
-    const entries=[
-      ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
-        profile.unlocked.includes(id)?item.damage+' Schaden · '+item.cost+' AP':'In einer Kiste',
-        !profile.unlocked.includes(id)]),
-      ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
-        item.restore+' · ×'+profile.stock[id],false])
-    ];
-    const positions=[[50,13],[84,37],[16,37],[24,80],[76,80]];
-    entries.forEach(([kind,id,label,info,disabled],index)=>{
-      const button=menuButton(label,info,()=>equip(kind,id),{disabled,selected:profile[kind]===id});
-      const [left,top]=positions[index];
-      button.style.left=left+'%';
-      button.style.top=top+'%';
+
+// src/world.js
+class World {
+  constructor(game) {
+    this.game = game;
+    this.chests = [];
+    this.visited = new Map();
+  }
+
+  exits() {
+    const game = this.game;
+    return [
+      game.profile.area>0?{direction:-1,x:-mapLimit+.25,y:.55,index:game.profile.area-1}:null,
+      game.profile.area<areas.length-1?{direction:1,x:mapLimit-.25,y:.55,index:game.profile.area+1}:null
+    ].filter(Boolean);
+  }
+
+  nearbyExit() {
+    const game = this.game;
+    const world = this;
+    return world.exits().find(exit=>Math.abs(game.player.x-exit.x)<1.02 && Math.abs(game.player.y-exit.y)<1.15);
+  }
+
+  prepareArea() {
+    const game = this.game;
+    const world = this;
+    const ui = game.ui;
+    world.chests=game.area().treasure.map((entry,index)=>{
+      const id=game.area().id+'-'+(entry.id||index);
+      return {...entry,id,z:world.groundHeight(entry.x+.52,entry.y+.37),
+        state:game.profile.collected.includes(id)?'empty':'closed'};
     });
-    if(type==='wheel'){
-      const label=document.createElement('div');
-      label.className='wheelCenter';
-      const weapon=document.createElement('strong');
-      const potion=document.createElement('span');
-      weapon.textContent=equipped().name;
-      potion.textContent=potions[profile.potion].name+' ×'+profile.stock[profile.potion];
-      label.append(weapon,potion);
-      menuContent.append(label);
+    const encounter=game.area().encounter;
+    game.foes=game.profile.runCleared.includes(game.area().id)?[]:(world.visited.get(game.area().id)||
+      encounter.map((foe,i)=>({
+        ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
+      })));
+    ui.updateEncounterBar();
+  }
+
+  travel(exit) {
+    const game = this.game;
+    const world = this;
+    const sceneRenderer = game.sceneRenderer;
+    const combat = game.combat;
+    const ui = game.ui;
+    world.visited.set(game.area().id,game.foes);
+    game.profile.area=exit.index;
+    game.player.x=-exit.direction*(mapLimit-1.05);
+    game.player.y=.55;
+    game.player.elevation=world.groundHeight(game.player.x,game.player.y);
+    sceneRenderer.camera=[game.player.x*.76,game.player.y*.76];
+    sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
+    game.particles=[];
+    combat.projectiles=[];
+    game.attack=game.roll=0;
+    game.aim=exit.direction>0?0:Math.PI;
+    world.prepareArea();
+    game.saveProfile();
+    ui.notify(game.area().name);
+  }
+
+  nearbyChest() {
+    const game = this.game;
+    const world = this;
+    return world.chests.find(chest=>chest.state!=='empty' &&
+      Math.hypot(game.player.x-chest.x-.52,game.player.y-chest.y-.37)<1.64 &&
+      Math.abs(game.player.elevation-chest.z)<.65);
+  }
+
+  interactWithChest() {
+    const game = this.game;
+    const ui = game.ui;
+    const world = this;
+    if(!game.active || ui.menuType) return;
+    const chest=world.nearbyChest();
+    if(!chest){
+      const exit=world.nearbyExit();
+      if(exit) world.travel(exit);
+      return;
     }
-  }
-  closeMenu.focus();
-}
-closeMenu.onclick=()=>showMenu('');
-for(const button of document.querySelectorAll('.controls [data-menu]')){
-  button.onclick=()=>{if(active) showMenu(button.dataset.menu);};
-}
-function reset(){
-  showMenu('');
-  visited.delete(area().id);
-  player={x:profile.area===0?-2:-mapLimit+1.35,y:profile.area===0?2:.55,hp:maxLife(),flash:0,elevation:0};
-  camera=[player.x*.76,player.y*.76];
-  prepareArea();
-  stamina=maxEnergy();
-  refreshStatus();
-  particles=[];
-  projectiles=[];
-  sprinting=false;
-  sprintDelay=0;
-  aim=foes.length?facing(player,foes[0]):0;
-  attack=roll=wardTime=pulseTime=0;
-  cooldowns.pulse=cooldowns.ward=0;
-  nextSide=1;
-  active=true;
-  result.hidden=true;
-  resultButton.dataset.newRun='no';
-}
-function restartRun(){
-  visited.clear();
-  profile.area=0;
-  profile.runCleared=[];
-  profile.collected=[];
-  profile.cleared=[];
-  profile.claimedLoot=[];
-  profile.talents=[];
-  profile.points=0;
-  profile.offhand=null;
-  zoom=targetZoom=1;
-  cameraLift=0;
-  reset();
-  saveProfile();
-  notify('Neuer Durchlauf · Mooswiese');
-}
-function strike(){
-  const alternate=Boolean(profile.offhand && profile.talents.includes('dual'));
-  const side=alternate?nextSide:1;
-  const id=side<0?profile.offhand:profile.weapon;
-  const weapon=weapons[id];
-  if(!active || menuType || stamina<weapon.cost || attack || roll) return;
-  stamina-=weapon.cost;
-  swingWeapon=id;
-  swingSide=side;
-  nextSide=-side;
-  attack=weapon.duration;
-}
-function dodge(){
-  const cost=profile.talents.includes('tumble')?20:27;
-  if(!active || menuType || stamina<cost || roll || attack) return;
-  const dx=+keys.has('d')-keys.has('a');
-  const dy=+keys.has('s')-keys.has('w');
-  if(dx||dy) aim=Math.atan2(dy,dx)-Math.PI/4;
-  stamina-=cost;
-  roll=rollDuration;
-}
-window.addEventListener('keydown', e => {
-  const key = e.key.toLowerCase();
-  const screens={q:'wheel',i:'bag',k:'skills'};
-  if(key in screens || key==='escape'){
-    if(e.repeat) return;
-    if(menuType || active){
-      e.preventDefault();
-      showMenu(key==='escape'||menuType===screens[key]?'':screens[key]);
+    if(chest.state==='closed'){
+      chest.state='open';
+      ui.notify('Kiste geöffnet');
+      return;
     }
-    return;
-  }
-  if(menuType) return;
-  if(key===' ' && active) e.preventDefault();
-  keys.add(key);
-  if(e.repeat) return;
-  if(key==='e') interactWithChest();
-  if(key==='f' && active) cyclePotion();
-  if(key==='x') usePotion();
-  if(key==='1') useAbility('pulse');
-  if(key==='2') useAbility('ward');
-  if(key === 'j') strike();
-  if(key === ' ') dodge();
-  if(key === 'r') restartRun();
-});
-window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur', () => keys.clear());
-canvas.addEventListener('pointerdown', e => { if(e.button===0) strike(); });
-canvas.addEventListener('wheel', e => {
-  e.preventDefault();
-  targetZoom = clamp(targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
-},{passive:false});
-const resultButton=result.querySelector('button');
-resultButton.onclick=()=>resultButton.dataset.newRun==='yes'?restartRun():reset();
-document.querySelector('#restartRun').onclick=restartRun;
-function blocked(x,y){
-  const treePresent=profile.area!==2;
-  const waterfallPresent=profile.area!==0;
-  if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
-  if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
-  return area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
-}
-function move(actor,angle,amount){
-  const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
-  const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
-  const solid=actor===player || foes.includes(actor);
-  if(!solid || !blocked(nextX,actor.y)) actor.x=nextX;
-  if(!solid || !blocked(actor.x,nextY)) actor.y=nextY;
-}
-function hurt(actor, damage, color){
-  if(actor===player){
-    const protection=Object.values(profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
-    damage=Math.max(1,Math.round(damage*(1-protection)*(wardTime>0?.48:1)));
-  }
-  actor.hp=Math.max(0,actor.hp-damage);
-  actor.flash = .18;
-  for(let i=0;i<20;i++){
-    particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
-      speed:1+Math.random()*4,age:.35+Math.random()*.4,color,glyph:glyphs[i%glyphs.length]});
-  }
-}
-function resolveDefeated(){
-  const fallen=foes.find(foe=>foe.splits && !foe.hp);
-  const defeated=foes.filter(foe=>!foe.hp);
-  foes=foes.filter(foe=>foe.hp>0);
-  if(defeated.length){
-    const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
-    profile.xp+=xp;
-    let advanced=false;
-    while(profile.xp>=xpNeeded()){
-      profile.xp-=xpNeeded();
-      profile.level++;
-      advanced=true;
-    }
-    saveProfile();
-    notify(advanced?'Lvl '+profile.level+' erreicht':'+'+xp+' XP');
-    if(profile.talents.includes('momentum')) stamina=Math.min(maxEnergy(),stamina+defeated.length*12);
-  }
-  if(fallen){
-    const launch=facing(player,fallen);
-    const hp=profile.area===2?54:34;
-    foes.push(...Array.from({length:3},(_,i)=>({
-      x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp,maxHp:hp,
-      damage:profile.area===2?17:11,speed:profile.area===2?2.65:2.15,
-      flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
-      hop:.48,launch:launch+i*Math.PI*2/3
-    })));
-    updateEncounterBar();
-  }
-  if(!foes.length && !profile.runCleared.includes(area().id)){
-    profile.runCleared.push(area().id);
-    const firstClear=!profile.cleared.includes(area().id);
-    if(firstClear){
-      profile.cleared.push(area().id);
-      profile.points++;
-    }
-    updateEncounterBar();
-    saveProfile();
-    if(runComplete()){
-      resultButton.textContent='Neuen Durchlauf starten';
-      resultButton.dataset.newRun='yes';
-      result.querySelector('h2').textContent='Der Schrein ist gesichert';
-      resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
-      result.hidden=false;
-      active=false;
-    } else {
-      notify(area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
-    }
-  }
-}
-function useAbility(id){
-  if(!active || menuType || attack || roll) return;
-  const ability=abilitySpecs[id];
-  if(!profile.talents.includes(id)){notify(ability.name+' im Skilltree lernen');return;}
-  if(cooldowns[id]>0){notify(ability.name+' · '+Math.ceil(cooldowns[id])+' s');return;}
-  if(stamina<ability.cost){notify('Zu wenig Ausdauer');return;}
-  stamina-=ability.cost;
-  cooldowns[id]=ability.recharge;
-  if(id==='ward'){
-    wardTime=4;
-    notify('Steinhaut aktiv');
-  } else {
-    pulseTime=.4;
-    for(const foe of foes){
-      if(!foe.hop && distance(player,foe)<2.8) hurt(foe,36,'#c8dcff');
-    }
-    resolveDefeated();
-  }
-}
-function playerCanBeHit(){
-  return !roll || roll>rollDuration*.87 || roll<rollDuration*.19;
-}
-function updateFoe(foe,dt){
-  foe.flash=Math.max(0,foe.flash-dt);
-  foe.impact=Math.max(0,(foe.impact||0)-dt);
-  if(foe.hop>0){
-    move(foe,foe.launch,dt*4.2);
-    foe.hop=Math.max(0,foe.hop-dt);
-    return;
-  }
-  if(foe.lunge>0){
-    move(foe,foe.attackDirection,dt*8.15);
-    foe.lunge=Math.max(0,foe.lunge-dt);
-    if(!foe.connected && playerCanBeHit() && distance(foe,player)<.91){
-      foe.connected=true;
-      hurt(player,foe.damage,'#ff8368');
-    }
-    if(!foe.lunge) foe.recovery=.7;
-    return;
-  }
-  const gap=distance(player,foe);
-  if(gap>5.5 && !foe.alert && foe.windup<=0) return;
-  foe.alert=gap<8.5;
-  if(foe.windup>0){
-    foe.windup-=dt;
-    if(foe.windup>0) return;
-    if(foe.kind==='stalker'){
-      foe.lunge=.31;
-      foe.connected=false;
-    } else if(foe.kind==='wisp'){
-      projectiles.push({x:foe.x,y:foe.y,direction:foe.attackDirection,damage:foe.damage,life:1.55});
-      foe.impact=.22;
-      foe.recovery=1.15;
-    } else {
-      foe.impact=.27;
-      if(playerCanBeHit() && gap<(foe.small?1.05:2.28)) hurt(player,foe.damage,'#ff8368');
-      foe.recovery=foe.small?.72:.82;
-    }
-  } else if(foe.recovery>0){
-    foe.recovery-=dt;
-  } else {
-    const range=foe.kind==='wisp'?4.2:foe.kind==='stalker'?2.9:foe.small?.82:1.75;
-    if(gap>range){
-      move(foe,facing(foe,player),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
-    } else if(foe.kind==='wisp' && gap<1.6){
-      move(foe,facing(foe,player)+Math.PI,dt*foe.speed);
-    } else {
-      foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.hp<80?.62:.87;
-      foe.windup=foe.windupLength;
-      foe.attackDirection=facing(foe,player);
-    }
-  }
-}
-function updateProjectiles(dt){
-  for(const shot of projectiles){
-    const dx=Math.cos(shot.direction)*7.5*dt,dy=Math.sin(shot.direction)*7.5*dt;
-    shot.x+=dx;
-    shot.y+=dy;
-    shot.life-=dt;
-    if(shot.life<=0 || blocked(shot.x,shot.y)){shot.life=0;continue;}
-    if(distance(shot,player)<.48){
-      if(playerCanBeHit()) hurt(player,shot.damage,'#ffb4a1');
-      shot.life=0;
-    }
-  }
-  projectiles=projectiles.filter(shot=>shot.life>0);
-}
-function update(dt){
-  for(const p of particles){
-    move(p,p.dir,dt*p.speed);
-    p.z += dt;
-    p.age -= dt;
-  }
-  particles = particles.filter(p => p.age>0);
-  player.flash = Math.max(0,player.flash-dt);
-  if(!active || menuType) return;
-  for(const id of Object.keys(cooldowns)) cooldowns[id]=Math.max(0,cooldowns[id]-dt);
-  pulseTime=Math.max(0,pulseTime-dt);
-  wardTime=Math.max(0,wardTime-dt);
-  const dx = +keys.has('d')-keys.has('a');
-  const dy = +keys.has('s')-keys.has('w');
-  sprintDelay=Math.max(0,sprintDelay-dt);
-  sprinting=Boolean((dx||dy) && keys.has('shift') && !attack && !roll && sprintDelay===0 && stamina>0);
-  if(sprinting){
-    stamina=Math.max(0,stamina-dt*20);
-    if(stamina===0) sprintDelay=1.05;
-  }
-  if(dx || dy){
-    if(!attack && !roll) aim = Math.atan2(dy,dx)-Math.PI/4;
-    if(!attack && !roll){
-      move(player,aim,dt*(sprinting?6.65:4.05));
-      const exit=nearbyExit();
-      if(exit && Math.abs(player.x)>mapLimit-.12 && Math.cos(aim)*exit.direction>.4) travel(exit);
-    }
-  } else if(!attack && !roll && foes.length) {
-    const nearest=foes.reduce((closest,foe)=>distance(player,foe)<distance(player,closest)?foe:closest);
-    aim = facing(player,nearest);
-  }
-  if(roll){
-    move(player,aim,dt*(3.25+4.8*Math.sin(roll/rollDuration*Math.PI)));
-    roll = Math.max(0,roll-dt);
-    particles.push({x:player.x,y:player.y,z:player.elevation+.3,dir:aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
-  }
-  if(attack){
-    const weapon=weapons[swingWeapon];
-    const previous = attack;
-    attack = Math.max(0,attack-dt);
-    if(previous>weapon.impact && attack<=weapon.impact){
-      for(const foe of foes){
-        if(!foe.hop && distance(player,foe)<weapon.reach &&
-           Math.abs(angleDelta(facing(player,foe),aim))<1.05) hurt(foe,Math.round(weapon.damage*(profile.talents.includes('edge')?1.2:1)),weapon.color);
+    const freshReward=!game.profile.claimedLoot.includes(chest.id);
+    const collectedNow=Object.entries(chest.loot).filter(([id])=>
+      id==='sigil'?freshReward:id in weapons?!game.profile.unlocked.includes(id):
+      id in armorItems?!game.profile.armorOwned.includes(id):true);
+    for(const [id,count] of collectedNow){
+      if(id in weapons){
+        if(!game.profile.unlocked.includes(id)) game.profile.unlocked.push(id);
+      } else if(id in armorItems){
+        if(!game.profile.armorOwned.includes(id)) game.profile.armorOwned.push(id);
+      } else if(id==='sigil'){
+        game.profile.points+=count;
+      } else {
+        game.profile.stock[id]+=count;
       }
-      resolveDefeated();
+    }
+    chest.state='empty';
+    game.profile.collected.push(chest.id);
+    if(freshReward) game.profile.claimedLoot.push(chest.id);
+    ui.notify(collectedNow.length?collectedNow.map(([id,count])=>
+      (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
+      'Diese Ausrüstung hast du bereits');
+    game.saveProfile();
+  }
+
+  blocked(x, y) {
+    const game = this.game;
+    const treePresent=game.profile.area!==2;
+    const waterfallPresent=game.profile.area!==0;
+    if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
+    if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
+    return game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+  }
+
+  move(actor, angle, amount) {
+    const game = this.game;
+    const world = this;
+    const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
+    const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
+    const solid=actor===game.player || game.foes.includes(actor);
+    if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
+    if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
+  }
+
+  groundHeight(x, y) {
+    const game = this.game;
+    if(game.profile.area!==0) return 0;
+    const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
+    const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));
+    return hillside.height*Math.pow(Math.max(0,1-r*r),1.6);
+  }
+}
+
+// src/combat.js
+class Combat {
+  constructor(game) {
+    this.game = game;
+    this.swingWeapon = "blade";
+    this.swingSide = 1;
+    this.nextSide = 1;
+    this.wardTime = 0;
+    this.pulseTime = 0;
+    this.projectiles = [];
+    this.sprinting = false;
+    this.sprintDelay = 0;
+    this.cooldowns = {pulse: 0, ward: 0};
+  }
+
+  cyclePotion() {
+    const game = this.game;
+    game.profile.potion=game.profile.potion==='heal'?'focus':'heal';
+    game.saveProfile();
+  }
+
+  usePotion() {
+    const game = this.game;
+    const ui = game.ui;
+    if(!game.active || ui.menuType || game.roll || game.attack) return;
+    const id=game.profile.potion;
+    if(!game.profile.stock[id]){ui.notify('Kein '+potions[id].name+' übrig');return;}
+    if(id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy()){
+      ui.notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
+      return;
+    }
+    const boost=game.profile.talents.includes('tonic')?1.5:1;
+    if(id==='heal') game.player.hp=Math.min(game.maxLife(),game.player.hp+45*boost);
+    else game.stamina=Math.min(game.maxEnergy(),game.stamina+60*boost);
+    game.profile.stock[id]--;
+    ui.notify(potions[id].name+' benutzt');
+    game.saveProfile();
+  }
+
+  strike() {
+    const game = this.game;
+    const combat = this;
+    const ui = game.ui;
+    const alternate=Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
+    const side=alternate?combat.nextSide:1;
+    const id=side<0?game.profile.offhand:game.profile.weapon;
+    const weapon=weapons[id];
+    if(!game.active || ui.menuType || game.stamina<weapon.cost || game.attack || game.roll) return;
+    game.stamina-=weapon.cost;
+    combat.swingWeapon=id;
+    combat.swingSide=side;
+    combat.nextSide=-side;
+    game.attack=weapon.duration;
+  }
+
+  dodge() {
+    const game = this.game;
+    const ui = game.ui;
+    const cost=game.profile.talents.includes('tumble')?20:27;
+    if(!game.active || ui.menuType || game.stamina<cost || game.roll || game.attack) return;
+    const dx=+game.keys.has('d')-game.keys.has('a');
+    const dy=+game.keys.has('s')-game.keys.has('w');
+    if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
+    game.stamina-=cost;
+    game.roll=rollDuration;
+  }
+
+  hurt(actor, damage, color) {
+    const game = this.game;
+    const combat = this;
+    if(actor===game.player){
+      const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
+      damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
+    }
+    actor.hp=Math.max(0,actor.hp-damage);
+    actor.flash = .18;
+    for(let i=0;i<20;i++){
+      game.particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
+        speed:1+Math.random()*4,age:.35+Math.random()*.4,color,glyph:glyphs[i%glyphs.length]});
     }
   }
-  for(const foe of foes) updateFoe(foe,dt);
-  updateProjectiles(dt);
-  if(!attack && !roll && !sprinting && sprintDelay===0) stamina = Math.min(maxEnergy(),stamina+dt*(profile.talents.includes('renewal')?40.3:31));
-  if(!player.hp){
-    active=false;
-    resultButton.textContent='Am Pfad erwachen';
-    resultButton.dataset.newRun='no';
-    resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
-    result.querySelector('h2').textContent='Du bist gefallen';
-    result.hidden=false;
-  }
-}
-function project(x,y,z=0){
-  const u=x-camera[0], v=y-camera[1];
-  return [width/2+(u-v)*scale*.866,height*.52+(u+v)*scale*.46-(z-cameraLift)*scale];
-}
-function polygon(points,color){
-  ctx.fillStyle=color;
-  ctx.beginPath();
-  points.forEach(([x,y],i) => i?ctx.lineTo(x,y):ctx.moveTo(x,y));
-  ctx.closePath();
-  ctx.fill();
-}
-function glyph(x,y,z,seed,color,size){
-  const [sx,sy]=project(x,y,z);
-  ctx.fillStyle = color;
-  ctx.font = size+'px monospace';
-  ctx.fillText(glyphs[(seed+Math.floor(time*5+seed*.71))%glyphs.length],sx,sy);
-}
-function tile(x,y){
-  const [screenX,screenY]=project(x+.5,y+.5);
-  if(screenX<-scale || screenX>width+scale || screenY<-scale || screenY>height+scale) return;
-  const path=(x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
-  const edge=Math.sin(x*.92+y*.36)*.8+Math.cos(y*.79-x*.27)*.62;
-  const field=!path && (profile.area===0?x+edge<=.4 || y+edge<-2.9:profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
-  const pond=profile.area!==0 && x>=2 && x<=6 && y<=-4 && y>=-7;
-  const variation=Math.abs((x*31+y*11+x*y*3)%17)%4;
-  const colors = pond ? ['#21425b','#234663','#1d3952','#294963'] :
-    field ? ['#2d4034','#304337','#364a3c','#2b3c33'] :
-    path ? ['#4d483e','#504a3f','#564d43','#4b473d'] :
-    profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
-    profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
-    ['#39353b','#3e383d','#413b40','#373338'];
-  const baseColor=profile.area===0?'#303a37':profile.area===1?'#293639':'#38343b';
-  polygon([project(x,y),project(x+1.005,y),project(x+1.005,y+1.005),project(x,y+1.005)],baseColor);
-  if(field || path || pond){
-    const edge=(variation*7%5)*.045;
-    const corners=pond?[[0,0],[1,0],[1,1],[0,1]]:
-      [[0,.09+edge],[.30,0],[.88,.025],[1,.28],[.98,.83],[.67,1],[.12,.95],[.015,.63]];
-    polygon(corners.map(([u,v])=>project(x+u,y+v,.003)),colors[pond?variation:field?0:1]);
-  }
-  if(!pond && Math.abs(x*19+y*13+x*y*7)%9===2){
-    const px=x+.22,py=y+.38;
-    polygon([project(px,py),project(px+.15,py-.025,.048),project(px+.25,py+.10,.018),project(px+.16,py+.18),project(px+.035,py+.15)],field?'#596158':'#5d635f');
-  }
-  if(!pond && variation===2){
-    const u=x+.53,v=y+.59;
-    polygon([project(u-.24,v-.18),project(u+.14,v-.24),project(u+.29,v-.02),project(u+.16,v+.18),project(u-.12,v+.21)],field?'#34483a':'#3b4540');
-  }
-  if(path && variation!==0){
-    const u=x+.16+(variation*.19),v=y+.32;
-    polygon([project(u-.21,v-.14),project(u+.14,v-.18),project(u+.36,v+.02),
-      project(u+.08,v+.20),project(u-.16,v+.13)],'#5d5547');
-  }
-  if(pond){
-    for(let i=0;i<3;i++){
-      const drift=(time*.46+i*.31+variation*.13)%1;
-      const [a,b]=project(x+.15+i*.24,y+drift,.012);
-      ctx.fillStyle=i===0?'#416982':'#345974';
-      ctx.fillRect(a,b,scale*.19,Math.max(1,scale*.022));
+
+  resolveDefeated() {
+    const game = this.game;
+    const ui = game.ui;
+    const fallen=game.foes.find(foe=>foe.splits && !foe.hp);
+    const defeated=game.foes.filter(foe=>!foe.hp);
+    game.foes=game.foes.filter(foe=>foe.hp>0);
+    if(defeated.length){
+      const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
+      game.profile.xp+=xp;
+      let advanced=false;
+      while(game.profile.xp>=game.xpNeeded()){
+        game.profile.xp-=game.xpNeeded();
+        game.profile.level++;
+        advanced=true;
+      }
+      game.saveProfile();
+      ui.notify(advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP');
+      if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
-  } else if(field){
-    for(let i=0;i<7;i++){
-      const [a,b]=project(x+.1+(i*17%8)*.1,y+.1+(i*13%9)*.1,.01);
-      const sway=Math.sin(time*1.65+x*.4+y*.71+i*.15)*scale*.04;
-      ctx.strokeStyle=i%3?'#465945':'#66755a';
-      ctx.lineWidth=Math.max(.6,scale*.018);
-      ctx.beginPath();
-      ctx.moveTo(a,b);
-      ctx.lineTo(a+sway+scale*.035,b-scale*(.06+i%3*.02));
-      ctx.stroke();
+    if(fallen){
+      const launch=facing(game.player,fallen);
+      const hp=game.profile.area===2?54:34;
+      game.foes.push(...Array.from({length:3},(_,i)=>({
+        x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp,maxHp:hp,
+        damage:game.profile.area===2?17:11,speed:game.profile.area===2?2.65:2.15,
+        flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
+        hop:.48,launch:launch+i*Math.PI*2/3
+      })));
+      ui.updateEncounterBar();
+    }
+    if(!game.foes.length && !game.profile.runCleared.includes(game.area().id)){
+      game.profile.runCleared.push(game.area().id);
+      const firstClear=!game.profile.cleared.includes(game.area().id);
+      if(firstClear){
+        game.profile.cleared.push(game.area().id);
+        game.profile.points++;
+      }
+      ui.updateEncounterBar();
+      game.saveProfile();
+      if(game.runComplete()){
+        ui.resultButton.textContent='Neuen Durchlauf starten';
+        ui.resultButton.dataset.newRun='yes';
+        ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
+        ui.resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
+        ui.result.hidden=false;
+        game.active=false;
+      } else {
+        ui.notify(game.area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
+      }
     }
   }
+
+  useAbility(id) {
+    const game = this.game;
+    const ui = game.ui;
+    const combat = this;
+    if(!game.active || ui.menuType || game.attack || game.roll) return;
+    const ability=abilitySpecs[id];
+    if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
+    if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
+    if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
+    game.stamina-=ability.cost;
+    combat.cooldowns[id]=ability.recharge;
+    if(id==='ward'){
+      combat.wardTime=4;
+      ui.notify('Steinhaut aktiv');
+    } else {
+      combat.pulseTime=.4;
+      for(const foe of game.foes){
+        if(!foe.hop && distance(game.player,foe)<2.8) combat.hurt(foe,36,'#c8dcff');
+      }
+      combat.resolveDefeated();
+    }
+  }
+
+  playerCanBeHit() {
+    const game = this.game;
+    return !game.roll || game.roll>rollDuration*.87 || game.roll<rollDuration*.19;
+  }
+
+  updateFoe(foe, dt) {
+    const game = this.game;
+    const world = game.world;
+    const combat = this;
+    foe.flash=Math.max(0,foe.flash-dt);
+    foe.impact=Math.max(0,(foe.impact||0)-dt);
+    if(foe.hop>0){
+      world.move(foe,foe.launch,dt*4.2);
+      foe.hop=Math.max(0,foe.hop-dt);
+      return;
+    }
+    if(foe.lunge>0){
+      world.move(foe,foe.attackDirection,dt*8.15);
+      foe.lunge=Math.max(0,foe.lunge-dt);
+      if(!foe.connected && combat.playerCanBeHit() && distance(foe,game.player)<.91){
+        foe.connected=true;
+        combat.hurt(game.player,foe.damage,'#ff8368');
+      }
+      if(!foe.lunge) foe.recovery=.7;
+      return;
+    }
+    const gap=distance(game.player,foe);
+    if(gap>5.5 && !foe.alert && foe.windup<=0) return;
+    foe.alert=gap<8.5;
+    if(foe.windup>0){
+      foe.windup-=dt;
+      if(foe.windup>0) return;
+      if(foe.kind==='stalker'){
+        foe.lunge=.31;
+        foe.connected=false;
+      } else if(foe.kind==='wisp'){
+        combat.projectiles.push({x:foe.x,y:foe.y,direction:foe.attackDirection,damage:foe.damage,life:1.55});
+        foe.impact=.22;
+        foe.recovery=1.15;
+      } else {
+        foe.impact=.27;
+        if(combat.playerCanBeHit() && gap<(foe.small?1.05:2.28)) combat.hurt(game.player,foe.damage,'#ff8368');
+        foe.recovery=foe.small?.72:.82;
+      }
+    } else if(foe.recovery>0){
+      foe.recovery-=dt;
+    } else {
+      const range=foe.kind==='wisp'?4.2:foe.kind==='stalker'?2.9:foe.small?.82:1.75;
+      if(gap>range){
+        world.move(foe,facing(foe,game.player),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
+      } else if(foe.kind==='wisp' && gap<1.6){
+        world.move(foe,facing(foe,game.player)+Math.PI,dt*foe.speed);
+      } else {
+        foe.windupLength=foe.kind==='wisp'?.82:foe.kind==='stalker'?.49:foe.small?.43:foe.hp<80?.62:.87;
+        foe.windup=foe.windupLength;
+        foe.attackDirection=facing(foe,game.player);
+      }
+    }
+  }
+
+  updateProjectiles(dt) {
+    const game = this.game;
+    const combat = this;
+    const world = game.world;
+    for(const shot of combat.projectiles){
+      const dx=Math.cos(shot.direction)*7.5*dt,dy=Math.sin(shot.direction)*7.5*dt;
+      shot.x+=dx;
+      shot.y+=dy;
+      shot.life-=dt;
+      if(shot.life<=0 || world.blocked(shot.x,shot.y)){shot.life=0;continue;}
+      if(distance(shot,game.player)<.48){
+        if(combat.playerCanBeHit()) combat.hurt(game.player,shot.damage,'#ffb4a1');
+        shot.life=0;
+      }
+    }
+    combat.projectiles=combat.projectiles.filter(shot=>shot.life>0);
+  }
+
+  update(dt) {
+    const game = this.game;
+    const world = game.world;
+    const ui = game.ui;
+    const combat = this;
+    for(const p of game.particles){
+      world.move(p,p.dir,dt*p.speed);
+      p.z += dt;
+      p.age -= dt;
+    }
+    game.particles = game.particles.filter(p => p.age>0);
+    game.player.flash = Math.max(0,game.player.flash-dt);
+    if(!game.active || ui.menuType) return;
+    for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
+    combat.pulseTime=Math.max(0,combat.pulseTime-dt);
+    combat.wardTime=Math.max(0,combat.wardTime-dt);
+    const dx = +game.keys.has('d')-game.keys.has('a');
+    const dy = +game.keys.has('s')-game.keys.has('w');
+    combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
+    combat.sprinting=Boolean((dx||dy) && game.keys.has('shift') && !game.attack && !game.roll && combat.sprintDelay===0 && game.stamina>0);
+    if(combat.sprinting){
+      game.stamina=Math.max(0,game.stamina-dt*20);
+      if(game.stamina===0) combat.sprintDelay=1.05;
+    }
+    if(dx || dy){
+      if(!game.attack && !game.roll) game.aim = Math.atan2(dy,dx)-Math.PI/4;
+      if(!game.attack && !game.roll){
+        world.move(game.player,game.aim,dt*(combat.sprinting?6.65:4.05));
+        const exit=world.nearbyExit();
+        if(exit && Math.abs(game.player.x)>mapLimit-.12 && Math.cos(game.aim)*exit.direction>.4) world.travel(exit);
+      }
+    } else if(!game.attack && !game.roll && game.foes.length) {
+      const nearest=game.foes.reduce((closest,foe)=>distance(game.player,foe)<distance(game.player,closest)?foe:closest);
+      game.aim = facing(game.player,nearest);
+    }
+    if(game.roll){
+      world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI)));
+      game.roll = Math.max(0,game.roll-dt);
+      game.particles.push({x:game.player.x,y:game.player.y,z:game.player.elevation+.3,dir:game.aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
+    }
+    if(game.attack){
+      const weapon=weapons[combat.swingWeapon];
+      const previous = game.attack;
+      game.attack = Math.max(0,game.attack-dt);
+      if(previous>weapon.impact && game.attack<=weapon.impact){
+        for(const foe of game.foes){
+          if(!foe.hop && distance(game.player,foe)<weapon.reach &&
+             Math.abs(angleDelta(facing(game.player,foe),game.aim))<1.05) combat.hurt(foe,Math.round(weapon.damage*(game.profile.talents.includes('edge')?1.2:1)),weapon.color);
+        }
+        combat.resolveDefeated();
+      }
+    }
+    for(const foe of game.foes) combat.updateFoe(foe,dt);
+    combat.updateProjectiles(dt);
+    if(!game.attack && !game.roll && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
+    if(!game.player.hp){
+      game.active=false;
+      ui.resultButton.textContent='Am Pfad erwachen';
+      ui.resultButton.dataset.newRun='no';
+      ui.resultNote.textContent='Deine Ausrüstung und gesicherten Gebiete bleiben gespeichert.';
+      ui.result.querySelector('h2').textContent='Du bist gefallen';
+      ui.result.hidden=false;
+    }
+  }
 }
-function ring(actor,r,color){
-  const pts=Array.from({length:48},(_,i) => {
-    const a=i/48*Math.PI*2;
-    const x=actor.x+Math.cos(a)*r,y=actor.y+Math.sin(a)*r;
-    return project(x,y,groundHeight(x,y)+.025);
-  });
-  polygon(pts,color);
+
+// src/interface.js
+class GameInterface {
+  constructor(game) {
+    this.game = game;
+    this.life = document.querySelector('#life');
+    this.energy = document.querySelector('#energy');
+    this.boss = document.querySelector('#boss');
+    this.result = document.querySelector('#result');
+    this.bossName = document.querySelector('#bossName');
+    this.areaName = document.querySelector('#areaName');
+    this.areaProgress = document.querySelector('#areaProgress');
+    this.playerLevelLabel = document.querySelector('#playerLevel');
+    this.playerXpText = document.querySelector('#playerXpText');
+    this.playerXpBar = document.querySelector('#playerXp');
+    this.lifeText = document.querySelector('#lifeText');
+    this.energyText = document.querySelector('#energyText');
+    this.weaponText = document.querySelector('#weaponText');
+    this.potionText = document.querySelector('#potionText');
+    this.resultNote = this.result.querySelector('p');
+    this.abilityStatus = document.querySelector('#abilityStatus');
+    this.notice = document.querySelector('#notice');
+    this.interact = document.querySelector('#interact');
+    this.menu = document.querySelector('#menu');
+    this.menuTitle = document.querySelector('#menuTitle');
+    this.menuDetail = document.querySelector('#menuDetail');
+    this.menuContent = document.querySelector('#menuContent');
+    this.closeMenu = document.querySelector('#closeMenu');
+    this.resultButton = this.result.querySelector('button');
+    this.menuType = "";
+    this.hintUntil = 0;
+  }
+
+  refreshStatus() {
+    const game = this.game;
+    const ui = this;
+    ui.life.max=game.maxLife();
+    ui.energy.max=game.maxEnergy();
+    ui.areaName.textContent=game.area().name;
+    ui.playerLevelLabel.textContent='Lvl '+game.profile.level;
+    ui.playerXpText.textContent=game.profile.xp+' / '+game.xpNeeded()+' XP';
+    ui.playerXpBar.max=game.xpNeeded();
+    ui.playerXpBar.value=game.profile.xp;
+    ui.areaProgress.textContent=game.profile.runCleared.includes(game.area().id)?'Gesichert':'';
+    ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
+  }
+
+  updateMeter(bar, label, value) {
+    const shown=Math.ceil(value);
+    if(bar.value!==shown) bar.value=shown;
+    const text=shown+' / '+bar.max;
+    if(label.textContent!==text) label.textContent=text;
+  }
+
+  notify(text) {
+    const game = this.game;
+    const ui = this;
+    ui.notice.textContent=text;
+    ui.hintUntil=game.time+3.8;
+  }
+
+  updateEncounterBar() {
+    const game = this.game;
+    const ui = this;
+    ui.boss.parentElement.hidden=!game.foes.length;
+    ui.boss.max=game.foes.reduce((sum,foe)=>sum+foe.maxHp,0)||1;
+    ui.bossName.textContent=game.foes.some(foe=>!foe.small&&!foe.kind)?
+      (game.profile.area===2?'Hüter des Auges':'Steingolem'):
+      (game.foes.some(foe=>foe.kind)?'Kreaturen des Gebiets':game.foes.length===1?'Steinsprössling':'Steinsprösslinge');
+  }
+
+  menuButton(label, detail, run, {disabled=false,selected=false}={}) {
+    const ui = this;
+    const button=document.createElement('button');
+    const subtitle=document.createElement('span');
+    button.textContent=label;
+    subtitle.textContent=detail;
+    button.append(subtitle);
+    button.disabled=disabled;
+    if(selected) button.dataset.equipped='';
+    button.addEventListener('click',run);
+    ui.menuContent.append(button);
+    return button;
+  }
+
+  equip(type, id) {
+    const game = this.game;
+    const ui = this;
+    game.profile[type]=id;
+    if(type==='weapon' && game.profile.offhand===id) game.profile.offhand=null;
+    game.saveProfile();
+    ui.showMenu(ui.menuType);
+  }
+
+  drawInventory() {
+    const game = this.game;
+    const ui = this;
+    ui.menuDetail.textContent='Wähle ein Fundstück zum Anlegen. Klicke einen belegten Slot zum Ablegen.';
+    function group(title,className){
+      const section=document.createElement('section');
+      const heading=document.createElement('h3');
+      section.className=className;
+      heading.textContent=title;
+      section.append(heading);
+      ui.menuContent.append(section);
+      return section;
+    }
+    function entry(section,title,info,action,options){
+      section.append(ui.menuButton(title,info,action,options));
+    }
+    const slots=group('Ausgerüstet','pack-gear');
+    for(const [slot,label] of Object.entries(armorSlots)){
+      const id=game.profile.armor[slot];
+      entry(slots,label,id?armorItems[id].name+' · Ablegen':'Leer',()=>{
+        game.profile.armor[slot]=null;
+        game.saveProfile();
+        ui.showMenu('bag');
+      },{disabled:!id,selected:Boolean(id)});
+    }
+    const offhand=game.profile.offhand;
+    entry(slots,'Nebenhand',offhand?weapons[offhand].name+' · Ablegen':
+      game.profile.talents.includes('dual')?'Leer':'Talent: Zwei Klingen',()=>{
+      game.profile.offhand=null;
+      game.saveProfile();
+      ui.showMenu('bag');
+    },{disabled:!offhand,selected:Boolean(offhand)});
+    const armory=group('Waffen','inventory-group');
+    for(const id of game.profile.unlocked){
+      entry(armory,weapons[id].name,game.profile.weapon===id?'Haupthand':'Als Haupthand ausrüsten',()=>ui.equip('weapon',id),{selected:game.profile.weapon===id});
+      if(game.profile.talents.includes('dual') && id!==game.profile.weapon){
+        entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
+          game.profile.offhand=id;
+          game.saveProfile();
+          ui.showMenu('bag');
+        },{selected:offhand===id});
+      }
+    }
+    const satchel=group('Tränke','inventory-group');
+    for(const [id,item] of Object.entries(potions)){
+      entry(satchel,item.name,item.restore+' · ×'+game.profile.stock[id],()=>ui.equip('potion',id),{selected:game.profile.potion===id});
+    }
+    const armorBag=group('Rüstung im Rucksack','inventory-group armor-supplies');
+    if(!game.profile.armorOwned.length){
+      const empty=document.createElement('p');
+      empty.textContent='Rüstung findest du in Kisten.';
+      armorBag.append(empty);
+    }
+    for(const id of game.profile.armorOwned){
+      const item=armorItems[id];
+      const equipped=game.profile.armor[item.slot]===id;
+      entry(armorBag,item.name,armorSlots[item.slot]+' · '+Math.round(item.guard*100)+' % Schutz',()=>{
+        game.profile.armor[item.slot]=equipped?null:id;
+        game.saveProfile();
+        ui.showMenu('bag');
+      },{selected:equipped});
+    }
+  }
+
+  showMenu(type) {
+    const game = this.game;
+    const ui = this;
+    ui.menuType=type;
+    game.keys.clear();
+    ui.menu.hidden=!type;
+    if(!type) return;
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree'}[type];
+    ui.menuContent.replaceChildren();
+    if(type==='bag'){
+      ui.drawInventory();
+    } else if(type==='skills'){
+      ui.menuDetail.textContent=game.profile.points+' Talentpunkte verfügbar';
+      for(const [id,talent] of Object.entries(talents)){
+        const learned=game.profile.talents.includes(id);
+        const locked=talent.requires && !game.profile.talents.includes(talent.requires);
+        const detail=talent.effect+(learned?' · Gelernt':locked?' · Braucht '+talents[talent.requires].name:'');
+        const button=ui.menuButton(talent.name,detail,()=>{
+          game.profile.talents.push(id);
+          game.profile.points--;
+          if(id==='vigor') game.player.hp+=25;
+          if(id==='breath') game.stamina+=20;
+          game.saveProfile();
+          showMenu(type);
+        },{disabled:learned||locked||!game.profile.points,selected:learned});
+        button.dataset.skill=id;
+        if(talent.requires) button.dataset.child='';
+      }
+    } else {
+      ui.menuDetail.textContent=type==='wheel'?'Wähle die aktive Waffe und den schnellen Trank.':'Waffen und Tränke aus deinen Kisten.';
+      const entries=[
+        ...Object.entries(weapons).map(([id,item])=>['weapon',id,item.name,
+          game.profile.unlocked.includes(id)?item.damage+' Schaden · '+item.cost+' AP':'In einer Kiste',
+          !game.profile.unlocked.includes(id)]),
+        ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
+          item.restore+' · ×'+game.profile.stock[id],false])
+      ];
+      const positions=[[50,13],[84,37],[16,37],[24,80],[76,80]];
+      entries.forEach(([kind,id,label,info,disabled],index)=>{
+        const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id});
+        const [left,top]=positions[index];
+        button.style.left=left+'%';
+        button.style.top=top+'%';
+      });
+      if(type==='wheel'){
+        const label=document.createElement('div');
+        label.className='wheelCenter';
+        const weapon=document.createElement('strong');
+        const potion=document.createElement('span');
+        weapon.textContent=game.equipped().name;
+        potion.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
+        label.append(weapon,potion);
+        ui.menuContent.append(label);
+      }
+    }
+    ui.closeMenu.focus();
+  }
+
+  updatePrompts() {
+    const game = this.game;
+    const world = game.world;
+    const combat = game.combat;
+    const ui = this;
+    const chest=game.active && !ui.menuType && world.nearbyChest();
+    const exit=game.active && !ui.menuType && world.nearbyExit();
+    const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
+      exit?'[E] Nach '+areas[exit.index].name:'';
+    if(ui.interact.textContent!==prompt){
+      ui.interact.textContent=prompt;
+      ui.interact.hidden=!prompt;
+    }
+    const powers=['pulse','ward'].filter(id=>game.profile.talents.includes(id)).map(id=>
+      (id==='pulse'?'[1] ':'[2] ')+abilitySpecs[id].name+
+      (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':'')).join(' / ');
+    if(ui.abilityStatus.textContent!==powers) ui.abilityStatus.textContent=powers;
+    if(ui.hintUntil && game.time>ui.hintUntil){
+      ui.notice.textContent='';
+      ui.hintUntil=0;
+    }
+  }
+
+  bindControls() {
+    this.closeMenu.onclick = () => this.showMenu("");
+    for (const button of document.querySelectorAll(".controls [data-menu]")) {
+      button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
+    }
+    this.resultButton.onclick = () => {
+      if (this.resultButton.dataset.newRun === "yes") this.game.restartRun();
+      else this.game.reset();
+    };
+    document.querySelector("#restartRun").onclick = () => this.game.restartRun();
+  }
+
+  showWelcome(complete) {
+    this.result.hidden = false;
+    this.result.querySelector("h2").textContent = "Betritt den Schrein";
+    this.resultButton.textContent = complete ? "Neuen Durchlauf starten" : "Erkundung beginnen";
+    this.resultButton.dataset.newRun = complete ? "yes" : "no";
+  }
 }
-function block(x,y,z,w,d,h,colors){
-  const a=project(x,y,z+h),b=project(x+w,y,z+h),c=project(x+w,y+d,z+h),f=project(x,y+d,z+h);
-  polygon([f,c,project(x+w,y+d,z),project(x,y+d,z)],colors[1]);
-  polygon([b,c,project(x+w,y+d,z),project(x+w,y,z)],colors[2]);
-  polygon([a,b,c,f],colors[0]);
+
+// src/renderer.js
+class SceneRenderer {
+  constructor(game, canvas) {
+    this.game = game;
+    this.canvas = canvas;
+    this.display = canvas.getContext("2d", {alpha: false});
+    this.scene = document.createElement("canvas");
+    this.ctx = this.scene.getContext("2d", {alpha: false, willReadFrequently: true});
+    this.zoom = 1;
+    this.targetZoom = 1;
+    this.camera = [0, 0];
+    this.cameraLift = 0;
+    this.lastDraw = -Infinity;
+  }
+
+  reveal() {
+    const sceneRenderer = this;
+    return clamp((sceneRenderer.zoom-1.05)/1.8,0,1);
+  }
+
+  project(x, y, z=0) {
+    const sceneRenderer = this;
+    const u=x-sceneRenderer.camera[0], v=y-sceneRenderer.camera[1];
+    return [sceneRenderer.width/2+(u-v)*sceneRenderer.scale*.866,sceneRenderer.height*.52+(u+v)*sceneRenderer.scale*.46-(z-sceneRenderer.cameraLift)*sceneRenderer.scale];
+  }
+
+  polygon(points, color) {
+    const sceneRenderer = this;
+    sceneRenderer.ctx.fillStyle=color;
+    sceneRenderer.ctx.beginPath();
+    points.forEach(([x,y],i) => i?sceneRenderer.ctx.lineTo(x,y):sceneRenderer.ctx.moveTo(x,y));
+    sceneRenderer.ctx.closePath();
+    sceneRenderer.ctx.fill();
+  }
+
+  glyph(x, y, z, seed, color, size) {
+    const game = this.game;
+    const sceneRenderer = this;
+    const [sx,sy]=sceneRenderer.project(x,y,z);
+    sceneRenderer.ctx.fillStyle = color;
+    sceneRenderer.ctx.font = size+'px monospace';
+    sceneRenderer.ctx.fillText(glyphs[(seed+Math.floor(game.time*5+seed*.71))%glyphs.length],sx,sy);
+  }
+
+  ring(actor, r, color) {
+    const game = this.game;
+    const sceneRenderer = this;
+    const world = game.world;
+    const pts=Array.from({length:48},(_,i) => {
+      const a=i/48*Math.PI*2;
+      const x=actor.x+Math.cos(a)*r,y=actor.y+Math.sin(a)*r;
+      return sceneRenderer.project(x,y,world.groundHeight(x,y)+.025);
+    });
+    sceneRenderer.polygon(pts,color);
+  }
+
+  updateCamera(dt) {
+    const game = this.game;
+    const sceneRenderer = this;
+    const blend=1-Math.exp(-dt*8);
+    sceneRenderer.zoom+=(sceneRenderer.targetZoom-sceneRenderer.zoom)*blend;
+    const framed=.76+sceneRenderer.reveal()*.24;
+    sceneRenderer.camera[0]+=(game.player.x*framed-sceneRenderer.camera[0])*blend;
+    sceneRenderer.camera[1]+=(game.player.y*framed-sceneRenderer.camera[1])*blend;
+    sceneRenderer.cameraLift+=(game.player.elevation*sceneRenderer.reveal()-sceneRenderer.cameraLift)*blend;
+  }
+
+  renderFrame(now, dt) {
+    const sceneRenderer = this;
+    const typography = this.game.typography;
+    if(now-sceneRenderer.lastDraw>=15){
+      const started=performance.now();
+      sceneRenderer.draw(sceneRenderer.lastDraw===-Infinity?dt:Math.min(.08,(now-sceneRenderer.lastDraw)/1000));
+      const elapsed=performance.now()-started;
+      if(elapsed>15 && typography.glyphBudget<1.6) typography.glyphBudget=Math.min(1.6,typography.glyphBudget+.04);
+      else if(elapsed<8 && typography.glyphBudget>1) typography.glyphBudget=Math.max(1,typography.glyphBudget-.008);
+      sceneRenderer.lastDraw=now;
+    }
+  }
+
+  draw(dt) {
+    const game = this.game;
+    const sceneRenderer = this;
+    const backgroundEye = game.backgroundEye;
+    const terrain = game.terrain;
+    const models = game.models;
+    const combat = game.combat;
+    const world = game.world;
+    const typography = game.typography;
+    const ui = game.ui;
+    const ratio=Math.min(devicePixelRatio||1,1,1120/Math.max(1,sceneRenderer.canvas.clientWidth),820/Math.max(1,sceneRenderer.canvas.clientHeight));
+    sceneRenderer.width=sceneRenderer.canvas.clientWidth; sceneRenderer.height=sceneRenderer.canvas.clientHeight;
+    if(sceneRenderer.canvas.width!==Math.round(sceneRenderer.width*ratio)||sceneRenderer.canvas.height!==Math.round(sceneRenderer.height*ratio)){
+      sceneRenderer.canvas.width=Math.round(sceneRenderer.width*ratio);sceneRenderer.canvas.height=Math.round(sceneRenderer.height*ratio);
+      sceneRenderer.scene.width=sceneRenderer.canvas.width;
+      sceneRenderer.scene.height=sceneRenderer.canvas.height;
+    }
+    sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
+    const background=sceneRenderer.ctx.createRadialGradient(sceneRenderer.width*.5,sceneRenderer.height*.48,30,sceneRenderer.width*.5,sceneRenderer.height*.5,Math.max(sceneRenderer.width,sceneRenderer.height)*.65);
+    background.addColorStop(0,game.profile.area===2?'#30272f':'#21302e');background.addColorStop(1,'#090d12');
+    sceneRenderer.ctx.fillStyle=background;sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
+    sceneRenderer.scale=Math.min(sceneRenderer.width/27,sceneRenderer.height/17)*sceneRenderer.zoom;
+    backgroundEye.updateGaze(dt);
+    backgroundEye.drawEye();
+    for(let x=-mapRadius;x<mapRadius;x++) for(let y=-mapRadius;y<mapRadius;y++) terrain.tile(x,y);
+    for(const foe of game.foes) models.drawFoeTell(foe);
+    const swing=weapons[combat.swingWeapon];
+    if(game.attack>0 && Math.abs(game.attack-swing.impact)<.095){
+      for(let i=0;i<13;i++){
+        const a=game.aim+(i-6)*.15;
+        sceneRenderer.glyph(game.player.x+swing.reach*.8*Math.cos(a),game.player.y+swing.reach*.8*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
+      }
+    }
+    if(combat.pulseTime>0) sceneRenderer.ring(game.player,.7+(1-combat.pulseTime/.4)*2.1,'#93b7f55b');
+    if(combat.wardTime>0) sceneRenderer.ring(game.player,.7,'#c7c78148');
+    if(game.profile.area===0) terrain.hill();
+    const scenery=[
+      {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
+      {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
+      {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
+      ...(game.profile.area!==2?[{x:-7.9,y:-6.83,draw:()=>terrain.tree(-7.9,-6.83)}]:[]),
+      ...(game.profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>terrain.tree(-4.56,-1.31)}]:[]),
+      ...world.chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>terrain.crate(chest)})),
+      ...(game.profile.area>0?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
+      ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[]),
+      {x:.15,y:-6.25,draw:()=>terrain.outcrop(.15,-6.25,0,.66,.42,1.36,4)},
+      {x:-6.42,y:4.6,draw:()=>terrain.outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
+    ];
+    for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+      if(item===game.player) models.actor(item);
+      else if(item.draw) item.draw();
+      else if(item.kind==='stalker') models.drawStalker(item);
+      else if(item.kind==='wisp') models.drawWisp(item);
+      else models.golem(item);
+    }
+    for(const shot of combat.projectiles){
+      const z=world.groundHeight(shot.x,shot.y)+.67;
+      const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
+      const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*.48,shot.y-Math.sin(shot.direction)*.48,z);
+      sceneRenderer.ctx.strokeStyle='#e99cc3';
+      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*.045);
+      sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(tailX,tailY);sceneRenderer.ctx.lineTo(x,y);sceneRenderer.ctx.stroke();
+      sceneRenderer.ctx.fillStyle='#ffefea';
+      sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1.5,sceneRenderer.scale*.057),0,Math.PI*2);sceneRenderer.ctx.fill();
+    }
+    for(const p of game.particles){
+      const [x,y]=sceneRenderer.project(p.x,p.y,p.z);
+      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4);
+      sceneRenderer.ctx.font=Math.max(9,sceneRenderer.scale*.24)+'px monospace';
+      sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
+    }
+    sceneRenderer.ctx.globalAlpha=1;
+    typography.renderGlyphs();
+    sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
+    sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
+    sceneRenderer.display.font='600 12px system-ui';
+    sceneRenderer.display.textAlign='center';
+    for(const exit of world.exits()){
+      const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
+      if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
+      const label=(exit.direction<0?'‹ ':'› ')+areas[exit.index].name;
+      const labelWidth=sceneRenderer.display.measureText(label).width+18;
+      sceneRenderer.display.fillStyle='#14191de8';
+      sceneRenderer.display.fillRect(x-labelWidth/2,y-14,labelWidth,23);
+      sceneRenderer.display.fillStyle='#e7c994';
+      sceneRenderer.display.fillText(label,x,y+1);
+    }
+    sceneRenderer.display.setTransform(1,0,0,1,0,0);
+    ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
+    ui.updateMeter(ui.energy,ui.energyText,game.stamina);
+    ui.energy.toggleAttribute('data-sprint',combat.sprinting);
+    const enemyHealth=game.foes.reduce((hp,foe)=>hp+foe.hp,0);
+    if(ui.boss.value!==enemyHealth) ui.boss.value=enemyHealth;
+  }
 }
-const hillside={x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
+
+// src/terrain.js
 const hillBands=6,hillSegments=24;
-function hillRadius(angle){
-  return 1+.08*Math.sin(angle*3+.4)+.065*Math.cos(angle*5);
-}
-function groundHeight(x,y){
-  if(profile.area!==0) return 0;
-  const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
-  const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));
-  return hillside.height*Math.pow(Math.max(0,1-r*r),1.6);
-}
+
+
 const hillPatches=[];
 for(let band=0;band<hillBands;band++){
   for(let i=0;i<hillSegments;i++){
@@ -989,428 +1164,553 @@ for(let band=0;band<hillBands;band++){
   }
 }
 hillPatches.sort((a,b)=>a.depth-b.depth);
-function hill(){
-  const colors=['#394438','#424e40','#495745','#53634d'];
-  for(const {patch,shade} of hillPatches){
-    polygon(patch.map(([x,y])=>project(x,y,groundHeight(x,y)+.01)),colors[shade]);
+
+class TerrainRenderer {
+  constructor(game) {
+    this.game = game;
   }
-}
-function outcrop(x,y,z,rx,ry,height,seed){
-  const count=7;
-  const rings=[[],[],[]];
-  for(let i=0;i<count;i++){
-    const angle=(i+seed*.1)*Math.PI*2/count;
-    const irregular=.83+((i*19+seed*3)%11)*.03;
-    const u=Math.cos(angle)*rx*irregular,v=Math.sin(angle)*ry*irregular;
-    rings[0].push([x+u*.88,y+v*.88,z]);
-    rings[1].push([x+u,y+v,z+height*(.45+(i*7%5)*.045)]);
-    rings[2].push([x+u*.49-rx*.13,y+v*.52-ry*.075,z+height*(.88+(i*3%5)*.03)]);
-  }
-  const facets=[];
-  const shades=['#3c4548','#495456','#555d5b','#606760','#6a7068'];
-  for(let band=0;band<2;band++){
-    for(let i=0;i<count;i++){
-      const n=(i+1)%count;
-      const points=[rings[band][i],rings[band][n],rings[band+1][n],rings[band+1][i]];
-      const depth=points.reduce((sum,[u,v,w])=>sum+u+v+w*.92,0)/4;
-      facets.push({points,depth,tone:(i+seed)%3+band});
+
+  tile(x, y) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const [screenX,screenY]=sceneRenderer.project(x+.5,y+.5);
+    if(screenX<-sceneRenderer.scale || screenX>sceneRenderer.width+sceneRenderer.scale || screenY<-sceneRenderer.scale || screenY>sceneRenderer.height+sceneRenderer.scale) return;
+    const path=(x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
+    const edge=Math.sin(x*.92+y*.36)*.8+Math.cos(y*.79-x*.27)*.62;
+    const field=!path && (game.profile.area===0?x+edge<=.4 || y+edge<-2.9:game.profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
+    const pond=game.profile.area!==0 && x>=2 && x<=6 && y<=-4 && y>=-7;
+    const variation=Math.abs((x*31+y*11+x*y*3)%17)%4;
+    const colors = pond ? ['#21425b','#234663','#1d3952','#294963'] :
+      field ? ['#2d4034','#304337','#364a3c','#2b3c33'] :
+      path ? ['#4d483e','#504a3f','#564d43','#4b473d'] :
+      game.profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
+      game.profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
+      ['#39353b','#3e383d','#413b40','#373338'];
+    const baseColor=game.profile.area===0?'#303a37':game.profile.area===1?'#293639':'#38343b';
+    sceneRenderer.polygon([sceneRenderer.project(x,y),sceneRenderer.project(x+1.005,y),sceneRenderer.project(x+1.005,y+1.005),sceneRenderer.project(x,y+1.005)],baseColor);
+    if(field || path || pond){
+      const edge=(variation*7%5)*.045;
+      const corners=pond?[[0,0],[1,0],[1,1],[0,1]]:
+        [[0,.09+edge],[.30,0],[.88,.025],[1,.28],[.98,.83],[.67,1],[.12,.95],[.015,.63]];
+      sceneRenderer.polygon(corners.map(([u,v])=>sceneRenderer.project(x+u,y+v,.003)),colors[pond?variation:field?0:1]);
     }
-  }
-  for(const {points,tone} of facets.sort((a,b)=>a.depth-b.depth)){
-    polygon(points.map(coords=>project(...coords)),shades[tone]);
-  }
-  polygon(rings[2].map(coords=>project(...coords)),shades[4]);
-}
-function tree(x,y){
-  const [baseX,baseY]=project(x,y,0);
-  ctx.fillStyle='#111f1a61';
-  ctx.beginPath();
-  ctx.ellipse(baseX+scale*.23,baseY+scale*.08,scale*.54,scale*.24,-.08,0,Math.PI*2);
-  ctx.fill();
-  const branches=[
-    [x,y,0,x-.07,y+.03,1.8,.24],
-    [x-.06,y,1.17,x-.56,y-.21,1.98,.12],
-    [x-.06,y+.02,1.25,x+.51,y-.08,2.14,.11],
-    [x-.05,y+.04,1.45,x+.08,y+.43,2.28,.10]
-  ];
-  ctx.lineCap='round';
-  for(const [a,b,z,c,d,v,w] of branches){
-    const from=project(a,b,z),to=project(c,d,v);
-    ctx.strokeStyle='#59463a';
-    ctx.lineWidth=Math.max(1,scale*w);
-    ctx.beginPath();ctx.moveTo(...from);ctx.lineTo(...to);ctx.stroke();
-    ctx.strokeStyle='#786353';
-    ctx.lineWidth=Math.max(.6,scale*w*.28);
-    ctx.beginPath();ctx.moveTo(from[0]-.025*scale,from[1]);ctx.lineTo(to[0]-.025*scale,to[1]);ctx.stroke();
-  }
-  ctx.lineCap='butt';
-  const leaves=[
-    [-.59,-.19,2.04,.55,.44], [.47,-.28,2.12,.52,.45],
-    [-.27,.28,2.16,.63,.43], [.34,.28,2.24,.57,.45],
-    [-.1,-.17,2.55,.61,.49], [.16,-.02,2.71,.42,.34]
-  ];
-  leaves.forEach(([u,v,z,rx,ry],i)=>{
-    const breeze=Math.sin(time*1.25+i*.61)*.038;
-    const [cx,cy]=project(x+u+breeze,y+v,z);
-    const points=[];
-    for(let n=0;n<14;n++){
-      const a=n*Math.PI/7;
-      const rough=1+(((n*17+i*11)%9)-4)*.036;
-      points.push([cx+Math.cos(a)*rx*scale*rough,cy+Math.sin(a)*ry*scale*rough]);
+    if(!pond && Math.abs(x*19+y*13+x*y*7)%9===2){
+      const px=x+.22,py=y+.38;
+      sceneRenderer.polygon([sceneRenderer.project(px,py),sceneRenderer.project(px+.15,py-.025,.048),sceneRenderer.project(px+.25,py+.10,.018),sceneRenderer.project(px+.16,py+.18),sceneRenderer.project(px+.035,py+.15)],field?'#596158':'#5d635f');
     }
-    const shade=ctx.createLinearGradient(cx,cy-ry*scale,cx,cy+ry*scale);
-    shade.addColorStop(0,i%2?'#627359':'#6a785e');
-    shade.addColorStop(.52,'#465b46');
-    shade.addColorStop(1,'#2d4135');
-    polygon(points,shade);
-  });
-}
-function crate(chest){
-  const {x,y,z,state}=chest;
-  const oak=['#ad8655','#785635','#89643b'];
-  const trim=['#d2ad71','#4d4438','#615644'];
-  block(x,y,z,1.05,.74,.46,oak);
-  if(state==='closed'){
-    block(x,y,z+.45,1.05,.74,.23,oak);
-    block(x+.46,y+.73,z+.39,.13,.035,.15,trim);
-  } else {
-    block(x,y,z+.46,1.05,.09,.43,oak);
-    block(x+.1,y+.14,z+.44,.85,.46,.017,['#2d241d','#372722','#30251c']);
-    if(state==='open'){
-      const lift=.12+Math.sin(time*4)*.06;
-      glyph(x+.46,y+.32,z+.64+lift,0,'#ffde92',Math.max(14,scale*.42));
+    if(!pond && variation===2){
+      const u=x+.53,v=y+.59;
+      sceneRenderer.polygon([sceneRenderer.project(u-.24,v-.18),sceneRenderer.project(u+.14,v-.24),sceneRenderer.project(u+.29,v-.02),sceneRenderer.project(u+.16,v+.18),sceneRenderer.project(u-.12,v+.21)],field?'#34483a':'#3b4540');
     }
-  }
-  for(const offset of [.13,.79]){
-    block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
-  }
-}
-function waterfall(){
-  outcrop(2.78,-6.1,0,1.04,.68,2.13,3);
-  outcrop(4.87,-6.03,0,1.19,.67,2.22,7);
-  outcrop(3.77,-5.95,0,.91,.66,1.98,5);
-  outcrop(2.41,-5.42,0,.63,.64,.76,9);
-  outcrop(5.1,-5.31,0,.72,.56,.71,6);
-  polygon([project(3.21,-6.24,2.04),project(4.45,-6.22,2.04),project(4.47,-5.42,1.94),project(3.14,-5.43,1.94)],'#56788a');
-  polygon([project(3.14,-5.43,1.94),project(4.47,-5.42,1.94),
-    project(4.57,-5.19,.10),project(4.19,-5.05,.035),project(3.41,-5.06,.04),project(3.04,-5.23,.09)],'#36576b');
-  ctx.lineWidth=Math.max(1,scale*.028);
-  for(let i=0;i<34;i++){
-    const x=3.14+(i*19%37)/37*1.34;
-    const fall=(time*2.7+i*.37)%1;
-    const z=1.98*(1-fall);
-    const [a,b]=project(x+(x-3.8)*fall*.11,-5.39+fall*.16,z);
-    const [c,d]=project(x+.022+(x-3.8)*fall*.13,-5.35+fall*.23,Math.max(.02,z-.19));
-    ctx.strokeStyle=i%3?'#648ca6':'#9bc7dc';
-    ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
-  }
-  for(let i=0;i<17;i++){
-    const spread=(time*1.7+i*.163)%1;
-    const [x,y]=project(3.82+(i%9-4)*(.12+spread*.075),-5.22+spread*.62,.045);
-    ctx.fillStyle=i%2?'#789eb4':'#a0c4d2';
-    ctx.fillRect(x,y,scale*.055,scale*.026);
-  }
-}
-function actor(a){
-  const size=1;
-  const direction=aim;
-  const moving=active && (keys.has('w')||keys.has('a')||keys.has('s')||keys.has('d')) && !attack && !roll;
-  const stride=moving?Math.sin(time*(sprinting?21:15))*(sprinting?.22:.14):0;
-  const rollPhase=roll?1-roll/rollDuration:0;
-  const turn=rollPhase*Math.PI*2;
-  const tuck=roll?Math.sin(rollPhase*Math.PI)*.34:0;
-  const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
-  const faces=[];
-  const palette=a.flash
-    ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
-    : {steel:['#a4a8aa','#666b73','#363e49'],trim:['#d4c2b4','#8d7b83','#54505d'],cloth:['#686b73','#444951','#303740']};
-  if(!a.flash && profile.armor.body) palette.steel=armorItems[profile.armor.body].colors;
-  function point(side,front,height){
-    const vertical=height-.61;
-    const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
-    const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
-    return [
-      a.x+(forwardX*shift-forwardY*side)*size,
-      a.y+(forwardY*shift+forwardX*side)*size,
-      a.elevation+Math.max(.018,z)*size
-    ];
-  }
-  function face(points,color){
-    const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
-    faces.push({points:points.map(p=>project(...p)),color,depth});
-  }
-  function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
-    function section(w,d,z){
-      return Array.from({length:8},(_,i)=>{
-        const angle=(i+.5)*Math.PI/4;
-        return point(side+Math.cos(angle)*w/2,front+Math.sin(angle)*d/2,z);
-      });
+    if(path && variation!==0){
+      const u=x+.16+(variation*.19),v=y+.32;
+      sceneRenderer.polygon([sceneRenderer.project(u-.21,v-.14),sceneRenderer.project(u+.14,v-.18),sceneRenderer.project(u+.36,v+.02),
+        sceneRenderer.project(u+.08,v+.20),sceneRenderer.project(u-.16,v+.13)],'#5d5547');
     }
-    const low=section(lowerWidth,lowerDepth,height);
-    const high=section(upperWidth,upperDepth,height+thickness);
-    for(let i=0;i<8;i++){
-      const next=(i+1)%8;
-      const light=Math.cos(direction+(i+1)*Math.PI/4-.45);
-      face([low[i],low[next],high[next],high[i]],colors[light>.55?0:light>-.2?1:2]);
-    }
-    face(high,colors[0]);
-  }
-  ring(a,.46*size,'#090f14aa');
-  for(const leg of [-1,1]){
-    const foot=leg*stride;
-    armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
-    armor(leg*.155,foot*.65,.12,.125,.14,.164,.155,.20,palette.cloth);
-    armor(leg*.148,foot*.38,.302,.155,.16,.173,.181,.18,palette.cloth);
-    armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
-  }
-  {
-    for(let i=0;i<5;i++){
-      const side=(i-2)*.103;
-      const hem=.12+(i*3%5)*.045;
-      const drape=.026*Math.sin(time*(moving?11:3)+i*.81);
-      face([point(side-.065,-.14,.59),point(side+.058,-.14,.59),
-        point(side+.07,-.24+drape,hem+.09),point(side+.017,-.26+drape,hem),
-        point(side-.052,-.24+drape,hem+.045)],palette.cloth[1+i%2]);
-      face([point(side-.052,.135,.55),point(side+.054,.135,.55),
-        point(side+.067,.19+drape,hem+.13),point(side-.037,.176+drape,hem+.07)],
-        palette.cloth[i%2]);
-    }
-    armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
-  }
-  armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
-  armor(0,.01,.635,.36,.25,.47,.29,.19,palette.steel);
-  armor(0,0,.81,.47,.28,.30,.21,.076,palette.steel);
-  armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
-  {
-    face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
-      point(.06,.158,.616)],palette.cloth[0]);
-  }
-  for(const side of [-1,1]){
-    const shoulder=side*.27;
-    if(side<0){
-      armor(shoulder,0,.76,.24,.29,.16,.22,.21,palette.steel);
-      armor(shoulder,.05,.934,.18,.19,.076,.12,.038,palette.trim);
-    } else {
-      armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
-    }
-    armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
-    armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
-    armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
-    {
-      for(const height of [.60,.67,.73]){
-        armor(shoulder,.025,height,.145,.176,.143,.174,.02,palette.steel);
+    if(pond){
+      for(let i=0;i<3;i++){
+        const drift=(game.time*.46+i*.31+variation*.13)%1;
+        const [a,b]=sceneRenderer.project(x+.15+i*.24,y+drift,.012);
+        sceneRenderer.ctx.fillStyle=i===0?'#416982':'#345974';
+        sceneRenderer.ctx.fillRect(a,b,sceneRenderer.scale*.19,Math.max(1,sceneRenderer.scale*.022));
+      }
+    } else if(field){
+      for(let i=0;i<7;i++){
+        const [a,b]=sceneRenderer.project(x+.1+(i*17%8)*.1,y+.1+(i*13%9)*.1,.01);
+        const sway=Math.sin(game.time*1.65+x*.4+y*.71+i*.15)*sceneRenderer.scale*.04;
+        sceneRenderer.ctx.strokeStyle=i%3?'#465945':'#66755a';
+        sceneRenderer.ctx.lineWidth=Math.max(.6,sceneRenderer.scale*.018);
+        sceneRenderer.ctx.beginPath();
+        sceneRenderer.ctx.moveTo(a,b);
+        sceneRenderer.ctx.lineTo(a+sway+sceneRenderer.scale*.035,b-sceneRenderer.scale*(.06+i%3*.02));
+        sceneRenderer.ctx.stroke();
       }
     }
   }
-  armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
-  {
-    const veil=armorItems[profile.armor.head]?.colors||['#525660','#30333b','#23282f'];
-    armor(0,0,.95,.195,.19,.19,.19,.23,veil);
-    armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
-    const brim=[];
-    const seam=[];
-    const crown=[];
-    for(let i=0;i<16;i++){
-      const angle=i*Math.PI/8;
-      const jitter=1+(i*7%5-2)*.023;
-      const side=Math.cos(angle)*.452*jitter;
-      const front=Math.sin(angle)*.315*jitter;
-      const height=1.185+side*.24-front*.18;
-      brim.push(point(side,front,height));
-      seam.push(point(side*.94,front*.94,height+.022));
-      crown.push(point(side*.36,front*.38,1.29+side*.11));
-    }
-    for(let i=0;i<brim.length;i++){
-      const j=(i+1)%brim.length;
-      face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
-      face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
-    }
-    face(crown,veil[0]);
-    if(profile.armor.head) armor(0,.12,1.008,.20,.09,.16,.08,.14,veil);
+
+  block(x, y, z, w, d, h, colors) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const a=sceneRenderer.project(x,y,z+h),b=sceneRenderer.project(x+w,y,z+h),c=sceneRenderer.project(x+w,y+d,z+h),f=sceneRenderer.project(x,y+d,z+h);
+    sceneRenderer.polygon([f,c,sceneRenderer.project(x+w,y+d,z),sceneRenderer.project(x,y+d,z)],colors[1]);
+    sceneRenderer.polygon([b,c,sceneRenderer.project(x+w,y+d,z),sceneRenderer.project(x+w,y,z)],colors[2]);
+    sceneRenderer.polygon([a,b,c,f],colors[0]);
   }
-  function drawWeapon(weapon,side){
-    const swinging=attack && swingSide===side;
-    const swing=swinging?side*((1-attack/weapon.duration)*3.2-1.1):side*(-.28);
-    const grip=point(side*.335,.22,.61);
-    const angle=direction+swing+(roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
-    const alongX=Math.cos(angle),alongY=Math.sin(angle);
-    const metal=['#c7ccc7','#8d999a','#e4dfcd'];
-    const wood=['#746052','#4b3b37'];
-    const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
-    function strip(x0,x1,r0,r1,colors){
-      face([pos(x0,-r0),pos(x1,-r1),pos(x1,0,r1*.67),pos(x0,0,r0*.67)],colors[0]);
-      face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
+
+  hill() {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const world = game.world;
+    const colors=['#394438','#424e40','#495745','#53634d'];
+    for(const {patch,shade} of hillPatches){
+      sceneRenderer.polygon(patch.map(([x,y])=>sceneRenderer.project(x,y,world.groundHeight(x,y)+.01)),colors[shade]);
     }
-    function blade(sections){
-      for(let i=1;i<sections.length;i++){
-        const [u0,w0,c0,z0]=sections[i-1];
-        const [u1,w1,c1,z1]=sections[i];
-        for(const edge of [-1,1]){
-          face([pos(u0,c0,z0+w0*.44),pos(u1,c1,z1+w1*.44),
-            pos(u1,c1+edge*w1,z1),pos(u0,c0+edge*w0,z0)],metal[edge>0?1:0]);
-          if(w0+w1>.012){
-            face([pos(u0,c0+edge*w0*.77,z0+w0*.11),pos(u1,c1+edge*w1*.77,z1+w1*.11),
-              pos(u1,c1+edge*w1,z1+.002),pos(u0,c0+edge*w0,z0+.002)],metal[2]);
-          }
+  }
+
+  outcrop(x, y, z, rx, ry, height, seed) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const count=7;
+    const rings=[[],[],[]];
+    for(let i=0;i<count;i++){
+      const angle=(i+seed*.1)*Math.PI*2/count;
+      const irregular=.83+((i*19+seed*3)%11)*.03;
+      const u=Math.cos(angle)*rx*irregular,v=Math.sin(angle)*ry*irregular;
+      rings[0].push([x+u*.88,y+v*.88,z]);
+      rings[1].push([x+u,y+v,z+height*(.45+(i*7%5)*.045)]);
+      rings[2].push([x+u*.49-rx*.13,y+v*.52-ry*.075,z+height*(.88+(i*3%5)*.03)]);
+    }
+    const facets=[];
+    const shades=['#3c4548','#495456','#555d5b','#606760','#6a7068'];
+    for(let band=0;band<2;band++){
+      for(let i=0;i<count;i++){
+        const n=(i+1)%count;
+        const points=[rings[band][i],rings[band][n],rings[band+1][n],rings[band+1][i]];
+        const depth=points.reduce((sum,[u,v,w])=>sum+u+v+w*.92,0)/4;
+        facets.push({points,depth,tone:(i+seed)%3+band});
+      }
+    }
+    for(const {points,tone} of facets.sort((a,b)=>a.depth-b.depth)){
+      sceneRenderer.polygon(points.map(coords=>sceneRenderer.project(...coords)),shades[tone]);
+    }
+    sceneRenderer.polygon(rings[2].map(coords=>sceneRenderer.project(...coords)),shades[4]);
+  }
+
+  tree(x, y) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const [baseX,baseY]=sceneRenderer.project(x,y,0);
+    sceneRenderer.ctx.fillStyle='#111f1a61';
+    sceneRenderer.ctx.beginPath();
+    sceneRenderer.ctx.ellipse(baseX+sceneRenderer.scale*.23,baseY+sceneRenderer.scale*.08,sceneRenderer.scale*.54,sceneRenderer.scale*.24,-.08,0,Math.PI*2);
+    sceneRenderer.ctx.fill();
+    const branches=[
+      [x,y,0,x-.07,y+.03,1.8,.24],
+      [x-.06,y,1.17,x-.56,y-.21,1.98,.12],
+      [x-.06,y+.02,1.25,x+.51,y-.08,2.14,.11],
+      [x-.05,y+.04,1.45,x+.08,y+.43,2.28,.10]
+    ];
+    sceneRenderer.ctx.lineCap='round';
+    for(const [a,b,z,c,d,v,w] of branches){
+      const from=sceneRenderer.project(a,b,z),to=sceneRenderer.project(c,d,v);
+      sceneRenderer.ctx.strokeStyle='#59463a';
+      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*w);
+      sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(...from);sceneRenderer.ctx.lineTo(...to);sceneRenderer.ctx.stroke();
+      sceneRenderer.ctx.strokeStyle='#786353';
+      sceneRenderer.ctx.lineWidth=Math.max(.6,sceneRenderer.scale*w*.28);
+      sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(from[0]-.025*sceneRenderer.scale,from[1]);sceneRenderer.ctx.lineTo(to[0]-.025*sceneRenderer.scale,to[1]);sceneRenderer.ctx.stroke();
+    }
+    sceneRenderer.ctx.lineCap='butt';
+    const leaves=[
+      [-.59,-.19,2.04,.55,.44], [.47,-.28,2.12,.52,.45],
+      [-.27,.28,2.16,.63,.43], [.34,.28,2.24,.57,.45],
+      [-.1,-.17,2.55,.61,.49], [.16,-.02,2.71,.42,.34]
+    ];
+    leaves.forEach(([u,v,z,rx,ry],i)=>{
+      const breeze=Math.sin(game.time*1.25+i*.61)*.038;
+      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v,z);
+      const points=[];
+      for(let n=0;n<14;n++){
+        const a=n*Math.PI/7;
+        const rough=1+(((n*17+i*11)%9)-4)*.036;
+        points.push([cx+Math.cos(a)*rx*sceneRenderer.scale*rough,cy+Math.sin(a)*ry*sceneRenderer.scale*rough]);
+      }
+      const shade=sceneRenderer.ctx.createLinearGradient(cx,cy-ry*sceneRenderer.scale,cx,cy+ry*sceneRenderer.scale);
+      shade.addColorStop(0,i%2?'#627359':'#6a785e');
+      shade.addColorStop(.52,'#465b46');
+      shade.addColorStop(1,'#2d4135');
+      sceneRenderer.polygon(points,shade);
+    });
+  }
+
+  crate(chest) {
+    const game = this.game;
+    const terrain = this;
+    const sceneRenderer = game.sceneRenderer;
+    const {x,y,z,state}=chest;
+    const oak=['#ad8655','#785635','#89643b'];
+    const trim=['#d2ad71','#4d4438','#615644'];
+    terrain.block(x,y,z,1.05,.74,.46,oak);
+    if(state==='closed'){
+      terrain.block(x,y,z+.45,1.05,.74,.23,oak);
+      terrain.block(x+.46,y+.73,z+.39,.13,.035,.15,trim);
+    } else {
+      terrain.block(x,y,z+.46,1.05,.09,.43,oak);
+      terrain.block(x+.1,y+.14,z+.44,.85,.46,.017,['#2d241d','#372722','#30251c']);
+      if(state==='open'){
+        const lift=.12+Math.sin(game.time*4)*.06;
+        sceneRenderer.glyph(x+.46,y+.32,z+.64+lift,0,'#ffde92',Math.max(14,sceneRenderer.scale*.42));
+      }
+    }
+    for(const offset of [.13,.79]){
+      terrain.block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
+    }
+  }
+
+  waterfall() {
+    const game = this.game;
+    const terrain = this;
+    const sceneRenderer = game.sceneRenderer;
+    terrain.outcrop(2.78,-6.1,0,1.04,.68,2.13,3);
+    terrain.outcrop(4.87,-6.03,0,1.19,.67,2.22,7);
+    terrain.outcrop(3.77,-5.95,0,.91,.66,1.98,5);
+    terrain.outcrop(2.41,-5.42,0,.63,.64,.76,9);
+    terrain.outcrop(5.1,-5.31,0,.72,.56,.71,6);
+    sceneRenderer.polygon([sceneRenderer.project(3.21,-6.24,2.04),sceneRenderer.project(4.45,-6.22,2.04),sceneRenderer.project(4.47,-5.42,1.94),sceneRenderer.project(3.14,-5.43,1.94)],'#56788a');
+    sceneRenderer.polygon([sceneRenderer.project(3.14,-5.43,1.94),sceneRenderer.project(4.47,-5.42,1.94),
+      sceneRenderer.project(4.57,-5.19,.10),sceneRenderer.project(4.19,-5.05,.035),sceneRenderer.project(3.41,-5.06,.04),sceneRenderer.project(3.04,-5.23,.09)],'#36576b');
+    sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*.028);
+    for(let i=0;i<34;i++){
+      const x=3.14+(i*19%37)/37*1.34;
+      const fall=(game.time*2.7+i*.37)%1;
+      const z=1.98*(1-fall);
+      const [a,b]=sceneRenderer.project(x+(x-3.8)*fall*.11,-5.39+fall*.16,z);
+      const [c,d]=sceneRenderer.project(x+.022+(x-3.8)*fall*.13,-5.35+fall*.23,Math.max(.02,z-.19));
+      sceneRenderer.ctx.strokeStyle=i%3?'#648ca6':'#9bc7dc';
+      sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(a,b);sceneRenderer.ctx.lineTo(c,d);sceneRenderer.ctx.stroke();
+    }
+    for(let i=0;i<17;i++){
+      const spread=(game.time*1.7+i*.163)%1;
+      const [x,y]=sceneRenderer.project(3.82+(i%9-4)*(.12+spread*.075),-5.22+spread*.62,.045);
+      sceneRenderer.ctx.fillStyle=i%2?'#789eb4':'#a0c4d2';
+      sceneRenderer.ctx.fillRect(x,y,sceneRenderer.scale*.055,sceneRenderer.scale*.026);
+    }
+  }
+}
+
+// src/characters.js
+class CharacterRenderer {
+  constructor(game) {
+    this.game = game;
+  }
+
+  actor(a) {
+    const game = this.game;
+    const combat = game.combat;
+    const sceneRenderer = game.sceneRenderer;
+    const size=1;
+    const direction=game.aim;
+    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll;
+    const stride=moving?Math.sin(game.time*(combat.sprinting?21:15))*(combat.sprinting?.22:.14):0;
+    const rollPhase=game.roll?1-game.roll/rollDuration:0;
+    const turn=rollPhase*Math.PI*2;
+    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:0;
+    const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
+    const faces=[];
+    const palette=a.flash
+      ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
+      : {steel:['#a4a8aa','#666b73','#363e49'],trim:['#d4c2b4','#8d7b83','#54505d'],cloth:['#686b73','#444951','#303740']};
+    if(!a.flash && game.profile.armor.body) palette.steel=armorItems[game.profile.armor.body].colors;
+    function point(side,front,height){
+      const vertical=height-.61;
+      const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
+      const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
+      return [
+        a.x+(forwardX*shift-forwardY*side)*size,
+        a.y+(forwardY*shift+forwardX*side)*size,
+        a.elevation+Math.max(.018,z)*size
+      ];
+    }
+    function face(points,color){
+      const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
+      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth});
+    }
+    function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
+      function section(w,d,z){
+        return Array.from({length:8},(_,i)=>{
+          const angle=(i+.5)*Math.PI/4;
+          return point(side+Math.cos(angle)*w/2,front+Math.sin(angle)*d/2,z);
+        });
+      }
+      const low=section(lowerWidth,lowerDepth,height);
+      const high=section(upperWidth,upperDepth,height+thickness);
+      for(let i=0;i<8;i++){
+        const next=(i+1)%8;
+        const light=Math.cos(direction+(i+1)*Math.PI/4-.45);
+        face([low[i],low[next],high[next],high[i]],colors[light>.55?0:light>-.2?1:2]);
+      }
+      face(high,colors[0]);
+    }
+    sceneRenderer.ring(a,.46*size,'#090f14aa');
+    for(const leg of [-1,1]){
+      const foot=leg*stride;
+      armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
+      armor(leg*.155,foot*.65,.12,.125,.14,.164,.155,.20,palette.cloth);
+      armor(leg*.148,foot*.38,.302,.155,.16,.173,.181,.18,palette.cloth);
+      armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
+    }
+    {
+      for(let i=0;i<5;i++){
+        const side=(i-2)*.103;
+        const hem=.12+(i*3%5)*.045;
+        const drape=.026*Math.sin(game.time*(moving?11:3)+i*.81);
+        face([point(side-.065,-.14,.59),point(side+.058,-.14,.59),
+          point(side+.07,-.24+drape,hem+.09),point(side+.017,-.26+drape,hem),
+          point(side-.052,-.24+drape,hem+.045)],palette.cloth[1+i%2]);
+        face([point(side-.052,.135,.55),point(side+.054,.135,.55),
+          point(side+.067,.19+drape,hem+.13),point(side-.037,.176+drape,hem+.07)],
+          palette.cloth[i%2]);
+      }
+      armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
+    }
+    armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
+    armor(0,.01,.635,.36,.25,.47,.29,.19,palette.steel);
+    armor(0,0,.81,.47,.28,.30,.21,.076,palette.steel);
+    armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
+    {
+      face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
+        point(.06,.158,.616)],palette.cloth[0]);
+    }
+    for(const side of [-1,1]){
+      const shoulder=side*.27;
+      if(side<0){
+        armor(shoulder,0,.76,.24,.29,.16,.22,.21,palette.steel);
+        armor(shoulder,.05,.934,.18,.19,.076,.12,.038,palette.trim);
+      } else {
+        armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
+      }
+      armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
+      armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
+      armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
+      {
+        for(const height of [.60,.67,.73]){
+          armor(shoulder,.025,height,.145,.176,.143,.174,.02,palette.steel);
         }
       }
     }
-    if(weapon===weapons.axe){
-      strip(-.11,.88,.025,.018,wood);
-      const edge=[
-        [.78,-.16],[.83,-.22],[.90,-.21],[.98,-.16],
-        [1.035,-.08],[1.055,.02],[1.035,.13],[.975,.20]
-      ];
-      for(let i=1;i<edge.length;i++){
-        const [u0,v0]=edge[i-1],[u1,v1]=edge[i];
-        face([pos(.68,.015,.045),pos(u0,v0,.03),pos(u1,v1,.03)],metal[i%2]);
-        face([pos(u0-.021,v0,.041),pos(u0,v0,.03),pos(u1,v1,.03),pos(u1-.022,v1,.041)],metal[2]);
+    armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
+    {
+      const veil=armorItems[game.profile.armor.head]?.colors||['#525660','#30333b','#23282f'];
+      armor(0,0,.95,.195,.19,.19,.19,.23,veil);
+      armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
+      const brim=[];
+      const seam=[];
+      const crown=[];
+      for(let i=0;i<16;i++){
+        const angle=i*Math.PI/8;
+        const jitter=1+(i*7%5-2)*.023;
+        const side=Math.cos(angle)*.452*jitter;
+        const front=Math.sin(angle)*.315*jitter;
+        const height=1.185+side*.24-front*.18;
+        brim.push(point(side,front,height));
+        seam.push(point(side*.94,front*.94,height+.022));
+        crown.push(point(side*.36,front*.38,1.29+side*.11));
       }
-    } else if(weapon===weapons.spear){
-      strip(-.18,weapon.length*.76,.025,.014,wood);
-      strip(weapon.length*.65,weapon.length*.79,.025,.021,metal);
-      blade([[.89,.018,0,.011],[1.015,.057,0,.028],[1.12,.041,0,.04],[weapon.length,0,0,.047]]);
+      for(let i=0;i<brim.length;i++){
+        const j=(i+1)%brim.length;
+        face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
+        face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
+      }
+      face(crown,veil[0]);
+      if(game.profile.armor.head) armor(0,.12,1.008,.20,.09,.16,.08,.14,veil);
+    }
+    function drawWeapon(weapon,side){
+      const swinging=game.attack && combat.swingSide===side;
+      const swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):side*(-.28);
+      const grip=point(side*.335,.22,.61);
+      const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
+      const alongX=Math.cos(angle),alongY=Math.sin(angle);
+      const metal=['#c7ccc7','#8d999a','#e4dfcd'];
+      const wood=['#746052','#4b3b37'];
+      const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
+      function strip(x0,x1,r0,r1,colors){
+        face([pos(x0,-r0),pos(x1,-r1),pos(x1,0,r1*.67),pos(x0,0,r0*.67)],colors[0]);
+        face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
+      }
+      function blade(sections){
+        for(let i=1;i<sections.length;i++){
+          const [u0,w0,c0,z0]=sections[i-1];
+          const [u1,w1,c1,z1]=sections[i];
+          for(const edge of [-1,1]){
+            face([pos(u0,c0,z0+w0*.44),pos(u1,c1,z1+w1*.44),
+              pos(u1,c1+edge*w1,z1),pos(u0,c0+edge*w0,z0)],metal[edge>0?1:0]);
+            if(w0+w1>.012){
+              face([pos(u0,c0+edge*w0*.77,z0+w0*.11),pos(u1,c1+edge*w1*.77,z1+w1*.11),
+                pos(u1,c1+edge*w1,z1+.002),pos(u0,c0+edge*w0,z0+.002)],metal[2]);
+            }
+          }
+        }
+      }
+      if(weapon===weapons.axe){
+        strip(-.11,.88,.025,.018,wood);
+        const edge=[
+          [.78,-.16],[.83,-.22],[.90,-.21],[.98,-.16],
+          [1.035,-.08],[1.055,.02],[1.035,.13],[.975,.20]
+        ];
+        for(let i=1;i<edge.length;i++){
+          const [u0,v0]=edge[i-1],[u1,v1]=edge[i];
+          face([pos(.68,.015,.045),pos(u0,v0,.03),pos(u1,v1,.03)],metal[i%2]);
+          face([pos(u0-.021,v0,.041),pos(u0,v0,.03),pos(u1,v1,.03),pos(u1-.022,v1,.041)],metal[2]);
+        }
+      } else if(weapon===weapons.spear){
+        strip(-.18,weapon.length*.76,.025,.014,wood);
+        strip(weapon.length*.65,weapon.length*.79,.025,.021,metal);
+        blade([[.89,.018,0,.011],[1.015,.057,0,.028],[1.12,.041,0,.04],[weapon.length,0,0,.047]]);
+      } else {
+        strip(-.10,.17,.028,.024,wood);
+        face([pos(.12,-.155,.018),pos(.17,-.105,.043),pos(.18,.107,.041),
+          pos(.12,.155,.018),pos(.135,0,.012)],palette.trim[0]);
+        blade([[.16,.048,0,.014],[.28,.052,-.007,.019],[.52,.045,-.024,.028],
+          [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
+      }
+    }
+    drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
+    if(game.profile.offhand) drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
+    for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
+      sceneRenderer.polygon(panel.points,panel.color);
+    }
+  }
+
+  golem(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const small=foe.small;
+    const scaleFactor=small?[.54,.48,.52][foe.variant]:1.21;
+    const facingAngle=facing(foe,game.player);
+    const c=Math.cos(facingAngle),s=Math.sin(facingAngle);
+    const launchHeight=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
+    const step=foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
+    const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
+    const slam=foe.impact>0?foe.impact/.27:0;
+    const pose=charge*(small?.18:.47);
+    const rock=foe.flash?['#ded7be','#938277','#716365']:
+      small?['#898b79','#666a5e','#454f48']:['#858080','#625b62','#46414b'];
+    const moss=['#9aaa78','#668050','#435d3d'];
+    const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
+    const pieces=[];
+    function boulder(side,front,z,w,d,height,colors){
+      const bevel=.26;
+      const footprint=[[-.5+bevel,-.5],[.5-bevel,-.5],[.5,-.5+bevel],
+        [.5,.5-bevel],[.5-bevel,.5],[-.5+bevel,.5],[-.5,.5-bevel],[-.5,-.5+bevel]];
+      function section(rise,spread){
+        return footprint.map(([u,v])=>{
+          const localSide=(side+u*w*spread)*scaleFactor;
+          const localFront=(front+v*d*spread)*scaleFactor;
+          return [foe.x+c*localFront-s*localSide,foe.y+s*localFront+c*localSide,
+            foe.elevation+launchHeight+(z+rise*height)*scaleFactor];
+        });
+      }
+      function add(points,color){
+        const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
+        pieces.push({depth,points:points.map(p=>sceneRenderer.project(...p)),color});
+      }
+      const base=section(0,.68),middle=section(.38,1),crown=section(1,.68);
+      for(let i=0;i<8;i++){
+        const n=(i+1)%8;
+        add([base[i],base[n],middle[n],middle[i]],colors[2]);
+        add([middle[i],middle[n],crown[n],crown[i]],colors[i%3===0?0:1]);
+      }
+      add(crown,colors[0]);
+    }
+    sceneRenderer.ring(foe,(small?.36:.62),'#090f14aa');
+    for(const side of [-1,1]){
+      boulder(side*.23,side*step,.018,.39,.45,.28,rock);
+      boulder(side*.48,.02-pose*.38+slam*.68,.35+pose-slam*.22,.36,.33,.32,rock);
+      if(!small) boulder(side*.45,-.04+slam*.21,.61+pose*.67-slam*.10,.48,.44,.38,rock);
+    }
+    boulder(0,slam*.13,.24+pose*.12,.89,.58,.61,rock);
+    boulder(0,.11,.73,.60,.44,small?.39:.49,rock);
+    if(small){
+      boulder(-.11,.07,1.02,.52,.37,.14,moss);
+      boulder(.27,-.06,.53,.27,.25,.13,moss);
     } else {
-      strip(-.10,.17,.028,.024,wood);
-      face([pos(.12,-.155,.018),pos(.17,-.105,.043),pos(.18,.107,.041),
-        pos(.12,.155,.018),pos(.135,0,.012)],palette.trim[0]);
-      blade([[.16,.048,0,.014],[.28,.052,-.007,.019],[.52,.045,-.024,.028],
-        [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
+      boulder(-.34,-.03,.857,.28,.26,.12,['#a88a70','#866452','#624d48']);
+    }
+    for(const piece of pieces.sort((a,b)=>a.depth-b.depth)) sceneRenderer.polygon(piece.points,piece.color);
+    if(c+s>-.24){
+      for(const eye of [-1,1]){
+        const x=foe.x+(c*.315-s*eye*.125)*scaleFactor;
+        const y=foe.y+(s*.315+c*eye*.125)*scaleFactor;
+        const [px,py]=sceneRenderer.project(x,y,foe.elevation+launchHeight+(small?.91:.94)*scaleFactor);
+        sceneRenderer.ctx.fillStyle=glow;
+        sceneRenderer.ctx.fillRect(px-sceneRenderer.scale*.04,py,sceneRenderer.scale*(small?.07:.105),Math.max(1,sceneRenderer.scale*.039));
+      }
     }
   }
-  drawWeapon(attack&&swingSide===1?weapons[swingWeapon]:equipped(),1);
-  if(profile.offhand) drawWeapon(attack&&swingSide===-1?weapons[swingWeapon]:weapons[profile.offhand],-1);
-  for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
-    polygon(panel.points,panel.color);
+
+  drawFoeTell(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    if(foe.kind){
+      if(foe.windup<=0) return;
+      const reach=foe.kind==='wisp'?5.4:2.65;
+      const width=foe.kind==='wisp'?.12:.35;
+      const c=Math.cos(foe.attackDirection),s=Math.sin(foe.attackDirection);
+      const at=(u,v)=>sceneRenderer.project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+.035);
+      sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],
+        foe.kind==='wisp'?'#d87bba3f':'#eb93593f');
+    } else if(foe.windup>0 || foe.impact>0){
+      const reach=foe.small?1.05:2.28;
+      const echo=foe.impact>0;
+      sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,echo?'#ffa37569':'#e15e373f');
+      for(let i=0;i<16;i++){
+        const a=i/16*Math.PI*2+game.time*.4;
+        sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));
+      }
+    }
+  }
+
+  drawStalker(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const ang=foe.windup>0 || foe.lunge>0?foe.attackDirection:facing(foe,game.player);
+    const c=Math.cos(ang),s=Math.sin(ang);
+    const crouch=foe.windup>0?.16*(1-foe.windup/foe.windupLength):0;
+    const jump=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
+    const z=foe.elevation+jump;
+    const at=(front,side,up)=>sceneRenderer.project(foe.x+c*front-s*side,foe.y+s*front+c*side,z+up);
+    const step=foe.windup>0?0:Math.sin(game.time*16)*.14;
+    sceneRenderer.ring(foe,.4,'#080e13a8');
+    for(const side of [-1,1]){
+      for(const front of [-.26,.29]){
+        sceneRenderer.polygon([at(front,side*.12,.42-crouch),at(front+.08,side*.22,.27),
+          at(front+side*step,side*.31,.04),at(front+side*step-.11,side*.26,.025)],
+          foe.flash?'#d7c6a9':'#615646');
+      }
+    }
+    sceneRenderer.polygon([at(-.63,0,.34),at(-.37,-.19,.47-crouch),at(.23,-.25,.49-crouch),
+      at(.50,-.11,.36-crouch),at(.57,.05,.31-crouch),at(.29,.18,.36-crouch),at(-.34,.19,.33-crouch)],
+      foe.flash?'#d7b99b':'#62443d');
+    sceneRenderer.polygon([at(-.43,0,.55-crouch),at(.24,-.05,.68-crouch),at(.49,0,.40-crouch),
+      at(.26,.17,.42-crouch),at(-.30,.16,.41-crouch)],'#a17456');
+    sceneRenderer.polygon([at(.22,-.13,.53-crouch),at(.36,-.16,.64-crouch),at(.44,-.06,.40-crouch),
+      at(.65,0,.31-crouch),at(.45,.12,.34-crouch)],'#9b6954');
+    const [x,y]=at(.48,.055,.38-crouch);
+    sceneRenderer.ctx.fillStyle=foe.windup>0?'#ffe9b0':'#ffb86c';
+    sceneRenderer.ctx.fillRect(x,y,Math.max(2,sceneRenderer.scale*.058),Math.max(1,sceneRenderer.scale*.028));
+  }
+
+  drawWisp(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const charge=foe.windup>0?1-foe.windup/foe.windupLength:0;
+    const z=foe.elevation+.8+Math.sin(game.time*3+foe.x)*.13;
+    const [x,y]=sceneRenderer.project(foe.x,foe.y,z);
+    const r=sceneRenderer.scale*(.24+charge*.16);
+    sceneRenderer.ring(foe,.3,'#21142669');
+    for(let i=0;i<3;i++){
+      const angle=i*Math.PI*2/3+game.time*(1.9+charge);
+      sceneRenderer.polygon([[x,y],[x+Math.cos(angle-.6)*r,y+Math.sin(angle-.6)*r],
+        [x+Math.cos(angle)*r*1.72,y+Math.sin(angle)*r*1.72],
+        [x+Math.cos(angle+.45)*r,y+Math.sin(angle+.45)*r]],i%2?'#aa689984':'#ce86c19a');
+    }
+    sceneRenderer.ctx.fillStyle=foe.flash?'#fff5db':'#f7b3db';
+    sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1,r*.48),0,Math.PI*2);sceneRenderer.ctx.fill();
+    const ang=foe.attackDirection||0;
+    if(foe.windup>0) sceneRenderer.glyph(foe.x+Math.cos(ang)*.5,foe.y+Math.sin(ang)*.5,z,8,'#ffddde',Math.max(9,r*.83));
   }
 }
-function golem(foe){
-  const small=foe.small;
-  const scaleFactor=small?[.54,.48,.52][foe.variant]:1.21;
-  const facingAngle=facing(foe,player);
-  const c=Math.cos(facingAngle),s=Math.sin(facingAngle);
-  const launchHeight=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
-  const step=foe.windup>0||foe.recovery>0?0:Math.sin(time*(small?17:10))*.105;
-  const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
-  const slam=foe.impact>0?foe.impact/.27:0;
-  const pose=charge*(small?.18:.47);
-  const rock=foe.flash?['#ded7be','#938277','#716365']:
-    small?['#898b79','#666a5e','#454f48']:['#858080','#625b62','#46414b'];
-  const moss=['#9aaa78','#668050','#435d3d'];
-  const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
-  const pieces=[];
-  function boulder(side,front,z,w,d,height,colors){
-    const bevel=.26;
-    const footprint=[[-.5+bevel,-.5],[.5-bevel,-.5],[.5,-.5+bevel],
-      [.5,.5-bevel],[.5-bevel,.5],[-.5+bevel,.5],[-.5,.5-bevel],[-.5,-.5+bevel]];
-    function section(rise,spread){
-      return footprint.map(([u,v])=>{
-        const localSide=(side+u*w*spread)*scaleFactor;
-        const localFront=(front+v*d*spread)*scaleFactor;
-        return [foe.x+c*localFront-s*localSide,foe.y+s*localFront+c*localSide,
-          foe.elevation+launchHeight+(z+rise*height)*scaleFactor];
-      });
-    }
-    function add(points,color){
-      const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
-      pieces.push({depth,points:points.map(p=>project(...p)),color});
-    }
-    const base=section(0,.68),middle=section(.38,1),crown=section(1,.68);
-    for(let i=0;i<8;i++){
-      const n=(i+1)%8;
-      add([base[i],base[n],middle[n],middle[i]],colors[2]);
-      add([middle[i],middle[n],crown[n],crown[i]],colors[i%3===0?0:1]);
-    }
-    add(crown,colors[0]);
-  }
-  ring(foe,(small?.36:.62),'#090f14aa');
-  for(const side of [-1,1]){
-    boulder(side*.23,side*step,.018,.39,.45,.28,rock);
-    boulder(side*.48,.02-pose*.38+slam*.68,.35+pose-slam*.22,.36,.33,.32,rock);
-    if(!small) boulder(side*.45,-.04+slam*.21,.61+pose*.67-slam*.10,.48,.44,.38,rock);
-  }
-  boulder(0,slam*.13,.24+pose*.12,.89,.58,.61,rock);
-  boulder(0,.11,.73,.60,.44,small?.39:.49,rock);
-  if(small){
-    boulder(-.11,.07,1.02,.52,.37,.14,moss);
-    boulder(.27,-.06,.53,.27,.25,.13,moss);
-  } else {
-    boulder(-.34,-.03,.857,.28,.26,.12,['#a88a70','#866452','#624d48']);
-  }
-  for(const piece of pieces.sort((a,b)=>a.depth-b.depth)) polygon(piece.points,piece.color);
-  if(c+s>-.24){
-    for(const eye of [-1,1]){
-      const x=foe.x+(c*.315-s*eye*.125)*scaleFactor;
-      const y=foe.y+(s*.315+c*eye*.125)*scaleFactor;
-      const [px,py]=project(x,y,foe.elevation+launchHeight+(small?.91:.94)*scaleFactor);
-      ctx.fillStyle=glow;
-      ctx.fillRect(px-scale*.04,py,scale*(small?.07:.105),Math.max(1,scale*.039));
-    }
-  }
-}
-function drawFoeTell(foe){
-  if(foe.kind){
-    if(foe.windup<=0) return;
-    const reach=foe.kind==='wisp'?5.4:2.65;
-    const width=foe.kind==='wisp'?.12:.35;
-    const c=Math.cos(foe.attackDirection),s=Math.sin(foe.attackDirection);
-    const at=(u,v)=>project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+.035);
-    polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],
-      foe.kind==='wisp'?'#d87bba3f':'#eb93593f');
-  } else if(foe.windup>0 || foe.impact>0){
-    const reach=foe.small?1.05:2.28;
-    const echo=foe.impact>0;
-    ring(foe,echo?reach*(1-foe.impact*.95):reach,echo?'#ffa37569':'#e15e373f');
-    for(let i=0;i<16;i++){
-      const a=i/16*Math.PI*2+time*.4;
-      glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,scale*.22));
-    }
-  }
-}
-function drawStalker(foe){
-  const ang=foe.windup>0 || foe.lunge>0?foe.attackDirection:facing(foe,player);
-  const c=Math.cos(ang),s=Math.sin(ang);
-  const crouch=foe.windup>0?.16*(1-foe.windup/foe.windupLength):0;
-  const jump=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
-  const z=foe.elevation+jump;
-  const at=(front,side,up)=>project(foe.x+c*front-s*side,foe.y+s*front+c*side,z+up);
-  const step=foe.windup>0?0:Math.sin(time*16)*.14;
-  ring(foe,.4,'#080e13a8');
-  for(const side of [-1,1]){
-    for(const front of [-.26,.29]){
-      polygon([at(front,side*.12,.42-crouch),at(front+.08,side*.22,.27),
-        at(front+side*step,side*.31,.04),at(front+side*step-.11,side*.26,.025)],
-        foe.flash?'#d7c6a9':'#615646');
-    }
-  }
-  polygon([at(-.63,0,.34),at(-.37,-.19,.47-crouch),at(.23,-.25,.49-crouch),
-    at(.50,-.11,.36-crouch),at(.57,.05,.31-crouch),at(.29,.18,.36-crouch),at(-.34,.19,.33-crouch)],
-    foe.flash?'#d7b99b':'#62443d');
-  polygon([at(-.43,0,.55-crouch),at(.24,-.05,.68-crouch),at(.49,0,.40-crouch),
-    at(.26,.17,.42-crouch),at(-.30,.16,.41-crouch)],'#a17456');
-  polygon([at(.22,-.13,.53-crouch),at(.36,-.16,.64-crouch),at(.44,-.06,.40-crouch),
-    at(.65,0,.31-crouch),at(.45,.12,.34-crouch)],'#9b6954');
-  const [x,y]=at(.48,.055,.38-crouch);
-  ctx.fillStyle=foe.windup>0?'#ffe9b0':'#ffb86c';
-  ctx.fillRect(x,y,Math.max(2,scale*.058),Math.max(1,scale*.028));
-}
-function drawWisp(foe){
-  const charge=foe.windup>0?1-foe.windup/foe.windupLength:0;
-  const z=foe.elevation+.8+Math.sin(time*3+foe.x)*.13;
-  const [x,y]=project(foe.x,foe.y,z);
-  const r=scale*(.24+charge*.16);
-  ring(foe,.3,'#21142669');
-  for(let i=0;i<3;i++){
-    const angle=i*Math.PI*2/3+time*(1.9+charge);
-    polygon([[x,y],[x+Math.cos(angle-.6)*r,y+Math.sin(angle-.6)*r],
-      [x+Math.cos(angle)*r*1.72,y+Math.sin(angle)*r*1.72],
-      [x+Math.cos(angle+.45)*r,y+Math.sin(angle+.45)*r]],i%2?'#aa689984':'#ce86c19a');
-  }
-  ctx.fillStyle=foe.flash?'#fff5db':'#f7b3db';
-  ctx.beginPath();ctx.arc(x,y,Math.max(1,r*.48),0,Math.PI*2);ctx.fill();
-  const ang=foe.attackDirection||0;
-  if(foe.windup>0) glyph(foe.x+Math.cos(ang)*.5,foe.y+Math.sin(ang)*.5,z,8,'#ffddde',Math.max(9,r*.83));
-}
+
+// src/glyphs.js
+const tones = ' .,:;+ox%#@';
+const textCode = '0123456789ABCDEF{}[]<>/+=';
+const codeFragments = [
+  '<?php $hp -= $dmg;', 'fn step($dt) => $x;', '$tile["height"] ?? 0',
+  'const pos = {x, y};', 'if (hp <= 0) break;', 'let v = dx * dt;',
+  'SELECT hp FROM actor;', 'UPDATE tile SET z=1;', 'def move(dx, dy):',
+  'for p in particles:', 'fn sample(x: f32)', '0xFF & (flags >> 2)'
+];
+
 const glyphCharacters=[...new Set(tones+textCode+codeFragments.join('')+'|/\\Yv~_()-')];
 const glyphIndices=new Map(glyphCharacters.map((char,index)=>[char,index]));
 const glyphHues=[[.86,1,1],[.7,1,.75],[.69,.9,1],[1,.74,.72],[1,.87,.66]];
@@ -1430,11 +1730,7 @@ for(let hue=0;hue<glyphHues.length;hue++){
     glyphCharacters.forEach((char,index)=>atlasContext.fillText(char,(index+.5)*glyphWidth,y));
   }
 }
-function stampGlyph(char,hue,shade,x,y,w,h){
-  const column=glyphIndices.get(char);
-  if(column===undefined || char===' ') return;
-  ctx.drawImage(atlas,column*glyphWidth,(hue*8+shade)*glyphHeight,glyphWidth,glyphHeight,x,y,w,h);
-}
+
 const maskWidth=6,maskHeight=9;
 const maskCanvas=document.createElement('canvas');
 maskCanvas.width=glyphCharacters.length*maskWidth;
@@ -1460,85 +1756,98 @@ const glyphColors=glyphHues.flatMap(hue=>Array.from({length:8},(_,shade)=>{
   const [r,g,b]=hue.map(channel=>Math.round(channel*level));
   return r|(g<<8)|(b<<16);
 }));
-function renderGlyphs(){
-  const detail = reveal();
-  const blend = detail*detail*(3-2*detail);
-  const cellWidth = (Math.max(6,width/140) + blend*8)*glyphBudget;
-  const cellHeight = cellWidth*1.52;
-  const columns = Math.max(1,Math.floor(width/cellWidth));
-  const rows = Math.max(1,Math.floor(height/cellHeight));
-  if(samples.width!==columns || samples.height!==rows){
-    samples.width=columns;
-    samples.height=rows;
-    glyphLayer.width=columns*maskWidth;
-    glyphLayer.height=rows*maskHeight;
-    glyphBuffer=layerContext.createImageData(glyphLayer.width,glyphLayer.height);
-    glyphPixels=new Uint32Array(glyphBuffer.data.buffer);
+
+class GlyphRenderer {
+  constructor(game) {
+    this.game = game;
+    this.samples = document.createElement("canvas");
+    this.sampler = this.samples.getContext("2d", {willReadFrequently: true});
+    this.glyphLayer = document.createElement("canvas");
+    this.layerContext = this.glyphLayer.getContext("2d");
+    this.glyphBudget = 1;
   }
-  glyphPixels.fill(0);
-  sampler.drawImage(scene,0,0,columns,rows);
-  const pixels=sampler.getImageData(0,0,columns,rows).data;
-  ctx.fillStyle='#05080b';
-  ctx.globalAlpha=.07+blend*.89;
-  ctx.fillRect(0,0,width,height);
-  const stride=glyphLayer.width;
-  const tick=Math.floor(time*(3+blend*3));
-  for(let row=0;row<rows;row++){
-    for(let col=0;col<columns;col++){
-      const index=(row*columns+col)*4;
-      const r=pixels[index],g=pixels[index+1],b=pixels[index+2];
-      const light=(r*3+g*6+b)/10;
-      if(light<24-8*blend) continue;
-      const left=index-(col>0?4:0);
-      const above=index-(row>0?columns*4:0);
-      const edge=clamp(Math.max(
-        Math.abs(r-pixels[left])+Math.abs(g-pixels[left+1])+Math.abs(b-pixels[left+2]),
-        Math.abs(r-pixels[above])+Math.abs(g-pixels[above+1])+Math.abs(b-pixels[above+2])
-      )/105,0,1)*clamp((light-31)/65,0,1);
-      const living=g>r*1.19 && g>b*1.1;
-      const water=b>g*1.13 && g>r*1.19;
-      const material=living?'|/\\Yv':water?'~_()/-':textCode;
-      const ambient=.08+clamp((light-25)/135,0,1)*.18;
-      const opacity=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
-      const seed=(row*37+col*13)%97;
-      const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
-      const step=water?Math.floor(time*7+col*.25-row*.4+700):
-        living?Math.floor((tick+col*.8+row*.36)/2):0;
-      const code=codeFragments[(row*7+Math.floor(col/22)*3)%codeFragments.length];
-      let character=tones[tone];
-      if(living || water) character=material[(step+seed*3)%material.length];
-      else if(blend>.45 && light>38) character=code[col%22%code.length];
-      else if(seed%10<4+edge*4+blend*5) character=textCode[seed*3%textCode.length];
-      const hue=living?1:water?2:r>g*1.14?(g>b*1.18?4:3):0;
-      const shade=clamp(Math.round((light*1.48-27)/29),0,7);
-      const mask=glyphMasks[glyphIndices.get(character)];
-      if(!mask) continue;
-      const color=glyphColors[hue*8+shade];
-      const offset=row*maskHeight*stride+col*maskWidth;
-      for(const [dy,dx,alpha] of mask){
-        glyphPixels[offset+dy*stride+dx]=color|(Math.round(alpha*opacity)<<24);
+
+  stampGlyph(char, hue, shade, x, y, w, h) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const column=glyphIndices.get(char);
+    if(column===undefined || char===' ') return;
+    sceneRenderer.ctx.drawImage(atlas,column*glyphWidth,(hue*8+shade)*glyphHeight,glyphWidth,glyphHeight,x,y,w,h);
+  }
+
+  renderGlyphs() {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const typography = this;
+    const detail = sceneRenderer.reveal();
+    const blend = detail*detail*(3-2*detail);
+    const cellWidth = (Math.max(6,sceneRenderer.width/140) + blend*8)*typography.glyphBudget;
+    const cellHeight = cellWidth*1.52;
+    const columns = Math.max(1,Math.floor(sceneRenderer.width/cellWidth));
+    const rows = Math.max(1,Math.floor(sceneRenderer.height/cellHeight));
+    if(typography.samples.width!==columns || typography.samples.height!==rows){
+      typography.samples.width=columns;
+      typography.samples.height=rows;
+      typography.glyphLayer.width=columns*maskWidth;
+      typography.glyphLayer.height=rows*maskHeight;
+      typography.glyphBuffer=typography.layerContext.createImageData(typography.glyphLayer.width,typography.glyphLayer.height);
+      typography.glyphPixels=new Uint32Array(typography.glyphBuffer.data.buffer);
+    }
+    typography.glyphPixels.fill(0);
+    typography.sampler.drawImage(sceneRenderer.scene,0,0,columns,rows);
+    const pixels=typography.sampler.getImageData(0,0,columns,rows).data;
+    sceneRenderer.ctx.fillStyle='#05080b';
+    sceneRenderer.ctx.globalAlpha=.07+blend*.89;
+    sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
+    const stride=typography.glyphLayer.width;
+    const tick=Math.floor(game.time*(3+blend*3));
+    for(let row=0;row<rows;row++){
+      for(let col=0;col<columns;col++){
+        const index=(row*columns+col)*4;
+        const r=pixels[index],g=pixels[index+1],b=pixels[index+2];
+        const light=(r*3+g*6+b)/10;
+        if(light<24-8*blend) continue;
+        const left=index-(col>0?4:0);
+        const above=index-(row>0?columns*4:0);
+        const edge=clamp(Math.max(
+          Math.abs(r-pixels[left])+Math.abs(g-pixels[left+1])+Math.abs(b-pixels[left+2]),
+          Math.abs(r-pixels[above])+Math.abs(g-pixels[above+1])+Math.abs(b-pixels[above+2])
+        )/105,0,1)*clamp((light-31)/65,0,1);
+        const living=g>r*1.19 && g>b*1.1;
+        const water=b>g*1.13 && g>r*1.19;
+        const material=living?'|/\\Yv':water?'~_()/-':textCode;
+        const ambient=.08+clamp((light-25)/135,0,1)*.18;
+        const opacity=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
+        const seed=(row*37+col*13)%97;
+        const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
+        const step=water?Math.floor(game.time*7+col*.25-row*.4+700):
+          living?Math.floor((tick+col*.8+row*.36)/2):0;
+        const code=codeFragments[(row*7+Math.floor(col/22)*3)%codeFragments.length];
+        let character=tones[tone];
+        if(living || water) character=material[(step+seed*3)%material.length];
+        else if(blend>.45 && light>38) character=code[col%22%code.length];
+        else if(seed%10<4+edge*4+blend*5) character=textCode[seed*3%textCode.length];
+        const hue=living?1:water?2:r>g*1.14?(g>b*1.18?4:3):0;
+        const shade=clamp(Math.round((light*1.48-27)/29),0,7);
+        const mask=glyphMasks[glyphIndices.get(character)];
+        if(!mask) continue;
+        const color=glyphColors[hue*8+shade];
+        const offset=row*maskHeight*stride+col*maskWidth;
+        for(const [dy,dx,alpha] of mask){
+          typography.glyphPixels[offset+dy*stride+dx]=color|(Math.round(alpha*opacity)<<24);
+        }
       }
     }
+    sceneRenderer.ctx.globalAlpha=1;
+    typography.layerContext.putImageData(typography.glyphBuffer,0,0);
+    sceneRenderer.ctx.drawImage(typography.glyphLayer,0,0,sceneRenderer.width,sceneRenderer.height);
   }
-  ctx.globalAlpha=1;
-  layerContext.putImageData(glyphBuffer,0,0);
-  ctx.drawImage(glyphLayer,0,0,width,height);
 }
-const eyeAnchor={x:-11.85,y:-1.4,z:.44,radius:4.7};
-function eyeGeometry(){
-  const [x,y]=project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z);
-  return {x,y,r:eyeAnchor.radius*scale};
-}
-function updateGaze(dt){
-  const eye=eyeGeometry();
-  const [x,y]=project(player.x,player.y,player.elevation+.85);
-  const targetX=clamp((x-eye.x)/Math.max(1,eye.r*3.25),-.95,.95);
-  const targetY=clamp((y-eye.y)/Math.max(1,eye.r*2.35),-.8,.8);
-  const follow=1-Math.exp(-dt*5.2);
-  gaze.x+=(targetX-gaze.x)*follow;
-  gaze.y+=(targetY-gaze.y)*follow;
-}
-const eyeArt=(()=>{
+
+// src/eye.js
+const eyeAnchor = {x:-11.85,y:-1.4,z:.44,radius:4.7};
+
+const eyeArt = (()=>{
   const columns=106,rows=48,cellWidth=6,cellHeight=9;
   const symbols=' .,:;-+=*0123456789ABCDEF%#';
   function raster(w,h,paint){
@@ -1604,173 +1913,232 @@ const eyeArt=(()=>{
   });
   return {socket,iris};
 })();
-function drawEye(){
-  const {x,y,r}=eyeGeometry();
-  if(r<1 || x+r<0 || x-r>width || y+r*.59<0 || y-r*.59>height) return;
-  const irisX=gaze.x*r*.43;
-  const irisY=gaze.y*r*.12;
-  const irisRadius=r*.36;
-  const openingHeight=r*.565;
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
-  ctx.beginPath();
-  const rimWidth=r*.91;
-  for(let i=0;i<=36;i++){
-    const u=i/18-1;
-    const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
-    const px=u*rimWidth;
-    const py=(-.46*rim-.045*u)*openingHeight;
-    if(i===0) ctx.moveTo(px,py);
-    else ctx.lineTo(px,py);
+
+class BackgroundEye {
+  constructor(game) {
+    this.game = game;
+    this.gaze = {x: 0, y: 0};
   }
-  for(let i=36;i>=0;i--){
-    const u=i/18-1;
-    const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
-    ctx.lineTo(u*rimWidth,(.39*rim-.045*u)*openingHeight);
+
+  eyeGeometry() {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const [x,y]=sceneRenderer.project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z);
+    return {x,y,r:eyeAnchor.radius*sceneRenderer.scale};
   }
-  ctx.closePath();
-  ctx.clip();
-  ctx.beginPath();
-  ctx.ellipse(irisX,irisY,irisRadius,irisRadius*.99,0,0,Math.PI*2);
-  ctx.fillStyle='#160f10';
-  ctx.fill();
-  ctx.drawImage(eyeArt.iris,irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
-  ctx.restore();
-}
-function draw(dt){
-  const ratio=Math.min(devicePixelRatio||1,1,1120/Math.max(1,canvas.clientWidth),820/Math.max(1,canvas.clientHeight));
-  width=canvas.clientWidth; height=canvas.clientHeight;
-  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
-    canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
-    scene.width=canvas.width;
-    scene.height=canvas.height;
+
+  updateGaze(dt) {
+    const game = this.game;
+    const backgroundEye = this;
+    const sceneRenderer = game.sceneRenderer;
+    const eye=backgroundEye.eyeGeometry();
+    const [x,y]=sceneRenderer.project(game.player.x,game.player.y,game.player.elevation+.85);
+    const targetX=clamp((x-eye.x)/Math.max(1,eye.r*3.25),-.95,.95);
+    const targetY=clamp((y-eye.y)/Math.max(1,eye.r*2.35),-.8,.8);
+    const follow=1-Math.exp(-dt*5.2);
+    backgroundEye.gaze.x+=(targetX-backgroundEye.gaze.x)*follow;
+    backgroundEye.gaze.y+=(targetY-backgroundEye.gaze.y)*follow;
   }
-  ctx.setTransform(ratio,0,0,ratio,0,0);
-  const background=ctx.createRadialGradient(width*.5,height*.48,30,width*.5,height*.5,Math.max(width,height)*.65);
-  background.addColorStop(0,profile.area===2?'#30272f':'#21302e');background.addColorStop(1,'#090d12');
-  ctx.fillStyle=background;ctx.fillRect(0,0,width,height);
-  scale=Math.min(width/27,height/17)*zoom;
-  updateGaze(dt);
-  drawEye();
-  for(let x=-mapRadius;x<mapRadius;x++) for(let y=-mapRadius;y<mapRadius;y++) tile(x,y);
-  for(const foe of foes) drawFoeTell(foe);
-  const swing=weapons[swingWeapon];
-  if(attack>0 && Math.abs(attack-swing.impact)<.095){
-    for(let i=0;i<13;i++){
-      const a=aim+(i-6)*.15;
-      glyph(player.x+swing.reach*.8*Math.cos(a),player.y+swing.reach*.8*Math.sin(a),player.elevation+.6,i,swing.color,Math.max(9,scale*.27));
+
+  drawEye() {
+    const game = this.game;
+    const backgroundEye = this;
+    const sceneRenderer = game.sceneRenderer;
+    const {x,y,r}=backgroundEye.eyeGeometry();
+    if(r<1 || x+r<0 || x-r>sceneRenderer.width || y+r*.59<0 || y-r*.59>sceneRenderer.height) return;
+    const irisX=backgroundEye.gaze.x*r*.43;
+    const irisY=backgroundEye.gaze.y*r*.12;
+    const irisRadius=r*.36;
+    const openingHeight=r*.565;
+    sceneRenderer.ctx.save();
+    sceneRenderer.ctx.translate(x,y);
+    sceneRenderer.ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
+    sceneRenderer.ctx.beginPath();
+    const rimWidth=r*.91;
+    for(let i=0;i<=36;i++){
+      const u=i/18-1;
+      const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
+      const px=u*rimWidth;
+      const py=(-.46*rim-.045*u)*openingHeight;
+      if(i===0) sceneRenderer.ctx.moveTo(px,py);
+      else sceneRenderer.ctx.lineTo(px,py);
     }
+    for(let i=36;i>=0;i--){
+      const u=i/18-1;
+      const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
+      sceneRenderer.ctx.lineTo(u*rimWidth,(.39*rim-.045*u)*openingHeight);
+    }
+    sceneRenderer.ctx.closePath();
+    sceneRenderer.ctx.clip();
+    sceneRenderer.ctx.beginPath();
+    sceneRenderer.ctx.ellipse(irisX,irisY,irisRadius,irisRadius*.99,0,0,Math.PI*2);
+    sceneRenderer.ctx.fillStyle='#160f10';
+    sceneRenderer.ctx.fill();
+    sceneRenderer.ctx.drawImage(eyeArt.iris,irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
+    sceneRenderer.ctx.restore();
   }
-  if(pulseTime>0) ring(player,.7+(1-pulseTime/.4)*2.1,'#93b7f55b');
-  if(wardTime>0) ring(player,.7,'#c7c78148');
-  if(profile.area===0) hill();
-  const scenery=[
-    {x:-8.05,y:3.85,draw:()=>outcrop(-8.05,3.85,0,.81,.65,.76,8)},
-    {x:6.95,y:-7.9,draw:()=>outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
-    {x:8.2,y:5.7,draw:()=>outcrop(8.2,5.7,0,.65,.53,.69,9)},
-    ...(profile.area!==2?[{x:-7.9,y:-6.83,draw:()=>tree(-7.9,-6.83)}]:[]),
-    ...(profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)}]:[]),
-    ...chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>crate(chest)})),
-    ...(profile.area>0?[{x:3.82,y:-5.5,draw:waterfall}]:[]),
-    ...(profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[]),
-    {x:.15,y:-6.25,draw:()=>outcrop(.15,-6.25,0,.66,.42,1.36,4)},
-    {x:-6.42,y:4.6,draw:()=>outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
-  ];
-  for(const item of [...scenery,player,...foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
-    if(item===player) actor(item);
-    else if(item.draw) item.draw();
-    else if(item.kind==='stalker') drawStalker(item);
-    else if(item.kind==='wisp') drawWisp(item);
-    else golem(item);
-  }
-  for(const shot of projectiles){
-    const z=groundHeight(shot.x,shot.y)+.67;
-    const [x,y]=project(shot.x,shot.y,z);
-    const [tailX,tailY]=project(shot.x-Math.cos(shot.direction)*.48,shot.y-Math.sin(shot.direction)*.48,z);
-    ctx.strokeStyle='#e99cc3';
-    ctx.lineWidth=Math.max(1,scale*.045);
-    ctx.beginPath();ctx.moveTo(tailX,tailY);ctx.lineTo(x,y);ctx.stroke();
-    ctx.fillStyle='#ffefea';
-    ctx.beginPath();ctx.arc(x,y,Math.max(1.5,scale*.057),0,Math.PI*2);ctx.fill();
-  }
-  for(const p of particles){
-    const [x,y]=project(p.x,p.y,p.z);
-    ctx.globalAlpha=Math.min(1,p.age*4);
-    ctx.font=Math.max(9,scale*.24)+'px monospace';
-    ctx.fillStyle=p.color;ctx.fillText(p.glyph,x,y);
-  }
-  ctx.globalAlpha=1;
-  renderGlyphs();
-  display.drawImage(scene,0,0);
-  display.setTransform(ratio,0,0,ratio,0,0);
-  display.font='600 12px system-ui';
-  display.textAlign='center';
-  for(const exit of exits()){
-    const [x,y]=project(exit.x,exit.y,.25);
-    if(x<0||x>width||y<0||y>height) continue;
-    const label=(exit.direction<0?'‹ ':'› ')+areas[exit.index].name;
-    const labelWidth=display.measureText(label).width+18;
-    display.fillStyle='#14191de8';
-    display.fillRect(x-labelWidth/2,y-14,labelWidth,23);
-    display.fillStyle='#e7c994';
-    display.fillText(label,x,y+1);
-  }
-  display.setTransform(1,0,0,1,0,0);
-  updateMeter(life,lifeText,player.hp);
-  updateMeter(energy,energyText,stamina);
-  energy.toggleAttribute('data-sprint',sprinting);
-  const enemyHealth=foes.reduce((hp,foe)=>hp+foe.hp,0);
-  if(boss.value!==enemyHealth) boss.value=enemyHealth;
 }
-reset();
-active = false;
-result.hidden = false;
-result.querySelector('h2').textContent = 'Betritt den Schrein';
-resultButton.textContent=runComplete()?'Neuen Durchlauf starten':'Erkundung beginnen';
-resultButton.dataset.newRun=runComplete()?'yes':'no';
-let previous=performance.now();
-let lastDraw = -Infinity;
-function frame(now){
-  const dt=Math.min(.05,(now-previous)/1000);
-  previous=now;time+=dt;
-  update(dt);
-  const chest=active && !menuType && nearbyChest();
-  const exit=active && !menuType && nearbyExit();
-  const prompt=chest?(chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
-    exit?'[E] Nach '+areas[exit.index].name:'';
-  if(interact.textContent!==prompt){
-    interact.textContent=prompt;
-    interact.hidden=!prompt;
+
+// src/game.js
+class Game {
+  constructor(canvas) {
+    this.saveStore = new SaveStore();
+    this.profile = this.saveStore.load();
+    this.keys = new Set();
+    this.time = 0;
+    this.previous = performance.now();
+    this.active = false;
+    this.world = new World(this);
+    this.combat = new Combat(this);
+    this.ui = new GameInterface(this);
+    this.sceneRenderer = new SceneRenderer(this, canvas);
+    this.terrain = new TerrainRenderer(this);
+    this.models = new CharacterRenderer(this);
+    this.typography = new GlyphRenderer(this);
+    this.backgroundEye = new BackgroundEye(this);
+    this.frame = this.frame.bind(this);
   }
-  const powers=['pulse','ward'].filter(id=>profile.talents.includes(id)).map(id=>
-    (id==='pulse'?'[1] ':'[2] ')+abilitySpecs[id].name+
-    (cooldowns[id]>0?' · '+Math.ceil(cooldowns[id])+' s':'')).join(' / ');
-  if(abilityStatus.textContent!==powers) abilityStatus.textContent=powers;
-  if(hintUntil && time>hintUntil){
-    notice.textContent='';
-    hintUntil=0;
+
+  area() {
+    return areas[this.profile.area];
   }
-  for(const a of [player,...foes]){
-    const target=groundHeight(a.x,a.y);
-    a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
+
+  runComplete() {
+    return areas.every(section=>this.profile.runCleared.includes(section.id));
   }
-  const blend=1-Math.exp(-dt*8);
-  zoom+=(targetZoom-zoom)*blend;
-  const framed=.76+reveal()*.24;
-  camera[0]+=(player.x*framed-camera[0])*blend;
-  camera[1]+=(player.y*framed-camera[1])*blend;
-  cameraLift+=(player.elevation*reveal()-cameraLift)*blend;
-  if(now-lastDraw>=15){
-    const started=performance.now();
-    draw(lastDraw===-Infinity?dt:Math.min(.08,(now-lastDraw)/1000));
-    const elapsed=performance.now()-started;
-    if(elapsed>15 && glyphBudget<1.6) glyphBudget=Math.min(1.6,glyphBudget+.04);
-    else if(elapsed<8 && glyphBudget>1) glyphBudget=Math.max(1,glyphBudget-.008);
-    lastDraw=now;
+
+  maxLife() {
+    return 100+(this.profile.talents.includes('vigor')?25:0);
   }
-  requestAnimationFrame(frame);
+
+  maxEnergy() {
+    return 100+(this.profile.talents.includes('breath')?20:0);
+  }
+
+  equipped() {
+    return weapons[this.profile.weapon];
+  }
+
+  xpNeeded() {
+    return 60+(this.profile.level-1)*35;
+  }
+
+  saveProfile() {
+    const ui = this.ui;
+    this.saveStore.write(this.profile);
+    ui.refreshStatus();
+  }
+
+  reset() {
+    const ui = this.ui;
+    const world = this.world;
+    const sceneRenderer = this.sceneRenderer;
+    const combat = this.combat;
+    ui.showMenu('');
+    world.visited.delete(this.area().id);
+    this.player={x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55,hp:this.maxLife(),flash:0,elevation:0};
+    sceneRenderer.camera=[this.player.x*.76,this.player.y*.76];
+    world.prepareArea();
+    this.stamina=this.maxEnergy();
+    ui.refreshStatus();
+    this.particles=[];
+    combat.projectiles=[];
+    combat.sprinting=false;
+    combat.sprintDelay=0;
+    this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
+    this.attack=this.roll=combat.wardTime=combat.pulseTime=0;
+    combat.cooldowns.pulse=combat.cooldowns.ward=0;
+    combat.nextSide=1;
+    this.active=true;
+    ui.result.hidden=true;
+    ui.resultButton.dataset.newRun='no';
+  }
+
+  restartRun() {
+    const world = this.world;
+    const sceneRenderer = this.sceneRenderer;
+    const ui = this.ui;
+    world.visited.clear();
+    this.profile.area=0;
+    this.profile.runCleared=[];
+    this.profile.collected=[];
+    this.profile.cleared=[];
+    this.profile.claimedLoot=[];
+    this.profile.talents=[];
+    this.profile.points=0;
+    this.profile.offhand=null;
+    sceneRenderer.zoom=sceneRenderer.targetZoom=1;
+    sceneRenderer.cameraLift=0;
+    this.reset();
+    this.saveProfile();
+    ui.notify('Neuer Durchlauf · Mooswiese');
+  }
+
+  frame(now) {
+    const dt = Math.min(.05, (now - this.previous) / 1000);
+    this.previous = now;
+    this.time += dt;
+    this.combat.update(dt);
+    this.ui.updatePrompts();
+    for(const a of [this.player,...this.foes]){
+      const target=this.world.groundHeight(a.x,a.y);
+      a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
+    }
+    this.sceneRenderer.updateCamera(dt);
+    this.sceneRenderer.renderFrame(now, dt);
+    requestAnimationFrame(this.frame);
+  }
+
+  bindInput() {
+    const ui = this.ui;
+    const world = this.world;
+    const combat = this.combat;
+    const sceneRenderer = this.sceneRenderer;
+    window.addEventListener('keydown', e => {
+      const key = e.key.toLowerCase();
+      const screens={q:'wheel',i:'bag',k:'skills'};
+      if(key in screens || key==='escape'){
+        if(e.repeat) return;
+        if(ui.menuType || this.active){
+          e.preventDefault();
+          ui.showMenu(key==='escape'||ui.menuType===screens[key]?'':screens[key]);
+        }
+        return;
+      }
+      if(ui.menuType) return;
+      if(key===' ' && this.active) e.preventDefault();
+      this.keys.add(key);
+      if(e.repeat) return;
+      if(key==='e') world.interactWithChest();
+      if(key==='f' && this.active) combat.cyclePotion();
+      if(key==='x') combat.usePotion();
+      if(key==='1') combat.useAbility('pulse');
+      if(key==='2') combat.useAbility('ward');
+      if(key === 'j') combat.strike();
+      if(key === ' ') combat.dodge();
+      if(key === 'r') this.restartRun();
+    });
+    window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => this.keys.clear());
+    sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
+    sceneRenderer.canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
+    },{passive:false});
+  }
+
+  start() {
+    this.bindInput();
+    this.ui.bindControls();
+    this.reset();
+    this.active = false;
+    this.ui.showWelcome(this.runComplete());
+    requestAnimationFrame(this.frame);
+  }
 }
-requestAnimationFrame(frame);
+
+// src/main.js
+const game = new Game(document.querySelector("canvas"));
+game.start();
 </script>
 </html>

@@ -1,0 +1,168 @@
+import { weapons, mapLimit, areas } from "./data.js";
+import { clamp, facing } from "./math.js";
+import { World } from "./world.js";
+import { Combat } from "./combat.js";
+import { GameInterface } from "./interface.js";
+import { SceneRenderer } from "./renderer.js";
+import { TerrainRenderer } from "./terrain.js";
+import { CharacterRenderer } from "./characters.js";
+import { GlyphRenderer } from "./glyphs.js";
+import { BackgroundEye } from "./eye.js";
+import { SaveStore } from "./save-store.js";
+
+export class Game {
+  constructor(canvas) {
+    this.saveStore = new SaveStore();
+    this.profile = this.saveStore.load();
+    this.keys = new Set();
+    this.time = 0;
+    this.previous = performance.now();
+    this.active = false;
+    this.world = new World(this);
+    this.combat = new Combat(this);
+    this.ui = new GameInterface(this);
+    this.sceneRenderer = new SceneRenderer(this, canvas);
+    this.terrain = new TerrainRenderer(this);
+    this.models = new CharacterRenderer(this);
+    this.typography = new GlyphRenderer(this);
+    this.backgroundEye = new BackgroundEye(this);
+    this.frame = this.frame.bind(this);
+  }
+
+  area() {
+    return areas[this.profile.area];
+  }
+
+  runComplete() {
+    return areas.every(section=>this.profile.runCleared.includes(section.id));
+  }
+
+  maxLife() {
+    return 100+(this.profile.talents.includes('vigor')?25:0);
+  }
+
+  maxEnergy() {
+    return 100+(this.profile.talents.includes('breath')?20:0);
+  }
+
+  equipped() {
+    return weapons[this.profile.weapon];
+  }
+
+  xpNeeded() {
+    return 60+(this.profile.level-1)*35;
+  }
+
+  saveProfile() {
+    const ui = this.ui;
+    this.saveStore.write(this.profile);
+    ui.refreshStatus();
+  }
+
+  reset() {
+    const ui = this.ui;
+    const world = this.world;
+    const sceneRenderer = this.sceneRenderer;
+    const combat = this.combat;
+    ui.showMenu('');
+    world.visited.delete(this.area().id);
+    this.player={x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55,hp:this.maxLife(),flash:0,elevation:0};
+    sceneRenderer.camera=[this.player.x*.76,this.player.y*.76];
+    world.prepareArea();
+    this.stamina=this.maxEnergy();
+    ui.refreshStatus();
+    this.particles=[];
+    combat.projectiles=[];
+    combat.sprinting=false;
+    combat.sprintDelay=0;
+    this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
+    this.attack=this.roll=combat.wardTime=combat.pulseTime=0;
+    combat.cooldowns.pulse=combat.cooldowns.ward=0;
+    combat.nextSide=1;
+    this.active=true;
+    ui.result.hidden=true;
+    ui.resultButton.dataset.newRun='no';
+  }
+
+  restartRun() {
+    const world = this.world;
+    const sceneRenderer = this.sceneRenderer;
+    const ui = this.ui;
+    world.visited.clear();
+    this.profile.area=0;
+    this.profile.runCleared=[];
+    this.profile.collected=[];
+    this.profile.cleared=[];
+    this.profile.claimedLoot=[];
+    this.profile.talents=[];
+    this.profile.points=0;
+    this.profile.offhand=null;
+    sceneRenderer.zoom=sceneRenderer.targetZoom=1;
+    sceneRenderer.cameraLift=0;
+    this.reset();
+    this.saveProfile();
+    ui.notify('Neuer Durchlauf · Mooswiese');
+  }
+
+  frame(now) {
+    const dt = Math.min(.05, (now - this.previous) / 1000);
+    this.previous = now;
+    this.time += dt;
+    this.combat.update(dt);
+    this.ui.updatePrompts();
+    for(const a of [this.player,...this.foes]){
+      const target=this.world.groundHeight(a.x,a.y);
+      a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
+    }
+    this.sceneRenderer.updateCamera(dt);
+    this.sceneRenderer.renderFrame(now, dt);
+    requestAnimationFrame(this.frame);
+  }
+
+  bindInput() {
+    const ui = this.ui;
+    const world = this.world;
+    const combat = this.combat;
+    const sceneRenderer = this.sceneRenderer;
+    window.addEventListener('keydown', e => {
+      const key = e.key.toLowerCase();
+      const screens={q:'wheel',i:'bag',k:'skills'};
+      if(key in screens || key==='escape'){
+        if(e.repeat) return;
+        if(ui.menuType || this.active){
+          e.preventDefault();
+          ui.showMenu(key==='escape'||ui.menuType===screens[key]?'':screens[key]);
+        }
+        return;
+      }
+      if(ui.menuType) return;
+      if(key===' ' && this.active) e.preventDefault();
+      this.keys.add(key);
+      if(e.repeat) return;
+      if(key==='e') world.interactWithChest();
+      if(key==='f' && this.active) combat.cyclePotion();
+      if(key==='x') combat.usePotion();
+      if(key==='1') combat.useAbility('pulse');
+      if(key==='2') combat.useAbility('ward');
+      if(key === 'j') combat.strike();
+      if(key === ' ') combat.dodge();
+      if(key === 'r') this.restartRun();
+    });
+    window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => this.keys.clear());
+    sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
+    sceneRenderer.canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
+    },{passive:false});
+  }
+
+  start() {
+    this.bindInput();
+    this.ui.bindControls();
+    this.reset();
+    this.active = false;
+    this.ui.showWelcome(this.runComplete());
+    requestAnimationFrame(this.frame);
+  }
+}

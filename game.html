@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>codesould</title>
+<link rel="stylesheet" href="./styles/game.css">
+<canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
+<header class="hud">
+  <h1>codesould</h1>
+  <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span></div>
+  <div class="meta"><strong id="playerLevel"></strong><span id="playerXpText"></span></div>
+  <progress id="playerXp" max="60" aria-label="Erfahrung"></progress>
+  <div class="meter-head"><span>Leben</span><span id="lifeText"></span></div>
+  <progress id="life" max="100" aria-label="Leben"></progress>
+  <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
+  <progress id="energy" max="100" aria-label="Ausdauer"></progress>
+</header>
+<section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben der Gegner"></progress></section>
+<div class="loadout" aria-label="Aktive Ausrüstung">
+  <div class="slot"><kbd>Q</kbd><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
+  <div class="slot"><kbd>X</kbd><div><span class="slot-label">Trinken</span><strong id="potionText"></strong></div></div>
+</div>
+<div class="abilities" id="abilityStatus"></div>
+<footer class="controls" aria-label="Steuerung">
+  <span><kbd>WASD</kbd> Bewegen</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>J</kbd> Angriff</span>
+  <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
+  <span><kbd>E</kbd> Beute / Übergang</span><span><kbd>F</kbd> Trank wechseln</span>
+  <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
+  <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
+  <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
+  <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
+</footer>
+<div id="notice" role="status"></div>
+<div id="interact" hidden></div>
+<div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
+  <div id="menuContent"></div>
+</section></div>
+<div id="result" hidden><section class="panel start-panel"><h2></h2><p>Erkunde die Pfade am Kartenrand. Öffne Kisten und Übergänge mit E.</p><button class="primary">Duell beginnen</button></section></div>
+<script type="module" src="./src/main.js"></script>
+</html>

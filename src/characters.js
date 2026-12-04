@@ -1,0 +1,324 @@
+import { weapons, armorItems, rollDuration } from "./data.js";
+import { facing } from "./math.js";
+
+export class CharacterRenderer {
+  constructor(game) {
+    this.game = game;
+  }
+
+  actor(a) {
+    const game = this.game;
+    const combat = game.combat;
+    const sceneRenderer = game.sceneRenderer;
+    const size=1;
+    const direction=game.aim;
+    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll;
+    const stride=moving?Math.sin(game.time*(combat.sprinting?21:15))*(combat.sprinting?.22:.14):0;
+    const rollPhase=game.roll?1-game.roll/rollDuration:0;
+    const turn=rollPhase*Math.PI*2;
+    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:0;
+    const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
+    const faces=[];
+    const palette=a.flash
+      ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
+      : {steel:['#a4a8aa','#666b73','#363e49'],trim:['#d4c2b4','#8d7b83','#54505d'],cloth:['#686b73','#444951','#303740']};
+    if(!a.flash && game.profile.armor.body) palette.steel=armorItems[game.profile.armor.body].colors;
+    function point(side,front,height){
+      const vertical=height-.61;
+      const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
+      const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
+      return [
+        a.x+(forwardX*shift-forwardY*side)*size,
+        a.y+(forwardY*shift+forwardX*side)*size,
+        a.elevation+Math.max(.018,z)*size
+      ];
+    }
+    function face(points,color){
+      const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
+      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth});
+    }
+    function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
+      function section(w,d,z){
+        return Array.from({length:8},(_,i)=>{
+          const angle=(i+.5)*Math.PI/4;
+          return point(side+Math.cos(angle)*w/2,front+Math.sin(angle)*d/2,z);
+        });
+      }
+      const low=section(lowerWidth,lowerDepth,height);
+      const high=section(upperWidth,upperDepth,height+thickness);
+      for(let i=0;i<8;i++){
+        const next=(i+1)%8;
+        const light=Math.cos(direction+(i+1)*Math.PI/4-.45);
+        face([low[i],low[next],high[next],high[i]],colors[light>.55?0:light>-.2?1:2]);
+      }
+      face(high,colors[0]);
+    }
+    sceneRenderer.ring(a,.46*size,'#090f14aa');
+    for(const leg of [-1,1]){
+      const foot=leg*stride;
+      armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
+      armor(leg*.155,foot*.65,.12,.125,.14,.164,.155,.20,palette.cloth);
+      armor(leg*.148,foot*.38,.302,.155,.16,.173,.181,.18,palette.cloth);
+      armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
+    }
+    {
+      for(let i=0;i<5;i++){
+        const side=(i-2)*.103;
+        const hem=.12+(i*3%5)*.045;
+        const drape=.026*Math.sin(game.time*(moving?11:3)+i*.81);
+        face([point(side-.065,-.14,.59),point(side+.058,-.14,.59),
+          point(side+.07,-.24+drape,hem+.09),point(side+.017,-.26+drape,hem),
+          point(side-.052,-.24+drape,hem+.045)],palette.cloth[1+i%2]);
+        face([point(side-.052,.135,.55),point(side+.054,.135,.55),
+          point(side+.067,.19+drape,hem+.13),point(side-.037,.176+drape,hem+.07)],
+          palette.cloth[i%2]);
+      }
+      armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
+    }
+    armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
+    armor(0,.01,.635,.36,.25,.47,.29,.19,palette.steel);
+    armor(0,0,.81,.47,.28,.30,.21,.076,palette.steel);
+    armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
+    {
+      face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
+        point(.06,.158,.616)],palette.cloth[0]);
+    }
+    for(const side of [-1,1]){
+      const shoulder=side*.27;
+      if(side<0){
+        armor(shoulder,0,.76,.24,.29,.16,.22,.21,palette.steel);
+        armor(shoulder,.05,.934,.18,.19,.076,.12,.038,palette.trim);
+      } else {
+        armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
+      }
+      armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
+      armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
+      armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
+      {
+        for(const height of [.60,.67,.73]){
+          armor(shoulder,.025,height,.145,.176,.143,.174,.02,palette.steel);
+        }
+      }
+    }
+    armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
+    {
+      const veil=armorItems[game.profile.armor.head]?.colors||['#525660','#30333b','#23282f'];
+      armor(0,0,.95,.195,.19,.19,.19,.23,veil);
+      armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
+      const brim=[];
+      const seam=[];
+      const crown=[];
+      for(let i=0;i<16;i++){
+        const angle=i*Math.PI/8;
+        const jitter=1+(i*7%5-2)*.023;
+        const side=Math.cos(angle)*.452*jitter;
+        const front=Math.sin(angle)*.315*jitter;
+        const height=1.185+side*.24-front*.18;
+        brim.push(point(side,front,height));
+        seam.push(point(side*.94,front*.94,height+.022));
+        crown.push(point(side*.36,front*.38,1.29+side*.11));
+      }
+      for(let i=0;i<brim.length;i++){
+        const j=(i+1)%brim.length;
+        face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
+        face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
+      }
+      face(crown,veil[0]);
+      if(game.profile.armor.head) armor(0,.12,1.008,.20,.09,.16,.08,.14,veil);
+    }
+    function drawWeapon(weapon,side){
+      const swinging=game.attack && combat.swingSide===side;
+      const swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):side*(-.28);
+      const grip=point(side*.335,.22,.61);
+      const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
+      const alongX=Math.cos(angle),alongY=Math.sin(angle);
+      const metal=['#c7ccc7','#8d999a','#e4dfcd'];
+      const wood=['#746052','#4b3b37'];
+      const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
+      function strip(x0,x1,r0,r1,colors){
+        face([pos(x0,-r0),pos(x1,-r1),pos(x1,0,r1*.67),pos(x0,0,r0*.67)],colors[0]);
+        face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
+      }
+      function blade(sections){
+        for(let i=1;i<sections.length;i++){
+          const [u0,w0,c0,z0]=sections[i-1];
+          const [u1,w1,c1,z1]=sections[i];
+          for(const edge of [-1,1]){
+            face([pos(u0,c0,z0+w0*.44),pos(u1,c1,z1+w1*.44),
+              pos(u1,c1+edge*w1,z1),pos(u0,c0+edge*w0,z0)],metal[edge>0?1:0]);
+            if(w0+w1>.012){
+              face([pos(u0,c0+edge*w0*.77,z0+w0*.11),pos(u1,c1+edge*w1*.77,z1+w1*.11),
+                pos(u1,c1+edge*w1,z1+.002),pos(u0,c0+edge*w0,z0+.002)],metal[2]);
+            }
+          }
+        }
+      }
+      if(weapon===weapons.axe){
+        strip(-.11,.88,.025,.018,wood);
+        const edge=[
+          [.78,-.16],[.83,-.22],[.90,-.21],[.98,-.16],
+          [1.035,-.08],[1.055,.02],[1.035,.13],[.975,.20]
+        ];
+        for(let i=1;i<edge.length;i++){
+          const [u0,v0]=edge[i-1],[u1,v1]=edge[i];
+          face([pos(.68,.015,.045),pos(u0,v0,.03),pos(u1,v1,.03)],metal[i%2]);
+          face([pos(u0-.021,v0,.041),pos(u0,v0,.03),pos(u1,v1,.03),pos(u1-.022,v1,.041)],metal[2]);
+        }
+      } else if(weapon===weapons.spear){
+        strip(-.18,weapon.length*.76,.025,.014,wood);
+        strip(weapon.length*.65,weapon.length*.79,.025,.021,metal);
+        blade([[.89,.018,0,.011],[1.015,.057,0,.028],[1.12,.041,0,.04],[weapon.length,0,0,.047]]);
+      } else {
+        strip(-.10,.17,.028,.024,wood);
+        face([pos(.12,-.155,.018),pos(.17,-.105,.043),pos(.18,.107,.041),
+          pos(.12,.155,.018),pos(.135,0,.012)],palette.trim[0]);
+        blade([[.16,.048,0,.014],[.28,.052,-.007,.019],[.52,.045,-.024,.028],
+          [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
+      }
+    }
+    drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
+    if(game.profile.offhand) drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
+    for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
+      sceneRenderer.polygon(panel.points,panel.color);
+    }
+  }
+
+  golem(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const small=foe.small;
+    const scaleFactor=small?[.54,.48,.52][foe.variant]:1.21;
+    const facingAngle=facing(foe,game.player);
+    const c=Math.cos(facingAngle),s=Math.sin(facingAngle);
+    const launchHeight=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
+    const step=foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
+    const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
+    const slam=foe.impact>0?foe.impact/.27:0;
+    const pose=charge*(small?.18:.47);
+    const rock=foe.flash?['#ded7be','#938277','#716365']:
+      small?['#898b79','#666a5e','#454f48']:['#858080','#625b62','#46414b'];
+    const moss=['#9aaa78','#668050','#435d3d'];
+    const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
+    const pieces=[];
+    function boulder(side,front,z,w,d,height,colors){
+      const bevel=.26;
+      const footprint=[[-.5+bevel,-.5],[.5-bevel,-.5],[.5,-.5+bevel],
+        [.5,.5-bevel],[.5-bevel,.5],[-.5+bevel,.5],[-.5,.5-bevel],[-.5,-.5+bevel]];
+      function section(rise,spread){
+        return footprint.map(([u,v])=>{
+          const localSide=(side+u*w*spread)*scaleFactor;
+          const localFront=(front+v*d*spread)*scaleFactor;
+          return [foe.x+c*localFront-s*localSide,foe.y+s*localFront+c*localSide,
+            foe.elevation+launchHeight+(z+rise*height)*scaleFactor];
+        });
+      }
+      function add(points,color){
+        const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
+        pieces.push({depth,points:points.map(p=>sceneRenderer.project(...p)),color});
+      }
+      const base=section(0,.68),middle=section(.38,1),crown=section(1,.68);
+      for(let i=0;i<8;i++){
+        const n=(i+1)%8;
+        add([base[i],base[n],middle[n],middle[i]],colors[2]);
+        add([middle[i],middle[n],crown[n],crown[i]],colors[i%3===0?0:1]);
+      }
+      add(crown,colors[0]);
+    }
+    sceneRenderer.ring(foe,(small?.36:.62),'#090f14aa');
+    for(const side of [-1,1]){
+      boulder(side*.23,side*step,.018,.39,.45,.28,rock);
+      boulder(side*.48,.02-pose*.38+slam*.68,.35+pose-slam*.22,.36,.33,.32,rock);
+      if(!small) boulder(side*.45,-.04+slam*.21,.61+pose*.67-slam*.10,.48,.44,.38,rock);
+    }
+    boulder(0,slam*.13,.24+pose*.12,.89,.58,.61,rock);
+    boulder(0,.11,.73,.60,.44,small?.39:.49,rock);
+    if(small){
+      boulder(-.11,.07,1.02,.52,.37,.14,moss);
+      boulder(.27,-.06,.53,.27,.25,.13,moss);
+    } else {
+      boulder(-.34,-.03,.857,.28,.26,.12,['#a88a70','#866452','#624d48']);
+    }
+    for(const piece of pieces.sort((a,b)=>a.depth-b.depth)) sceneRenderer.polygon(piece.points,piece.color);
+    if(c+s>-.24){
+      for(const eye of [-1,1]){
+        const x=foe.x+(c*.315-s*eye*.125)*scaleFactor;
+        const y=foe.y+(s*.315+c*eye*.125)*scaleFactor;
+        const [px,py]=sceneRenderer.project(x,y,foe.elevation+launchHeight+(small?.91:.94)*scaleFactor);
+        sceneRenderer.ctx.fillStyle=glow;
+        sceneRenderer.ctx.fillRect(px-sceneRenderer.scale*.04,py,sceneRenderer.scale*(small?.07:.105),Math.max(1,sceneRenderer.scale*.039));
+      }
+    }
+  }
+
+  drawFoeTell(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    if(foe.kind){
+      if(foe.windup<=0) return;
+      const reach=foe.kind==='wisp'?5.4:2.65;
+      const width=foe.kind==='wisp'?.12:.35;
+      const c=Math.cos(foe.attackDirection),s=Math.sin(foe.attackDirection);
+      const at=(u,v)=>sceneRenderer.project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+.035);
+      sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],
+        foe.kind==='wisp'?'#d87bba3f':'#eb93593f');
+    } else if(foe.windup>0 || foe.impact>0){
+      const reach=foe.small?1.05:2.28;
+      const echo=foe.impact>0;
+      sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,echo?'#ffa37569':'#e15e373f');
+      for(let i=0;i<16;i++){
+        const a=i/16*Math.PI*2+game.time*.4;
+        sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));
+      }
+    }
+  }
+
+  drawStalker(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const ang=foe.windup>0 || foe.lunge>0?foe.attackDirection:facing(foe,game.player);
+    const c=Math.cos(ang),s=Math.sin(ang);
+    const crouch=foe.windup>0?.16*(1-foe.windup/foe.windupLength):0;
+    const jump=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
+    const z=foe.elevation+jump;
+    const at=(front,side,up)=>sceneRenderer.project(foe.x+c*front-s*side,foe.y+s*front+c*side,z+up);
+    const step=foe.windup>0?0:Math.sin(game.time*16)*.14;
+    sceneRenderer.ring(foe,.4,'#080e13a8');
+    for(const side of [-1,1]){
+      for(const front of [-.26,.29]){
+        sceneRenderer.polygon([at(front,side*.12,.42-crouch),at(front+.08,side*.22,.27),
+          at(front+side*step,side*.31,.04),at(front+side*step-.11,side*.26,.025)],
+          foe.flash?'#d7c6a9':'#615646');
+      }
+    }
+    sceneRenderer.polygon([at(-.63,0,.34),at(-.37,-.19,.47-crouch),at(.23,-.25,.49-crouch),
+      at(.50,-.11,.36-crouch),at(.57,.05,.31-crouch),at(.29,.18,.36-crouch),at(-.34,.19,.33-crouch)],
+      foe.flash?'#d7b99b':'#62443d');
+    sceneRenderer.polygon([at(-.43,0,.55-crouch),at(.24,-.05,.68-crouch),at(.49,0,.40-crouch),
+      at(.26,.17,.42-crouch),at(-.30,.16,.41-crouch)],'#a17456');
+    sceneRenderer.polygon([at(.22,-.13,.53-crouch),at(.36,-.16,.64-crouch),at(.44,-.06,.40-crouch),
+      at(.65,0,.31-crouch),at(.45,.12,.34-crouch)],'#9b6954');
+    const [x,y]=at(.48,.055,.38-crouch);
+    sceneRenderer.ctx.fillStyle=foe.windup>0?'#ffe9b0':'#ffb86c';
+    sceneRenderer.ctx.fillRect(x,y,Math.max(2,sceneRenderer.scale*.058),Math.max(1,sceneRenderer.scale*.028));
+  }
+
+  drawWisp(foe) {
+    const game = this.game;
+    const sceneRenderer = game.sceneRenderer;
+    const charge=foe.windup>0?1-foe.windup/foe.windupLength:0;
+    const z=foe.elevation+.8+Math.sin(game.time*3+foe.x)*.13;
+    const [x,y]=sceneRenderer.project(foe.x,foe.y,z);
+    const r=sceneRenderer.scale*(.24+charge*.16);
+    sceneRenderer.ring(foe,.3,'#21142669');
+    for(let i=0;i<3;i++){
+      const angle=i*Math.PI*2/3+game.time*(1.9+charge);
+      sceneRenderer.polygon([[x,y],[x+Math.cos(angle-.6)*r,y+Math.sin(angle-.6)*r],
+        [x+Math.cos(angle)*r*1.72,y+Math.sin(angle)*r*1.72],
+        [x+Math.cos(angle+.45)*r,y+Math.sin(angle+.45)*r]],i%2?'#aa689984':'#ce86c19a');
+    }
+    sceneRenderer.ctx.fillStyle=foe.flash?'#fff5db':'#f7b3db';
+    sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1,r*.48),0,Math.PI*2);sceneRenderer.ctx.fill();
+    const ang=foe.attackDirection||0;
+    if(foe.windup>0) sceneRenderer.glyph(foe.x+Math.cos(ang)*.5,foe.y+Math.sin(ang)*.5,z,8,'#ffddde',Math.max(9,r*.83));
+  }
+}
