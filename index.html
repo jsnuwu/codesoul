@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nullschrein</title>
+<title>codesould</title>
 <style>
 :root{color-scheme:dark;--ink:#f0ecdf;--muted:#a9b5b0;--gold:#dcc18c;--line:#465552;--deep:#10191c;--life:#e38274;--energy:#90c4a4}
 *{box-sizing:border-box}
@@ -104,7 +104,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
-  <h1>Nullschrein</h1>
+  <h1>codesould</h1>
   <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span></div>
   <div class="meta"><strong id="playerLevel"></strong><span id="playerXpText"></span></div>
   <progress id="playerXp" max="60" aria-label="Erfahrung"></progress>
@@ -722,7 +722,7 @@ function resolveDefeated(){
     if(runComplete()){
       resultButton.textContent='Neuen Durchlauf starten';
       resultButton.dataset.newRun='yes';
-      result.querySelector('h2').textContent='Der Nullschrein ist gesichert';
+      result.querySelector('h2').textContent='Der Schrein ist gesichert';
       resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
       result.hidden=false;
       active=false;
@@ -1726,7 +1726,7 @@ function draw(dt){
 reset();
 active = false;
 result.hidden = false;
-result.querySelector('h2').textContent = 'Betritt den Nullschrein';
+result.querySelector('h2').textContent = 'Betritt den Schrein';
 resultButton.textContent=runComplete()?'Neuen Durchlauf starten':'Erkundung beginnen';
 resultButton.dataset.newRun=runComplete()?'yes':'no';
 let previous=performance.now();
