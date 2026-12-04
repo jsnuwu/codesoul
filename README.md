@@ -1,4 +1,4 @@
-# codesould
+# codesoul
 
 [Demo spielen](https://nullschrein-demo.onrender.com/)
 
