@@ -774,10 +774,26 @@ function tile(x,y){
     profile.area===0?['#303a37','#343d3a','#353f3c','#303937']:
     profile.area===1?['#283736','#2c3b39','#30423f','#2a3937']:
     ['#39353b','#3e383d','#413b40','#373338'];
-  polygon([project(x,y),project(x+1.005,y),project(x+1.005,y+1.005),project(x,y+1.005)],colors[variation]);
+  const baseColor=profile.area===0?'#303a37':profile.area===1?'#293639':'#38343b';
+  polygon([project(x,y),project(x+1.005,y),project(x+1.005,y+1.005),project(x,y+1.005)],baseColor);
+  if(field || path || pond){
+    const edge=(variation*7%5)*.045;
+    const corners=pond?[[0,0],[1,0],[1,1],[0,1]]:
+      [[0,.09+edge],[.30,0],[.88,.025],[1,.28],[.98,.83],[.67,1],[.12,.95],[.015,.63]];
+    polygon(corners.map(([u,v])=>project(x+u,y+v,.003)),colors[pond?variation:field?0:1]);
+  }
   if(!pond && Math.abs(x*19+y*13+x*y*7)%9===2){
     const px=x+.22,py=y+.38;
-    polygon([project(px,py),project(px+.19,py-.025,.02),project(px+.25,py+.15),project(px+.07,py+.19)],'#687068');
+    polygon([project(px,py),project(px+.15,py-.025,.048),project(px+.25,py+.10,.018),project(px+.16,py+.18),project(px+.035,py+.15)],field?'#596158':'#5d635f');
+  }
+  if(!pond && variation===2){
+    const u=x+.53,v=y+.59;
+    polygon([project(u-.24,v-.18),project(u+.14,v-.24),project(u+.29,v-.02),project(u+.16,v+.18),project(u-.12,v+.21)],field?'#34483a':'#3b4540');
+  }
+  if(path && variation!==0){
+    const u=x+.16+(variation*.19),v=y+.32;
+    polygon([project(u-.21,v-.14),project(u+.14,v-.18),project(u+.36,v+.02),
+      project(u+.08,v+.20),project(u-.16,v+.13)],'#5d5547');
   }
   if(pond){
     for(let i=0;i<3;i++){
@@ -802,7 +818,8 @@ function tile(x,y){
 function ring(actor,r,color){
   const pts=Array.from({length:48},(_,i) => {
     const a=i/48*Math.PI*2;
-    return project(actor.x+Math.cos(a)*r,actor.y+Math.sin(a)*r,groundHeight(actor.x,actor.y)+.025);
+    const x=actor.x+Math.cos(a)*r,y=actor.y+Math.sin(a)*r;
+    return project(x,y,groundHeight(x,y)+.025);
   });
   polygon(pts,color);
 }
@@ -812,26 +829,62 @@ function block(x,y,z,w,d,h,colors){
   polygon([b,c,project(x+w,y+d,z),project(x+w,y,z)],colors[2]);
   polygon([a,b,c,f],colors[0]);
 }
-const hillside=[
-    {x:-6.45,y:-6.45,w:3.65,d:3.45,z:0,h:.32},
-    {x:-6.05,y:-6.16,w:2.9,d:2.75,z:.32,h:.38},
-    {x:-5.65,y:-5.88,w:2.1,d:2.04,z:.7,h:.39},
-    {x:-5.28,y:-5.54,w:1.22,d:1.3,z:1.09,h:.35}
-];
+const hillside={x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
+const hillBands=6,hillSegments=24;
+function hillRadius(angle){
+  return 1+.08*Math.sin(angle*3+.4)+.065*Math.cos(angle*5);
+}
 function groundHeight(x,y){
   if(profile.area!==0) return 0;
-  let z=0;
-  for(const band of hillside){
-    if(x>=band.x && x<=band.x+band.w && y>=band.y && y<=band.y+band.d){
-      z=band.z+band.h;
+  const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
+  const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));
+  return hillside.height*Math.pow(Math.max(0,1-r*r),1.6);
+}
+const hillPatches=[];
+for(let band=0;band<hillBands;band++){
+  for(let i=0;i<hillSegments;i++){
+    const patch=[];
+    for(const [b,index] of [[band,i],[band+1,i],[band+1,i+1],[band,i+1]]){
+      const theta=index*Math.PI*2/hillSegments;
+      const r=b/hillBands*hillRadius(theta);
+      patch.push([hillside.x+Math.cos(theta)*r*hillside.rx,hillside.y+Math.sin(theta)*r*hillside.ry]);
+    }
+    const shade=Math.round((Math.sin(i*Math.PI*2/hillSegments+.7)*.5+.5)*3);
+    hillPatches.push({patch,shade,depth:patch.reduce((sum,[x,y])=>sum+x+y,0)});
+  }
+}
+hillPatches.sort((a,b)=>a.depth-b.depth);
+function hill(){
+  const colors=['#394438','#424e40','#495745','#53634d'];
+  for(const {patch,shade} of hillPatches){
+    polygon(patch.map(([x,y])=>project(x,y,groundHeight(x,y)+.01)),colors[shade]);
+  }
+}
+function outcrop(x,y,z,rx,ry,height,seed){
+  const count=7;
+  const rings=[[],[],[]];
+  for(let i=0;i<count;i++){
+    const angle=(i+seed*.1)*Math.PI*2/count;
+    const irregular=.83+((i*19+seed*3)%11)*.03;
+    const u=Math.cos(angle)*rx*irregular,v=Math.sin(angle)*ry*irregular;
+    rings[0].push([x+u*.88,y+v*.88,z]);
+    rings[1].push([x+u,y+v,z+height*(.45+(i*7%5)*.045)]);
+    rings[2].push([x+u*.49-rx*.13,y+v*.52-ry*.075,z+height*(.88+(i*3%5)*.03)]);
+  }
+  const facets=[];
+  const shades=['#3c4548','#495456','#555d5b','#606760','#6a7068'];
+  for(let band=0;band<2;band++){
+    for(let i=0;i<count;i++){
+      const n=(i+1)%count;
+      const points=[rings[band][i],rings[band][n],rings[band+1][n],rings[band+1][i]];
+      const depth=points.reduce((sum,[u,v,w])=>sum+u+v+w*.92,0)/4;
+      facets.push({points,depth,tone:(i+seed)%3+band});
     }
   }
-  return z;
-}
-function hill(){
-  for(const band of hillside){
-    block(band.x,band.y,band.z,band.w,band.d,band.h,['#536548','#465349','#37433a']);
+  for(const {points,tone} of facets.sort((a,b)=>a.depth-b.depth)){
+    polygon(points.map(coords=>project(...coords)),shades[tone]);
   }
+  polygon(rings[2].map(coords=>project(...coords)),shades[4]);
 }
 function tree(x,y){
   const [baseX,baseY]=project(x,y,0);
@@ -898,17 +951,21 @@ function crate(chest){
   }
 }
 function waterfall(){
-  block(2.05,-6.43,0,3.8,1.03,1.95,['#57656d','#3a4b59','#303b45']);
-  block(3.13,-6.44,1.95,1.36,1.09,.075,['#517995','#385a73','#35546c']);
-  polygon([project(3.13,-5.38,1.99),project(4.49,-5.38,1.99),
-    project(4.54,-5.22,.04),project(3.08,-5.22,.04)],'#406681');
+  outcrop(2.78,-6.1,0,1.04,.68,2.13,3);
+  outcrop(4.87,-6.03,0,1.19,.67,2.22,7);
+  outcrop(3.77,-5.95,0,.91,.66,1.98,5);
+  outcrop(2.41,-5.42,0,.63,.64,.76,9);
+  outcrop(5.1,-5.31,0,.72,.56,.71,6);
+  polygon([project(3.21,-6.24,2.04),project(4.45,-6.22,2.04),project(4.47,-5.42,1.94),project(3.14,-5.43,1.94)],'#56788a');
+  polygon([project(3.14,-5.43,1.94),project(4.47,-5.42,1.94),
+    project(4.57,-5.19,.10),project(4.19,-5.05,.035),project(3.41,-5.06,.04),project(3.04,-5.23,.09)],'#36576b');
   ctx.lineWidth=Math.max(1,scale*.028);
   for(let i=0;i<34;i++){
     const x=3.14+(i*19%37)/37*1.34;
     const fall=(time*2.7+i*.37)%1;
     const z=1.98*(1-fall);
-    const [a,b]=project(x,-5.34+fall*.14,z);
-    const [c,d]=project(x+.022,-5.3+fall*.14,Math.max(.02,z-.19));
+    const [a,b]=project(x+(x-3.8)*fall*.11,-5.39+fall*.16,z);
+    const [c,d]=project(x+.022+(x-3.8)*fall*.13,-5.35+fall*.23,Math.max(.02,z-.19));
     ctx.strokeStyle=i%3?'#648ca6':'#9bc7dc';
     ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
   }
@@ -949,20 +1006,27 @@ function actor(a){
   }
   function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
     function section(w,d,z){
-      return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>point(side+u/2,front+v/2,z));
+      return Array.from({length:8},(_,i)=>{
+        const angle=(i+.5)*Math.PI/4;
+        return point(side+Math.cos(angle)*w/2,front+Math.sin(angle)*d/2,z);
+      });
     }
-    const low=section(lowerWidth,lowerDepth,height), high=section(upperWidth,upperDepth,height+thickness);
-    for(let i=0;i<4;i++){
-      const next=(i+1)%4;
-      face([low[i],low[next],high[next],high[i]],colors[1+i%2]);
+    const low=section(lowerWidth,lowerDepth,height);
+    const high=section(upperWidth,upperDepth,height+thickness);
+    for(let i=0;i<8;i++){
+      const next=(i+1)%8;
+      const light=Math.cos(direction+(i+1)*Math.PI/4-.45);
+      face([low[i],low[next],high[next],high[i]],colors[light>.55?0:light>-.2?1:2]);
     }
     face(high,colors[0]);
   }
   ring(a,.46*size,'#090f14aa');
   for(const leg of [-1,1]){
     const foot=leg*stride;
-    armor(leg*.14,foot+.06,.02,.17,.33,.15,.25,.13,palette.steel);
-    armor(leg*.14,foot*.55,.13,.145,.16,.17,.18,.35,palette.cloth);
+    armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
+    armor(leg*.155,foot*.65,.12,.125,.14,.164,.155,.20,palette.cloth);
+    armor(leg*.148,foot*.38,.302,.155,.16,.173,.181,.18,palette.cloth);
+    armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
   }
   {
     for(let i=0;i<5;i++){
@@ -978,7 +1042,9 @@ function actor(a){
     }
     armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
   }
-  armor(0,0,.49,.38,.27,.46,.3,.39,palette.steel);
+  armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
+  armor(0,.01,.635,.36,.25,.47,.29,.19,palette.steel);
+  armor(0,0,.81,.47,.28,.30,.21,.076,palette.steel);
   armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
   {
     face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
@@ -992,7 +1058,8 @@ function actor(a){
     } else {
       armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
     }
-    armor(shoulder,side*.018,.58,.135,.17,.13,.17,.23,palette.cloth);
+    armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
+    armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
     armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
     {
       for(const height of [.60,.67,.73]){
@@ -1011,7 +1078,7 @@ function actor(a){
     for(let i=0;i<16;i++){
       const angle=i*Math.PI/8;
       const jitter=1+(i*7%5-2)*.023;
-      const side=Math.cos(angle)*.415*jitter;
+      const side=Math.cos(angle)*.452*jitter;
       const front=Math.sin(angle)*.315*jitter;
       const height=1.185+side*.24-front*.18;
       brim.push(point(side,front,height));
@@ -1027,33 +1094,54 @@ function actor(a){
     if(profile.armor.head) armor(0,.12,1.008,.20,.09,.16,.08,.14,veil);
   }
   function drawWeapon(weapon,side){
-  const swinging=attack && swingSide===side;
-  const swing=swinging?side*((1-attack/weapon.duration)*3.2-1.1):side*(-.28);
-  const grip=point(side*.335,.22,.61);
-  const bladeAngle=direction+swing+(roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
-  const length=weapon.length;
-  const bladeWidth=weapon.width;
-  const bladeRise=.045;
-  const sword=(along,width,rise)=>{
-    const x=grip[0]+(Math.cos(bladeAngle)*along-Math.sin(bladeAngle)*width)*size;
-    const y=grip[1]+(Math.sin(bladeAngle)*along+Math.cos(bladeAngle)*width)*size;
-    return [x,y,grip[2]+rise*size];
-  };
-  const tip=sword(length,weapon===weapons.blade?-.095:0,bladeRise+.045);
-  const ridge=sword(length*.84,0,bladeRise*.83+.026);
-  const base=sword(.15,0,bladeRise*.12);
-  if(weapon===weapons.axe){
-    face([sword(.47,-.055,0),sword(.79,-.245,.025),sword(.96,-.16,.045),
-      sword(.96,.16,.045),sword(.79,.245,.025),sword(.47,.055,0)],palette.steel[0]);
-    face([sword(.09,-.028,0),sword(.09,.028,0),sword(.85,.028,.018),
-      sword(.85,-.028,.018)],palette.trim[2]);
-  } else for(const edge of [-1,1]){
-    face([base,sword(.15,edge*bladeWidth*.47,bladeRise*.12),
-      sword(length*.79,edge*bladeWidth*.5-.035,bladeRise*.78),tip,ridge],
-      edge<0?palette.trim[0]:palette.steel[1]);
-  }
-  face([sword(.08,-bladeWidth,.01),sword(.08,bladeWidth,.01),
-    sword(.15,bladeWidth,.055),sword(.15,-bladeWidth,.055)],palette.trim[1]);
+    const swinging=attack && swingSide===side;
+    const swing=swinging?side*((1-attack/weapon.duration)*3.2-1.1):side*(-.28);
+    const grip=point(side*.335,.22,.61);
+    const angle=direction+swing+(roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
+    const alongX=Math.cos(angle),alongY=Math.sin(angle);
+    const metal=['#c7ccc7','#8d999a','#e4dfcd'];
+    const wood=['#746052','#4b3b37'];
+    const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
+    function strip(x0,x1,r0,r1,colors){
+      face([pos(x0,-r0),pos(x1,-r1),pos(x1,0,r1*.67),pos(x0,0,r0*.67)],colors[0]);
+      face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
+    }
+    function blade(sections){
+      for(let i=1;i<sections.length;i++){
+        const [u0,w0,c0,z0]=sections[i-1];
+        const [u1,w1,c1,z1]=sections[i];
+        for(const edge of [-1,1]){
+          face([pos(u0,c0,z0+w0*.44),pos(u1,c1,z1+w1*.44),
+            pos(u1,c1+edge*w1,z1),pos(u0,c0+edge*w0,z0)],metal[edge>0?1:0]);
+          if(w0+w1>.012){
+            face([pos(u0,c0+edge*w0*.77,z0+w0*.11),pos(u1,c1+edge*w1*.77,z1+w1*.11),
+              pos(u1,c1+edge*w1,z1+.002),pos(u0,c0+edge*w0,z0+.002)],metal[2]);
+          }
+        }
+      }
+    }
+    if(weapon===weapons.axe){
+      strip(-.11,.88,.025,.018,wood);
+      const edge=[
+        [.78,-.16],[.83,-.22],[.90,-.21],[.98,-.16],
+        [1.035,-.08],[1.055,.02],[1.035,.13],[.975,.20]
+      ];
+      for(let i=1;i<edge.length;i++){
+        const [u0,v0]=edge[i-1],[u1,v1]=edge[i];
+        face([pos(.68,.015,.045),pos(u0,v0,.03),pos(u1,v1,.03)],metal[i%2]);
+        face([pos(u0-.021,v0,.041),pos(u0,v0,.03),pos(u1,v1,.03),pos(u1-.022,v1,.041)],metal[2]);
+      }
+    } else if(weapon===weapons.spear){
+      strip(-.18,weapon.length*.76,.025,.014,wood);
+      strip(weapon.length*.65,weapon.length*.79,.025,.021,metal);
+      blade([[.89,.018,0,.011],[1.015,.057,0,.028],[1.12,.041,0,.04],[weapon.length,0,0,.047]]);
+    } else {
+      strip(-.10,.17,.028,.024,wood);
+      face([pos(.12,-.155,.018),pos(.17,-.105,.043),pos(.18,.107,.041),
+        pos(.12,.155,.018),pos(.135,0,.012)],palette.trim[0]);
+      blade([[.16,.048,0,.014],[.28,.052,-.007,.019],[.52,.045,-.024,.028],
+        [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
+    }
   }
   drawWeapon(attack&&swingSide===1?weapons[swingWeapon]:equipped(),1);
   if(profile.offhand) drawWeapon(attack&&swingSide===-1?weapons[swingWeapon]:weapons[profile.offhand],-1);
@@ -1359,9 +1447,9 @@ function draw(dt){
     ...(profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>tree(-4.56,-1.31)}]:[]),
     ...chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>crate(chest)})),
     ...(profile.area>0?[{x:3.82,y:-5.5,draw:waterfall}]:[]),
-    ...(profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>block(x,-5.7,0,.7,.7,2.4,['#746776','#453e4a','#5a4f5c'])})):[]),
-    {x:.15,y:-6.25,draw:()=>block(.15,-6.25,0,.6,.6,1.8,['#677274','#424e56','#4a575d'])},
-    {x:-6.42,y:4.6,draw:()=>block(-6.42,4.6,0,.58,.58,1.54,['#677274','#424e56','#4a575d'])}
+    ...(profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[]),
+    {x:.15,y:-6.25,draw:()=>outcrop(.15,-6.25,0,.66,.42,1.36,4)},
+    {x:-6.42,y:4.6,draw:()=>outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
   ];
   for(const item of [...scenery,player,...foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
     if(item===player) actor(item);
