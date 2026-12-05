@@ -1,4 +1,4 @@
-import { areas, mapRadius } from "./data.js";
+import { areas, mapRadius, wagonRoute, returnLamps } from "./data.js";
 import { clamp } from "./math.js";
 import { landscapes } from "./landscape.js";
 
@@ -69,6 +69,9 @@ export function drawAreaMap(game,container,area=game.area()){
   ctx.font='600 13px monospace';
   ctx.textAlign='center';
   ctx.fillText('N',map.width/2,18);
+  ctx.fillText('S',map.width/2,map.height-8);
+  ctx.fillText('W',13,map.height/2);
+  ctx.fillText('O',map.width-13,map.height/2);
   for(const id of known){
     const c=id%chartSize,r=Math.floor(id/chartSize);
     for(let v=0;v<subtiles;v++){
@@ -138,11 +141,29 @@ export function drawAreaMap(game,container,area=game.area()){
     marker(site,pinned?'◆':String(i+1),pinned?site.name+' · Hinweisquelle':site.name,pinned?'#f7ce8c':'#d7e4c4');
   });
   for(const exit of game.world.exits(area.id)){
-    const crossed=known.has(chartIndex(exit.x,exit.y));
+    const arrival=game.world.lastArrival;
+    const arrived=here && arrival?.area===area.id && arrival.x===exit.x && arrival.y===exit.y;
+    const crossed=known.has(chartIndex(exit.x,exit.y)) || arrived;
     if(!crossed) continue;
     const locked=game.world.isShortcutLocked(exit);
-    marker(exit,locked?'×':'›',locked?game.world.gateName(exit):exit.label??areas[exit.index].name,
+    const direction=exit.dx>0?['→','Osten']:exit.dx<0?['←','Westen']:exit.dy>0?['↓','Süden']:['↑','Norden'];
+    const name=locked?game.world.gateName(exit):exit.label??areas[exit.index].name;
+    marker(exit,locked?'×':exit.shaft||exit.finalGate?'↕':direction[0],
+      name+' · '+(arrived?'Hier angekommen':exit.shaft||exit.finalGate?'Treppe / Schacht':direction[1]),
       locked?'#dda990':'#b8d7dc');
+  }
+  const echo=profile.echo;
+  if(echo?.area===area.id) marker(echo,'◇',echo.xp+' XP-Echo','#ff9b82');
+  if(area.id==='ford' && profile.homecoming.started && !profile.homecoming.completed){
+    if(profile.ending?.choice==='share'){
+      const position=here && game.world.wagon || wagonRoute[profile.homecoming.wagon];
+      marker(position,'◆','Maras Karren','#f3c996');
+    }else if(profile.ending?.choice==='release'){
+      returnLamps.forEach((point,index)=>{
+        if(known.has(chartIndex(point.x,point.y)))
+          marker(point,profile.homecoming.lamps.includes(index)?'✦':'✧','Weglaterne '+(index+1),'#f3c996');
+      });
+    }
   }
   const notes=profile.mapNotes[area.id]??[];
   notes.forEach((pin,index)=>{

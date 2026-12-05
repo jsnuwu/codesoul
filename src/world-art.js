@@ -1,5 +1,5 @@
 import { clamp } from "./math.js";
-import { mapRadius, shaftLamps, hollowWall, hotPassage } from "./data.js";
+import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -242,6 +242,44 @@ export class WorldScenery {
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  homecomingProps(){
+    const {game}=this,{profile,world,terrain,sceneRenderer:r}=game;
+    if(game.area().id!=='ford' || world.memory || !profile.homecoming.started || !profile.ending) return [];
+    const home=profile.homecoming;
+    if(profile.ending.choice==='share'){
+      if(home.completed) return [];
+      const point=world.wagon??wagonRoute[home.wagon];
+      return [{...point,shadowRadius:.72,draw:()=>this.drawWagon(point)}];
+    }
+    return returnLamps.filter((_,index)=>!home.lamps.includes(index)).map(point=>({...point,draw:()=>{
+      const z=world.groundHeight(point.x,point.y);
+      terrain.block(point.x-.08,point.y-.08,z,.16,.16,.71,['#7d756b','#51474a','#38323e']);
+      r.glyph(point.x,point.y,z+.94,7,'#c7c1af',Math.max(8,r.scale*.22));
+    }}));
+  }
+
+  drawWagon(point){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const {x,y}=point,z=world.groundHeight(x,y);
+    const wood=['#b88d66','#785640','#4c3638'];
+    terrain.block(x-.52,y-.75,z+.19,1.04,1.50,.24,wood);
+    terrain.block(x-.46,y-.62,z+.41,.90,1.15,.42,['#9d876f','#76695b','#50464a']);
+    const forward=r.project(x,y-.74,z+.39);
+    const hitch=r.project(x,y-1.08,z+.45);
+    ctx.strokeStyle='#a28266';
+    ctx.lineWidth=Math.max(2,scale*.06);
+    ctx.beginPath();ctx.moveTo(...forward);ctx.lineTo(...hitch);ctx.stroke();
+    for(const side of [-1,1]){
+      for(const depth of [-.49,.47]){
+        const [px,py]=r.project(x+side*.54,y+depth,z+.19);
+        ctx.fillStyle='#322933';ctx.strokeStyle='#b88d6e';
+        ctx.lineWidth=Math.max(1,scale*.034);
+        ctx.beginPath();ctx.ellipse(px,py,scale*.13,scale*.20,-.26,0,Math.PI*2);ctx.fill();ctx.stroke();
+      }
+    }
+    r.glyph(x-.12,y+.29,z+.91,5,'#ffdea4',Math.max(8,scale*.21));
   }
 
   fieldWalls(){

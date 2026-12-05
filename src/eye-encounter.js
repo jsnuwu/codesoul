@@ -99,7 +99,7 @@ export class EyeEncounter {
       const sealed=fault.kind==='seal';
       if(sealed) this.sealBurst=fault;
       else this.fissures.push(fault);
-      this.delay=keeper.phaseThree?2.45:3.85;
+      this.delay=keeper.phaseThree?1.98:3.2;
       keeper.opening=.88;
       game.audio.play(sealed?'eyeSeal':'eyeFracture');
       const {combat}=game;
@@ -107,7 +107,7 @@ export class EyeEncounter {
         const struck=sealed?fault.centers.some(center=>distance(victim,center)<=sealRadius):
           this.nearFault(fault,victim.x,victim.y,gazeWidth);
         if(struck)
-          combat.enemyHit(victim,sealed?28:31,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
+          combat.enemyHit(victim,sealed?32:34,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
       }
       return;
     }

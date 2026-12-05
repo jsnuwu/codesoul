@@ -55,7 +55,7 @@ export function updateHuntBoss(combat,foe,dt){
     if(intent.age<intent.duration) return;
     foe.intent=null;
     foe.burst={...intent,age:0};
-    foe.recovery=foe.phaseTwo?.65:1.07;
+    foe.recovery=foe.phaseThree?.49:foe.phaseTwo?.59:.92;
     foe.opening=foe.recovery+.22;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
     for(const victim of combat.defenders()){

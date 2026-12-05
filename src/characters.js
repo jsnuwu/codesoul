@@ -42,7 +42,7 @@ export class CharacterRenderer {
     const size=1;
     const direction=game.aim;
     const cast=combat.riftCast;
-    const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !combat.riftCast;
+    const moving=game.active && game.input.movement().some(Boolean) && !game.attack && !game.roll && !combat.riftCast;
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
     const fencing=game.attack>0 && activeWeapon.style==='rapier';

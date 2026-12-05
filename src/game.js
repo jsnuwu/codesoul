@@ -10,6 +10,7 @@ import { GlyphRenderer } from "./glyphs.js";
 import { BackgroundEye } from "./eye.js";
 import { SaveStore, defaultProfile } from "./save-store.js";
 import { GameAudio } from "./audio.js";
+import { GameInput } from "./controls.js";
 
 export class Game {
   constructor(canvas) {
@@ -17,6 +18,7 @@ export class Game {
     this.profile = this.saveStore.load();
     this.audio = new GameAudio(this);
     this.keys = new Set();
+    this.input=new GameInput(this);
     this.time = 0;
     this.previous = performance.now();
     this.active = false;
@@ -150,11 +152,36 @@ export class Game {
     ui.notify('Neuer Durchlauf · Mooswiese');
   }
 
+  switchSlot(slot){
+    if(this.world.memory) return false;
+    if(this.world.chartDirty) this.saveProfile();
+    if(this.saveStore.slot!==slot){
+      if(!this.saveStore.activate(slot)) return false;
+    }
+    this.combat.finishPractice();
+    this.profile=this.saveStore.load();
+    this.world.visited.clear();
+    this.world.chartCell=null;
+    this.world.chartDirty=false;
+    this.world.machineUntil=0;
+    this.sceneRenderer.zoom=this.sceneRenderer.targetZoom=1;
+    this.ui.invTab='weapons';
+    this.ui.invItem=null;
+    this.ui.mapArea=null;
+    this.ui.journalTab='notes';
+    this.reset({wake:Boolean(this.profile.checkpoint)});
+    this.audio.refresh();
+    this.ui.notify('Spielstand '+slot+' geladen');
+    return true;
+  }
+
   frame(now) {
     const dt = Math.min(.05, (now - this.previous) / 1000);
     this.previous = now;
     this.time += dt;
+    this.input.poll();
     this.combat.update(dt);
+    this.world.updateEscort(dt);
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
@@ -168,71 +195,67 @@ export class Game {
     requestAnimationFrame(this.frame);
   }
 
+  controlAction(action){
+    const {ui,world,combat}=this;
+    if(world.endingAge!==null) return;
+    if(action==='pause'){
+      if(world.memory?.outcome) world.leaveMemory();
+      else ui.showMenu(ui.menuType?'':'pause');
+      return;
+    }
+    const menus=['wheel','bag','skills','map','journal','padMenu'];
+    if(world.memory && (menus.includes(action) && action!=='padMenu' || action==='restart')) return;
+    if(ui.menuType==='pause'||ui.menuType==='restart'||ui.menuType==='bindings'||ui.menuType==='saves') return;
+    if(menus.includes(action)){
+      if(ui.menuType || this.active){
+        if(action==='map' && ui.menuType!=='map') ui.mapArea=null;
+        ui.showMenu(ui.menuType===action?'':action);
+      }
+      return;
+    }
+    if(ui.menuType || !this.active) return;
+    const actions={
+      interact:()=>world.interact(),shrine:()=>world.openShrine(),
+      cycle:()=>combat.cyclePotion(),item:()=>combat.usePotion(),
+      healFox:()=>combat.usePotion('companion'),recallFox:()=>combat.companion.recall(),
+      pulse:()=>combat.useAbility('pulse'),ward:()=>combat.useAbility('ward'),rift:()=>combat.useAbility('rift'),
+      strike:()=>combat.strike(),dodge:()=>combat.dodge(),restart:()=>ui.showMenu('restart'),
+      zoomIn:()=>this.zoomBy(1.19),zoomOut:()=>this.zoomBy(1/1.19)
+    };
+    actions[action]?.();
+  }
+
+  zoomBy(factor){
+    const renderer=this.sceneRenderer;
+    renderer.targetZoom=clamp(renderer.targetZoom*factor,.66,3.8);
+  }
+
   bindInput() {
-    const ui = this.ui;
-    const world = this.world;
-    const combat = this.combat;
-    const sceneRenderer = this.sceneRenderer;
-    window.addEventListener('pointerdown',()=>this.audio.unlock(),{capture:true,passive:true});
-    window.addEventListener('keydown', e => {
+    const {world,combat,sceneRenderer,input}=this;
+    window.addEventListener('pointerdown',()=>{
       this.audio.unlock();
-      const key = e.key.toLowerCase();
-      if(world.endingAge!==null) return;
-      if(key==='escape'){
-        if(!e.repeat){
-          e.preventDefault();
-          if(world.memory?.outcome) world.leaveMemory();
-          else ui.showMenu(ui.menuType?'':'pause');
-        }
-        return;
-      }
-      if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      if(world.memory && ['i','q','k','m','l','r'].includes(key)) return;
-      if(ui.menuType==='pause') return;
-      const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
-      if(ui.menuType==='restart') return;
-      if(key in screens){
-        if(!e.repeat && (ui.menuType || this.active)){
-          e.preventDefault();
-          if(key==='m' && ui.menuType!=='map') ui.mapArea=null;
-          ui.showMenu(ui.menuType===screens[key]?'':screens[key]);
-        }
-        return;
-      }
-      if(ui.menuType) return;
-      if(key===' ' && this.active) e.preventDefault();
-      this.keys.add(key);
-      if(e.repeat) return;
-      if(key==='e') world.interact();
-      if(key==='t') world.openShrine();
-      if(key==='f' && this.active) combat.cyclePotion();
-      if(key==='x') combat.usePotion();
-      if(key==='g') combat.usePotion('companion');
-      if(key==='h') combat.companion.recall();
-      if(key==='1') combat.useAbility('pulse');
-      if(key==='2') combat.useAbility('ward');
-      if(key==='3') combat.useAbility('rift');
-      if(key === 'j') combat.strike();
-      if(key === ' ') combat.dodge();
-      if(key === 'r') ui.showMenu('restart');
-    });
-    window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.keys.clear());
+      input.use('keyboard');
+    },{capture:true,passive:true});
+    window.addEventListener('keydown',event=>input.keyboard(event));
+    window.addEventListener('keyup',event=>input.release(event.key));
+    window.addEventListener('blur',()=>input.clearHeld());
     window.addEventListener('pagehide',()=>{
-      if(this.world.chartDirty && !this.world.memory) this.saveStore.write(this.profile);
+      if(world.chartDirty && !world.memory) this.saveStore.write(this.profile);
     });
-    sceneRenderer.canvas.addEventListener('pointerdown', e => {
-      if(e.button===0 && world.endingAge===null) combat.strike();
+    sceneRenderer.canvas.addEventListener('pointerdown',event=>{
+      if(event.button===0 && world.endingAge===null) combat.strike();
     });
-    sceneRenderer.canvas.addEventListener('wheel', e => {
-      e.preventDefault();
-      sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.66,3.8);
+    sceneRenderer.canvas.addEventListener('wheel',event=>{
+      event.preventDefault();
+      input.use('keyboard');
+      this.zoomBy(Math.exp(-event.deltaY*.0015));
     },{passive:false});
   }
 
   start() {
     this.bindInput();
     this.ui.bindControls();
+    this.input.refreshLabels();
     this.reset();
     this.active = false;
     this.ui.showWelcome(Boolean(this.profile.ending));

@@ -91,6 +91,8 @@ export const shopCatalog={
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const trainingArms=['watchrapier','watchhammer'];
+export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
+export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
 export const endings={
@@ -99,7 +101,7 @@ export const endings={
   release:{name:'Die erste dunkle Nacht',action:'Das Restlicht freigeben',
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
-export const courierCaptain={x:7.85,y:-8.05,hp:126,damage:18,speed:2.55,kind:'stalker',
+export const courierCaptain={x:7.85,y:-8.05,hp:144,damage:20,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
 export const rollDuration = .46;
@@ -211,7 +213,7 @@ export const areas = [
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
-    {x:3.2,y:-2.2,hp:228,damage:38,speed:2.48,splits:true,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
+    {x:3.2,y:-2.2,hp:266,damage:42,speed:2.48,splits:true,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
@@ -236,7 +238,7 @@ export const areas = [
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
-      {x:8.4,y:5.05,hp:184,damage:26,speed:2.18,boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
+      {x:8.4,y:5.05,hp:215,damage:30,speed:2.18,boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
       {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'},
       {x:-2.6,y:1.85,hp:42,damage:10,speed:2.45,kind:'newt'},
       {x:7.3,y:-5.15,hp:46,damage:11,speed:2.38,kind:'newt'}
@@ -271,7 +273,7 @@ export const areas = [
       {id:'mirror',name:'Spiegelobservatorium',x:2.3,y:-5.65,
         text:'Die letzte Kartografin versteckte ihre Maske auf der kleinen Insel im Nordosten.'},
       {id:'aurora-trace',name:'Spur der Kartografin',x:4.5,y:8.6,
-        text:'Die Stufen im Süden führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'},
+        text:'Die Stufen am östlichen Hang führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'},
       {id:'aurora-cairn',name:'Steine über dem Eis',x:-.90,y:-8.35,
         text:'Die Kartografin stapelte diese Steine auf der trockenen Kante. Von hier sieht man, wie der alte Damm und die helle Insel am See liegen.'}
     ],treasure:[
@@ -283,7 +285,7 @@ export const areas = [
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
       {x:6.4,y:-6.7,hp:98,damage:19,speed:2.14,small:true,variant:1},
       {x:8.25,y:5.55,hp:91,damage:18,speed:1.87,kind:'spider'},
-      {x:7.8,y:.55,hp:328,damage:33,speed:2.08,kind:'dragon',boss:true,bossId:'frostwing',name:'Reifschwinge'},
+      {x:7.8,y:.55,hp:382,damage:37,speed:2.08,kind:'dragon',boss:true,bossId:'frostwing',name:'Reifschwinge'},
       {x:-1.55,y:5.80,hp:44,damage:11,speed:2.4,kind:'newt'}
     ]},
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
@@ -302,7 +304,7 @@ export const areas = [
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
       {x:3.65,y:4.55,hp:106,damage:20,speed:1.61,kind:'beetle'},
       {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'},
-      {x:6.5,y:8.65,hp:251,damage:28,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
+      {x:6.5,y:8.65,hp:296,damage:32,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
       {x:-2.55,y:.10,hp:35,damage:8,speed:2.58,kind:'mite'},
       {x:4.25,y:6.8,hp:44,damage:10,speed:2.45,kind:'newt'}
     ]},
@@ -334,7 +336,7 @@ export const areas = [
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
       {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
     ],encounter:[
-      {x:6.25,y:-.83,hp:375,damage:34,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
+      {x:6.25,y:-.83,hp:433,damage:38,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
       {x:3.25,y:-5.91,hp:56,damage:14,speed:2.34,kind:'newt'},
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
@@ -374,24 +376,24 @@ export const routes=[
       boss:'eye-keeper',canUnlock:true},
     {index:9,x:-1.70,y:-8.81,dx:0,dy:-1,boss:'eye-keeper',finalGate:true,gate:'Treppe zur Herzkammer'}],
   [{index:1,x:1.55,y:west,dx:0,dy:-1},
-    {index:2,x:east,y:.55,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
+    {index:2,x:west,y:.55,dx:-1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',opensFrom:'Schrein des Auges'},
     {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'},
     {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',opensFrom:'Wurzelgewölbe'}],
-  [{index:0,x:west,y:-3.4,dx:-1,dy:0},
+  [{index:0,x:east,y:-8.05,dx:1,dy:0},
     {index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']},
     {index:1,x:3.85,y:west,dx:0,dy:-1,shortcut:'cliff-stair',gate:'Klammtreppe',canUnlock:true},
     {index:8,x:9.85,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',opensFrom:'Schlackenkamm'}],
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
-    {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
+    {index:3,x:east,y:7.85,dx:1,dy:0,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
   [{index:0,x:-4.25,y:west,dx:0,dy:-1},
-    {index:3,x:7.1,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
-  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:8,x:east,y:1.55,dx:1,dy:0},
-    {index:8,x:-1.70,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
+    {index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
+  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},
+    {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
       gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
-    {index:4,x:2.77,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
-    {index:7,x:-3.94,y:-6.94,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',canUnlock:true,
+    {index:4,x:2.77,y:west,dx:0,dy:-1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
+    {index:7,x:-3.94,y:-6.94,dx:0,dy:1,shaft:true,shortcut:'service-shaft',canUnlock:true,
       gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
   [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}]
 ];

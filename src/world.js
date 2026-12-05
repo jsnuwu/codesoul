@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms, wagonRoute, returnLamps } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -15,6 +15,8 @@ export class World {
     this.chartDirty=false;
     this.memory=null;
     this.endingAge=null;
+    this.wagon=null;
+    this.lastArrival=null;
     this.heatHintAt=0;
     this.resetPassages();
   }
@@ -25,6 +27,8 @@ export class World {
     this.gateOpening=null;
     this.passage=null;
     this.endingAge=null;
+    this.wagon=null;
+    this.lastArrival=null;
   }
 
   exits(region=this.game.area().id) {
@@ -234,6 +238,10 @@ export class World {
       else game.ui.openFinale();
       return;
     }
+    if(site.id==='kessel-nele' && profile.ending?.choice==='release'){
+      game.ui.openHomecoming(site);
+      return;
+    }
     if(site.delivery==='tracks' && profile.delivery==='search'){
       profile.delivery='trace';
       this.spawnCourier();
@@ -258,6 +266,81 @@ export class World {
       return;
     }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+  }
+
+  homecomingSite(){
+    return this.game.profile.ending?.choice==='share'?'kessel-mara':'kessel-nele';
+  }
+
+  homecomingReady(){
+    const {ending,homecoming}=this.game.profile;
+    return ending?.choice==='share'?homecoming.wagon===wagonRoute.length-1:homecoming.lamps.length===returnLamps.length;
+  }
+
+  updateHomecomingQuest(site){
+    const {game}=this,{profile}=game;
+    if(!game.active || this.memory || !profile.ending || game.ui.menuType!=='homecoming' ||
+       site.id!==this.homecomingSite() || this.nearbySite()!==site) return false;
+    const home=profile.homecoming;
+    if(home.completed) return false;
+    if(!home.started) home.started=true;
+    else if(this.homecomingReady()){
+      home.completed=true;
+      this.credit(18);
+      game.ui.revealLoot([['coins',18]]);
+    }else return false;
+    game.saveProfile();
+    game.audio.play('loot');
+    return true;
+  }
+
+  nearbyHomecoming(){
+    const {game}=this,{ending,homecoming}=game.profile;
+    if(this.memory || game.area().id!=='ford' || !ending || !homecoming.started || homecoming.completed) return null;
+    if(ending.choice==='share'){
+      const start=wagonRoute[homecoming.wagon];
+      return !homecoming.moving && homecoming.wagon<wagonRoute.length-1 && distance(game.player,start)<1.50?
+        {type:'wagon',position:start}:null;
+    }
+    const index=returnLamps.findIndex((point,i)=>!homecoming.lamps.includes(i)&&distance(point,game.player)<1.48);
+    return index>=0?{type:'lamp',index,position:returnLamps[index]}:null;
+  }
+
+  interactHomecoming(task){
+    const {game}=this,{homecoming}=game.profile;
+    if(task.type==='wagon'){
+      homecoming.moving=true;
+      game.ui.notify('Der Karren fährt los · Bleib in seiner Nähe');
+    }else{
+      homecoming.lamps.push(task.index);
+      game.ui.notify('Laterne entzündet · '+homecoming.lamps.length+' / '+returnLamps.length);
+    }
+    game.audio.play('shrine');
+    game.saveProfile();
+  }
+
+  updateEscort(dt){
+    const {game}=this,{homecoming,ending}=game.profile;
+    if(this.memory || !game.active || game.ui.menuType || this.passage || game.area().id!=='ford' ||
+       ending?.choice!=='share'||!homecoming.moving || homecoming.wagon>=wagonRoute.length-1) return;
+    const from=wagonRoute[homecoming.wagon],to=wagonRoute[homecoming.wagon+1];
+    this.wagon??={...from};
+    const wagon=this.wagon;
+    if(distance(game.player,wagon)>3.6 || game.foes.some(foe=>foe.hp>0 && foe.alert && distance(foe,wagon)<2.9)) return;
+    const gap=distance(wagon,to);
+    if(gap<=dt*1.95){
+      this.wagon={...to};
+      homecoming.wagon++;
+      if(homecoming.wagon===wagonRoute.length-1){
+        homecoming.moving=false;
+        game.ui.notify('Der Karren ist am Stadttor angekommen · Sprich mit Mara');
+      }
+      game.saveProfile();
+    }else{
+      const ratio=dt*1.95/gap;
+      wagon.x+=(to.x-wagon.x)*ratio;
+      wagon.y+=(to.y-wagon.y)*ratio;
+    }
   }
 
   acceptTrainingWeapon(site,id){
@@ -480,6 +563,7 @@ export class World {
     world.visited.set(game.area().id,game.foes);
     this.enterArea(exit.index,{x:arrival.x-arrival.dx*.84,y:arrival.y-arrival.dy*.84},
       Math.atan2(-arrival.dy,-arrival.dx),throughGate?this.passage:null);
+    this.lastArrival={...arrival,area:game.area().id};
     game.saveProfile();
     ui.notify(game.area().name);
   }
@@ -743,6 +827,8 @@ export class World {
     if(!game.active || ui.menuType || world.memory || world.passage || world.endingAge!==null || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
+    const returning=world.nearbyHomecoming();
+    if(returning){world.interactHomecoming(returning);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&
        !game.foes.some(foe=>foe.alert && distance(game.player,foe)<3.15)){
       ui.showMenu('machine');

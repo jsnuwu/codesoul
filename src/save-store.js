@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, trainingArms, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, talents, trainingArms, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -11,11 +11,18 @@ export const defaultProfile = ()=>({
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
-  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null
+  practiceComplete:false,counterPractice:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null,
+  homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false}
 });
 
 const saveKey = 'nullschrein-progress-v1';
+const activeSlotKey='codesoul-active-slot-v1';
+export const slotNumbers=[1,2,3];
+const slotKey=slot=>slot===1?saveKey:saveKey+'-slot-'+slot;
+const safeInt=(value,fallback,max=1000000)=>Number.isSafeInteger(value)?Math.min(max,Math.max(0,value)):fallback;
+const validList=(value,collection)=>Array.isArray(value)?[...new Set(value.filter(id=>Object.hasOwn(collection,id)))]:[];
+
 
 function loadBossEquipment(snapshot){
   if(!snapshot || !Object.hasOwn(weapons,snapshot.weapon)) return null;
@@ -26,12 +33,10 @@ function loadBossEquipment(snapshot){
   return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{}});
 }
 
-export class SaveStore {
-  load(){
+function decodeProfile(stored){
     try{
-      const stored=JSON.parse(localStorage.getItem(saveKey));
       if(!stored || !Array.isArray(stored.unlocked) || !Array.isArray(stored.talents) ||
-         !Array.isArray(stored.collected)) return defaultProfile();
+         !Array.isArray(stored.collected)) return null;
       const {armorRoll,...saved}=stored;
       const echo=saved.echo;
       const clears=Array.isArray(saved.runCleared)?saved.runCleared:
@@ -39,7 +44,7 @@ export class SaveStore {
       const legacyArmor=armorRoll===undefined && saved.machineRoll===undefined;
       const previousRoll=['lost','kept','won'].includes(armorRoll)?
         {outcome:armorRoll,stake:'starter',prize:armorRoll==='won'?{id:'jackpot',count:1}:null}:null;
-      const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
+      const owned=validList(saved.armorOwned,armorItems);
       const unlocked=saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id));
       const defeatedBosses=Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
         clears.includes('sanctum')?['eye-keeper']:[];
@@ -47,6 +52,17 @@ export class SaveStore {
         saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
       const unlockedMemories=[...new Set(defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)))];
       const ending=saved.ending;
+      const validEnding=ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper');
+      const home=saved.homecoming;
+      const stock=Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.stock?.[id],1)]));
+      const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
+        Object.hasOwn(armorItems,saved.armor?.[slot]) && armorItems[saved.armor[slot]].slot===slot
+          && owned.includes(saved.armor[slot])?saved.armor[slot]:slot==='body'&&legacyArmor&&!saved.armor?.body?'starter':null]));
+      const roll=saved.machineRoll??previousRoll;
+      const knownItem=id=>[weapons,armorItems,potions].some(items=>Object.hasOwn(items,id));
+      const goodRoll=roll && ['lost','kept','won'].includes(roll.outcome) && knownItem(roll.stake) &&
+        (roll.outcome!=='won' || knownItem(roll.prize?.id));
+
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -55,10 +71,11 @@ export class SaveStore {
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
         unlocked,
-        stock:{...defaultProfile().stock,...saved.stock},
+        stock,armor,talents:validList(saved.talents,talents),
+        potion:Object.hasOwn(potions,saved.potion)?saved.potion:'heal',
+        xp:safeInt(saved.xp,0),level:Math.max(1,safeInt(saved.level,1,100000)),points:safeInt(saved.points,0),
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
-        armor:{head:saved.armor?.head??null,body:saved.armor?.body??(legacyArmor?'starter':null)},
-        machineRoll:saved.machineRoll??previousRoll,
+        machineRoll:goodRoll?roll:null,
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
@@ -70,9 +87,12 @@ export class SaveStore {
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
-        ending:ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper')?
+        ending:validEnding?
           {choice:ending.choice,delivery:deliveryStages.includes(ending.delivery)?ending.delivery:'idle',
             names:ending.names===true,coolant:ending.coolant===true}:null,
+        homecoming:validEnding && home?{started:home.started===true,wagon:safeInt(home.wagon,0,3),
+          moving:home.moving===true,lamps:Array.isArray(home.lamps)?[...new Set(home.lamps.filter(id=>[0,1,2].includes(id)))]:[],
+          completed:home.completed===true}:defaultProfile().homecoming,
         trainingWeapon:trainingArms.includes(saved.trainingWeapon)?saved.trainingWeapon:null,
         shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
           Array.isArray(saved.shrines) && saved.shrines.includes(id)),
@@ -82,6 +102,7 @@ export class SaveStore {
           .filter(([,time])=>Number.isFinite(time) && time>0)),
         effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
         practiceComplete:saved.practiceComplete===true,
+        counterPractice:saved.counterPractice===true,
         delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
         forgeCores:Number.isSafeInteger(saved.forgeCores)?Math.max(0,saved.forgeCores):new Set(defeatedBosses).size,
         forged:Object.fromEntries(unlocked.filter(id=>Object.hasOwn(forgePaths,saved.forged?.[id]))
@@ -97,15 +118,52 @@ export class SaveStore {
         collected:saved.collected.filter(id=>typeof id==='string')
       });
     }catch{
-      return defaultProfile();
+      return null;
     }
+}
+
+export class SaveStore {
+  constructor(){
+    this.slot=1;
+    try{
+      const current=Number(localStorage.getItem(activeSlotKey));
+      if(slotNumbers.includes(current)) this.slot=current;
+    }catch{}
   }
 
-  write(profile) {
-    try {
-      localStorage.setItem(saveKey, JSON.stringify(profile));
-    } catch {
-      // A blocked storage backend should not interrupt the current game.
-    }
+  read(slot=this.slot){
+    if(!slotNumbers.includes(slot)) return null;
+    try{return decodeProfile(JSON.parse(localStorage.getItem(slotKey(slot))));}catch{return null;}
+  }
+
+  load(){return this.read()??defaultProfile();}
+
+  activate(slot){
+    if(!slotNumbers.includes(slot)) return false;
+    try{localStorage.setItem(activeSlotKey,String(slot));}catch{return false;}
+    this.slot=slot;
+    return true;
+  }
+
+  readExport(source){
+    if(typeof source!=='string' || source.length>300000) return null;
+    try{
+      const data=JSON.parse(source);
+      if(data?.format==='codesoul-save') return data.version===1?decodeProfile(data.profile):null;
+      return decodeProfile(data);
+    }catch{return null;}
+  }
+
+  export(slot=this.slot){
+    const profile=this.read(slot);
+    return profile?JSON.stringify({format:'codesoul-save',version:1,profile},null,2):null;
+  }
+
+  write(profile,slot=this.slot){
+    if(!slotNumbers.includes(slot)) return false;
+    try{
+      localStorage.setItem(slotKey(slot),JSON.stringify(profile));
+      return true;
+    }catch{return false;}
   }
 }

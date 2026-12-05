@@ -43,7 +43,7 @@ export class Combat {
       forgedWeapon(this.swingWeapon,this.game.profile.forged[this.swingWeapon]);
   }
 
-  startPractice(site){
+  startPractice(site,advanced=false){
     const {game}=this;
     if(game.world.nearbySite()!==site || !game.active || game.attack || game.roll ||
        game.foes.some(foe=>foe.alert && distance(game.player,foe)<4)){
@@ -54,11 +54,15 @@ export class Combat {
     const x=-2.03,y=2.84;
     const foe={x,y,elevation:game.world.groundHeight(x,y),hp:100,maxHp:100,small:true,variant:1,
       practice:true,flash:0,windup:0,impact:0,recovery:0,alert:true};
-    this.practice={site,foe,step:'hit',previous:{cooldowns:this.cooldowns,
+    this.practice={site,foe,step:advanced?'counter':'hit',advanced,previous:{cooldowns:this.cooldowns,
       wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,stamina:game.stamina}};
     this.cooldowns={...this.cooldowns};
     this.wardTime=this.wardCharge=0;
     this.wardImpact=null;
+    if(advanced){
+      this.resetAbilities();
+      game.stamina=game.maxEnergy();
+    }
     game.foes.push(foe);
     game.aim=facing(game.player,foe);
     game.ui.showMenu('');
@@ -91,9 +95,12 @@ export class Combat {
       foe.impact=.22;
       foe.recovery=.60;
       game.audio.play('land');
-      if(practice.step==='dodge' && game.roll>0){
-        practice.step='counter';
-        this.resetAbilities();
+      if(practice.step==='dodge' && (game.roll>0 && !this.playerCanBeHit())){
+        game.profile.practiceComplete=true;
+        this.finishPractice();
+        game.saveProfile();
+        game.ui.notify('Grundübung bestanden · Runa bietet auch eine freiwillige Konterübung an');
+      }else if(practice.step==='dodge'){
         game.stamina=game.maxEnergy();
       }else if(practice.step==='counter' && gap<2.64 && this.wardTime>0 && this.playerCanBeHit()){
         this.chargeWard(facing(player,foe));
@@ -116,9 +123,7 @@ export class Combat {
   }
 
   riftInputAngle(){
-    const {keys}=this.game;
-    const dx=+keys.has('d')-keys.has('a');
-    const dy=+keys.has('s')-keys.has('w');
+    const [dx,dy]=this.game.input.movement();
     return dx||dy?Math.atan2(dy,dx)-Math.PI/4:null;
   }
 
@@ -127,10 +132,17 @@ export class Combat {
     const spec=abilitySpecs.rift;
     if(this.riftCast){
       const cast=this.riftCast;
+      if(!game.input.holding('rift')){
+        this.riftCast=null;
+        game.ui.notify('Glutriss · '+game.input.label('rift')+' bis zum vollen Balken halten');
+        return;
+      }
       const direction=cast.age<spec.charge-.10?this.riftInputAngle():null;
       if(direction!==null) game.aim=cast.angle=direction;
       cast.age+=dt;
       if(cast.age>=spec.charge){
+        game.stamina=Math.max(0,game.stamina-spec.cost);
+        this.cooldowns.rift=spec.recharge;
         dt=cast.age-spec.charge;
         const {x,y,elevation}=game.player;
         const radius=Math.hypot(mapLimit+Math.abs(x),mapLimit+Math.abs(y));
@@ -253,8 +265,7 @@ export class Combat {
     const disengage=game.attack>0 && weapon.style==='rapier' && game.attack<=weapon.impact;
     if(!game.active || ui.menuType || game.world.passage || game.stamina<cost || game.roll ||
        (game.attack && !disengage) || this.usingItem || this.riftCast) return;
-    const dx=+game.keys.has('d')-game.keys.has('a');
-    const dy=+game.keys.has('s')-game.keys.has('w');
+    const [dx,dy]=game.input.movement();
     if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
     else if(disengage) game.aim+=Math.PI;
     if(disengage) game.attack=0;
@@ -390,8 +401,6 @@ export class Combat {
     if(!lesson && !game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
     if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
     if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
-    game.stamina-=ability.cost;
-    combat.cooldowns[id]=ability.recharge;
     if(id==='rift'){
       const angle=combat.riftInputAngle()??game.aim;
       game.aim=angle;
@@ -399,6 +408,8 @@ export class Combat {
       game.audio.play('riftCharge');
       return;
     }
+    game.stamina-=ability.cost;
+    combat.cooldowns[id]=ability.recharge;
     if(id==='ward'){
       combat.wardTime=ability.duration;
       combat.wardImpact=null;
@@ -419,7 +430,7 @@ export class Combat {
       game.audio.play(counter?'wardCounter':'pulse');
       if(lesson){
         if(counter && distance(game.player,lesson.foe)<radius){
-          game.profile.practiceComplete=true;
+          game.profile.counterPractice=true;
           combat.finishPractice();
           game.saveProfile();
           ui.notify('Übung bestanden · Folge der Furt nach Kesselstadt');
@@ -794,10 +805,9 @@ export class Combat {
       combat.wardImpact.age+=dt;
       if(combat.wardTime===0 || combat.wardImpact.age>=.3) combat.wardImpact=null;
     }
-    const dx = +game.keys.has('d')-game.keys.has('a');
-    const dy = +game.keys.has('s')-game.keys.has('w');
+    const [dx,dy]=game.input.movement();
     combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
-    combat.sprinting=Boolean((dx||dy) && game.keys.has('shift') && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && combat.sprintDelay===0 && game.stamina>0);
+    combat.sprinting=Boolean((dx||dy) && game.input.sprinting() && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && combat.sprintDelay===0 && game.stamina>0);
     if(combat.sprinting){
       game.stamina=Math.max(0,game.stamina-dt*(game.profile.talents.includes('ironstride')?16:20));
       if(game.stamina===0) combat.sprintDelay=1.05;

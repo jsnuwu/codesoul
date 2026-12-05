@@ -20,25 +20,27 @@
 </header>
 <section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben des Bosses"></progress></section>
 <div class="loadout" aria-label="Aktive Ausrüstung">
-  <div class="slot"><kbd>Q</kbd><img id="weaponImage" class="item-image" alt=""><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
-  <div class="slot"><kbd>X</kbd><img id="potionImage" class="item-image" alt=""><div><span class="slot-label">Benutzen</span><strong id="potionText"></strong></div></div>
+  <div class="slot"><kbd data-control="wheel">Q</kbd><img id="weaponImage" class="item-image" alt=""><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
+  <div class="slot"><kbd data-control="item">X</kbd><img id="potionImage" class="item-image" alt=""><div><span class="slot-label">Benutzen</span><strong id="potionText"></strong></div></div>
 </div>
 <div class="abilities" id="abilityStatus"></div>
+<div id="riftCharge" hidden><label for="riftProgress"></label><progress id="riftProgress" max="1" value="0"></progress></div>
 <div id="practiceHint" role="status" hidden></div>
 <div id="memoryHint" hidden></div>
+<div id="beginnerGoal" hidden></div>
 <footer class="controls" aria-label="Steuerung">
-  <span><kbd>WASD</kbd> Bewegen</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>J</kbd> Angriff</span>
-  <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
-  <span><kbd>E</kbd> Interagieren</span><span><kbd>F</kbd> Item wechseln</span>
-  <span id="companionControl" hidden><kbd>G</kbd> Fuchs versorgen <kbd>H</kbd> Zurückrufen</span>
-  <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
-  <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
-  <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
-  <button type="button" data-menu="map"><kbd>M</kbd> Karte</button>
-  <button type="button" data-menu="journal"><kbd>L</kbd> Fundbuch</button>
-  <button type="button" id="shrineAction"><kbd>T</kbd> Rastschrein</button>
-  <button type="button" data-menu="pause"><kbd>Esc</kbd> Einstellungen</button>
-  <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
+  <span><kbd data-control="move">WASD</kbd> Bewegen</span><span><kbd data-control="sprint">Shift</kbd> Sprint</span><span><kbd data-control="strike">J</kbd> Angriff</span>
+  <span><kbd data-control="dodge">Leertaste</kbd> Rolle</span><span><kbd data-control="zoom">Mausrad</kbd> Zoom</span>
+  <span><kbd data-control="interact">E</kbd> Interagieren</span><span><kbd data-control="cycle">F</kbd> Item wechseln</span>
+  <span id="companionControl" hidden><kbd data-control="healFox">G</kbd> Fuchs versorgen <kbd data-control="recallFox">H</kbd> Zurückrufen</span>
+  <button type="button" data-menu="wheel"><kbd data-control="wheel">Q</kbd> Ausrüstung</button>
+  <button type="button" data-menu="bag"><kbd data-control="bag">I</kbd> Inventar</button>
+  <button type="button" data-menu="skills"><kbd data-control="skills">K</kbd> Talente</button>
+  <button type="button" data-menu="map"><kbd data-control="map">M</kbd> Karte</button>
+  <button type="button" data-menu="journal"><kbd data-control="journal">L</kbd> Fundbuch</button>
+  <button type="button" id="shrineAction"><kbd data-control="shrine">T</kbd> Rastschrein</button>
+  <button type="button" data-menu="pause"><kbd data-control="pause">Esc</kbd> Einstellungen</button>
+  <button type="button" id="restartRun"><kbd data-control="restart">R</kbd> Neuer Durchlauf</button>
 </footer>
 <div id="notice" role="status"></div>
 <aside id="findPreview" aria-label="Eingesammelte Beute" hidden></aside>
@@ -52,6 +54,7 @@
   <div class="death-cause" id="deathCause" hidden></div>
   <p>Wachtposten Runa wartet am Rastplatz der Mooswiese. Sprich sie mit E an, wenn du Schlag, Rolle und Konter üben willst.</p>
   <button class="primary">Duell beginnen</button>
+  <button type="button" class="start-saves">Spielstände</button>
 </section></div>
 <script type="module" src="./src/main.js"></script>
 </html>

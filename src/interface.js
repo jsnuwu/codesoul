@@ -1,5 +1,7 @@
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
+import { keyActions } from "./controls.js";
+import { slotNumbers } from "./save-store.js";
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, trainingArms } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
@@ -42,7 +44,11 @@ export class GameInterface {
     this.findPreview=document.querySelector('#findPreview');
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
+    this.riftCharge=document.querySelector('#riftCharge');
+    this.riftProgress=document.querySelector('#riftProgress');
     this.practiceHint=document.querySelector('#practiceHint');
+    this.beginnerGoal=document.querySelector('#beginnerGoal');
+    this.importDraft=null;
     this.memoryHint=document.querySelector('#memoryHint');
     this.shrineTab='travel';
     this.shrineBoss=null;
@@ -96,7 +102,7 @@ export class GameInterface {
   notify(text) {
     const game = this.game;
     const ui = this;
-    ui.notice.textContent=text;
+    ui.notice.textContent=game.input.hint(text);
     ui.hintUntil=game.time+Math.max(3.8,Math.min(11,text.length/24));
   }
 
@@ -110,7 +116,7 @@ export class GameInterface {
     this.deathCause.hidden=!attack;
     this.result.querySelector('h2').textContent='Du bist gefallen';
     this.resultNote.textContent=lost>0
-      ?'Dein Echo mit '+lost+' XP wartet am Todesort. Birg es mit E.'
+      ?'Dein Echo mit '+lost+' XP wartet am Todesort. Der Fundort ist auf der Karte markiert. Birg es mit '+game.input.label('interact')+'.'
       :'Du hast kein ungesichertes Echo zurückgelassen.';
     this.resultButton.textContent=checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
     this.resultButton.dataset.wake='yes';
@@ -419,7 +425,7 @@ export class GameInterface {
 
   emptyMessage(parent,label){
     const message=document.createElement('p');
-    message.textContent=label;
+    message.textContent=this.game.input.hint(label);
     parent.append(message);
   }
 
@@ -448,6 +454,8 @@ export class GameInterface {
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
     this.emptyMessage(this.menuContent,world.siteText(merchant));
+    if(profile.ending?.choice==='share' && merchant.id==='kessel-mara')
+      this.menuButton('Der erste Wagen','Rückkehr nach Kesselstadt',()=>this.openHomecoming(merchant));
     if(merchant.id==='kessel-mara' && this.tradeMode!=='delivery'){
       if(profile.delivery==='returned') this.emptyMessage(this.menuContent,'„Für dich gibt es den Proviant zum Freundschaftspreis.“');
       if(profile.delivery==='kept') this.emptyMessage(this.menuContent,'„Über den Warenballen reden wir nicht mehr. Was brauchst du?“');
@@ -615,7 +623,7 @@ export class GameInterface {
       const title=document.createElement('h3');
       const text=document.createElement('p');
       title.textContent=site.name+' · '+area.name;
-      text.textContent=game.world.siteText(site);
+      text.textContent=game.input.hint(game.world.siteText(site));
       if(site.id==='kessel-mara' && profile.delivery==='search')
         text.textContent+=' Suche den Karren am Ostufer der Versunkenen Furt.';
       const actions=document.createElement('div');
@@ -658,6 +666,37 @@ export class GameInterface {
     this.showMenu('epilogue');
   }
 
+  openHomecoming(site){
+    this.homecomingContact=site;
+    this.showMenu('homecoming');
+  }
+
+  drawHomecoming(){
+    const {game}=this,{profile,world}=game;
+    const {homecoming,ending}=profile;
+    const contact=this.homecomingContact;
+    const share=ending.choice==='share';
+    this.menuTitle.textContent=share?'Der erste Wagen':'Laternen für die Furt';
+    this.menuDetail.textContent=contact.name;
+    if(homecoming.completed){
+      this.emptyMessage(this.menuContent,share?'„Der Wagen ist heil angekommen. Morgen nehmen wir denselben Weg.“':
+        '„Alle drei Laternen brennen. Die Wache findet den Weg jetzt auch in der dunklen Nacht.“');
+      return;
+    }
+    if(!homecoming.started) this.emptyMessage(this.menuContent,share?
+      '„Mein erster Wagen wartet am Ostufer der Furt. Geh neben ihm bis zum Stadttor. Wenn sich Gegner nähern, hält er an.“':
+      '„Auf dem südöstlichen Weg durch die Furt fehlen drei Lichter. Entzünde die Laternen am Ufer und meld dich dann bei mir.“');
+    else if(!world.homecomingReady()) this.emptyMessage(this.menuContent,share?
+      'Begleite den Karren am Ostufer bis zum südlichen Stadttor.':
+      'Laternen entzündet · '+homecoming.lamps.length+' / 3');
+    if(!homecoming.started || world.homecomingReady()){
+      const start=this.menuButton(homecoming.started?'Auftrag abschließen':'Auftrag annehmen',share?'Maras Karren':'Neles Laternen',()=>{
+        if(world.updateHomecomingQuest(contact)) this.showMenu('homecoming');
+      });
+      start.dataset.homecomingAction='';
+    }
+  }
+
   drawFinale(){
     const {game}=this;
     this.menuDetail.textContent='Herzkammer';
@@ -695,6 +734,7 @@ export class GameInterface {
       this.showMenu('journal');
     });
     this.menuButton('Weiter erkunden','Zur Herzkammer zurückkehren',()=>this.showMenu(''));
+    this.emptyMessage(this.menuContent,share?'In Kesselstadt wartet Mara am Proviantstand.':'In Kesselstadt wartet Nele am Osttor.');
   }
 
   drawRunSummary(){
@@ -722,6 +762,8 @@ export class GameInterface {
       'Namen aus dem Archiv · '+(ending.names?'Entdeckt':'Offen'),
       'Kühlgang · '+(ending.coolant?'Geöffnet':'Offen')
     ]);
+    section('Rückkehr nach Kesselstadt',[profile.homecoming.completed?'Abgeschlossen':
+      profile.homecoming.started?'Begonnen':'Sprich mit '+(ending.choice==='share'?'Mara':'Nele')]);
     section('Besiegte Bosse',profile.defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)).map(id=>{
       const time=profile.memoryTimes[id];
       return bossIndex[id].foe.name+(time?' · Bestzeit '+time.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':'');
@@ -807,6 +849,10 @@ export class GameInterface {
     };
     effect.append(effectLabel,control,amount);
     this.menuContent.append(effect);
+    if(!game.world.memory){
+      this.menuButton('Tastenbelegung','Tastatur anpassen und Controller-Belegung ansehen',()=>this.showMenu('bindings'));
+      this.menuButton('Spielstände','Wechseln, exportieren oder importieren',()=>this.showMenu('saves'));
+    }
     if(game.world.memory) this.menuButton('Erinnerung verlassen','Zum Rastschrein zurückkehren',()=>game.world.leaveMemory());
   }
 
@@ -859,26 +905,143 @@ export class GameInterface {
     first.dataset.memoryMode='first';
   }
 
+  drawBindings(){
+    const {input}=this.game;
+    this.menuDetail.textContent=input.capture?'Neue Taste drücken · Esc bricht ab':'Tastatur';
+    if(input.capture){
+      this.emptyMessage(this.menuContent,keyActions[input.capture][1]+' · '+input.label(input.capture,'keyboard'));
+      return;
+    }
+    this.emptyMessage(this.menuContent,'Controller · Linker Stick bewegt. A wählt im Menü, B geht zurück. View öffnet das Spielmenü.');
+    this.emptyMessage(this.menuContent,'Im Kampf: X Angriff, A Rolle, Y Interagieren, B Heilmittel, LB Steinhaut, RB Runenstoß, RT halten für Glutriss.');
+    const list=document.createElement('div');
+    list.className='bindings-list';
+    for(const [id,[,label]] of Object.entries(keyActions)){
+      const button=this.menuButton(label,input.label(id,'keyboard'),()=>{
+        input.capture=id;
+        this.showMenu('bindings');
+      });
+      button.dataset.bindAction=id;
+      list.append(button);
+    }
+    this.menuContent.append(list);
+    this.menuButton('Standardbelegung wiederherstellen','Tastatur',()=>{
+      input.resetBindings();
+      this.showMenu('bindings');
+    });
+  }
+
+  drawPadMenu(){
+    const {game}=this;
+    this.menuDetail.textContent='Steuerkreuz wählt · A öffnet · B zurück';
+    const buttons=game.world.memory?[['shrine','Erinnerung verlassen'],['pause','Einstellungen']]:
+      [['wheel','Ausrüstung'],['bag','Inventar'],['skills','Talente'],['map','Karte'],['journal','Fundbuch'],
+       ['shrine','Rastschrein'],['cycle','Item wechseln'],['pause','Einstellungen']];
+    if(game.profile.companion) buttons.push(['healFox','Fuchs versorgen'],['recallFox','Fuchs zurückrufen']);
+    for(const [id,caption] of buttons)
+      this.menuButton(caption,'',()=>{
+        this.showMenu('');
+        game.controlAction(id);
+      });
+  }
+
+  drawSaves(){
+    const {game}=this,{saveStore}=game;
+    this.menuDetail.textContent='Drei getrennte Spielstände';
+    if(this.importDraft){
+      const {slot,profile}=this.importDraft;
+      const overwrite=Boolean(saveStore.read(slot)) || slot===saveStore.slot && game.active;
+      this.emptyMessage(this.menuContent,overwrite?'Der Import ersetzt Spielstand '+slot+'.':'Spielstand '+slot+' wird angelegt.');
+      this.menuButton('Import bestätigen',areas[profile.area].name+' · Stufe '+profile.level,()=>{
+        if(!saveStore.write(profile,slot)){
+          this.importDraft=null;
+          this.showMenu('saves');
+          this.menuDetail.textContent='Der Browser konnte den Spielstand nicht speichern.';
+          return;
+        }
+        this.importDraft=null;
+        if(slot===saveStore.slot) game.world.chartDirty=false;
+        game.switchSlot(slot);
+      }).dataset.importConfirm='';
+      this.menuButton('Abbrechen','Zur Spielstandliste',()=>{
+        this.importDraft=null;
+        this.showMenu('saves');
+      });
+      return;
+    }
+    for(const slot of slotNumbers){
+      const profile=slot===saveStore.slot && game.active?game.profile:saveStore.read(slot);
+      const section=document.createElement('section');
+      section.className='save-card';
+      const title=document.createElement('h3');
+      title.textContent='Spielstand '+slot+(slot===saveStore.slot?' · Aktiv':'');
+      section.append(title);
+      const load=this.menuButton(profile?'Spielen':'Neues Spiel',profile?
+        [profile.playerName,areas[profile.area].name,'Stufe '+profile.level].filter(Boolean).join(' · '):
+        'Mooswiese · Stufe 1',()=>game.switchSlot(slot));
+      load.dataset.loadSlot=String(slot);
+      const exportButton=this.menuButton('Exportieren','JSON-Datei herunterladen',()=>{
+        if(game.active && slot===saveStore.slot) game.saveProfile();
+        const content=saveStore.export(slot);
+        if(!content) return;
+        const link=document.createElement('a');
+        const url=URL.createObjectURL(new Blob([content],{type:'application/json'}));
+        link.href=url;
+        link.download='codesoul-spielstand-'+slot+'.json';
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),2000);
+      },{disabled:!profile});
+      exportButton.dataset.exportSlot=String(slot);
+      const file=document.createElement('input');
+      file.type='file';file.accept='.json,application/json';
+      file.hidden=true;
+      file.dataset.importSlot=String(slot);
+      const importButton=this.menuButton('Importieren','JSON-Datei auswählen',()=>file.click());
+      file.onchange=async()=>{
+        const chosen=file.files?.[0];
+        if(!chosen) return;
+        let imported=null;
+        try{if(chosen.size<=300000) imported=saveStore.readExport(await chosen.text());}catch{}
+        if(this.menuType!=='saves' || !file.isConnected) return;
+        if(!imported){
+          this.menuDetail.textContent='Diese Datei ist kein unterstützter Codesoul-Spielstand.';
+          file.value='';
+          return;
+        }
+        this.importDraft={slot,profile:imported};
+        this.showMenu('saves');
+      };
+      section.append(load,exportButton,importButton,file);
+      this.menuContent.append(section);
+    }
+  }
+
   showMenu(type) {
     const game = this.game;
     const ui = this;
-    if(game.world.memory && type && !['pause','memory-result'].includes(type)) return;
+    if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
     if(type!=='bag') ui.discardPending=null;
+    if(type!=='bindings') game.input.capture=null;
+    if(type!=='saves') ui.importDraft=null;
+    game.input.closePadText();
     ui.menuType=type;
-    game.keys.clear();
+    game.input.clearHeld();
     ui.menu.hidden=!type;
-    if(!type) return;
+    if(!type){
+      if(!ui.result.hidden) ui.resultButton.focus();
+      return;
+    }
     ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
-      finale:'Das letzte Licht',epilogue:'Epilog'}[type];
+      finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
-      finale:'finale-panel',epilogue:'epilogue-panel'}[type];
+      finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -886,6 +1049,14 @@ export class GameInterface {
       const confirm=ui.menuButton('Spielstand zurücksetzen','Neues Spiel in der Mooswiese',()=>game.restartRun());
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
+    }else if(type==='padMenu'){
+      ui.drawPadMenu();
+    }else if(type==='bindings'){
+      ui.drawBindings();
+    }else if(type==='saves'){
+      ui.drawSaves();
+    }else if(type==='homecoming'){
+      ui.drawHomecoming();
     }else if(type==='finale'){
       ui.drawFinale();
     }else if(type==='epilogue'){
@@ -901,7 +1072,7 @@ export class GameInterface {
     }else if(type==='map'){
       ui.drawMap();
     }else if(type==='practice'){
-      ui.menuDetail.textContent=game.profile.practiceComplete?'Übung bestanden':'Schlag, Rolle und Steinkonter';
+      ui.menuDetail.textContent=game.profile.practiceComplete?'Grundübung bestanden':'Grundübung · Angriff und Rolle';
       ui.emptyMessage(ui.menuContent,ui.practiceSite.text);
       if(game.combat.practice){
         ui.menuButton('Übung beenden','Zurück zur Erkundung',()=>{
@@ -909,7 +1080,8 @@ export class GameInterface {
           ui.showMenu('');
         });
       }else{
-        ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+        ui.menuButton('Grundübung starten','Angriff und Rolle. Keine Talente nötig.',()=>game.combat.startPractice(ui.practiceSite));
+        ui.menuButton('Steinkonter üben','Freiwillig. Runa leiht dir Steinhaut und Runenstoß für diese Übung.',()=>game.combat.startPractice(ui.practiceSite,true));
         if(!game.profile.trainingWeapon){
           ui.emptyMessage(ui.menuContent,'Runa gibt dir eine Waffe für den Aufbruch mit. Wähle eine davon.');
           for(const [index,id] of trainingArms.entries()){
@@ -939,7 +1111,8 @@ export class GameInterface {
       for(const [id,talent] of Object.entries(talents)){
         const learned=game.profile.talents.includes(id);
         const locked=talent.requires && !game.profile.talents.includes(talent.requires);
-        const detail=talent.effect+(learned?' · Gelernt':locked?' · Braucht '+talents[talent.requires].name:'');
+        const effect=talent.effect.replace(/^\[[123]\]/,()=> '['+game.input.label(id)+(id==='rift'?' halten':'')+']');
+        const detail=effect+(learned?' · Gelernt':locked?' · Braucht '+talents[talent.requires].name:'');
         const button=ui.menuButton(talent.name,detail,()=>{
           game.profile.talents.push(id);
           game.profile.points--;
@@ -993,6 +1166,7 @@ export class GameInterface {
     const ui = this;
     const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
+    const returning=roaming && world.nearbyHomecoming();
     const machine=roaming && !combat.usingItem && world.nearbyMachine();
     const chest=roaming && world.nearbyChest();
     const site=roaming && !combat.usingItem && world.nearbySite();
@@ -1000,6 +1174,7 @@ export class GameInterface {
     const exit=roaming && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const prompt=echo?'[E] '+echo.xp+' XP bergen':
+      returning?(returning.type==='wagon'?'[E] Karren anfahren':'[E] Laterne entzünden'):
       machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
@@ -1008,26 +1183,57 @@ export class GameInterface {
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
       exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
-    if(ui.interact.textContent!==prompt){
-      ui.interact.textContent=prompt;
+    const shown=prompt.replaceAll('[E]','['+game.input.label('interact')+']').replaceAll('[T]','['+game.input.label('shrine')+']');
+    if(ui.interact.textContent!==shown){
+      ui.interact.textContent=shown;
       ui.interact.hidden=!prompt;
     }
+    const key=id=>game.input.label(id);
+    const {profile}=game;
+    const region=game.area().id;
+    let goal='';
+    if(roaming && !combat.practice){
+      if(profile.echo?.area===region) goal='XP-Echo · Karte mit '+key('map')+' öffnen';
+      else if(region==='meadow' && !profile.discoveries.includes('meadow-practice'))
+        goal='Runa wartet beim ersten Rastschrein südwestlich vom Start';
+      else if(region==='meadow' && !profile.charted.ford?.length) goal='Zur Furt · Folge dem Weg nach Osten';
+      else if(region==='ford' && !profile.charted.kessel?.length) goal='Kesselstadt · Dem Weg zum Südausgang folgen';
+      else if(region==='ford' && profile.homecoming.started && !profile.homecoming.completed)
+        goal=world.homecomingReady()?'Zurück nach Kesselstadt':profile.ending.choice==='share'?
+          'Maras Karren · Bleib in seiner Nähe und halte den Weg frei':'Neles Laternen · '+profile.homecoming.lamps.length+' / 3';
+    }
+    ui.beginnerGoal.hidden=!goal;
+    if(ui.beginnerGoal.textContent!==goal) ui.beginnerGoal.textContent=goal;
     const counterReady=combat.wardCharge>0 && combat.cooldowns.pulse===0;
-    const instructions={hit:'J · Triff den Übungsgegner',dodge:'Leertaste · Rolle, wenn der Hieb herunterkommt',
-      counter:counterReady?'1 · Schlag jetzt mit dem Steinkonter zurück':'2 · Aktiviere Steinhaut und fange den Hieb ab'};
+    const rolling=combat.practice?.foe.windup>0 && combat.practice.foe.windup<=.28;
+    const instructions={hit:key('strike')+' · Triff den Übungsgegner',
+      dodge:rolling?key('dodge')+' · Jetzt ausweichen':key('dodge')+' · Warte, bis der Hieb herunterkommt',
+      counter:counterReady?key('pulse')+' · Jetzt mit dem geliehenen Runenstoß kontern':
+        key('ward')+' · Geliehene Steinhaut aktivieren und den Hieb abfangen'};
     ui.practiceHint.hidden=!combat.practice;
     if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
       ui.practiceHint.textContent=instructions[combat.practice.step];
     ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
-    if(world.memory && !ui.memoryHint.textContent) ui.memoryHint.textContent='Boss-Erinnerung · T Zurück zum Rastschrein';
-    const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
-      .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
-      '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
+    if(world.memory) ui.memoryHint.textContent='Boss-Erinnerung · '+(game.input.device==='pad'?
+      'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');
+    const powers=Object.keys(abilitySpecs)
+      .filter(id=>game.profile.talents.includes(id) || combat.practice?.advanced && id!=='rift').map(id=>
+      '['+key(id)+(id==='rift'?' halten':'')+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
+      (combat.practice?.advanced && !game.profile.talents.includes(id)?' (Leihe)':'')+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
-    if(combat.riposteTime>0) powers.unshift('[J] Riposte bereit');
+    if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');
     ui.abilityStatus.toggleAttribute('data-counter',counterReady);
     const powerLine=powers.join(' / ');
     if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;
+    const justReleased=combat.riftWake && combat.riftWake.age<.18;
+    ui.riftCharge.hidden=!(combat.riftCast || justReleased) || Boolean(ui.menuType);
+    if(combat.riftCast){
+      ui.riftProgress.value=Math.min(1,combat.riftCast.age/abilitySpecs.rift.charge);
+      ui.riftCharge.querySelector('label').textContent='Glutriss · '+key('rift')+' halten';
+    }else if(justReleased){
+      ui.riftProgress.value=1;
+      ui.riftCharge.querySelector('label').textContent='Glutriss ausgelöst';
+    }
     if(ui.hintUntil && game.time>ui.hintUntil){
       ui.notice.textContent='';
       ui.hintUntil=0;
@@ -1065,12 +1271,16 @@ export class GameInterface {
       this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
     };
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
+    document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
   }
 
   showWelcome(complete) {
     this.result.hidden = false;
     this.result.querySelector("h2").textContent = complete ? 'Die Geschichte ist erzählt' : 'Betritt den Schrein';
     if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
+    else this.resultNote.textContent='Wachtposten Runa wartet am ersten Rastschrein. Sprich sie mit '+this.game.input.label('interact')+' an.';
     this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';
+    this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
+    this.resultButton.focus();
   }
 }

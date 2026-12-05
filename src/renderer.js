@@ -263,6 +263,7 @@ export class SceneRenderer {
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
       ...this.landscapes.fieldWalls(),
+      ...this.landscapes.homecomingProps(),
       ...(combat.companion.actor?[combat.companion.actor]:
         (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
@@ -351,6 +352,16 @@ export class SceneRenderer {
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
     sceneRenderer.drawPlayerName();
+    if(game.area().id==='meadow' && !game.profile.discoveries.includes('meadow-practice') && !world.memory){
+      const runa=game.area().sites.find(site=>site.practice);
+      if(this.worldReveal.visibility(runa.x,runa.y)>.3){
+        const [x,y]=this.project(runa.x,runa.y,world.groundHeight(runa.x,runa.y)+1.58);
+        this.display.fillStyle='#192029';
+        this.display.fillRect(x-25,y-13,50,18);
+        this.display.fillStyle='#ffdfa8';
+        this.display.fillText('Runa',x,y);
+      }
+    }
     drawPassageVeil(game);
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
