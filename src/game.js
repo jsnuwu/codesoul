@@ -8,7 +8,7 @@ import { TerrainRenderer } from "./terrain.js";
 import { CharacterRenderer } from "./characters.js";
 import { GlyphRenderer } from "./glyphs.js";
 import { BackgroundEye } from "./eye.js";
-import { SaveStore } from "./save-store.js";
+import { SaveStore, defaultProfile } from "./save-store.js";
 import { GameAudio } from "./audio.js";
 
 export class Game {
@@ -110,6 +110,8 @@ export class Game {
     combat.emptyCans=[];
     combat.sprintDelay=0;
     combat.lifeDelay=0;
+    combat.hitStop=0;
+    combat.fatalAttack=null;
     combat.playerDeath=null;
     combat.resultDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
@@ -121,6 +123,7 @@ export class Game {
     this.active=true;
     ui.result.hidden=true;
     ui.result.removeAttribute('data-death');
+    ui.deathCause.hidden=true;
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
     ui.findUntil=0;
@@ -135,21 +138,11 @@ export class Game {
     const ui = this.ui;
     world.visited.clear();
     world.chartCell=null;
-    this.profile.area=0;
-    this.profile.runCleared=[];
-    this.profile.collected=[];
-    this.profile.cleared=[];
-    this.profile.claimedLoot=[];
-    this.profile.talents=[];
-    this.profile.points=0;
-    this.profile.offhand=null;
-    this.profile.checkpoint=null;
-    this.profile.echo=null;
-    this.profile.shortcuts=[];
-    this.profile.discoveries=[];
-    this.profile.charted={};
-    this.combat.companion.rest();
-    this.profile.defeatedBosses=[];
+    world.machineUntil=0;
+    const {playerName,audio}=this.profile;
+    this.profile={...defaultProfile(),playerName,audio};
+    ui.invItem=null;
+    ui.invTab='weapons';
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -193,6 +186,7 @@ export class Game {
       }
       if(ui.menuType==='pause') return;
       const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
+      if(ui.menuType==='restart') return;
       if(key in screens){
         if(!e.repeat && (ui.menuType || this.active)){
           e.preventDefault();
@@ -208,12 +202,13 @@ export class Game {
       if(key==='f' && this.active) combat.cyclePotion();
       if(key==='x') combat.usePotion();
       if(key==='g') combat.usePotion('companion');
+      if(key==='h') combat.companion.recall();
       if(key==='1') combat.useAbility('pulse');
       if(key==='2') combat.useAbility('ward');
       if(key==='3') combat.useAbility('rift');
       if(key === 'j') combat.strike();
       if(key === ' ') combat.dodge();
-      if(key === 'r') this.restartRun();
+      if(key === 'r') ui.showMenu('restart');
     });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());

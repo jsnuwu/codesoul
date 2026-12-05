@@ -28,7 +28,7 @@
   <span><kbd>WASD</kbd> Bewegen</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>J</kbd> Angriff</span>
   <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
   <span><kbd>E</kbd> Interagieren</span><span><kbd>F</kbd> Item wechseln</span>
-  <span id="companionControl" hidden><kbd>G</kbd> Fuchs versorgen</span>
+  <span id="companionControl" hidden><kbd>G</kbd> Fuchs versorgen <kbd>H</kbd> Zurückrufen</span>
   <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
   <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
@@ -46,6 +46,7 @@
 </section></div>
 <div id="result" hidden><section class="panel start-panel" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
   <div class="death-place"></div><h2 id="resultTitle"></h2>
+  <div class="death-cause" id="deathCause" hidden></div>
   <p>Der Spielautomat steht gleich am Start. Erkunde danach die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p>
   <button class="primary">Duell beginnen</button>
   <button type="button" class="primary" id="keepExploring" hidden>Weiter erkunden</button>

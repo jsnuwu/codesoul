@@ -2,6 +2,7 @@ import { clamp } from "./math.js";
 import { sanctumEyeAnchor } from "./eye-encounter.js";
 
 const eyeAnchor = {x:-12.55,y:-.85,z:1.18,radius:4.35};
+const quietEye=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 const eyeArt = (()=>{
   const columns=106,rows=48,cellWidth=6,cellHeight=9;
@@ -98,6 +99,51 @@ export class BackgroundEye {
     const follow=1-Math.exp(-dt*(target?10:5.2));
     backgroundEye.gaze.x+=(targetX-backgroundEye.gaze.x)*follow;
     backgroundEye.gaze.y+=(targetY-backgroundEye.gaze.y)*follow;
+  }
+
+  pressure(){
+    const {game}=this;
+    if(!game.profile.defeatedBosses.includes('eye-keeper')) return 1;
+    const death=game.combat.eyeEncounter.death;
+    return game.area().id==='sanctum' && death?1-clamp(death.age/1.55,0,1):0;
+  }
+
+  drawHorizonLight(){
+    const {sceneRenderer:r}=this.game,{ctx,width,height}=r;
+    const pressure=this.pressure();
+    const eye=this.eyeGeometry();
+    const radius=Math.max(1,width*.72);
+    const wash=ctx.createRadialGradient(eye.x,eye.y,0,eye.x,eye.y,radius);
+    wash.addColorStop(0,pressure>0?'#ab372d':'#dac8a3');
+    wash.addColorStop(1,pressure>0?'#9c343700':'#dac8a300');
+    ctx.save();
+    ctx.globalAlpha=pressure>0?.27*pressure:.16;
+    ctx.fillStyle=wash;
+    ctx.fillRect(0,0,width,height);
+    ctx.restore();
+  }
+
+  drawGroundMarks(){
+    const pressure=this.pressure();
+    if(pressure<=0) return;
+    const {game}=this,{sceneRenderer:r,world,time}=game,{ctx,scale}=r;
+    const marks='01=/<>',still=quietEye?.matches;
+    const bx=Math.floor(game.player.x/3)*3,by=Math.floor(game.player.y/3)*3;
+    ctx.save();
+    ctx.font=Math.max(8,scale*.23)+'px monospace';
+    for(let i=-4;i<=4;i++) for(let j=-4;j<=4;j++){
+      const u=bx+i*3,v=by+j*3;
+      const seed=Math.abs(u*19+v*13+(u*v)%23);
+      if(seed%4===0) continue;
+      const x=u+Math.sin(seed*.37)*.86,y=v+Math.cos(seed*.24)*.86;
+      const alpha=r.worldReveal.visibility(x,y);
+      if(alpha<.08) continue;
+      const phase=still?0:time*2.15+seed*.11;
+      ctx.globalAlpha=pressure*alpha*(.22+.16*Math.sin(phase));
+      ctx.fillStyle=seed%3===0?'#ee8d7e':'#d86158';
+      ctx.fillText(marks[seed%marks.length],...r.project(x,y,world.groundHeight(x,y)+.12));
+    }
+    ctx.restore();
   }
 
   drawEye() {

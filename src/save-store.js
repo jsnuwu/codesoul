@@ -3,7 +3,7 @@ import { loadChart } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
 
-const defaultProfile = ()=>({
+export const defaultProfile = ()=>({
   playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade','axe'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],

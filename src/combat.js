@@ -2,7 +2,10 @@ import { enemyMoves, weapons, armorItems, rollDuration, abilitySpecs, potions, t
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { CombatCompanion } from "./companion.js";
-import { isHuntBoss, updateHuntBoss } from "./bestiary.js";
+import { isHuntBoss, updateHuntBoss, updateFoundryFloor } from "./bestiary.js";
+
+const meleeNames={stalker:'Sprungangriff des Pirschers',beetle:'Ansturm des Panzerkäfers',
+  mite:'Biss der Aschemilbe',newt:'Schnappangriff des Molchs'};
 
 export class Combat {
   constructor(game) {
@@ -167,16 +170,21 @@ export class Combat {
     const game = this.game;
     const ui = game.ui;
     const cost=game.profile.talents.includes('tumble')?20:27;
-    if(!game.active || ui.menuType || game.world.passage || game.stamina<cost || game.roll || game.attack || this.usingItem || this.riftCast) return;
+    const weapon=weapons[this.swingWeapon];
+    const disengage=game.attack>0 && weapon.style==='rapier' && game.attack<=weapon.impact;
+    if(!game.active || ui.menuType || game.world.passage || game.stamina<cost || game.roll ||
+       (game.attack && !disengage) || this.usingItem || this.riftCast) return;
     const dx=+game.keys.has('d')-game.keys.has('a');
     const dy=+game.keys.has('s')-game.keys.has('w');
     if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
+    else if(disengage) game.aim+=Math.PI;
+    if(disengage) game.attack=0;
     game.stamina-=cost;
     game.roll=rollDuration;
     game.audio.play('roll');
   }
 
-  hurt(actor, damage, color, direction) {
+  hurt(actor, damage, color, direction, attackName) {
     const game = this.game;
     const combat = this;
     if(actor===this.companion.actor){
@@ -184,6 +192,7 @@ export class Combat {
       return;
     }
     if(actor===game.player){
+      if(actor.hp<=0) return;
       combat.lifeDelay=5;
       combat.finishItem();
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
@@ -199,6 +208,7 @@ export class Combat {
       }
     }
     actor.hp=Math.max(0,actor.hp-damage);
+    if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
     game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
@@ -269,7 +279,7 @@ export class Combat {
         ui.resultButton.textContent='Neuen Durchlauf starten';
         ui.resultButton.dataset.newRun='yes';
         ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
-        ui.resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
+        ui.resultNote.textContent='Ein neuer Durchlauf beginnt auf Stufe 1 mit der Startausrüstung.';
         this.resultDelay=this.eyeEncounter.death?Math.max(0,1.35-this.eyeEncounter.death.age):0;
         ui.result.hidden=this.resultDelay>0;
         ui.exploreButton.hidden=false;
@@ -364,6 +374,7 @@ export class Combat {
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
     foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
+    if(foe.kind==='founder') updateFoundryFloor(combat,foe,dt);
     if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
     if(foe.stagger>0){
       foe.stagger=Math.max(0,foe.stagger-dt);
@@ -392,7 +403,7 @@ export class Combat {
       foe.lunge=Math.max(0,foe.lunge-dt);
       if(!foe.connected && this.canHit(target) && distance(foe,target)<move.hit){
         foe.connected=true;
-        combat.hurt(target,foe.damage,'#ff8368',facing(target,foe));
+        combat.hurt(target,foe.damage,'#ff8368',facing(target,foe),meleeNames[foe.kind]);
       }
       if(!foe.lunge){
         foe.recovery=foe.kind==='beetle'?1.1:.7;
@@ -420,7 +431,8 @@ export class Combat {
           const direction=foe.attackDirection+offset;
           combat.projectiles.push({x:foe.x+Math.cos(direction)*.35,y:foe.y+Math.sin(direction)*.35,
             direction,damage:foe.damage,life:spider?1.26:1.55,
-            speed:spider?5.8:undefined,color:spider?'#b8e4ae':undefined});
+            speed:spider?5.8:undefined,color:spider?'#b8e4ae':undefined,
+            attackName:spider?'Giftspucke der Spinne':'Lichtbolzen des Irrlichts'});
         }
         foe.impact=.22;
         foe.recovery=move.recovery;
@@ -431,11 +443,13 @@ export class Combat {
           for(let i=0;i<5;i++){
             const direction=foe.attackDirection+(i-2)*.24;
             combat.projectiles.push({x:foe.x+Math.cos(direction)*.64,
-              y:foe.y+Math.sin(direction)*.64,direction,damage:17,life:.95,color:'#89ccb4'});
+              y:foe.y+Math.sin(direction)*.64,direction,damage:17,life:.95,color:'#89ccb4',
+              attackName:'Flutwelle der Schilfwache'});
           }
         } else {
           const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
-          if(this.canHit(target) && gap<reach) combat.hurt(target,foe.damage,'#ff8368',facing(target,foe));
+          if(this.canHit(target) && gap<reach)
+            combat.hurt(target,foe.damage,'#ff8368',facing(target,foe),foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
         }
         foe.recovery=foe.small?.72:foe.phaseThree?.73:foe.phaseTwo?1.03:.82;
       }
@@ -484,7 +498,7 @@ export class Combat {
       if(shot.life<=0 || world.blocked(shot.x,shot.y)){shot.life=0;continue;}
       const target=this.defenders().find(actor=>actor.hp>0&&distance(shot,actor)<.48);
       if(target){
-        if(this.canHit(target)) combat.hurt(target,shot.damage,'#ffb4a1',shot.direction+Math.PI);
+        if(this.canHit(target)) combat.hurt(target,shot.damage,'#ffb4a1',shot.direction+Math.PI,shot.attackName);
         shot.life=0;
       }
     }
@@ -495,13 +509,21 @@ export class Combat {
     const {game}=this;
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
+    let hit=false;
     for(const foe of game.foes){
       if(!foe.hop && distance(game.player,foe)<strike.reach &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         this.hurt(foe,damage,weapon.color);
+        hit=true;
       }
     }
     this.resolveDefeated();
+    if(hit){
+      const heavy=weapon.style==='maul'||weapon===weapons.axe;
+      const thrust=weapon.style==='rapier';
+      this.hitStop=heavy?.068:thrust?.022:.033;
+      if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
+    }
   }
 
   update(dt) {
@@ -534,7 +556,7 @@ export class Combat {
         death.age=Math.min(1.2,death.age+dt);
         if(!death.shown && death.age>=.72){
           death.shown=true;
-          ui.showDeath(death.lost);
+          ui.showDeath(death.lost,death.attack);
         }
       }
       if(combat.resultDelay>0){
@@ -545,6 +567,12 @@ export class Combat {
     }
     if(ui.menuType) return;
     if(world.updatePassages(dt)) return;
+    if(combat.hitStop>0){
+      const stopped=Math.min(dt,combat.hitStop);
+      combat.hitStop-=stopped;
+      dt-=stopped;
+      if(dt<=0) return;
+    }
     combat.updateItem(dt);
     combat.updateRift(dt);
     if(!game.active) return;
@@ -583,6 +611,10 @@ export class Combat {
       const weapon=weapons[combat.swingWeapon];
       const previous = game.attack;
       game.attack = Math.max(0,game.attack-dt*(game.profile.talents.includes('celerity')?1.25:1));
+      if(weapon.style==='rapier'){
+        const thrustTime=clamp(previous-weapon.impact,0,.105)-clamp(game.attack-weapon.impact,0,.105);
+        if(thrustTime>0) world.move(game.player,game.aim,thrustTime*4.8);
+      }
       for(const strike of weapon.strikes??[weapon]){
         if(previous>strike.impact && game.attack<=strike.impact){
           combat.resolveSwing(strike,weapon);
@@ -603,7 +635,7 @@ export class Combat {
       combat.eyeEncounter.cancel();
       game.audio.play('death');
       const lost=game.profile.xp;
-      combat.playerDeath={age:0,lost,shown:false};
+      combat.playerDeath={age:0,lost,shown:false,attack:combat.fatalAttack};
       game.attack=game.roll=0;
       combat.riftCast=null;
       game.profile.echo=lost>0?{area:game.area().id,x:game.player.x,y:game.player.y,xp:lost}:null;

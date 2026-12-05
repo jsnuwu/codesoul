@@ -8,10 +8,17 @@ const huntPatterns={
     attacks:[{kind:'lane',length:5.7,width:.65,damage:25,time:.90},
       {kind:'circles',radius:1.37,damage:31,time:1.02}]},
   founder:{name:'Die Glocke glüht · Achte auf den freien Innenkreis',color:'#ffc58b',
-    attacks:[{kind:'lane',length:6.4,width:.84,damage:33,time:1.03},
-      {kind:'ring',radius:4.15,inner:1.45,damage:38,time:1.19},
-      {kind:'circles',radius:1.27,damage:28,time:.98}]}
+    attacks:[{kind:'lane',name:'Hammerbahn',length:6.4,width:.84,damage:33,time:1.03},
+      {kind:'ring',name:'Glockenring',radius:4.15,inner:1.45,damage:38,time:1.19},
+      {kind:'circles',name:'Glutsiegel',radius:1.27,damage:28,time:.98}]}
 };
+const bellCenter={kind:'core',name:'Glockenschlag',radius:2.38,damage:34,time:1.06};
+const foundryChannels=[
+  {from:1.18,to:4.10,y:-3.24},{from:5.52,to:10.45,y:-3.24},
+  {from:1.30,to:5.30,y:1.76},{from:6.80,to:10.66,y:1.76}
+];
+const channelWidth=.38;
+const foundryWarmup=.95;
 const lesserKinds=new Set(['mite','newt']);
 const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -36,7 +43,11 @@ export function updateHuntBoss(combat,foe,dt){
   }
   if(foe.kind==='founder' && !foe.phaseThree && foe.hp<=foe.maxHp*.22){
     foe.phaseThree=true;
-    game.ui.notify('Der Guss ist überhitzt · Die Schläge kommen schneller');
+    foe.foundryAge=0;
+    foe.foundryTick=0;
+    foe.hotPattern=0;
+    game.audio.play('foundryOpen');
+    game.ui.notify('Die Gussrinnen brechen auf · Nutze die Lücken im Boden');
   }
   if(foe.intent){
     const intent=foe.intent;
@@ -51,10 +62,13 @@ export function updateHuntBoss(combat,foe,dt){
       const along=dx*c+dy*s,across=dy*c-dx*s;
       const range=Math.hypot(dx,dy);
       const hit=intent.kind==='circles'?intent.centers.some(center=>distance(victim,center)<=intent.radius):
+        intent.kind==='core'?range<=intent.radius:
         intent.kind==='ring'?range>=intent.inner&&range<=intent.radius:
         intent.kind==='fan'?range<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
         along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
-      if(hit && combat.canHit(victim)) combat.hurt(victim,intent.damage,spec.color,facing(victim,foe));
+      if(hit && combat.canHit(victim))
+        combat.hurt(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
+          intent.kind==='fan'?'Frostatem':intent.kind==='circles'?'Bodensiegel':'Schlagbahn')));
     }
     game.audio.play(foe.kind==='dragon'?'iceBlast':foe.kind==='founder'?'bellSlam':'rootSlam');
     return;
@@ -65,8 +79,9 @@ export function updateHuntBoss(combat,foe,dt){
     foe.step=1;
     return;
   }
-  const cycle=foe.patternCount??0;
-  const next=spec.attacks[cycle%spec.attacks.length];
+  const molten=foe.kind==='founder'&&foe.phaseThree;
+  const cycle=molten?foe.hotPattern:foe.patternCount??0;
+  const next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
   const angle=facing(foe,target);
   const centers=[{x:target.x,y:target.y}];
   if(foe.phaseTwo && next.kind==='circles'){
@@ -74,9 +89,64 @@ export function updateHuntBoss(combat,foe,dt){
     centers.push({x:target.x-Math.sin(angle)*bump,y:target.y+Math.cos(angle)*bump});
     if(foe.phaseThree) centers.push({x:target.x+Math.sin(angle)*bump,y:target.y-Math.cos(angle)*bump});
   }
-  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration:next.time*(foe.phaseThree?.68:foe.phaseTwo?.77:1)};
-  foe.patternCount=cycle+1;
-  game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='founder'?'bellCharge':'rootCharge');
+  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration:next.time*(molten?.84:foe.phaseTwo?.77:1)};
+  if(molten) foe.hotPattern++;
+  else foe.patternCount=cycle+1;
+  game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='rootwarden'?'rootCharge':
+    next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
+}
+
+export function updateFoundryFloor(combat,foe,dt){
+  if(foe.foundryAge===undefined) return;
+  foe.foundryAge+=dt;
+  if(foe.foundryAge<foundryWarmup) return;
+  foe.foundryTick-=dt;
+  if(foe.foundryTick>0) return;
+  foe.foundryTick=.72;
+  for(const victim of combat.defenders()){
+    const inChannel=foundryChannels.some(({from,to,y})=>
+      victim.x>=from && victim.x<=to && Math.abs(victim.y-y)<=channelWidth);
+    if(inChannel && combat.canHit(victim))
+      combat.hurt(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
+  }
+}
+
+export function drawFoundryFloor(game,foe){
+  if(foe.foundryAge===undefined) return;
+  const r=game.sceneRenderer,{ctx,scale}=r;
+  const open=foe.foundryAge>=foundryWarmup;
+  const heat=Math.min(1,foe.foundryAge/foundryWarmup);
+  const at=(x,y)=>r.project(x,y,game.world.groundHeight(x,y)+.041);
+  const rim=(from,to,y)=>{
+    const steps=Math.ceil((to-from)*2);
+    return Array.from({length:steps+1},(_,i)=>at(from+(to-from)*i/steps,y));
+  };
+  ctx.save();
+  for(const {from,to,y} of foundryChannels){
+    ctx.globalAlpha=open?.88:.26+heat*.39;
+    r.polygon([...rim(from,to,y-channelWidth),...rim(to,from,y+channelWidth)],open?'#8f3629':'#482b2c');
+    ctx.strokeStyle=open?'#ffc278':'#da835d';
+    ctx.lineWidth=Math.max(1,scale*.039);
+    ctx.stroke();
+    if(open){
+      const glow=rim(from+.08,to-.08,y);
+      ctx.globalAlpha=.68;
+      ctx.strokeStyle='#ff924d';
+      ctx.lineWidth=Math.max(2,scale*.071);
+      ctx.beginPath();
+      ctx.moveTo(...glow[0]);
+      for(const point of glow.slice(1)) ctx.lineTo(...point);
+      ctx.stroke();
+    }
+    for(let i=0;i<8;i++){
+      const progress=huntReduced?.matches?(i+.2)/8:(i*.137+game.time*.40)%1;
+      const x=from+progress*(to-from),side=y+Math.sin(i*12.7)*channelWidth*.63;
+      const z=game.world.groundHeight(x,side)+.07+(open?.33*Math.sin(progress*Math.PI):0);
+      ctx.globalAlpha=(open?.88:.47)*Math.sin(progress*Math.PI);
+      r.glyph(x,side,z,i,open?'#ffe4a0':'#ffaf70',Math.max(7,scale*.22));
+    }
+  }
+  ctx.restore();
 }
 
 export function drawHuntTell(game,foe){
@@ -100,8 +170,8 @@ export function drawHuntTell(game,foe){
   };
   ctx.save();
   ctx.lineJoin='round';
-  if(move.kind==='circles'){
-    for(const center of move.centers){
+  if(move.kind==='circles' || move.kind==='core'){
+    for(const center of move.kind==='core'?[move]:move.centers){
       const shape=Array.from({length:28},(_,i)=>{
         const a=i/28*Math.PI*2;
         return at(center.x+Math.cos(a)*move.radius,center.y+Math.sin(a)*move.radius);
@@ -151,6 +221,18 @@ export function drawHuntTell(game,foe){
       ctx.globalAlpha=opacity*stage*(.38+i%3*.20);
       r.glyph(x,y,game.world.groundHeight(x,y)+.08+(1-stage)*i%5*.26,i,color,Math.max(7,scale*.22));
     }
+  }
+  if(active && foe.kind==='founder' && (move.kind==='core' || move.kind==='ring')){
+    const [x,y]=at(move.x,move.y,2.50);
+    ctx.globalAlpha=opacity;
+    ctx.font='600 '+Math.max(11,Math.min(16,scale*.30))+'px system-ui';
+    ctx.textAlign='center';
+    ctx.lineWidth=3.5;
+    ctx.strokeStyle='#1d151a';
+    ctx.fillStyle='#ffe2a8';
+    const label=move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
+    ctx.strokeText(label,x,y);
+    ctx.fillText(label,x,y);
   }
   ctx.restore();
 }

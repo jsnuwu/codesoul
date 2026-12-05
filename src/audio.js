@@ -2,6 +2,8 @@ const soundVoices={
   step:[['sine',112,53,.075,.16]],
   swing:[['triangle',280,82,.15,.25]],
   hit:[['triangle',154,42,.13,.29],['square',99,52,.055,.064]],
+  hammerHit:[['sine',91,31,.27,.39],['noise',1600,180,.24,.31],['triangle',460,148,.22,.11,.027]],
+  rapierHit:[['noise',2700,690,.095,.25],['triangle',990,375,.115,.14]],
   hurt:[['triangle',130,37,.23,.33]],
   riftCharge:[['sine',83,323,.54,.15],['triangle',124,424,.50,.10]],
   riftBlast:[['triangle',304,52,.35,.30],['sine',880,212,.23,.15],['square',118,72,.17,.08]],
@@ -31,11 +33,16 @@ const soundVoices={
   rootSlam:[['noise',900,185,.46,.25],['triangle',132,27,.42,.25]],
   foxBite:[['noise',1800,680,.091,.18],['triangle',510,170,.10,.08]],
   foxHit:[['triangle',325,177,.15,.13],['noise',740,395,.09,.07]],
+  foxRecall:[['sine',780,960,.16,.22],['sine',879,1140,.23,.17,.14]],
   bellCharge:[['sine',155,195,.84,.17],['triangle',88,103,.74,.15,.06]],
+  bellIn:[['sine',260,199,.62,.22],['triangle',392,261,.66,.15],['sine',196,147,.61,.20,.21]],
+  bellAway:[['triangle',520,840,.86,.20],['sine',1040,1370,.58,.14,.08]],
+  foundryOpen:[['noise',580,1630,.91,.26],['sine',63,34,.97,.30],['noise',2200,620,.58,.17,.34]],
   bellSlam:[['noise',2150,265,.52,.31],['triangle',147,40,.44,.28],['sine',380,241,.51,.14,.08]],
   eyeGate:[['triangle',105,42,.61,.12],['noise',840,280,.82,.22,.11],
     ['noise',2830,740,.25,.13,.43],['triangle',144,48,.23,.21,.89]],
   gatePass:[['triangle',218,492,.25,.13],['sine',660,186,.43,.12,.18]],
+  shaftPass:[['noise',740,180,.20,.18],['triangle',168,68,.29,.12,.11],['noise',470,180,.19,.15,.29]],
   mistBridge:[['noise',383,180,.29,.12],['sine',349,523,.38,.12],
     ['noise',450,151,.21,.12,.21],['sine',523,659,.41,.09,.16]],
   mistSweep:[['noise',850,290,.24,.25],['sine',410,146,.24,.11]],
@@ -161,5 +168,7 @@ export class GameAudio {
     this.voice(this.music,'triangle',root*1.5,root*1.5,3.8,.07,now+.22,.78);
     const accent=root*(this.phrase%2===0?4:3);
     this.voice(this.music,'sine',accent,accent,2.1,.075,now+.8,.08);
+    if(this.game.profile.defeatedBosses.includes('eye-keeper'))
+      this.voice(this.music,'sine',root*5,root*5,1.4,.046,now+1.25,.25);
   }
 }

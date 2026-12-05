@@ -38,6 +38,7 @@ export class GameInterface {
     this.potionImage = document.querySelector('#potionImage');
     this.resultNote = this.result.querySelector('p');
     this.deathPlace=this.result.querySelector('.death-place');
+    this.deathCause=document.querySelector('#deathCause');
     this.findPreview=document.querySelector('#findPreview');
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
@@ -88,15 +89,17 @@ export class GameInterface {
     const game = this.game;
     const ui = this;
     ui.notice.textContent=text;
-    ui.hintUntil=game.time+3.8;
+    ui.hintUntil=game.time+Math.max(3.8,Math.min(11,text.length/24));
   }
 
-  showDeath(lost){
+  showDeath(lost,attack){
     const {game}=this;
     const place=game.area().name;
     const checkpoint=areas.find(area=>area.id===game.profile.checkpoint);
     this.result.toggleAttribute('data-death',true);
     this.deathPlace.textContent=place;
+    this.deathCause.textContent=attack?'Letzter Treffer · '+attack:'';
+    this.deathCause.hidden=!attack;
     this.result.querySelector('h2').textContent='Du bist gefallen';
     this.resultNote.textContent=lost>0
       ?'Dein Echo mit '+lost+' XP wartet am Todesort. Birg es mit E.'
@@ -177,8 +180,10 @@ export class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m';
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
+    const move=item.style==='rapier'?' · Ausfallschritt, danach mit Leertaste zurückweichen':
+      item.style==='maul'?' · Schwerer Treffer':'';
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
-      item.reach.toLocaleString('de-DE')+' m';
+      item.reach.toLocaleString('de-DE')+' m'+move;
   }
 
   drawMachine() {
@@ -404,6 +409,7 @@ export class GameInterface {
     const {profile,world}=game;
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
+    this.emptyMessage(this.menuContent,world.siteText(merchant));
     this.appendTabs(this.menuContent,[['buy','Kaufen'],['sell','Verkaufen']],this.tradeMode,mode=>{
       this.tradeMode=mode;
       this.showMenu('merchant');
@@ -437,7 +443,7 @@ export class GameInterface {
         const title=document.createElement('h3');
         const text=document.createElement('p');
         title.textContent=site.name+' · '+area.name;
-        text.textContent=site.text;
+        text.textContent=this.game.world.siteText(site);
         entry.append(title,text);
         this.menuContent.append(entry);
       }
@@ -509,13 +515,19 @@ export class GameInterface {
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
+    ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
-      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel'}[type];
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
-      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu'}[type];
+      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='map'){
+    if(type==='restart'){
+      ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
+      ui.emptyMessage(ui.menuContent,'Ausrüstung, Talente, Taler, Begleiter und Weltfortschritt werden gelöscht.');
+      const confirm=ui.menuButton('Spielstand zurücksetzen','Neues Spiel in der Mooswiese',()=>game.restartRun());
+      confirm.classList.add('danger-action');
+      ui.menuContent.append(confirm);
+    }else if(type==='map'){
       ui.menuDetail.textContent='Erkundetes Gelände';
       drawAreaMap(game,ui.menuContent);
     }else if(type==='journal'){
@@ -642,11 +654,11 @@ export class GameInterface {
       button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
     }
     this.resultButton.onclick = () => {
-      if (this.resultButton.dataset.newRun === "yes") this.game.restartRun();
+      if (this.resultButton.dataset.newRun === "yes") this.showMenu('restart');
       else this.game.reset({wake:this.resultButton.dataset.wake === "yes"});
     this.resultButton.dataset.wake = "no";
     };
-    document.querySelector("#restartRun").onclick = () => this.game.restartRun();
+    document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
   }
 
   showWelcome(complete) {

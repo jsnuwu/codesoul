@@ -23,12 +23,12 @@ export class World {
   }
 
   exits() {
-    return routes[this.game.profile.area];
+    return routes[this.game.profile.area].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
 
   exitAlong(angle) {
     const exit=this.nearbyExit();
-    if(!exit || exit.eyeGate || this.isShortcutLocked(exit)) return null;
+    if(!exit || exit.eyeGate || exit.shaft || this.isShortcutLocked(exit)) return null;
     const player=this.game.player;
     const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
     const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
@@ -65,7 +65,7 @@ export class World {
       if(!profile.defeatedBosses.includes(exit.boss)) return '[E] Versiegeltes Augentor prüfen';
       return exit.canUnlock?'[E] Augentor öffnen':'[E] Augentor prüfen';
     }
-    if(!this.isShortcutLocked(exit)) return '';
+    if(!this.isShortcutLocked(exit)) return exit.shaft?'[E] Durch den Wartungsschacht':'';
     return '[E] '+this.gateName(exit)+(exit.canUnlock?' öffnen':' prüfen');
   }
 
@@ -149,6 +149,11 @@ export class World {
     return site.id!==mistBridge.discovery || this.game.profile.discoveries.includes(site.id);
   }
 
+  siteText(site){
+    return site.afterEye && this.game.profile.defeatedBosses.includes('eye-keeper')?
+      site.afterEye+' '+site.text:site.text;
+  }
+
   inspectSite(site) {
     const {game}=this;
     if(site.companion&&!game.profile.companion){
@@ -166,7 +171,7 @@ export class World {
       game.ui.openMerchant(site);
       return;
     }
-    game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':site.text);
+    game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
   }
 
   ownedCount(id){
@@ -285,11 +290,12 @@ export class World {
     const combat = game.combat;
     const ui = game.ui;
     const from=game.profile.area;
-    const arrival=routes[exit.index].find(route=>route.index===from);
-    if(exit.eyeGate && !throughGate){
+    const returns=routes[exit.index].filter(route=>route.index===from);
+    const arrival=returns.find(route=>route.shortcut===exit.shortcut)??returns[0];
+    if((exit.eyeGate || exit.shaft) && !throughGate){
       this.passage={age:0,origin:exit,destination:arrival};
       game.attack=game.roll=0;
-      game.audio.play('gatePass');
+      game.audio.play(exit.shaft?'shaftPass':'gatePass');
       return;
     }
     world.visited.set(game.area().id,game.foes);
@@ -305,6 +311,7 @@ export class World {
     combat.pulseWave=combat.riftCast=combat.riftWake=null;
     combat.wardImpact=null;
     combat.wardCharge=0;
+    combat.hitStop=0;
     combat.eyeEncounter.cancel();
     const passage=this.passage;
     this.resetPassages();

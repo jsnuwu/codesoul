@@ -12,7 +12,7 @@ export class CombatCompanion {
     this.actor={
       x:at.x,y:at.y,elevation:game.world.groundHeight(at.x,at.y),
       angle:game.aim??0,pace:0,pounce:0,cooldown:.6,shadowRadius:.29,
-      hp:game.profile.companionHp,maxHp:companionMaxLife,flash:0,smoke:0,
+      hp:game.profile.companionHp,maxHp:companionMaxLife,flash:0,smoke:0,recall:0,
       draw:()=>this.draw()
     };
   }
@@ -57,6 +57,20 @@ export class CombatCompanion {
     return true;
   }
 
+  recall(){
+    const {game,actor}=this;
+    if(!game.active || game.ui.menuType || game.world.passage || !actor) return;
+    if(!actor.hp){
+      game.ui.notify('Der Kohlenfuchs ist am Boden · G zum Aufhelfen');
+      return;
+    }
+    if(actor.recall>2.65) return;
+    actor.recall=3.2;
+    actor.pounce=0;
+    game.audio.play('foxRecall');
+    game.ui.notify('Der Kohlenfuchs läuft zu dir zurück');
+  }
+
   update(dt){
     const {game}=this;
     const pet=this.actor;
@@ -68,23 +82,24 @@ export class CombatCompanion {
     }
     pet.flash=Math.max(0,pet.flash-dt);
     pet.smoke=Math.max(0,pet.smoke-dt);
+    pet.recall=Math.max(0,pet.recall-dt);
     if(!pet.hp){pet.pace=0;return;}
     pet.cooldown=Math.max(0,pet.cooldown-dt);
     pet.pounce=Math.max(0,pet.pounce-dt);
     const beingFed=game.combat.usingItem?.recipient==='companion'||pet.smoke>1.3;
-    const targets=beingFed?[]:game.foes.filter(foe=>foe.hp>0 && !foe.hop && distance(game.player,foe)<4.0 &&
+    const targets=beingFed||pet.recall>0?[]:game.foes.filter(foe=>foe.hp>0 && !foe.hop && distance(game.player,foe)<4.0 &&
       (foe.alert||foe.hp<foe.maxHp));
     const foe=targets.reduce((nearest,next)=>!nearest||distance(pet,next)<distance(pet,nearest)?next:nearest,null);
     const {aim,player}=game;
     const home={x:player.x-Math.cos(aim)*.94-Math.sin(aim)*.66,
       y:player.y-Math.sin(aim)*.94+Math.cos(aim)*.66};
-    const target=foe??home;
+    const target=foe??(game.world.blocked(home.x,home.y)?player:home);
     const gap=distance(pet,target);
     const limit=foe?.87:.42;
     pet.pace=Math.max(0,pet.pace-dt*4);
     if(gap>limit){
       pet.angle=facing(pet,target);
-      game.world.move(pet,pet.angle,Math.min(gap-limit,dt*(foe?5.8:4.7)));
+      game.world.move(pet,pet.angle,Math.min(gap-limit,dt*(pet.recall>0?8.3:foe?5.8:4.7)));
       pet.pace=1;
     }else if(foe && pet.cooldown===0){
       pet.angle=facing(pet,foe);
@@ -165,6 +180,12 @@ export class CombatCompanion {
       ctx.fillRect(px-width/2-1,py-1,width+2,5);
       ctx.fillStyle='#e3a168';
       ctx.fillRect(px-width/2,py,width*actor.hp/actor.maxHp,3);
+    }
+    if(actor.recall>2.65){
+      const [px,py]=at(.28,0,1.05);
+      ctx.strokeStyle='#e7d8ac';
+      ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.moveTo(px-4,py-3);ctx.lineTo(px,py+1);ctx.lineTo(px+4,py-3);ctx.stroke();
     }
   }
 }

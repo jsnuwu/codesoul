@@ -3,7 +3,7 @@ import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
 import { drawRiftArt, drawRiftPath, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { WorldScenery } from "./world-art.js";
-import { drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser } from "./bestiary.js";
+import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { enemyMoves, weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
@@ -156,6 +156,7 @@ export class SceneRenderer {
     sceneRenderer.scale=Math.min(sceneRenderer.width/28.1,sceneRenderer.height/17.8)*sceneRenderer.zoom;
     this.worldReveal.update(game.player,dt);
     this.landscapes.drawSky();
+    backgroundEye.drawHorizonLight();
     backgroundEye.updateGaze(dt);
     backgroundEye.drawEye();
     const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
@@ -174,6 +175,7 @@ export class SceneRenderer {
       }
     }
     this.ctx.globalAlpha=1;
+    backgroundEye.drawGroundMarks();
     this.landscapes.drawAir();
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);
@@ -183,6 +185,7 @@ export class SceneRenderer {
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
+      if(foe.kind==='founder') drawFoundryFloor(game,foe);
       if(this.worldReveal.visibility(foe.x,foe.y)>.12){
         if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
@@ -191,8 +194,10 @@ export class SceneRenderer {
     const swing=weapons[combat.swingWeapon];
     if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
-        const a=game.aim+(i-6)*.15;
-        sceneRenderer.glyph(game.player.x+swing.reach*.8*Math.cos(a),game.player.y+swing.reach*.8*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
+        const thrust=swing.style==='rapier';
+        const a=game.aim+(i-6)*(thrust?.023:.15);
+        const reach=swing.reach*(thrust?.30+i*.052:.8);
+        sceneRenderer.glyph(game.player.x+reach*Math.cos(a),game.player.y+reach*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
       }
     }
     if(game.profile.area===0) terrain.hill();
@@ -205,9 +210,11 @@ export class SceneRenderer {
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
-        draw:()=>exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
+        draw:()=>exit.shaft?this.landscapes.shaftHatch(exit):
+          exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
+      ...this.landscapes.shaftLights(),
       ...(combat.companion.actor?[combat.companion.actor]:
         (game.area().sites||[]).filter(site=>site.companion).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),

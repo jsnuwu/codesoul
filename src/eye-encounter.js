@@ -105,7 +105,8 @@ export class EyeEncounter {
       for(const victim of combat.defenders()){
         const struck=sealed?fault.centers.some(center=>distance(victim,center)<=sealRadius):
           this.nearFault(fault,victim.x,victim.y,gazeWidth);
-        if(struck && combat.canHit(victim)) combat.hurt(victim,sealed?28:31,'#ffb399',facing(victim,keeper));
+        if(struck && combat.canHit(victim))
+          combat.hurt(victim,sealed?28:31,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
       }
       return;
     }
@@ -164,8 +165,9 @@ export class EyeEncounter {
     ctx.save();
     ctx.lineJoin='round';
     ctx.lineCap='round';
+    const pressure=game.backgroundEye.pressure();
     for(const fault of this.fissures){
-      const fresh=1-clamp(fault.age/.72,0,1);
+      const fresh=pressure*(1-clamp(fault.age/.72,0,1));
       const gap=i=>{
         const fromCenter=Math.abs(i-6);
         const open=clamp((fault.age-fromCenter*.016)/.19,0,1);

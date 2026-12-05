@@ -1,5 +1,5 @@
 import { clamp } from "./math.js";
-import { mapRadius } from "./data.js";
+import { mapRadius, shaftLamps } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -205,6 +205,49 @@ export class WorldScenery {
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  shaftLights(){
+    const {game}=this;
+    if(game.area().id!=='slag') return [];
+    return shaftLamps.map(([x,y],i)=>({x,y,shadowRadius:.19,draw:()=>this.shaftLamp(x,y,i)}));
+  }
+
+  shaftLamp(x,y,index){
+    const {game}=this,{sceneRenderer:r,terrain,world,time}=game,{ctx,scale}=r;
+    const height=world.groundHeight(x,y);
+    const light=stillWorld?.matches?.57:.42+.40*(.5+.5*Math.sin(time*(3.25+index*.47)+index*4.9));
+    const opacity=ctx.globalAlpha;
+    r.lighting.groundGlow(x,y,height+.024,1.05,'#ffb174',light*.77);
+    terrain.block(x-.115,y-.11,height,.23,.22,.43,['#695854','#493b39','#322a31']);
+    const [px,py]=r.project(x,y,height+.49);
+    ctx.globalAlpha=opacity*light;
+    ctx.fillStyle='#ffcb84';
+    const size=Math.max(1.7,scale*.075);
+    ctx.fillRect(px-size*.5,py-size*.5,size,size);
+    ctx.globalAlpha=opacity;
+  }
+
+  shaftHatch(exit){
+    const {game}=this,{sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const {x,y}=exit;
+    const at=(u,v,h=0)=>r.project(x+u,y+v,world.groundHeight(x+u,y+v)+.035+h);
+    const quad=(x0,y0,x1,y1,color,h=0)=>r.polygon([at(x0,y0,h),at(x1,y0,h),at(x1,y1,h),at(x0,y1,h)],color);
+    const locked=world.isShortcutLocked(exit);
+    quad(-.68,-.58,.68,.58,'#74675a');
+    quad(-.51,-.45,.51,.45,locked?'#493633':'#13171c',.015);
+    ctx.save();
+    ctx.strokeStyle=locked?'#ad8b70':'#b2a388';
+    ctx.lineWidth=Math.max(1,scale*.041);
+    for(let i=-2;i<=2;i++){
+      const offset=i*.166;
+      ctx.beginPath();
+      ctx.moveTo(...(locked?at(offset,-.43,.04):at(-.32,offset,-.018)));
+      ctx.lineTo(...(locked?at(offset,.43,.04):at(.32,offset,-.018)));
+      ctx.stroke();
+    }
+    if(!locked) quad(-.52,-.90,.52,-.57,'#5d4940',.13);
+    ctx.restore();
   }
 
   house(house,seed){

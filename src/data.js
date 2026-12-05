@@ -53,8 +53,10 @@ export const armorItems = {
 };
 
 export const keepsakes={
-  rootprint:{name:'Mond über den Wurzeln',description:'Ein kleiner, handkolorierter Druck aus dem Wurzelgewölbe.'}
+  rootprint:{name:'Mond über den Wurzeln',description:'Ein kleiner, handkolorierter Druck aus dem Wurzelgewölbe.'},
+  foundryprint:{name:'Das letzte Schichtlicht',description:'Ein Druck des alten Wartungsschachts mit drei erlöschenden Grubenlampen.'}
 };
+export const shaftLamps=[[-5.65,-1.80],[-6.72,-3.56],[-5.96,-5.22],[-4.13,-6.20]];
 
 export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 
@@ -261,19 +263,25 @@ export const areas = [
   {id:'kessel',name:'Kesselstadt',optional:true,safe:true,entry:{x:-10.98,y:.55},
     shrine:{x:-5.6,y:1.65},sites:[
       {id:'kessel-mara',name:'Mara · Proviant',x:-3.35,y:2.65,npc:true,shop:'outfitter',
-        text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.'},
+        text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.',
+        afterEye:'„Die roten Zeichen sind fort. Heute lasse ich die Fenster offen.“'},
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
-        text:'Ivos Klingen entstehen in der Kupferschmiede am Platz.'},
+        text:'Ivos Klingen entstehen in der Kupferschmiede am Platz.',
+        afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
-        text:'Der östliche Hang führt zum Schlackenkamm. Halte Abstand, wenn der Glockengießer seinen Hammer hebt.'}
+        text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
+        afterEye:'„Das Auge ist fort. Heute Nacht brauchen wir nur eine Wache.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
     shrine:{x:-7.9,y:.38},sites:[
       {id:'slag-bell',name:'Verstummter Glockenguss',x:2.0,y:-4.7,
-        text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'}
+        text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'},
+      {id:'slag-shift',name:'Schichtbuch',x:-5.05,y:-5.16,
+        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
-      {id:'pit',x:-2.0,y:6.1,loot:{coins:16}}
+      {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
+      {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}}
     ],encounter:[
       {x:6.25,y:-.83,hp:375,damage:34,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
@@ -308,9 +316,13 @@ export const routes=[
     {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
   [{index:0,x:-4.25,y:west,dx:0,dy:-1},
     {index:3,x:7.1,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
-  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:8,x:east,y:1.55,dx:1,dy:0}],
+  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:8,x:east,y:1.55,dx:1,dy:0},
+    {index:8,x:-1.70,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
+      gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
-    {index:4,x:2.77,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true}]
+    {index:4,x:2.77,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
+    {index:7,x:-3.94,y:-6.94,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',canUnlock:true,
+      gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}]
 ];
 
 export const enemyMoves = {

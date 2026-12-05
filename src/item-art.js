@@ -11,6 +11,7 @@ export function paintItemImage(image,id) {
 }
 
 function drawItemImage(id){
+  if(id==='foundryprint') return drawFoundryPrint();
   if(keepsakes[id]) return drawRootPrint();
   if(id.startsWith('talent:') || id==='coins' || id==='sigil' || id==='echo') return drawTokenImage(id);
   const canvas=document.createElement('canvas');
@@ -261,6 +262,60 @@ function drawRootPrint(){
     pen.strokeStyle='#766c4e';pen.lineWidth=1.5;pen.stroke();
   }
   pen.strokeStyle='#85744b';pen.lineWidth=1;
+  pen.strokeRect(4.5,4.5,251,149);
+  return image.toDataURL('image/png');
+}
+
+function drawFoundryPrint(){
+  const image=document.createElement('canvas');
+  image.width=260;
+  image.height=158;
+  const pen=image.getContext('2d');
+  pen.fillStyle='#c2a887';
+  pen.fillRect(0,0,260,158);
+  pen.fillStyle='#201e26';
+  pen.fillRect(8,8,244,142);
+  pen.save();
+  pen.beginPath();
+  pen.rect(10,10,240,138);
+  pen.clip();
+  const shape=(points,color)=>{
+    pen.beginPath();
+    points.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));
+    pen.closePath();
+    pen.fillStyle=color;
+    pen.fill();
+  };
+  shape([[0,28],[140,69],[251,9],[260,152],[142,88],[0,152]],'#392f35');
+  shape([[0,147],[134,82],[147,82],[260,147]],'#5b4341');
+  shape([[5,147],[139,84],[23,154]],'#b37b5e');
+  shape([[230,157],[143,85],[245,150]],'#806557');
+  for(const [x,y,width,height] of [[140,86,20,30],[139,109,66,79],[139,150,125,155]]){
+    pen.strokeStyle='#836759';
+    pen.lineWidth=Math.max(2,width*.073);
+    pen.beginPath();
+    pen.moveTo(x-width,y);
+    pen.lineTo(x-width,y-height*.63);
+    pen.quadraticCurveTo(x,y-height*1.14,x+width,y-height*.63);
+    pen.lineTo(x+width,y);
+    pen.stroke();
+  }
+  for(const [x,y,size] of [[48,105,24],[88,90,15],[119,76,8]]){
+    const glow=pen.createRadialGradient(x,y,1,x,y,size*1.5);
+    glow.addColorStop(0,'#ffd392');glow.addColorStop(.24,'#c27b50');glow.addColorStop(1,'#77403000');
+    pen.fillStyle=glow;
+    pen.fillRect(x-size*1.5,y-size*1.5,size*3,size*3);
+    pen.fillStyle='#ffdc9f';
+    pen.fillRect(x-size*.095,y-size*.17,size*.19,size*.33);
+  }
+  pen.font='10px monospace';
+  for(let i=0;i<101;i++){
+    const x=12+(i*67)%235,y=14+(i*39+i%9*13)%129;
+    pen.fillStyle=i%4===0?'#b18c725d':'#e9b38b31';
+    pen.fillText('01.:'.charAt(i%4),x,y);
+  }
+  pen.restore();
+  pen.strokeStyle='#88705a';
   pen.strokeRect(4.5,4.5,251,149);
   return image.toDataURL('image/png');
 }

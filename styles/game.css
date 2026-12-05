@@ -155,6 +155,8 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #result[data-death] .death-place{display:block;color:#dbab9c;font-size:12px;letter-spacing:.15em;margin-bottom:12px}
 #result[data-death] h2{color:#f5c7a6;font-size:clamp(32px,7vw,62px)}
 #result[data-death] p{color:#dbc5ba;margin:12px 0 22px}
+#result[data-death] .death-cause{color:#f2c8a9;margin-top:12px;font-weight:650}
+#menuContent.restart-confirmation .danger-action{color:#f4c2b2;border-color:#90675e}
 #result[data-death] .primary{min-height:44px;background:#563b3a;border-color:#a47c68;color:#ffe8ca}
 @keyframes death-arrival{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#result[data-death] .start-panel{animation:none}}
