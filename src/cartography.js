@@ -35,8 +35,18 @@ export function loadChart(charted){
   }));
 }
 
-export function drawAreaMap(game,container){
-  const area=game.area();
+export function loadMapNotes(notes){
+  if(!notes || typeof notes!=='object') return {};
+  return Object.fromEntries(areas.filter(area=>Array.isArray(notes[area.id])).map(area=>{
+    const pins=notes[area.id].filter(pin=>pin && Number.isFinite(pin.x) && Number.isFinite(pin.y) &&
+      Math.abs(pin.x)<=mapRadius && Math.abs(pin.y)<=mapRadius && typeof pin.label==='string' && pin.label.trim());
+    return [area.id,pins.slice(0,20).map(({x,y,label})=>({x,y,label:label.trim().slice(0,34)}))];
+  }));
+}
+
+export function drawAreaMap(game,container,area=game.area()){
+  const {ui,profile}=game;
+  const here=area===game.area();
   const known=new Set(game.profile.charted[area.id]||[]);
   const chart=document.createElement('section');
   chart.className='area-map';
@@ -45,8 +55,7 @@ export function drawAreaMap(game,container){
   const map=document.createElement('canvas');
   map.width=390;
   map.height=390;
-  map.setAttribute('role','img');
-  map.setAttribute('aria-label','Karte der erkundeten Teile von '+area.name);
+  map.setAttribute('aria-label','Karte von '+area.name+'. Klicke ins erkundete Gelände, um eine Markierung zu setzen.');
   const ctx=map.getContext('2d');
   const offset=27,unit=map.width-2*offset,tile=unit/chartSize;
   const subtiles=4,subtile=tile/subtiles,step=chartStep/subtiles;
@@ -65,8 +74,8 @@ export function drawAreaMap(game,container){
     for(let v=0;v<subtiles;v++){
       for(let u=0;u<subtiles;u++){
         const x=c*chartStep+(u+.5)*step-mapRadius,y=r*chartStep+(v+.5)*step-mapRadius;
-        const elevation=game.world.groundHeight(x,y);
-        const moist=game.sceneRenderer.surface.water(x,y);
+        const elevation=game.world.groundHeight(x,y,area.id);
+        const moist=game.sceneRenderer.surface.water(x,y,area.id);
         ctx.fillStyle=moist?'#335668':elevation>1.10?'#96906d':elevation>.72?'#817a60':
           elevation>.29?'#6a6b55':'#505c4a';
         ctx.fillRect(offset+c*tile+u*subtile,offset+r*tile+v*subtile,subtile+.35,subtile+.35);
@@ -122,33 +131,99 @@ export function drawAreaMap(game,container){
   };
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
     marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':'Rastschrein','#f2ca8b');
-  const sites=(area.sites||[]).filter(site=>game.profile.discoveries.includes(site.id));
-  sites.forEach((site,i)=>marker(site,String(i+1),site.name,'#d7e4c4'));
-  for(const exit of game.world.exits()){
+  const sites=(area.sites||[]).filter(site=>profile.discoveries.includes(site.id));
+  sites.forEach((site,i)=>{
+    const pinned=profile.pinnedHints.includes(site.id);
+    marker(site,pinned?'◆':String(i+1),pinned?site.name+' · Hinweisquelle':site.name,pinned?'#f7ce8c':'#d7e4c4');
+  });
+  for(const exit of game.world.exits(area.id)){
     const crossed=known.has(chartIndex(exit.x,exit.y));
     if(!crossed) continue;
     const locked=game.world.isShortcutLocked(exit);
     marker(exit,locked?'×':'›',locked?game.world.gateName(exit):exit.label??areas[exit.index].name,
       locked?'#dda990':'#b8d7dc');
   }
-  const [px,py]=pixel(game.player.x,game.player.y);
-  ctx.beginPath();
-  ctx.arc(px,py,8.2,0,Math.PI*2);
-  ctx.fillStyle='#101c25';
-  ctx.fill();
-  ctx.strokeStyle='#fff0bb';
-  ctx.lineWidth=2;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(px,py,3.6,0,Math.PI*2);
-  ctx.fillStyle='#ffd675';
-  ctx.fill();
-  const you=document.createElement('li');
-  you.className='map-position';
-  const point=document.createElement('span');
-  point.textContent='●';
-  you.append(point,document.createTextNode('Dein Standort'));
-  named.prepend(you);
-  chart.append(heading,map,named);
+  const notes=profile.mapNotes[area.id]??[];
+  notes.forEach((pin,index)=>{
+    marker(pin,'⚑',pin.label,'#bde6d9');
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.textContent='Entfernen';
+    remove.setAttribute('aria-label',pin.label+' entfernen');
+    remove.onclick=()=>{
+      notes.splice(index,1);
+      game.saveProfile();
+      ui.showMenu('map');
+    };
+    named.lastElementChild.append(remove);
+  });
+  const plot=document.createElement('div');
+  plot.className='map-plot';
+  plot.append(map);
+  if(here){
+    const [px,py]=pixel(game.player.x,game.player.y);
+    ctx.beginPath();
+    ctx.arc(px,py,8.2,0,Math.PI*2);
+    ctx.fillStyle='#101c25';
+    ctx.fill();
+    ctx.strokeStyle='#fff0bb';
+    ctx.lineWidth=2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px,py,3.6,0,Math.PI*2);
+    ctx.fillStyle='#ffd675';
+    ctx.fill();
+    const you=document.createElement('li');
+    you.className='map-position';
+    const point=document.createElement('span');
+    point.textContent='●';
+    you.append(point,document.createTextNode('Dein Standort'));
+    named.prepend(you);
+  }
+  const form=document.createElement('form');
+  form.className='map-note-form';
+  form.hidden=true;
+  const input=document.createElement('input');
+  input.type='text';
+  input.placeholder='z. B. Verschlossene Truhe';
+  input.setAttribute('aria-label','Name der Markierung');
+  input.required=true;
+  input.maxLength=34;
+  const save=document.createElement('button');
+  save.type='submit';
+  save.textContent='Markierung speichern';
+  form.append(input,save);
+  let draft;
+  function markAt(x,y){
+    if(notes.length>=20) return;
+    draft={x,y};
+    form.hidden=false;
+    input.focus();
+  }
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(!draft || !input.value.trim() || notes.length>=20) return;
+    notes.push({...draft,label:input.value.trim().slice(0,34)});
+    profile.mapNotes[area.id]=notes;
+    game.saveProfile();
+    ui.showMenu('map');
+  };
+  map.addEventListener('click',event=>{
+    const box=map.getBoundingClientRect();
+    const x=((event.clientX-box.left)*map.width/box.width-offset)*mapRadius*2/unit-mapRadius;
+    const y=((event.clientY-box.top)*map.height/box.height-offset)*mapRadius*2/unit-mapRadius;
+    if(Math.abs(x)>mapRadius || Math.abs(y)>mapRadius || !known.has(chartIndex(x,y))) return;
+    markAt(x,y);
+  });
+  if(here){
+    const atPlayer=document.createElement('button');
+    atPlayer.type='button';
+    atPlayer.textContent='Standort markieren';
+    atPlayer.disabled=notes.length>=20;
+    atPlayer.onclick=()=>markAt(game.player.x,game.player.y);
+    plot.append(atPlayer);
+  }
+  plot.append(form);
+  chart.append(heading,plot,named);
   container.append(chart);
 }

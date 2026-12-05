@@ -165,8 +165,9 @@ export function drawHuntTell(game,foe){
     r.polygon(points,color);
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.85,scale*.025);
-    ctx.globalAlpha=opacity*(active?.50+.43*stage:stage*.8);
-    ctx.stroke();
+    ctx.globalAlpha=opacity*(active?.74+.26*stage:stage*.8);
+    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    else ctx.stroke();
   };
   ctx.save();
   ctx.lineJoin='round';
@@ -201,8 +202,9 @@ export function drawHuntTell(game,foe){
     ctx.fill('evenodd');
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.9,scale*.029);
-    ctx.globalAlpha=opacity*(.44+stage*.4);
-    ctx.stroke();
+    ctx.globalAlpha=opacity*(active?.75+stage*.25:.44+stage*.4);
+    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    else ctx.stroke();
   }else if(move.kind==='fan'){
     const rim=Array.from({length:16},(_,i)=>{
       const a=move.angle+move.arc*(i/15*2-1);

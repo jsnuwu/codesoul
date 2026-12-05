@@ -1,4 +1,4 @@
-import { abilitySpecs, weapons } from "./data.js";
+import { abilitySpecs } from "./data.js";
 import { clamp } from "./math.js";
 import { drawStoneShard, shardHeight } from "./debris-art.js";
 
@@ -72,7 +72,8 @@ export function drawPulse(game,airborne){
   const {x,y,angle,age,counter,radius=abilitySpecs.pulse.radius}=wave;
   const {waveDuration}=abilitySpecs.pulse;
   const still=reducedAbilityMotion?.matches;
-  const fade=unit((waveDuration-age)/.43);
+  const strength=.24+.76*game.profile.effectStrength/100;
+  const fade=unit((waveDuration-age)/.43)*strength;
   const reach=radius*easeOut(unit(age/.36));
   const floor=(a,d,lift)=>{
     const u=x+Math.cos(a)*d,v=y+Math.sin(a)*d;
@@ -102,7 +103,7 @@ export function drawPulse(game,airborne){
     }
 
     // Crisp leading edge, with a second fault just behind it.
-    const edgeFade=unit(age/.034)*unit((.55-age)/.29);
+    const edgeFade=unit(age/.034)*unit((.55-age)/.29)*strength;
     const echo=radius*easeOut(unit((age-.047)/.42));
     for(const [distance,intensity] of [[echo,.32],[reach,1]]){
       if(distance<.08 || edgeFade<=0) continue;
@@ -225,7 +226,7 @@ export function drawWard(game,front){
     const height=settle*(.65+i%2*.31);
     const z=elevation+.14+height+(still?0:Math.sin(age*3+i)*.047-fracture**2*.40);
     const point=(t,h,ridge=0)=>r.project(u-s*t+c*ridge,v+c*t+s*ridge,z+h);
-    const lightAlpha=settle*fade;
+    const lightAlpha=settle*fade*(.35+.65*game.profile.effectStrength/100);
     const size=.27+i%3*.037;
     const shear=(i%2?.13:-.13)*size;
     const crown=point(size*.31+shear,size*1.25,.04);
@@ -302,7 +303,7 @@ export function drawWard(game,front){
 }
 
 export function drawMistbladeSwing(game){
-  const weapon=weapons[game.combat.swingWeapon];
+  const weapon=game.combat.swingSpec;
   if(!weapon.strikes || !game.attack) return;
   const r=game.sceneRenderer;
   const {ctx,scale}=r;

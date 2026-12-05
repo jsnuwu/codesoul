@@ -46,11 +46,11 @@ export class TerrainSurface {
     this.compositeContext=this.composite.getContext('2d');
   }
 
-  water(x,y){
+  water(x,y,region=this.game.area().id){
     const {game}=this;
-    return game.world.floodwater(x,y) ||
-      ((game.profile.area===1 || game.profile.area===2) &&
-       Math.hypot((x-4.1)/2.5,(y+5.25)/1.52)<1 && !game.world.causeway(x,y));
+    return game.world.floodwater(x,y,region) ||
+      ((region==='ford' || region==='sanctum') &&
+       Math.hypot((x-4.1)/2.5,(y+5.25)/1.52)<1 && !game.world.causeway(x,y,region));
   }
 
   path(x,y){

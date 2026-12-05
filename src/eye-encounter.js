@@ -224,6 +224,8 @@ export class EyeEncounter {
       const right=fault.points.map(p=>project(fault,p,-gazeWidth));
       ctx.globalAlpha=.12+progress*.22;
       r.polygon([...left,...right.slice().reverse()],'#bd6551');
+      ctx.globalAlpha=.85;
+      r.threatStroke('#ffccaf',Math.max(1.35,scale*.030));
       stroke(left,'#db9478',1.2,.37+progress*.48);
       stroke(right,'#db9478',1.2,.37+progress*.48);
       const center=fault.points.map(p=>project(fault,p));
@@ -240,7 +242,7 @@ export class EyeEncounter {
       ctx.lineWidth=1.2;
       ctx.beginPath();
       ctx.ellipse(x,y,scale*(.52-progress*.18),scale*(.29-progress*.10),0,0,Math.PI*2);
-      ctx.stroke();
+      r.threatStroke('#ffccaf',ctx.lineWidth);
     }
     ctx.restore();
     if(this.sealBurst) this.drawSeals(this.sealBurst,true);
@@ -268,7 +270,8 @@ export class EyeEncounter {
       ctx.globalAlpha=released?ramp*.86:.50+.40*ramp;
       ctx.strokeStyle=released?'#ffcd9b':'#eec18f';
       ctx.lineWidth=Math.max(.85,scale*.031);
-      ctx.stroke();
+      if(released) ctx.stroke();
+      else r.threatStroke('#ffccaf',ctx.lineWidth);
       ctx.globalAlpha=1;
       r.lighting.groundGlow(center.x,center.y,ground+.036,1.12,'#dc7a43',released?.56*ramp:.13+ramp*.19);
       ctx.fillStyle=released?'#ffe3bd':'#e8c595';

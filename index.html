@@ -208,6 +208,25 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   .sorted-items{max-height:33dvh;overflow:auto}
   #menuContent.skill-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#practiceHint{position:absolute;z-index:2;bottom:clamp(125px,18vh,180px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:88vw;pointer-events:none;background:#142126ef;border:1px solid #ba9972;
+  padding:10px 15px;color:#ffe1ad;font-size:clamp(12px,2.1vw,15px);text-align:center}
+.map-select,.map-note-form{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+.map-select select,.map-note-form input{width:100%;min-width:0;background:#101b22;border:1px solid #607268;
+  color:#e4ddcb;padding:7px 8px;font:inherit}
+.map-plot{display:grid;gap:7px;min-width:0}
+.area-map canvas{cursor:crosshair}
+.map-note-form{grid-template-columns:minmax(0,1fr)}
+#menuContent .map-key button{display:inline-block;width:auto;min-height:26px;margin-left:auto;padding:3px 6px;font-size:10px}
+.map-key li{flex-wrap:wrap}
+.journal-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#menuContent .journal-actions button{width:auto;min-height:33px;padding:5px 9px}
+#menuContent .journal-actions button[aria-pressed=true]{border-color:#b59670;color:#fce0a7}
+.forge-comparison{display:grid;gap:5px;color:#dfd3b9}
+.forge-comparison h4{margin:4px 0 0;font-size:13px;color:#efcea0}
+.forge-comparison [data-path]{display:grid;gap:2px;background:#1a282b;padding:6px 8px;border:1px solid #56695e}
+.forge-comparison [data-chosen]{border-color:#d4a875;background:#38322c}
+.forge-comparison span{font-size:11px;color:#c5d0c5}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -231,6 +250,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="slot"><kbd>X</kbd><img id="potionImage" class="item-image" alt=""><div><span class="slot-label">Benutzen</span><strong id="potionText"></strong></div></div>
 </div>
 <div class="abilities" id="abilityStatus"></div>
+<div id="practiceHint" role="status" hidden></div>
 <footer class="controls" aria-label="Steuerung">
   <span><kbd>WASD</kbd> Bewegen</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>J</kbd> Angriff</span>
   <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
@@ -254,7 +274,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 <div id="result" hidden><section class="panel start-panel" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
   <div class="death-place"></div><h2 id="resultTitle"></h2>
   <div class="death-cause" id="deathCause" hidden></div>
-  <p>Der Spielautomat steht gleich am Start. Erkunde danach die Pfade am Kartenrand. Mit E öffnest du Kisten, wechselst das Gebiet oder rastest am Schrein.</p>
+  <p>Wachtposten Runa wartet am Rastplatz der Mooswiese. Sprich sie mit E an, wenn du Schlag, Rolle und Konter üben willst.</p>
   <button class="primary">Duell beginnen</button>
   <button type="button" class="primary" id="keepExploring" hidden>Weiter erkunden</button>
 </section></div>
@@ -281,6 +301,25 @@ const weapons = {
       {impact:.24,damage:26,reach:3.15,arc:.32,sound:'mistThrust'}
     ]}
 };
+
+const forgeCost=28;
+const forgePaths={
+  impact:{name:'Wucht',detail:'+35 % Haltungsschaden'},
+  recovery:{name:'Leichtbau',detail:'−30 % Erholungszeit nach dem letzten Treffer'}
+};
+
+const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
+  const last=Math.min(...(base.strikes??[base]).map(strike=>strike.impact));
+  const removed=last*.30;
+  const recovery={...base,duration:base.duration-removed};
+  if(base.strikes) recovery.strikes=base.strikes.map(strike=>({...strike,impact:strike.impact-removed}));
+  else recovery.impact=base.impact-removed;
+  return [id,{impact:{...base,postureBonus:1.35},recovery}];
+}));
+
+function forgedWeapon(id,path){
+  return forgedSpecs[id]?.[path]??weapons[id];
+}
 
 function normalizeWeaponLoadout(profile) {
   if(!profile.unlocked.includes(profile.weapon)){
@@ -328,6 +367,9 @@ const shopCatalog={
   smith:{kesselrapier:48,rivethammer:65,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
+const deliveryStages=['idle','search','trace','found','returned','kept'];
+const courierCaptain={x:7.85,y:-8.05,hp:126,damage:18,speed:2.55,kind:'stalker',
+  boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
 const rollDuration = .46;
 
@@ -341,7 +383,7 @@ const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,
 
 function lootItemName(id){
   return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id])?.name||
-    (id==='coins'?'Taler':id==='sigil'?'Talentpunkt':id==='echo'?'XP-Echo':'Fundstück');
+    ({coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
 }
 
 const talents = {
@@ -378,6 +420,8 @@ const mistBridge = {
 
 const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
+    {id:'meadow-practice',name:'Wachtposten Runa',x:-2.98,y:3.39,npc:true,practice:true,
+      text:'„Hier übst du Schlag, Rolle und Steinkonter. Östlich liegt die Furt. Folge dort den Lampen nach Süden bis Kesselstadt.“'},
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
       text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
@@ -408,7 +452,11 @@ const areas = [
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
       text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'}
+      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'},
+    {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
+      text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
+    {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
+      text:'Das Siegel am Warenballen gehört Mara. Im Stoff stecken ein Heilmittel und die Erlöse der letzten Fahrt.'}
   ],treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:1}},
     {x:-4.6,y:1.55,loot:{heal:1}},
@@ -794,8 +842,18 @@ function loadChart(charted){
   }));
 }
 
-function drawAreaMap(game,container){
-  const area=game.area();
+function loadMapNotes(notes){
+  if(!notes || typeof notes!=='object') return {};
+  return Object.fromEntries(areas.filter(area=>Array.isArray(notes[area.id])).map(area=>{
+    const pins=notes[area.id].filter(pin=>pin && Number.isFinite(pin.x) && Number.isFinite(pin.y) &&
+      Math.abs(pin.x)<=mapRadius && Math.abs(pin.y)<=mapRadius && typeof pin.label==='string' && pin.label.trim());
+    return [area.id,pins.slice(0,20).map(({x,y,label})=>({x,y,label:label.trim().slice(0,34)}))];
+  }));
+}
+
+function drawAreaMap(game,container,area=game.area()){
+  const {ui,profile}=game;
+  const here=area===game.area();
   const known=new Set(game.profile.charted[area.id]||[]);
   const chart=document.createElement('section');
   chart.className='area-map';
@@ -804,8 +862,7 @@ function drawAreaMap(game,container){
   const map=document.createElement('canvas');
   map.width=390;
   map.height=390;
-  map.setAttribute('role','img');
-  map.setAttribute('aria-label','Karte der erkundeten Teile von '+area.name);
+  map.setAttribute('aria-label','Karte von '+area.name+'. Klicke ins erkundete Gelände, um eine Markierung zu setzen.');
   const ctx=map.getContext('2d');
   const offset=27,unit=map.width-2*offset,tile=unit/chartSize;
   const subtiles=4,subtile=tile/subtiles,step=chartStep/subtiles;
@@ -824,8 +881,8 @@ function drawAreaMap(game,container){
     for(let v=0;v<subtiles;v++){
       for(let u=0;u<subtiles;u++){
         const x=c*chartStep+(u+.5)*step-mapRadius,y=r*chartStep+(v+.5)*step-mapRadius;
-        const elevation=game.world.groundHeight(x,y);
-        const moist=game.sceneRenderer.surface.water(x,y);
+        const elevation=game.world.groundHeight(x,y,area.id);
+        const moist=game.sceneRenderer.surface.water(x,y,area.id);
         ctx.fillStyle=moist?'#335668':elevation>1.10?'#96906d':elevation>.72?'#817a60':
           elevation>.29?'#6a6b55':'#505c4a';
         ctx.fillRect(offset+c*tile+u*subtile,offset+r*tile+v*subtile,subtile+.35,subtile+.35);
@@ -881,34 +938,100 @@ function drawAreaMap(game,container){
   };
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
     marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':'Rastschrein','#f2ca8b');
-  const sites=(area.sites||[]).filter(site=>game.profile.discoveries.includes(site.id));
-  sites.forEach((site,i)=>marker(site,String(i+1),site.name,'#d7e4c4'));
-  for(const exit of game.world.exits()){
+  const sites=(area.sites||[]).filter(site=>profile.discoveries.includes(site.id));
+  sites.forEach((site,i)=>{
+    const pinned=profile.pinnedHints.includes(site.id);
+    marker(site,pinned?'◆':String(i+1),pinned?site.name+' · Hinweisquelle':site.name,pinned?'#f7ce8c':'#d7e4c4');
+  });
+  for(const exit of game.world.exits(area.id)){
     const crossed=known.has(chartIndex(exit.x,exit.y));
     if(!crossed) continue;
     const locked=game.world.isShortcutLocked(exit);
     marker(exit,locked?'×':'›',locked?game.world.gateName(exit):exit.label??areas[exit.index].name,
       locked?'#dda990':'#b8d7dc');
   }
-  const [px,py]=pixel(game.player.x,game.player.y);
-  ctx.beginPath();
-  ctx.arc(px,py,8.2,0,Math.PI*2);
-  ctx.fillStyle='#101c25';
-  ctx.fill();
-  ctx.strokeStyle='#fff0bb';
-  ctx.lineWidth=2;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(px,py,3.6,0,Math.PI*2);
-  ctx.fillStyle='#ffd675';
-  ctx.fill();
-  const you=document.createElement('li');
-  you.className='map-position';
-  const point=document.createElement('span');
-  point.textContent='●';
-  you.append(point,document.createTextNode('Dein Standort'));
-  named.prepend(you);
-  chart.append(heading,map,named);
+  const notes=profile.mapNotes[area.id]??[];
+  notes.forEach((pin,index)=>{
+    marker(pin,'⚑',pin.label,'#bde6d9');
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.textContent='Entfernen';
+    remove.setAttribute('aria-label',pin.label+' entfernen');
+    remove.onclick=()=>{
+      notes.splice(index,1);
+      game.saveProfile();
+      ui.showMenu('map');
+    };
+    named.lastElementChild.append(remove);
+  });
+  const plot=document.createElement('div');
+  plot.className='map-plot';
+  plot.append(map);
+  if(here){
+    const [px,py]=pixel(game.player.x,game.player.y);
+    ctx.beginPath();
+    ctx.arc(px,py,8.2,0,Math.PI*2);
+    ctx.fillStyle='#101c25';
+    ctx.fill();
+    ctx.strokeStyle='#fff0bb';
+    ctx.lineWidth=2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px,py,3.6,0,Math.PI*2);
+    ctx.fillStyle='#ffd675';
+    ctx.fill();
+    const you=document.createElement('li');
+    you.className='map-position';
+    const point=document.createElement('span');
+    point.textContent='●';
+    you.append(point,document.createTextNode('Dein Standort'));
+    named.prepend(you);
+  }
+  const form=document.createElement('form');
+  form.className='map-note-form';
+  form.hidden=true;
+  const input=document.createElement('input');
+  input.type='text';
+  input.placeholder='z. B. Verschlossene Truhe';
+  input.setAttribute('aria-label','Name der Markierung');
+  input.required=true;
+  input.maxLength=34;
+  const save=document.createElement('button');
+  save.type='submit';
+  save.textContent='Markierung speichern';
+  form.append(input,save);
+  let draft;
+  function markAt(x,y){
+    if(notes.length>=20) return;
+    draft={x,y};
+    form.hidden=false;
+    input.focus();
+  }
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(!draft || !input.value.trim() || notes.length>=20) return;
+    notes.push({...draft,label:input.value.trim().slice(0,34)});
+    profile.mapNotes[area.id]=notes;
+    game.saveProfile();
+    ui.showMenu('map');
+  };
+  map.addEventListener('click',event=>{
+    const box=map.getBoundingClientRect();
+    const x=((event.clientX-box.left)*map.width/box.width-offset)*mapRadius*2/unit-mapRadius;
+    const y=((event.clientY-box.top)*map.height/box.height-offset)*mapRadius*2/unit-mapRadius;
+    if(Math.abs(x)>mapRadius || Math.abs(y)>mapRadius || !known.has(chartIndex(x,y))) return;
+    markAt(x,y);
+  });
+  if(here){
+    const atPlayer=document.createElement('button');
+    atPlayer.type='button';
+    atPlayer.textContent='Standort markieren';
+    atPlayer.disabled=notes.length>=20;
+    atPlayer.onclick=()=>markAt(game.player.x,game.player.y);
+    plot.append(atPlayer);
+  }
+  plot.append(form);
+  chart.append(heading,plot,named);
   container.append(chart);
 }
 
@@ -922,7 +1045,8 @@ const defaultProfile = ()=>({
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
-  companionHp:companionMaxLife,prints:[],coins:0
+  companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
+  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[]
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -941,6 +1065,11 @@ class SaveStore {
       const previousRoll=['lost','kept','won'].includes(armorRoll)?
         {outcome:armorRoll,stake:'starter',prize:armorRoll==='won'?{id:'jackpot',count:1}:null}:null;
       const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
+      const unlocked=saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id));
+      const defeatedBosses=Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
+        clears.includes('sanctum')?['eye-keeper']:[];
+      const discoveries=Array.isArray(saved.discoveries)?
+        saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -948,7 +1077,7 @@ class SaveStore {
           const value=saved.audio?.[id];
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
-        unlocked:saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id)),
+        unlocked,
         stock:{...defaultProfile().stock,...saved.stock},
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
         armor:{head:saved.armor?.head??null,body:saved.armor?.body??(legacyArmor?'starter':null)},
@@ -956,16 +1085,22 @@ class SaveStore {
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
-        discoveries:Array.isArray(saved.discoveries)?
-          saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[],
+        discoveries,
         charted:loadChart(saved.charted),
         shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
         companion:saved.companion===true,
         companionHp:Number.isFinite(saved.companionHp)?Math.max(0,Math.min(companionMaxLife,saved.companionHp)):companionMaxLife,
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
-        defeatedBosses:Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
-          clears.includes('sanctum')?['eye-keeper']:[],
+        defeatedBosses,
+        effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
+        practiceComplete:saved.practiceComplete===true,
+        delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
+        forgeCores:Number.isSafeInteger(saved.forgeCores)?Math.max(0,saved.forgeCores):new Set(defeatedBosses).size,
+        forged:Object.fromEntries(unlocked.filter(id=>Object.hasOwn(forgePaths,saved.forged?.[id]))
+          .map(id=>[id,saved.forged[id]])),
+        pinnedHints:Array.isArray(saved.pinnedHints)?[...new Set(saved.pinnedHints.filter(id=>discoveries.includes(id)))]:[],
+        mapNotes:loadMapNotes(saved.mapNotes),
         area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
         checkpoint:areas.some(area=>area.id===saved.checkpoint)?saved.checkpoint:null,
         cleared:Array.isArray(saved.cleared)?saved.cleared:[],
@@ -1184,8 +1319,9 @@ class World {
     this.passage=null;
   }
 
-  exits() {
-    return routes[this.game.profile.area].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
+  exits(region=this.game.area().id) {
+    const index=areas.findIndex(area=>area.id===region);
+    return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
 
   exitAlong(angle) {
@@ -1308,6 +1444,9 @@ class World {
   }
 
   siteVisible(site) {
+    const {profile}=this.game;
+    if(site.delivery==='tracks') return profile.delivery!=='idle';
+    if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
     return site.id!==mistBridge.discovery || this.game.profile.discoveries.includes(site.id);
   }
 
@@ -1318,6 +1457,11 @@ class World {
 
   inspectSite(site) {
     const {game}=this;
+    const {profile}=game;
+    if(site.delivery==='crate' && !profile.defeatedBosses.includes(courierCaptain.bossId)){
+      game.ui.notify('Der Furtplünderer bewacht Maras Ware');
+      return;
+    }
     if(site.companion&&!game.profile.companion){
       game.profile.companion=true;
       game.combat.companion.join(site);
@@ -1327,6 +1471,27 @@ class World {
       game.saveProfile();
       game.audio.play(site.signal?'shrine':'loot');
     }
+    if(site.practice){
+      game.ui.openPractice(site);
+      return;
+    }
+    if(site.delivery==='tracks' && profile.delivery==='search'){
+      profile.delivery='trace';
+      this.spawnCourier();
+      game.saveProfile();
+    }
+    if(site.delivery==='crate' && profile.delivery==='trace'){
+      profile.delivery='found';
+      game.saveProfile();
+      game.ui.revealLoot([['shipment',1]]);
+      game.audio.play('loot');
+      game.ui.notify('Maras Lieferung geborgen · Bring sie nach Kesselstadt oder behalte sie');
+      return;
+    }
+    if(site.delivery==='crate' && profile.delivery==='found'){
+      game.ui.openDeliveryCache(site);
+      return;
+    }
     const signals=game.area().sites.filter(place=>place.signal);
     const gateOpen=site.signal && signals.every(place=>game.profile.discoveries.includes(place.id));
     if(site.shop){
@@ -1334,6 +1499,64 @@ class World {
       return;
     }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+  }
+
+  spawnCourier(){
+    const {game}=this;
+    if(game.area().id!=='ford' || game.profile.delivery!=='trace' ||
+       game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
+       game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
+    game.foes.push({...courierCaptain,maxHp:courierCaptain.hp,recovery:.85,flash:0,windup:0,
+      elevation:this.groundHeight(courierCaptain.x,courierCaptain.y)});
+  }
+
+  deliver(action,site){
+    const {game}=this,{profile,ui}=game;
+    if(!game.active || this.nearbySite()!==site) return false;
+    const atMara=site.id==='kessel-mara' && ui.menuType==='merchant';
+    if(atMara && action==='start' && profile.delivery==='idle'){
+      profile.delivery='search';
+    }else if(atMara && action==='return' && profile.delivery==='found'){
+      profile.delivery='returned';
+      this.credit(56);
+      ui.revealLoot([['coins',56]]);
+    }else if(action==='keep' && profile.delivery==='found' &&
+             (atMara || (site.delivery==='crate' && ui.menuType==='delivery'))){
+      profile.delivery='kept';
+      this.credit(16);
+      profile.stock.heal++;
+      ui.revealLoot([['coins',16],['heal',1]]);
+    }else{
+      return false;
+    }
+    game.saveProfile();
+    game.audio.play('loot');
+    return true;
+  }
+
+  shopGoods(site){
+    const goods=shopCatalog[site.shop];
+    if(site.shop!=='outfitter') return goods;
+    if(this.game.profile.delivery==='returned') return {...goods,heal:20,focus:15,reed:74};
+    if(this.game.profile.delivery==='kept'){
+      const {reedhood,...supplies}=goods;
+      return {...supplies,heal:38};
+    }
+    return goods;
+  }
+
+  forgeWeapon(site,id,path){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='merchant' || site.shop!=='smith' || this.nearbySite()!==site ||
+       !Object.hasOwn(forgePaths,path) || !profile.unlocked.includes(id) || id==='fists' ||
+       profile.forged[id] || profile.forgeCores<1 || profile.coins<forgeCost) return false;
+    profile.forgeCores--;
+    profile.coins-=forgeCost;
+    profile.forged[id]=path;
+    game.saveProfile();
+    game.audio.play('hammerHit');
+    game.ui.notify(weapons[id].name+' veredelt · '+forgePaths[path].name);
+    return true;
   }
 
   ownedCount(id){
@@ -1364,6 +1587,7 @@ class World {
     const {profile}=this.game;
     if(weapons[id]){
       profile.unlocked=profile.unlocked.filter(weapon=>weapon!==id);
+      delete profile.forged[id];
       if(profile.offhand===id) profile.offhand=null;
     }else if(armorItems[id]){
       profile.armorOwned=profile.armorOwned.filter(armor=>armor!==id);
@@ -1399,7 +1623,7 @@ class World {
       this.credit(value);
       game.ui.notify(lootItemName(id)+' verkauft · +'+value+' Taler');
     }else{
-      const goods=shopCatalog[merchant.shop];
+      const goods=this.shopGoods(merchant);
       if(!goods || !Object.hasOwn(goods,id)) return false;
       const price=goods[id];
       if(game.profile.coins<price || (!potions[id] && this.ownedCount(id))) return false;
@@ -1441,6 +1665,7 @@ class World {
       encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared).map((foe,i)=>({
         ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
       }));
+    this.spawnCourier();
     ui.updateEncounterBar();
   }
 
@@ -1460,6 +1685,7 @@ class World {
       game.audio.play(exit.shaft?'shaftPass':'gatePass');
       return;
     }
+    combat.finishPractice();
     world.visited.set(game.area().id,game.foes);
     game.profile.area=exit.index;
     game.player.x=arrival.x-arrival.dx*.84;
@@ -1536,10 +1762,7 @@ class World {
         profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
         const {slot}=armorItems[id];
         if(profile.armor[slot]===id) profile.armor[slot]=null;
-      } else {
-        profile.unlocked=profile.unlocked.filter(owned=>owned!==id);
-        if(profile.offhand===id) profile.offhand=null;
-      }
+      } else this.removeOwned(id);
     }
     if(prize){
       if(prize.id in potions) profile.stock[prize.id]+=prize.count;
@@ -1693,54 +1916,51 @@ class World {
     if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
   }
 
-  causeway(x, y) {
-    const area=this.game.profile.area;
-    if(this.game.area().id==='gorge') return Math.abs(y+3.4)<.96;
-    if(this.game.area().id==='aurora'){
+  causeway(x,y,region=this.game.area().id) {
+    if(region==='gorge') return Math.abs(y+3.4)<.96;
+    if(region==='aurora'){
       return Math.abs(y+3.4)<.95 || x>3 && Math.abs(x-4.3-Math.sin(y*.5)*.49)<1.08;
     }
-    if(area===1){
+    if(region==='ford'){
       return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
         y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
     }
-    if(area===3){
+    if(region==='archive'){
       return y<.65 && Math.abs(x-1.55-Math.sin(y*.51)*.65)<1.15 ||
         x>1.3 && Math.abs(y-.55-Math.sin(x*.41)*.38)<1.11;
     }
-    if(this.game.area().underground) return trailCoverage('roots',x,y)>.5;
+    if(region==='roots') return trailCoverage('roots',x,y)>.5;
     return false;
   }
 
-  floodwater(x, y) {
-    const area=this.game.profile.area;
-    if(this.causeway(x,y)) return false;
-    if(this.groundHeight(x,y)>.24) return false;
-    if(this.game.area().id==='gorge'){
+  floodwater(x,y,region=this.game.area().id) {
+    if(this.causeway(x,y,region)) return false;
+    if(this.groundHeight(x,y,region)>.24) return false;
+    if(region==='gorge'){
       if(this.onMistIsland(x,y)) return false;
       return this.inEllipse(x,y,mistBridge.moat) || Math.abs(x-Math.sin(y*.35)*.72)<2.64;
     }
-    if(this.game.area().id==='aurora'){
+    if(region==='aurora'){
       const island=Math.hypot((x-8.8)/2.05,(y+8.4)/1.7)<1;
       return !island && Math.hypot((x-5.8)/5.7,(y+5.7)/5.85)<1;
     }
-    if(area===3){
+    if(region==='archive'){
       return Math.hypot((x+3.1)/5.5,(y+4.3)/5.5)<1 ||
         Math.hypot((x-3.1)/4.3,(y-4.8)/3.7)<1;
     }
-    if(this.game.area().underground){
+    if(region==='roots'){
       return this.inEllipse(x,y,{x:2.9,y:-.88,rx:4.7,ry:3.9}) ||
         this.inEllipse(x,y,{x:-5.5,y:5.8,rx:3.9,ry:4.4});
     }
-    if(area!==1) return false;
+    if(region!=='ford') return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
     return north || south;
   }
 
-  groundHeight(x, y) {
-    const game = this.game;
-    const height=reliefHeight(game.area().id,x,y);
-    if(game.profile.area!==0) return height;
+  groundHeight(x,y,region=this.game.area().id) {
+    const height=reliefHeight(region,x,y);
+    if(region!=='meadow') return height;
     const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
     if(u*u+v*v>1.32) return height;
     const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));
@@ -2009,6 +2229,8 @@ class EyeEncounter {
       const right=fault.points.map(p=>project(fault,p,-gazeWidth));
       ctx.globalAlpha=.12+progress*.22;
       r.polygon([...left,...right.slice().reverse()],'#bd6551');
+      ctx.globalAlpha=.85;
+      r.threatStroke('#ffccaf',Math.max(1.35,scale*.030));
       stroke(left,'#db9478',1.2,.37+progress*.48);
       stroke(right,'#db9478',1.2,.37+progress*.48);
       const center=fault.points.map(p=>project(fault,p));
@@ -2025,7 +2247,7 @@ class EyeEncounter {
       ctx.lineWidth=1.2;
       ctx.beginPath();
       ctx.ellipse(x,y,scale*(.52-progress*.18),scale*(.29-progress*.10),0,0,Math.PI*2);
-      ctx.stroke();
+      r.threatStroke('#ffccaf',ctx.lineWidth);
     }
     ctx.restore();
     if(this.sealBurst) this.drawSeals(this.sealBurst,true);
@@ -2053,7 +2275,8 @@ class EyeEncounter {
       ctx.globalAlpha=released?ramp*.86:.50+.40*ramp;
       ctx.strokeStyle=released?'#ffcd9b':'#eec18f';
       ctx.lineWidth=Math.max(.85,scale*.031);
-      ctx.stroke();
+      if(released) ctx.stroke();
+      else r.threatStroke('#ffccaf',ctx.lineWidth);
       ctx.globalAlpha=1;
       r.lighting.groundGlow(center.x,center.y,ground+.036,1.12,'#dc7a43',released?.56*ramp:.13+ramp*.19);
       ctx.fillStyle=released?'#ffe3bd':'#e8c595';
@@ -2513,8 +2736,9 @@ function drawHuntTell(game,foe){
     r.polygon(points,color);
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.85,scale*.025);
-    ctx.globalAlpha=opacity*(active?.50+.43*stage:stage*.8);
-    ctx.stroke();
+    ctx.globalAlpha=opacity*(active?.74+.26*stage:stage*.8);
+    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    else ctx.stroke();
   };
   ctx.save();
   ctx.lineJoin='round';
@@ -2549,8 +2773,9 @@ function drawHuntTell(game,foe){
     ctx.fill('evenodd');
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.9,scale*.029);
-    ctx.globalAlpha=opacity*(.44+stage*.4);
-    ctx.stroke();
+    ctx.globalAlpha=opacity*(active?.75+stage*.25:.44+stage*.4);
+    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    else ctx.stroke();
   }else if(move.kind==='fan'){
     const rim=Array.from({length:16},(_,i)=>{
       const a=move.angle+move.arc*(i/15*2-1);
@@ -2780,6 +3005,83 @@ class Combat {
     this.riftWake=null;
   }
 
+  get swingSpec(){
+    return this.attackSpec?.id===this.swingWeapon?this.attackSpec.weapon:
+      forgedWeapon(this.swingWeapon,this.game.profile.forged[this.swingWeapon]);
+  }
+
+  startPractice(site){
+    const {game}=this;
+    if(game.world.nearbySite()!==site || !game.active || game.attack || game.roll ||
+       game.foes.some(foe=>foe.alert && distance(game.player,foe)<4)){
+      game.ui.notify('Runa wartet, bis der Platz wieder frei ist');
+      return;
+    }
+    this.finishPractice();
+    const x=-2.03,y=2.84;
+    const foe={x,y,elevation:game.world.groundHeight(x,y),hp:100,maxHp:100,small:true,variant:1,
+      practice:true,flash:0,windup:0,impact:0,recovery:0,alert:true};
+    this.practice={site,foe,step:'hit',previous:{cooldowns:this.cooldowns,
+      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,stamina:game.stamina}};
+    this.cooldowns={...this.cooldowns};
+    this.wardTime=this.wardCharge=0;
+    this.wardImpact=null;
+    game.foes.push(foe);
+    game.aim=facing(game.player,foe);
+    game.ui.showMenu('');
+  }
+
+  finishPractice(){
+    const lesson=this.practice;
+    if(!lesson) return;
+    const {game}=this;
+    game.foes=game.foes.filter(foe=>foe!==lesson.foe);
+    this.practice=null;
+    const {stamina,...defense}=lesson.previous;
+    Object.assign(this,defense);
+    game.stamina=stamina;
+  }
+
+  updatePractice(dt){
+    const {game,practice}=this;
+    const {player}=game;
+    if(distance(player,practice.site)>5.2){this.finishPractice();return;}
+    const foe=practice.foe;
+    foe.flash=Math.max(0,foe.flash-dt);
+    foe.impact=Math.max(0,foe.impact-dt);
+    if(practice.step==='hit') return;
+    if(practice.step==='counter' && this.wardCharge>0) return;
+    const gap=distance(player,foe);
+    if(foe.windup>0){
+      foe.windup=Math.max(0,foe.windup-dt);
+      if(foe.windup>0) return;
+      foe.impact=.22;
+      foe.recovery=.60;
+      game.audio.play('land');
+      if(practice.step==='dodge' && game.roll>0){
+        practice.step='counter';
+        this.resetAbilities();
+        game.stamina=game.maxEnergy();
+      }else if(practice.step==='counter' && gap<2.64 && this.wardTime>0 && this.playerCanBeHit()){
+        this.chargeWard(facing(player,foe));
+        this.cooldowns.pulse=0;
+        game.stamina=game.maxEnergy();
+      }else if(practice.step==='counter'){
+        this.cooldowns.ward=0;
+        game.stamina=game.maxEnergy();
+      }
+      return;
+    }
+    if(foe.recovery>0){foe.recovery-=dt;return;}
+    if(gap>1.82){
+      game.world.move(foe,facing(foe,player),Math.min(gap-1.73,dt*1.95));
+      return;
+    }
+    foe.windup=foe.windupLength=practice.step==='dodge'?.91:1.04;
+    foe.attackDirection=facing(foe,player);
+    game.audio.play('rush');
+  }
+
   riftInputAngle(){
     const {keys}=this.game;
     const dx=+keys.has('d')-keys.has('a');
@@ -2899,10 +3201,11 @@ class Combat {
     const alternate=unarmed || Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
     const side=alternate?combat.nextSide:1;
     const id=side<0 && !unarmed?game.profile.offhand:game.profile.weapon;
-    const weapon=weapons[id];
+    const weapon=forgedWeapon(id,game.profile.forged[id]);
     if(!game.active || ui.menuType || game.world.passage || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
     game.stamina-=weapon.cost;
     combat.swingWeapon=id;
+    combat.attackSpec={id,weapon};
     combat.swingSide=side;
     combat.nextSide=-side;
     game.attack=weapon.duration;
@@ -2913,7 +3216,7 @@ class Combat {
     const game = this.game;
     const ui = game.ui;
     const cost=game.profile.talents.includes('tumble')?20:27;
-    const weapon=weapons[this.swingWeapon];
+    const weapon=this.swingSpec;
     const disengage=game.attack>0 && weapon.style==='rapier' && game.attack<=weapon.impact;
     if(!game.active || ui.menuType || game.world.passage || game.stamina<cost || game.roll ||
        (game.attack && !disengage) || this.usingItem || this.riftCast) return;
@@ -2927,7 +3230,17 @@ class Combat {
     game.audio.play('roll');
   }
 
-  hurt(actor, damage, color, direction, attackName) {
+  chargeWard(direction){
+    const {game}=this;
+    this.wardImpact={direction,age:0};
+    game.audio.play('wardHit');
+    if(!this.practice && !game.profile.talents.includes('pulse')) return;
+    if(!this.wardCharge && this.cooldowns.pulse<Math.min(this.wardTime,abilitySpecs.ward.counterWindow))
+      game.audio.play('wardReady');
+    this.wardCharge=Math.min(this.wardTime,abilitySpecs.ward.counterWindow);
+  }
+
+  hurt(actor, damage, color, direction, attackName, postureBonus=1) {
     const game = this.game;
     const combat = this;
     if(actor===this.companion.actor){
@@ -2940,15 +3253,7 @@ class Combat {
       combat.finishItem();
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
-      if(combat.wardTime>0){
-        combat.wardImpact={direction,age:0};
-        game.audio.play('wardHit');
-        if(game.profile.talents.includes('pulse')){
-          if(!combat.wardCharge && combat.cooldowns.pulse<Math.min(combat.wardTime,abilitySpecs.ward.counterWindow))
-            game.audio.play('wardReady');
-          combat.wardCharge=Math.min(combat.wardTime,abilitySpecs.ward.counterWindow);
-        }
-      }
+      if(combat.wardTime>0) combat.chargeWard(direction);
     }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
@@ -2956,7 +3261,7 @@ class Combat {
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
       actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
-      actor.posture=(actor.posture||0)+damage*.8;
+      actor.posture=(actor.posture||0)+damage*.8*postureBonus;
       actor.postureDelay=1.4;
       if(actor.posture>=actor.postureMax){
         actor.posture=0;
@@ -2985,11 +3290,17 @@ class Combat {
       const base=defeated.reduce((sum,foe)=>sum+(foe.boss?Math.round(foe.maxHp*.18):Math.max(3,Math.round(foe.maxHp*.09))),0);
       const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
       game.world.credit(coins);
+      let cores=0;
       for(const foe of defeated){
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
+          cores++;
         }
+      }
+      if(cores){
+        game.profile.forgeCores+=cores;
+        ui.revealLoot([['forgecore',cores]]);
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
@@ -3039,7 +3350,9 @@ class Combat {
     const combat = this;
     if(!game.active || ui.menuType || game.world.passage || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
     const ability=abilitySpecs[id];
-    if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
+    const lesson=combat.practice;
+    if(lesson && (lesson.step!=='counter' || id==='rift')) return;
+    if(!lesson && !game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
     if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
     if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
     game.stamina-=ability.cost;
@@ -3069,6 +3382,20 @@ class Combat {
         game.ui.notify('Steinkonter');
       }
       game.audio.play(counter?'wardCounter':'pulse');
+      if(lesson){
+        if(counter && distance(game.player,lesson.foe)<radius){
+          game.profile.practiceComplete=true;
+          combat.finishPractice();
+          game.saveProfile();
+          ui.notify('Übung bestanden · Folge der Furt nach Kesselstadt');
+        }else{
+          combat.cooldowns.pulse=0;
+          combat.cooldowns.ward=0;
+          game.stamina=game.maxEnergy();
+          ui.notify('Erst Steinhaut mit 2, dann im Moment des Treffers mit 1 kontern');
+        }
+        return;
+      }
       game.world.revealMistBridge(combat.pulseWave);
       for(const foe of game.foes){
         if(!foe.hop && distance(game.player,foe)<radius)
@@ -3253,16 +3580,23 @@ class Combat {
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
-    for(const foe of game.foes){
+    for(const foe of this.practice?[this.practice.foe]:game.foes){
       if(!foe.hop && distance(game.player,foe)<strike.reach &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
-        this.hurt(foe,damage,weapon.color);
+        if(foe.practice){
+          foe.flash=.18;
+          if(this.practice.step==='hit'){
+            this.practice.step='dodge';
+            foe.recovery=.37;
+            game.stamina=game.maxEnergy();
+          }
+        }else this.hurt(foe,damage,weapon.color,undefined,undefined,weapon.postureBonus);
         hit=true;
       }
     }
-    this.resolveDefeated();
+    if(!this.practice) this.resolveDefeated();
     if(hit){
-      const heavy=weapon.style==='maul'||weapon===weapons.axe;
+      const heavy=weapon.style==='maul'||this.swingWeapon==='axe';
       const thrust=weapon.style==='rapier';
       this.hitStop=heavy?.068:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
@@ -3351,7 +3685,7 @@ class Combat {
       game.particles.push({x:game.player.x,y:game.player.y,z:game.player.elevation+.3,dir:game.aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
     }
     if(game.attack){
-      const weapon=weapons[combat.swingWeapon];
+      const weapon=combat.swingSpec;
       const previous = game.attack;
       game.attack = Math.max(0,game.attack-dt*(game.profile.talents.includes('celerity')?1.25:1));
       if(weapon.style==='rapier'){
@@ -3365,10 +3699,13 @@ class Combat {
         }
       }
     }
-    for(const foe of game.foes) combat.updateFoe(foe,dt);
-    combat.updateProjectiles(dt);
-    if(game.player.hp>0) combat.eyeEncounter.update(dt);
-    if(game.player.hp>0) combat.companion.update(dt);
+    if(combat.practice) combat.updatePractice(dt);
+    else{
+      for(const foe of game.foes) combat.updateFoe(foe,dt);
+      combat.updateProjectiles(dt);
+      if(game.player.hp>0) combat.eyeEncounter.update(dt);
+      if(game.player.hp>0) combat.companion.update(dt);
+    }
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
     if(game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
@@ -3402,7 +3739,7 @@ function paintItemImage(image,id) {
 function drawItemImage(id){
   if(id==='foundryprint') return drawFoundryPrint();
   if(keepsakes[id]) return drawRootPrint();
-  if(id.startsWith('talent:') || id==='coins' || id==='sigil' || id==='echo') return drawTokenImage(id);
+  if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment'].includes(id)) return drawTokenImage(id);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d');
@@ -3560,7 +3897,8 @@ function drawTokenImage(id){
   image.width=image.height=96;
   const ctx=image.getContext('2d');
   const key=id.split(':').at(-1);
-  const [ink,design]=id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
+  const [ink,design]=id==='forgecore'?['#ffa270','core']:id==='shipment'?['#d7c19a','parcel']:
+    id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
     id==='echo'?['#f0a58e','flame']:talents[key]?(skillInk[key]??['#c8dbba','pulse']):['#c8dbba','pulse'];
   const glow=ctx.createRadialGradient(49,45,2,49,44,55);
   glow.addColorStop(0,ink+'5b');
@@ -3577,7 +3915,14 @@ function drawTokenImage(id){
     ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
     if(fill) ctx.fill();else ctx.stroke();
   };
-  if(design==='blade'){
+  if(design==='core'){
+    lines([[48,18],[69,32],[77,54],[61,74],[34,75],[19,51],[30,30],[48,18]]);
+    lines([[48,18],[43,45],[55,52],[46,72]]);
+    lines([[43,45],[22,49]]);lines([[55,52],[74,52]]);
+  }else if(design==='parcel'){
+    lines([[20,36],[47,20],[76,38],[76,67],[48,80],[20,65],[20,36],[48,52],[76,38]]);
+    lines([[48,52],[48,80]]);lines([[33,27],[61,44],[61,74]]);
+  }else if(design==='blade'){
     lines([[28,71],[34,63],[61,29],[75,20],[71,35],[39,66],[28,71]]);
     lines([[28,56],[47,73]]); lines([[28,50],[49,23]]);
     if(key==='dual') lines([[71,72],[47,52],[30,25],[44,34],[71,72]]);
@@ -3750,6 +4095,7 @@ class GameInterface {
     this.findPreview=document.querySelector('#findPreview');
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
+    this.practiceHint=document.querySelector('#practiceHint');
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -3763,6 +4109,8 @@ class GameInterface {
     this.invTab='weapons';
     this.invItem=null;
     this.discardPending=null;
+    this.mapArea=null;
+    this.forgeItem=null;
     this.hintUntil = 0;
   }
 
@@ -4048,6 +4396,7 @@ class GameInterface {
       return button;
     };
     if(weapons[current]){
+      if(current!=='fists') detail.append(this.forgeComparison(current));
       action('equip','In die Haupthand',()=>this.equip('weapon',current),current===profile.weapon);
       if(profile.talents.includes('dual') && current!=='fists'){
         const off=profile.offhand===current;
@@ -4108,7 +4457,8 @@ class GameInterface {
 
   openMerchant(site){
     this.merchant=site;
-    this.tradeMode='buy';
+    this.tradeMode=site.id==='kessel-mara' && ['idle','found'].includes(this.game.profile.delivery)?'delivery':'buy';
+    this.forgeItem=null;
     this.showMenu('merchant');
   }
 
@@ -4118,12 +4468,21 @@ class GameInterface {
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
     this.emptyMessage(this.menuContent,world.siteText(merchant));
-    this.appendTabs(this.menuContent,[['buy','Kaufen'],['sell','Verkaufen']],this.tradeMode,mode=>{
+    if(merchant.id==='kessel-mara' && this.tradeMode!=='delivery'){
+      if(profile.delivery==='returned') this.emptyMessage(this.menuContent,'„Für dich gibt es den Proviant zum Freundschaftspreis.“');
+      if(profile.delivery==='kept') this.emptyMessage(this.menuContent,'„Über den Warenballen reden wir nicht mehr. Was brauchst du?“');
+    }
+    const tabs=[['buy','Kaufen'],['sell','Verkaufen']];
+    if(merchant.shop==='smith') tabs.push(['forge','Veredeln']);
+    if(merchant.id==='kessel-mara') tabs.push(['delivery','Lieferung']);
+    this.appendTabs(this.menuContent,tabs,this.tradeMode,mode=>{
       this.tradeMode=mode;
       this.showMenu('merchant');
     });
+    if(this.tradeMode==='forge'){this.drawForge(merchant);return;}
+    if(this.tradeMode==='delivery'){this.drawDelivery(merchant);return;}
     const selling=this.tradeMode==='sell';
-    const goods=shopCatalog[merchant.shop];
+    const goods=world.shopGoods(merchant);
     const ids=(selling?[...profile.unlocked,...profile.armorOwned,...Object.keys(potions)]
       .filter(id=>world.ownedCount(id)>0&&world.resale(id)>0):Object.keys(goods))
       .sort((a,b)=>lootItemName(a).localeCompare(lootItemName(b),'de'));
@@ -4140,21 +4499,160 @@ class GameInterface {
     }
   }
 
+  forgeComparison(id){
+    const section=document.createElement('section');
+    section.className='forge-comparison';
+    const heading=document.createElement('h4');
+    heading.textContent='Veredelungen';
+    section.append(heading);
+    const {forged}=this.game.profile;
+    for(const [path,{name,detail}] of Object.entries(forgePaths)){
+      const card=document.createElement('div');
+      card.dataset.path=path;
+      if(forged[id]===path) card.dataset.chosen='';
+      const label=document.createElement('strong');
+      label.textContent=name+(forged[id]===path?' · Aktiv':'');
+      const copy=document.createElement('span');
+      const spec=forgedWeapon(id,path);
+      const baseline=weapons[id];
+      const format=item=>Math.min(...(item.strikes??[item]).map(strike=>strike.impact)).toLocaleString('de-DE',{maximumFractionDigits:2});
+      copy.textContent=path==='recovery'?format(baseline)+' s → '+format(spec)+' s Erholung':detail;
+      card.append(label,copy);
+      section.append(card);
+    }
+    return section;
+  }
+
+  drawForge(merchant){
+    const {world,profile}=this.game;
+    this.emptyMessage(this.menuContent,profile.forgeCores+' Bosskern'+(profile.forgeCores===1?'':'e')+
+      ' · Pro Waffe kannst du eine Veredelung wählen. Sie kostet 1 Bosskern und '+forgeCost+' Taler.');
+    if(!profile.unlocked.length){this.emptyMessage(this.menuContent,'Du brauchst eine Waffe im Inventar.');return;}
+    const label=document.createElement('label');
+    label.className='map-select';
+    label.textContent='Waffe';
+    const pick=document.createElement('select');
+    for(const id of profile.unlocked) pick.append(new Option(weapons[id].name,id));
+    const id=profile.unlocked.includes(this.forgeItem)?this.forgeItem:profile.unlocked[0];
+    pick.value=id;
+    pick.onchange=()=>{
+      this.forgeItem=pick.value;
+      this.showMenu('merchant');
+    };
+    label.append(pick);
+    this.menuContent.append(label,this.forgeComparison(id));
+    if(profile.forged[id]) return;
+    for(const [path,{name,detail}] of Object.entries(forgePaths)){
+      const action=this.menuButton(name+' schmieden',detail,()=>{
+        if(world.forgeWeapon(merchant,id,path)) this.showMenu('merchant');
+      },{disabled:profile.forgeCores<1 || profile.coins<forgeCost});
+      action.dataset.forge=path;
+    }
+  }
+
+  openDeliveryCache(site){
+    this.deliverySite=site;
+    this.showMenu('delivery');
+  }
+
+  drawDelivery(site){
+    const {game}=this,{profile,world}=game;
+    const lines={
+      idle:'„Mein Karren hätte längst hier sein sollen. Schau in der Furt am Ostufer, wo der Weg nach Süden abbiegt.“',
+      search:'Suche am Ostufer der Versunkenen Furt nach Maras Karren.',
+      trace:'Die Schleifspuren führen vom Karren das Ostufer hinauf zur roten Lagerlaterne.',
+      found:'Maras Warenballen ist geborgen. Du kannst ihn abgeben oder für dich öffnen.',
+      returned:'„Danke. Ab jetzt bekommst du meinen Reiseproviant günstiger. Schau dir auch den Schilfpanzer an.“',
+      kept:'„Ich habe von meinem Warenballen gehört. Ab jetzt gibt es hier nur den kleinen Reisevorrat.“'
+    };
+    this.emptyMessage(this.menuContent,lines[profile.delivery]);
+    const cache=site.delivery==='crate';
+    const add=(id,name,detail)=>{
+      const button=this.menuButton(name,detail,()=>{
+        if(world.deliver(id,site)) this.showMenu(cache?'':'merchant');
+      });
+      button.dataset.deliveryAction=id;
+    };
+    if(profile.delivery==='idle') add('start','Nach der Lieferung suchen','Versunkene Furt');
+    if(profile.delivery==='found'){
+      if(!cache) add('return','Lieferung zurückgeben','56 Taler und günstigerer Proviant bei Mara');
+      add('keep','Lieferung behalten','16 Taler und ein Heilmittel. Maras Angebot ändert sich.');
+    }
+  }
+
+  openPractice(site){
+    this.practiceSite=site;
+    this.showMenu('practice');
+  }
+
+  drawMap(){
+    const {game}=this,{profile}=game;
+    const known=areas.filter(area=>area===game.area() || profile.charted[area.id]?.length ||
+      area.sites?.some(site=>profile.discoveries.includes(site.id)));
+    const area=known.find(area=>area.id===this.mapArea)??game.area();
+    this.mapArea=area.id;
+    this.menuDetail.textContent='Erkundetes Gelände · Klicke auf die Karte, um eine Markierung zu setzen';
+    const label=document.createElement('label');
+    label.className='map-select';
+    label.textContent='Gebiet';
+    const select=document.createElement('select');
+    for(const region of known){
+      const pinned=region.sites?.some(site=>profile.pinnedHints.includes(site.id));
+      select.append(new Option((pinned?'◆ ':'')+region.name,region.id));
+    }
+    select.value=area.id;
+    select.onchange=()=>{
+      this.mapArea=select.value;
+      this.showMenu('map');
+    };
+    label.append(select);
+    this.menuContent.append(label);
+    drawAreaMap(game,this.menuContent,area);
+  }
+
   drawJournal() {
     this.menuDetail.textContent='Entdeckte Spuren und Hinweise';
     let entries=0;
+    const {game}=this,{profile}=game;
+    const hints=[];
     for(const area of areas){
       for(const site of area.sites||[]){
-        if(!this.game.profile.discoveries.includes(site.id)) continue;
-        entries++;
-        const entry=document.createElement('article');
-        const title=document.createElement('h3');
-        const text=document.createElement('p');
-        title.textContent=site.name+' · '+area.name;
-        text.textContent=this.game.world.siteText(site);
-        entry.append(title,text);
-        this.menuContent.append(entry);
+        if(profile.discoveries.includes(site.id)) hints.push({area,site});
       }
+    }
+    const isPinned=id=>profile.pinnedHints.includes(id);
+    hints.sort((a,b)=>Number(isPinned(b.site.id))-Number(isPinned(a.site.id)));
+    for(const {area,site} of hints){
+      entries++;
+      const entry=document.createElement('article');
+      const title=document.createElement('h3');
+      const text=document.createElement('p');
+      title.textContent=site.name+' · '+area.name;
+      text.textContent=game.world.siteText(site);
+      if(site.id==='kessel-mara' && profile.delivery==='search')
+        text.textContent+=' Suche den Karren am Ostufer der Versunkenen Furt.';
+      const actions=document.createElement('div');
+      actions.className='journal-actions';
+      const pin=document.createElement('button');
+      pin.type='button';
+      pin.textContent=isPinned(site.id)?'Lösen':'Anheften';
+      pin.dataset.pinHint=site.id;
+      pin.setAttribute('aria-pressed',String(isPinned(site.id)));
+      pin.onclick=()=>{
+        profile.pinnedHints=isPinned(site.id)?profile.pinnedHints.filter(id=>id!==site.id):[...profile.pinnedHints,site.id];
+        game.saveProfile();
+        this.showMenu('journal');
+      };
+      const locate=document.createElement('button');
+      locate.type='button';
+      locate.textContent='Auf Karte zeigen';
+      locate.onclick=()=>{
+        this.mapArea=area.id;
+        this.showMenu('map');
+      };
+      actions.append(pin,locate);
+      entry.append(title,text,actions);
+      this.menuContent.append(entry);
     }
     if(!entries){
       const empty=document.createElement('p');
@@ -4213,6 +4711,26 @@ class GameInterface {
       audio.append(row);
     }
     this.menuContent.append(audio);
+    const effect=document.createElement('label');
+    effect.className='setting-row';
+    const effectLabel=document.createElement('span');
+    effectLabel.textContent='Visuelle Effektstärke';
+    const control=document.createElement('input');
+    control.type='range';
+    control.min=0;
+    control.max=100;
+    control.value=game.profile.effectStrength;
+    const amount=document.createElement('span');
+    amount.className='setting-value';
+    amount.textContent=control.value+' %';
+    amount.setAttribute('aria-hidden','true');
+    control.oninput=()=>{
+      game.profile.effectStrength=Number(control.value);
+      amount.textContent=control.value+' %';
+      game.saveProfile();
+    };
+    effect.append(effectLabel,control,amount);
+    this.menuContent.append(effect);
   }
 
   showMenu(type) {
@@ -4225,9 +4743,11 @@ class GameInterface {
     if(!type) return;
     ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
-      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?'}[type];
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
+      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
-      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation'}[type];
+      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
+      practice:'practice-menu',delivery:'delivery-menu'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -4236,8 +4756,19 @@ class GameInterface {
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
     }else if(type==='map'){
-      ui.menuDetail.textContent='Erkundetes Gelände';
-      drawAreaMap(game,ui.menuContent);
+      ui.drawMap();
+    }else if(type==='practice'){
+      ui.menuDetail.textContent=game.profile.practiceComplete?'Übung bestanden':'Schlag, Rolle und Steinkonter';
+      ui.emptyMessage(ui.menuContent,ui.practiceSite.text);
+      if(game.combat.practice){
+        ui.menuButton('Übung beenden','Zurück zur Erkundung',()=>{
+          game.combat.finishPractice();
+          ui.showMenu('');
+        });
+      }else ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+    }else if(type==='delivery'){
+      ui.menuDetail.textContent='Lager am Ostufer';
+      ui.drawDelivery(ui.deliverySite);
     }else if(type==='journal'){
       ui.drawJournal();
     } else if(type==='pause'){
@@ -4317,13 +4848,19 @@ class GameInterface {
       machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
-        site.npc?' sprechen':site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
+        site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
+        site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
     }
     const counterReady=combat.wardCharge>0 && combat.cooldowns.pulse===0;
+    const instructions={hit:'J · Triff den Übungsgegner',dodge:'Leertaste · Rolle, wenn der Hieb herunterkommt',
+      counter:counterReady?'1 · Schlag jetzt mit dem Steinkonter zurück':'2 · Aktiviere Steinhaut und fange den Hieb ab'};
+    ui.practiceHint.hidden=!combat.practice;
+    if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
+      ui.practiceHint.textContent=instructions[combat.practice.step];
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
       '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
@@ -4359,7 +4896,11 @@ class GameInterface {
     };
     this.closeMenu.onclick = () => this.showMenu("");
     for (const button of document.querySelectorAll(".controls [data-menu]")) {
-      button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
+      button.onclick = () => {
+        if(!this.game.active) return;
+        if(button.dataset.menu==='map') this.mapArea=null;
+        this.showMenu(button.dataset.menu);
+      };
     }
     this.resultButton.onclick = () => {
       if (this.resultButton.dataset.newRun === "yes") this.showMenu('restart');
@@ -4689,11 +5230,11 @@ class TerrainSurface {
     this.compositeContext=this.composite.getContext('2d');
   }
 
-  water(x,y){
+  water(x,y,region=this.game.area().id){
     const {game}=this;
-    return game.world.floodwater(x,y) ||
-      ((game.profile.area===1 || game.profile.area===2) &&
-       Math.hypot((x-4.1)/2.5,(y+5.25)/1.52)<1 && !game.world.causeway(x,y));
+    return game.world.floodwater(x,y,region) ||
+      ((region==='ford' || region==='sanctum') &&
+       Math.hypot((x-4.1)/2.5,(y+5.25)/1.52)<1 && !game.world.causeway(x,y,region));
   }
 
   path(x,y){
@@ -4863,7 +5404,8 @@ function drawPulse(game,airborne){
   const {x,y,angle,age,counter,radius=abilitySpecs.pulse.radius}=wave;
   const {waveDuration}=abilitySpecs.pulse;
   const still=reducedAbilityMotion?.matches;
-  const fade=unit((waveDuration-age)/.43);
+  const strength=.24+.76*game.profile.effectStrength/100;
+  const fade=unit((waveDuration-age)/.43)*strength;
   const reach=radius*easeOut(unit(age/.36));
   const floor=(a,d,lift)=>{
     const u=x+Math.cos(a)*d,v=y+Math.sin(a)*d;
@@ -4893,7 +5435,7 @@ function drawPulse(game,airborne){
     }
 
     // Crisp leading edge, with a second fault just behind it.
-    const edgeFade=unit(age/.034)*unit((.55-age)/.29);
+    const edgeFade=unit(age/.034)*unit((.55-age)/.29)*strength;
     const echo=radius*easeOut(unit((age-.047)/.42));
     for(const [distance,intensity] of [[echo,.32],[reach,1]]){
       if(distance<.08 || edgeFade<=0) continue;
@@ -5016,7 +5558,7 @@ function drawWard(game,front){
     const height=settle*(.65+i%2*.31);
     const z=elevation+.14+height+(still?0:Math.sin(age*3+i)*.047-fracture**2*.40);
     const point=(t,h,ridge=0)=>r.project(u-s*t+c*ridge,v+c*t+s*ridge,z+h);
-    const lightAlpha=settle*fade;
+    const lightAlpha=settle*fade*(.35+.65*game.profile.effectStrength/100);
     const size=.27+i%3*.037;
     const shear=(i%2?.13:-.13)*size;
     const crown=point(size*.31+shear,size*1.25,.04);
@@ -5093,7 +5635,7 @@ function drawWard(game,front){
 }
 
 function drawMistbladeSwing(game){
-  const weapon=weapons[game.combat.swingWeapon];
+  const weapon=game.combat.swingSpec;
   if(!weapon.strikes || !game.attack) return;
   const r=game.sceneRenderer;
   const {ctx,scale}=r;
@@ -5469,8 +6011,9 @@ function drawRiftPath(game){
   const {angle,age}=effect;
   const spec=abilitySpecs.rift;
   const still=riftMotion?.matches;
+  const strength=.20+.80*game.profile.effectStrength/100;
   const q=riftCast?clamp(age/spec.charge,0,1):clamp(age/spec.sweep,0,1);
-  const energy=riftCast?Math.sin(q*Math.PI*.72):clamp(1-age/spec.linger,0,1);
+  const energy=(riftCast?Math.sin(q*Math.PI*.72):clamp(1-age/spec.linger,0,1))*strength;
   const at=(a,dist,z=0)=>{
     const u=x+Math.cos(a)*dist,v=y+Math.sin(a)*dist;
     return r.project(u,v,world.groundHeight(u,v)+z);
@@ -5508,14 +6051,14 @@ function drawRiftPath(game){
       const stem=at(a,corona*.31,.07);
       const bend=at(a+.037,corona*.68,.055);
       const edge=at(a-.023,corona,.047);
-      traceRift(ctx,[stem,bend,edge],'#fa8750',Math.max(1.1,scale*.042),tail*.74);
-      traceRift(ctx,[bend,at(a+.093,corona*.86,.06)],'#ffbf81',.9,tail*.65);
+      traceRift(ctx,[stem,bend,edge],'#fa8750',Math.max(1.1,scale*.042),tail*.74*strength);
+      traceRift(ctx,[bend,at(a+.093,corona*.86,.06)],'#ffbf81',.9,tail*.65*strength);
       const arc=Array.from({length:7},(_,i)=>at(a+.16+i*.064,corona*.82,.047));
-      traceRift(ctx,arc,'#ffa56f',1.3,tail*.73);
+      traceRift(ctx,arc,'#ffa56f',1.3,tail*.73*strength);
     }
     const hot=clamp(1-age/.78,0,1);
     ctx.globalAlpha=1;
-    r.lighting.groundGlow(x,y,world.groundHeight(x,y)+.036,1+q*3.1,'#e76536',hot*.48);
+    r.lighting.groundGlow(x,y,world.groundHeight(x,y)+.036,1+q*3.1,'#e76536',hot*.48*strength);
   }
   ctx.restore();
 }
@@ -5526,6 +6069,7 @@ function drawRiftArt(game){
   const {sceneRenderer:r,time,world}=game;
   const {ctx,scale}=r;
   const still=riftMotion?.matches;
+  const strength=.20+.80*game.profile.effectStrength/100;
   ctx.save();
   ctx.globalCompositeOperation='lighter';
   if(riftCast){
@@ -5536,12 +6080,12 @@ function drawRiftArt(game){
       const a=angle+i*Math.PI/7+(still?0:time*(2+q*5));
       const radius=.20+(1-q)*(.47+i%3*.09);
       const base=elevation+.24+q*.56+i%3*.12;
-      ctx.globalAlpha=.25+q*.42;
+      ctx.globalAlpha=(.25+q*.42)*strength;
       r.glyph(x+Math.cos(a)*radius,y+Math.sin(a)*radius,base,i,'#ff8b67',Math.max(7,scale*.23));
       if(i%2===0 && !still){
         const edge=r.project(x+Math.cos(a)*radius,y+Math.sin(a)*radius,base);
         const tail=r.project(x+Math.cos(a-.14)*(radius+.19),y+Math.sin(a-.14)*(radius+.19),base-.26);
-        traceRift(ctx,[tail,edge],'#fa9061',1.1,q*.72);
+        traceRift(ctx,[tail,edge],'#fa9061',1.1,q*.72*strength);
       }
     }
   }else{
@@ -5553,18 +6097,18 @@ function drawRiftArt(game){
       const lower=r.project(foe.x,foe.y,z+.055);
       const mid=r.project(foe.x-.06,foe.y,z+h*.63);
       const tip=r.project(foe.x+.08,foe.y,z+h);
-      traceRift(ctx,[lower,mid,tip],'#f76d44',Math.max(2,scale*.086),energy*.56);
-      traceRift(ctx,[lower,mid,tip],'#ffe0a2',1,energy*.91);
-      ctx.globalAlpha=energy*.8;
+      traceRift(ctx,[lower,mid,tip],'#f76d44',Math.max(2,scale*.086),energy*.56*strength);
+      traceRift(ctx,[lower,mid,tip],'#ffe0a2',1,energy*.91*strength);
+      ctx.globalAlpha=energy*.8*strength;
       r.glyph(foe.x+.08,foe.y,z+h+.045,3,'#ffd880',Math.max(7,scale*.19));
     }
     ctx.font=Math.max(7,scale*.18)+'px monospace';
-    for(let i=0;i<(still?0:22);i++){
+    for(let i=0;i<(still?0:22)*strength;i++){
       const phase=(1-energy)*(1+i%4*.17);
       const a=riftWake.angle+i*2.399;
       const d=(.35+phase*(2.5+i%5*.42));
       const x=riftWake.x+Math.cos(a)*d,y=riftWake.y+Math.sin(a)*d;
-      ctx.globalAlpha=energy*(.38+i%3*.15);
+      ctx.globalAlpha=energy*(.38+i%3*.15)*strength;
       ctx.fillStyle=i%3?'#e98461':'#ffe3bd';
       ctx.fillText(riftMarks[i%riftMarks.length],...r.project(x,y,world.groundHeight(x,y)+.10+phase*.87));
     }
@@ -5581,6 +6125,8 @@ class RiftSplitRenderer {
   draw(wake,ratio){
     if(!wake) return false;
     const r=this.renderer;
+    const strength=r.game.profile.effectStrength/100;
+    if(strength<.12) return false;
     const {x,y,z,angle,age}=wake;
     const {display:ctx,width,height,scale}=r;
     const opening=clamp(age/.065,0,1);
@@ -5591,7 +6137,7 @@ class RiftSplitRenderer {
     const [sx,sy]=r.project(x,y,z+.45);
     const [ex,ey]=r.project(x+Math.cos(angle),y+Math.sin(angle),z+.45);
     const tilt=Math.atan2(ey-sy,ex-sx);
-    const gap=this.reducedMotion?.matches?0:Math.min(4.5,1.8+scale*.06)*spread;
+    const gap=this.reducedMotion?.matches?0:Math.min(4.5,1.8+scale*.06)*spread*strength;
     const extent=Math.max(Math.hypot(sx,sy),Math.hypot(width-sx,sy),
       Math.hypot(sx,height-sy),Math.hypot(width-sx,height-sy))+12;
     const overscan=(gap+2)/Math.min(width,height);
@@ -5627,7 +6173,7 @@ class RiftSplitRenderer {
       ctx.restore();
     }
 
-    const shimmer=Math.max(0,1-age/.65);
+    const shimmer=Math.max(0,1-age/.65)*strength;
     const glint=Math.max(20,Math.min(54,scale*1.35));
     const light=ctx.createLinearGradient(-glint,0,glint*2,0);
     light.addColorStop(0,'#e56b69');
@@ -5745,6 +6291,7 @@ class WorldScenery {
         }
       }
     }
+    if(area==='meadow') this.cityBeacon(horizon);
     if(below){
       for(let i=0;i<11;i++){
         const seed=scenicHash(i,626);
@@ -5762,6 +6309,29 @@ class WorldScenery {
         }
       }
     }
+    ctx.restore();
+  }
+
+  cityBeacon(horizon){
+    const r=this.game.sceneRenderer,{ctx,width,height}=r;
+    const x=width*(.72-clamp((r.camera[0]-r.camera[1])*.007,-.095,.095));
+    const y=horizon-height*.04;
+    const s=Math.max(.56,Math.min(1.3,width/1000));
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(s,s);
+    ctx.globalAlpha=.72;
+    const light=ctx.createRadialGradient(0,-25,2,0,-24,87);
+    light.addColorStop(0,'#ffb07097');
+    light.addColorStop(.28,'#ee98684c');
+    light.addColorStop(1,'#e4865000');
+    ctx.fillStyle=light;
+    ctx.fillRect(-87,-111,174,174);
+    r.polygon([[-35,3],[-32,-11],[-24,-16],[-16,-12],[-12,-22],[-7,-23],[-7,-35],
+      [0,-43],[8,-35],[8,-18],[15,-21],[24,-14],[29,-16],[37,2]],'#47403f');
+    ctx.fillStyle='#ffcb84';
+    for(const [u,v] of [[0,-32],[0,-25],[-9,-12],[14,-12],[28,-8],[-23,-8]])
+      ctx.fillRect(u-1.15,v,2.3,4.2);
     ctx.restore();
   }
 
@@ -5862,6 +6432,45 @@ class WorldScenery {
     const {game}=this;
     if(game.area().id!=='slag') return [];
     return shaftLamps.map(([x,y],i)=>({x,y,shadowRadius:.19,draw:()=>this.shaftLamp(x,y,i)}));
+  }
+
+  deliveryLandmark(site){
+    const {game}=this,{sceneRenderer:r,world,terrain}=game,{ctx,scale}=r;
+    const {x,y}=site,z=world.groundHeight(x,y);
+    const p=(u,v,h=0)=>r.project(x+u,y+v,z+h);
+    if(site.delivery==='tracks'){
+      const step=side=>Array.from({length:10},(_,i)=>{
+        const v=-i*.29+.43,u=side*.29+i*i*.008;
+        return r.project(x+u,y+v,world.groundHeight(x+u,y+v)+.03);
+      });
+      ctx.save();
+      ctx.strokeStyle='#957656';
+      ctx.lineWidth=Math.max(1.4,scale*.048);
+      for(const side of [-1,1]){
+        const path=step(side);
+        ctx.beginPath();ctx.moveTo(...path[0]);
+        for(const point of path.slice(1)) ctx.lineTo(...point);
+        ctx.stroke();
+      }
+      ctx.restore();
+      terrain.block(x-.42,y-.29,z,.84,.13,.16,['#927153','#674f46','#483a35']);
+      return;
+    }
+    terrain.block(x+.52,y-.25,z,.15,.17,1.12,['#76645b','#564843','#423334']);
+    r.lighting.groundGlow(x+.52,y-.18,z+.04,1.85,'#e98364',.57);
+    r.polygon([p(-1.32,-1),p(.03,-1),p(.03,-2.16),p(-1.32,-2.16)],'#635147');
+    r.polygon([p(-1.32,-1),p(-.67,-1,1.03),p(-.67,-2.16,1.03),p(-1.32,-2.16)],'#646850');
+    r.polygon([p(-.67,-1,1.03),p(.03,-1),p(.03,-2.16),p(-.67,-2.16,1.03)],'#4a4b41');
+    r.polygon([p(-1.23,-.99),p(-.67,-.99,.92),p(-.07,-.99)],'#2b292a');
+    r.polygon([p(-1.28,-.98),p(-.68,-.98,1.01),p(-.90,-.98,.14)],'#9b8768');
+    terrain.block(x+.22,y-.93,z,.35,.32,.30,['#a88a64','#76614e','#52433c']);
+    const [px,py]=p(.59,-.18,1.08);
+    ctx.fillStyle='#ff8e69';
+    ctx.fillRect(px-3.5,py-5,7,10);
+    if(game.profile.delivery==='trace'){
+      terrain.block(x-.53,y-.33,z,.91,.62,.48,['#b99f76','#80684f','#645545']);
+      r.polygon([p(-.19,-.33,.49),p(-.06,-.33,.49),p(-.06,.30,.49),p(-.19,.30,.49)],'#534639');
+    }
   }
 
   shaftLamp(x,y,index){
@@ -6335,7 +6944,10 @@ class WorldScenery {
     const time=still?0:game.time;
     const weather=style.weather;
     const speed=weather==='snow'?.021:weather==='ash'?.014:.032;
+    const fighting=game.foes.some(foe=>foe.windup>0 || foe.intent);
+    const strength=game.profile.effectStrength/100*(fighting?.65:1);
     ctx.save();
+    ctx.globalAlpha=.24+strength*.76;
     for(let i=0;i<4;i++){
       const x=width*((i*.31+time*speed*.37)%1.3-.16);
       const y=height*(.45+i*.13);
@@ -6353,12 +6965,12 @@ class WorldScenery {
     const marks=weather==='snow'?'..+*':weather==='ash'?'..,:':weather==='water'?'.~':weather==='spores'?'.o+':'.:;';
     ctx.fillStyle=style.ink;
     ctx.font=Math.max(7,Math.min(13,width/105))+'px monospace';
-    for(let i=0;i<(still?13:32);i++){
+    for(let i=0;i<(still?13:32)*(.35+strength*.65);i++){
       const seed=scenicHash(i,71);
       const drift=(time*speed*(.5+seed)+i*.137)%1;
       const x=width*((seed+drift*.28)%1);
       const row=(i*.382+(weather==='snow'?drift:1-drift)*.16)%1;
-      ctx.globalAlpha=(.2+.65*Math.sin(drift*Math.PI))*(.23+seed*.28);
+      ctx.globalAlpha=(.2+.65*Math.sin(drift*Math.PI))*(.23+seed*.28)*(.23+.77*strength);
       ctx.fillText(marks[i%marks.length],x,height*(.18+row*.68));
     }
     ctx.restore();
@@ -6414,7 +7026,7 @@ class SceneRenderer {
     sceneRenderer.ctx.fillText(glyphs[(seed+Math.floor(game.time*5+seed*.71))%glyphs.length],sx,sy);
   }
 
-  ring(actor, r, color) {
+  ring(actor, r, color, danger=false) {
     const game = this.game;
     const sceneRenderer = this;
     const world = game.world;
@@ -6424,6 +7036,47 @@ class SceneRenderer {
       return sceneRenderer.project(x,y,world.groundHeight(x,y)+.025);
     });
     sceneRenderer.polygon(pts,color);
+    if(danger) this.threatStroke('#ffd6a3',Math.max(1.25,this.scale*.029));
+  }
+
+  threatStroke(color,width){
+    const {ctx}=this;
+    ctx.save();
+    ctx.strokeStyle='#251919';
+    ctx.lineWidth=width+2.6;
+    ctx.stroke();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  windingUp(foe){
+    return foe.windup>0 || foe.intent ||
+      foe.bossId==='eye-keeper' && this.game.combat.eyeEncounter.tell;
+  }
+
+  drawEnemyWarnings(){
+    const {display:ctx,game}=this;
+    ctx.save();
+    for(const foe of game.foes){
+      if(game.combat.practice && !foe.practice || !this.windingUp(foe) ||
+         this.worldReveal.visibility(foe.x,foe.y)<.13) continue;
+      const height=foe.boss?2.54:(enemyMoves[foe.kind]?.height??(foe.small?.82:1.61))+.30;
+      const [x,y]=this.project(foe.x,foe.y,foe.elevation+height);
+      if(x<0 || y<0 || x>this.width || y>this.height) continue;
+      ctx.fillStyle='#23171a';
+      ctx.beginPath();
+      ctx.moveTo(x,y-8);ctx.lineTo(x+8,y);ctx.lineTo(x,y+8);ctx.lineTo(x-8,y);ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle='#ffd2a0';
+      ctx.lineWidth=1.4;
+      ctx.stroke();
+      ctx.fillStyle='#ffdda9';
+      ctx.fillRect(x-1,y-4,2,4.8);
+      ctx.fillRect(x-1,y+2,2,2);
+    }
+    ctx.restore();
   }
 
   updateCamera(dt) {
@@ -6470,7 +7123,7 @@ class SceneRenderer {
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
-      if(foe.boss || foe.hp<=0) continue;
+      if(foe.boss || foe.practice || foe.hp<=0) continue;
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
@@ -6542,13 +7195,18 @@ class SceneRenderer {
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
+      if(combat.practice && !foe.practice) continue;
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
-      if(this.worldReveal.visibility(foe.x,foe.y)>.12){
+      const visibility=this.worldReveal.visibility(foe.x,foe.y);
+      if(visibility>.12){
+        if(this.windingUp(foe))
+          this.lighting.groundGlow(foe.x,foe.y,world.groundHeight(foe.x,foe.y)+.032,
+            foe.boss?1.52:1.05,'#e7956f',Math.min(visibility,.42));
         if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
     }
-    const swing=weapons[combat.swingWeapon];
+    const swing=combat.swingSpec;
     if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const thrust=swing.style==='rapier';
@@ -6562,7 +7220,7 @@ class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=[
       ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.npc?this.landscapes.npc(site):terrain.frontier.site(site)})),
+        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
@@ -6601,7 +7259,8 @@ class SceneRenderer {
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
-      this.ctx.globalAlpha=alpha;
+      this.ctx.globalAlpha=!item.draw && item!==game.player && this.windingUp(item) && alpha>.12?
+        Math.max(alpha,.87):alpha;
       if(item===game.player){
         drawWard(game,false);
         models.actor(item);
@@ -6633,7 +7292,7 @@ class SceneRenderer {
     }
     for(const p of game.particles){
       const [x,y]=sceneRenderer.project(p.x,p.y,p.z);
-      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4);
+      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4)*(.21+.79*game.profile.effectStrength/100);
       sceneRenderer.ctx.font=Math.max(9,sceneRenderer.scale*.24)+'px monospace';
       sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
     }
@@ -6656,6 +7315,7 @@ class SceneRenderer {
       sceneRenderer.display.fillText(label,x,y+1);
     }
     sceneRenderer.drawEnemyBars();
+    sceneRenderer.drawEnemyWarnings();
     sceneRenderer.drawPlayerName();
     drawPassageVeil(game);
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
@@ -7287,7 +7947,7 @@ class CharacterRenderer {
     const direction=game.aim;
     const cast=combat.riftCast;
     const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !combat.riftCast;
-    const activeWeapon=weapons[combat.swingWeapon];
+    const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
     const fencing=game.attack>0 && activeWeapon.style==='rapier';
     const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
@@ -7632,8 +8292,8 @@ class CharacterRenderer {
           [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
       }
     }
-    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
-    if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
+    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
+    if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       sceneRenderer.polygon(panel.points,panel.color);
     }
@@ -7792,6 +8452,7 @@ class CharacterRenderer {
         const at=(u,v)=>sceneRenderer.project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+.035);
         const width=move.hit?move.hit*.65:.12;
         sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],color+'32');
+        sceneRenderer.threatStroke('#f6c99c',Math.max(1,sceneRenderer.scale*.025));
         ctx.strokeStyle=color+(charge>.7?'cb':'69');
         ctx.lineWidth=Math.max(1,sceneRenderer.scale*.018);
         ctx.beginPath();
@@ -7808,11 +8469,12 @@ class CharacterRenderer {
             foe.y+Math.sin(angle)*5.5,foe.elevation+.034));
         }
         sceneRenderer.polygon(points,'#86d2b24c');
+        sceneRenderer.threatStroke('#e0ffc3',Math.max(1,sceneRenderer.scale*.027));
       }
       const reach=foe.pattern==='wave'?1.65:foe.small?1.05:foe.phaseTwo?2.75:2.28;
       const echo=foe.impact>0;
       sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,
-        foe.pattern==='wave'?(foe.bossId==='archive-keeper'?'#7fcaa879':'#ca7ee655'):echo?'#ffa37569':'#e15e373f');
+        foe.pattern==='wave'?(foe.bossId==='archive-keeper'?'#7fcaa879':'#ca7ee655'):echo?'#ffa37569':'#e15e373f',!echo);
       for(let i=0;i<16;i++){
         const a=i/16*Math.PI*2+game.time*.4;
         sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));
@@ -8399,6 +9061,7 @@ class Game {
     const sceneRenderer = this.sceneRenderer;
     const combat = this.combat;
     ui.showMenu('');
+    combat.finishPractice();
     world.visited.delete(this.area().id);
     const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
     if(checkpoint>=0){
@@ -8427,6 +9090,7 @@ class Game {
     combat.sprintDelay=0;
     combat.lifeDelay=0;
     combat.hitStop=0;
+    combat.attackSpec=null;
     combat.fatalAttack=null;
     combat.playerDeath=null;
     combat.resultDelay=0;
@@ -8455,10 +9119,11 @@ class Game {
     world.visited.clear();
     world.chartCell=null;
     world.machineUntil=0;
-    const {playerName,audio}=this.profile;
-    this.profile={...defaultProfile(),playerName,audio};
+    const {playerName,audio,effectStrength}=this.profile;
+    this.profile={...defaultProfile(),playerName,audio,effectStrength};
     ui.invItem=null;
     ui.invTab='weapons';
+    ui.mapArea=null;
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -8500,12 +9165,14 @@ class Game {
         }
         return;
       }
+      if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if(ui.menuType==='pause') return;
       const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
       if(ui.menuType==='restart') return;
       if(key in screens){
         if(!e.repeat && (ui.menuType || this.active)){
           e.preventDefault();
+          if(key==='m' && ui.menuType!=='map') ui.mapArea=null;
           ui.showMenu(ui.menuType===screens[key]?'':screens[key]);
         }
         return;

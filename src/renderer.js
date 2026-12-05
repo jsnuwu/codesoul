@@ -6,7 +6,7 @@ import { WorldScenery } from "./world-art.js";
 import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
-import { enemyMoves, weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
+import { enemyMoves, mapRadius, areas, glyphs, armorMachine } from "./data.js";
 import { clamp } from "./math.js";
 
 export class SceneRenderer {
@@ -57,7 +57,7 @@ export class SceneRenderer {
     sceneRenderer.ctx.fillText(glyphs[(seed+Math.floor(game.time*5+seed*.71))%glyphs.length],sx,sy);
   }
 
-  ring(actor, r, color) {
+  ring(actor, r, color, danger=false) {
     const game = this.game;
     const sceneRenderer = this;
     const world = game.world;
@@ -67,6 +67,47 @@ export class SceneRenderer {
       return sceneRenderer.project(x,y,world.groundHeight(x,y)+.025);
     });
     sceneRenderer.polygon(pts,color);
+    if(danger) this.threatStroke('#ffd6a3',Math.max(1.25,this.scale*.029));
+  }
+
+  threatStroke(color,width){
+    const {ctx}=this;
+    ctx.save();
+    ctx.strokeStyle='#251919';
+    ctx.lineWidth=width+2.6;
+    ctx.stroke();
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  windingUp(foe){
+    return foe.windup>0 || foe.intent ||
+      foe.bossId==='eye-keeper' && this.game.combat.eyeEncounter.tell;
+  }
+
+  drawEnemyWarnings(){
+    const {display:ctx,game}=this;
+    ctx.save();
+    for(const foe of game.foes){
+      if(game.combat.practice && !foe.practice || !this.windingUp(foe) ||
+         this.worldReveal.visibility(foe.x,foe.y)<.13) continue;
+      const height=foe.boss?2.54:(enemyMoves[foe.kind]?.height??(foe.small?.82:1.61))+.30;
+      const [x,y]=this.project(foe.x,foe.y,foe.elevation+height);
+      if(x<0 || y<0 || x>this.width || y>this.height) continue;
+      ctx.fillStyle='#23171a';
+      ctx.beginPath();
+      ctx.moveTo(x,y-8);ctx.lineTo(x+8,y);ctx.lineTo(x,y+8);ctx.lineTo(x-8,y);ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle='#ffd2a0';
+      ctx.lineWidth=1.4;
+      ctx.stroke();
+      ctx.fillStyle='#ffdda9';
+      ctx.fillRect(x-1,y-4,2,4.8);
+      ctx.fillRect(x-1,y+2,2,2);
+    }
+    ctx.restore();
   }
 
   updateCamera(dt) {
@@ -113,7 +154,7 @@ export class SceneRenderer {
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
-      if(foe.boss || foe.hp<=0) continue;
+      if(foe.boss || foe.practice || foe.hp<=0) continue;
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
@@ -185,13 +226,18 @@ export class SceneRenderer {
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
+      if(combat.practice && !foe.practice) continue;
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
-      if(this.worldReveal.visibility(foe.x,foe.y)>.12){
+      const visibility=this.worldReveal.visibility(foe.x,foe.y);
+      if(visibility>.12){
+        if(this.windingUp(foe))
+          this.lighting.groundGlow(foe.x,foe.y,world.groundHeight(foe.x,foe.y)+.032,
+            foe.boss?1.52:1.05,'#e7956f',Math.min(visibility,.42));
         if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
     }
-    const swing=weapons[combat.swingWeapon];
+    const swing=combat.swingSpec;
     if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const thrust=swing.style==='rapier';
@@ -205,7 +251,7 @@ export class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=[
       ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.npc?this.landscapes.npc(site):terrain.frontier.site(site)})),
+        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
@@ -244,7 +290,8 @@ export class SceneRenderer {
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
-      this.ctx.globalAlpha=alpha;
+      this.ctx.globalAlpha=!item.draw && item!==game.player && this.windingUp(item) && alpha>.12?
+        Math.max(alpha,.87):alpha;
       if(item===game.player){
         drawWard(game,false);
         models.actor(item);
@@ -276,7 +323,7 @@ export class SceneRenderer {
     }
     for(const p of game.particles){
       const [x,y]=sceneRenderer.project(p.x,p.y,p.z);
-      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4);
+      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4)*(.21+.79*game.profile.effectStrength/100);
       sceneRenderer.ctx.font=Math.max(9,sceneRenderer.scale*.24)+'px monospace';
       sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
     }
@@ -299,6 +346,7 @@ export class SceneRenderer {
       sceneRenderer.display.fillText(label,x,y+1);
     }
     sceneRenderer.drawEnemyBars();
+    sceneRenderer.drawEnemyWarnings();
     sceneRenderer.drawPlayerName();
     drawPassageVeil(game);
     sceneRenderer.display.setTransform(1,0,0,1,0,0);

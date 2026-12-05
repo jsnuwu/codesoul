@@ -20,6 +20,25 @@ export const weapons = {
     ]}
 };
 
+export const forgeCost=28;
+export const forgePaths={
+  impact:{name:'Wucht',detail:'+35 % Haltungsschaden'},
+  recovery:{name:'Leichtbau',detail:'−30 % Erholungszeit nach dem letzten Treffer'}
+};
+
+const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
+  const last=Math.min(...(base.strikes??[base]).map(strike=>strike.impact));
+  const removed=last*.30;
+  const recovery={...base,duration:base.duration-removed};
+  if(base.strikes) recovery.strikes=base.strikes.map(strike=>({...strike,impact:strike.impact-removed}));
+  else recovery.impact=base.impact-removed;
+  return [id,{impact:{...base,postureBonus:1.35},recovery}];
+}));
+
+export function forgedWeapon(id,path){
+  return forgedSpecs[id]?.[path]??weapons[id];
+}
+
 export function normalizeWeaponLoadout(profile) {
   if(!profile.unlocked.includes(profile.weapon)){
     profile.weapon=(profile.unlocked.includes(profile.offhand)?profile.offhand:profile.unlocked[0])||'fists';
@@ -66,6 +85,9 @@ export const shopCatalog={
   smith:{kesselrapier:48,rivethammer:65,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
+export const deliveryStages=['idle','search','trace','found','returned','kept'];
+export const courierCaptain={x:7.85,y:-8.05,hp:126,damage:18,speed:2.55,kind:'stalker',
+  boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
 export const rollDuration = .46;
 
@@ -79,7 +101,7 @@ export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duratio
 
 export function lootItemName(id){
   return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id])?.name||
-    (id==='coins'?'Taler':id==='sigil'?'Talentpunkt':id==='echo'?'XP-Echo':'Fundstück');
+    ({coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
 }
 
 export const talents = {
@@ -116,6 +138,8 @@ export const mistBridge = {
 
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
+    {id:'meadow-practice',name:'Wachtposten Runa',x:-2.98,y:3.39,npc:true,practice:true,
+      text:'„Hier übst du Schlag, Rolle und Steinkonter. Östlich liegt die Furt. Folge dort den Lampen nach Süden bis Kesselstadt.“'},
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
       text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
@@ -146,7 +170,11 @@ export const areas = [
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
       text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'}
+      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'},
+    {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
+      text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
+    {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
+      text:'Das Siegel am Warenballen gehört Mara. Im Stoff stecken ein Heilmittel und die Erlöse der letzten Fahrt.'}
   ],treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:1}},
     {x:-4.6,y:1.55,loot:{heal:1}},

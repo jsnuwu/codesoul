@@ -94,6 +94,7 @@ export class WorldScenery {
         }
       }
     }
+    if(area==='meadow') this.cityBeacon(horizon);
     if(below){
       for(let i=0;i<11;i++){
         const seed=scenicHash(i,626);
@@ -111,6 +112,29 @@ export class WorldScenery {
         }
       }
     }
+    ctx.restore();
+  }
+
+  cityBeacon(horizon){
+    const r=this.game.sceneRenderer,{ctx,width,height}=r;
+    const x=width*(.72-clamp((r.camera[0]-r.camera[1])*.007,-.095,.095));
+    const y=horizon-height*.04;
+    const s=Math.max(.56,Math.min(1.3,width/1000));
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(s,s);
+    ctx.globalAlpha=.72;
+    const light=ctx.createRadialGradient(0,-25,2,0,-24,87);
+    light.addColorStop(0,'#ffb07097');
+    light.addColorStop(.28,'#ee98684c');
+    light.addColorStop(1,'#e4865000');
+    ctx.fillStyle=light;
+    ctx.fillRect(-87,-111,174,174);
+    r.polygon([[-35,3],[-32,-11],[-24,-16],[-16,-12],[-12,-22],[-7,-23],[-7,-35],
+      [0,-43],[8,-35],[8,-18],[15,-21],[24,-14],[29,-16],[37,2]],'#47403f');
+    ctx.fillStyle='#ffcb84';
+    for(const [u,v] of [[0,-32],[0,-25],[-9,-12],[14,-12],[28,-8],[-23,-8]])
+      ctx.fillRect(u-1.15,v,2.3,4.2);
     ctx.restore();
   }
 
@@ -211,6 +235,45 @@ export class WorldScenery {
     const {game}=this;
     if(game.area().id!=='slag') return [];
     return shaftLamps.map(([x,y],i)=>({x,y,shadowRadius:.19,draw:()=>this.shaftLamp(x,y,i)}));
+  }
+
+  deliveryLandmark(site){
+    const {game}=this,{sceneRenderer:r,world,terrain}=game,{ctx,scale}=r;
+    const {x,y}=site,z=world.groundHeight(x,y);
+    const p=(u,v,h=0)=>r.project(x+u,y+v,z+h);
+    if(site.delivery==='tracks'){
+      const step=side=>Array.from({length:10},(_,i)=>{
+        const v=-i*.29+.43,u=side*.29+i*i*.008;
+        return r.project(x+u,y+v,world.groundHeight(x+u,y+v)+.03);
+      });
+      ctx.save();
+      ctx.strokeStyle='#957656';
+      ctx.lineWidth=Math.max(1.4,scale*.048);
+      for(const side of [-1,1]){
+        const path=step(side);
+        ctx.beginPath();ctx.moveTo(...path[0]);
+        for(const point of path.slice(1)) ctx.lineTo(...point);
+        ctx.stroke();
+      }
+      ctx.restore();
+      terrain.block(x-.42,y-.29,z,.84,.13,.16,['#927153','#674f46','#483a35']);
+      return;
+    }
+    terrain.block(x+.52,y-.25,z,.15,.17,1.12,['#76645b','#564843','#423334']);
+    r.lighting.groundGlow(x+.52,y-.18,z+.04,1.85,'#e98364',.57);
+    r.polygon([p(-1.32,-1),p(.03,-1),p(.03,-2.16),p(-1.32,-2.16)],'#635147');
+    r.polygon([p(-1.32,-1),p(-.67,-1,1.03),p(-.67,-2.16,1.03),p(-1.32,-2.16)],'#646850');
+    r.polygon([p(-.67,-1,1.03),p(.03,-1),p(.03,-2.16),p(-.67,-2.16,1.03)],'#4a4b41');
+    r.polygon([p(-1.23,-.99),p(-.67,-.99,.92),p(-.07,-.99)],'#2b292a');
+    r.polygon([p(-1.28,-.98),p(-.68,-.98,1.01),p(-.90,-.98,.14)],'#9b8768');
+    terrain.block(x+.22,y-.93,z,.35,.32,.30,['#a88a64','#76614e','#52433c']);
+    const [px,py]=p(.59,-.18,1.08);
+    ctx.fillStyle='#ff8e69';
+    ctx.fillRect(px-3.5,py-5,7,10);
+    if(game.profile.delivery==='trace'){
+      terrain.block(x-.53,y-.33,z,.91,.62,.48,['#b99f76','#80684f','#645545']);
+      r.polygon([p(-.19,-.33,.49),p(-.06,-.33,.49),p(-.06,.30,.49),p(-.19,.30,.49)],'#534639');
+    }
   }
 
   shaftLamp(x,y,index){
@@ -684,7 +747,10 @@ export class WorldScenery {
     const time=still?0:game.time;
     const weather=style.weather;
     const speed=weather==='snow'?.021:weather==='ash'?.014:.032;
+    const fighting=game.foes.some(foe=>foe.windup>0 || foe.intent);
+    const strength=game.profile.effectStrength/100*(fighting?.65:1);
     ctx.save();
+    ctx.globalAlpha=.24+strength*.76;
     for(let i=0;i<4;i++){
       const x=width*((i*.31+time*speed*.37)%1.3-.16);
       const y=height*(.45+i*.13);
@@ -702,12 +768,12 @@ export class WorldScenery {
     const marks=weather==='snow'?'..+*':weather==='ash'?'..,:':weather==='water'?'.~':weather==='spores'?'.o+':'.:;';
     ctx.fillStyle=style.ink;
     ctx.font=Math.max(7,Math.min(13,width/105))+'px monospace';
-    for(let i=0;i<(still?13:32);i++){
+    for(let i=0;i<(still?13:32)*(.35+strength*.65);i++){
       const seed=scenicHash(i,71);
       const drift=(time*speed*(.5+seed)+i*.137)%1;
       const x=width*((seed+drift*.28)%1);
       const row=(i*.382+(weather==='snow'?drift:1-drift)*.16)%1;
-      ctx.globalAlpha=(.2+.65*Math.sin(drift*Math.PI))*(.23+seed*.28);
+      ctx.globalAlpha=(.2+.65*Math.sin(drift*Math.PI))*(.23+seed*.28)*(.23+.77*strength);
       ctx.fillText(marks[i%marks.length],x,height*(.18+row*.68));
     }
     ctx.restore();

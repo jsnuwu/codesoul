@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths } from "./data.js";
 import { clamp, distance } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -22,8 +22,9 @@ export class World {
     this.passage=null;
   }
 
-  exits() {
-    return routes[this.game.profile.area].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
+  exits(region=this.game.area().id) {
+    const index=areas.findIndex(area=>area.id===region);
+    return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
 
   exitAlong(angle) {
@@ -146,6 +147,9 @@ export class World {
   }
 
   siteVisible(site) {
+    const {profile}=this.game;
+    if(site.delivery==='tracks') return profile.delivery!=='idle';
+    if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
     return site.id!==mistBridge.discovery || this.game.profile.discoveries.includes(site.id);
   }
 
@@ -156,6 +160,11 @@ export class World {
 
   inspectSite(site) {
     const {game}=this;
+    const {profile}=game;
+    if(site.delivery==='crate' && !profile.defeatedBosses.includes(courierCaptain.bossId)){
+      game.ui.notify('Der Furtplünderer bewacht Maras Ware');
+      return;
+    }
     if(site.companion&&!game.profile.companion){
       game.profile.companion=true;
       game.combat.companion.join(site);
@@ -165,6 +174,27 @@ export class World {
       game.saveProfile();
       game.audio.play(site.signal?'shrine':'loot');
     }
+    if(site.practice){
+      game.ui.openPractice(site);
+      return;
+    }
+    if(site.delivery==='tracks' && profile.delivery==='search'){
+      profile.delivery='trace';
+      this.spawnCourier();
+      game.saveProfile();
+    }
+    if(site.delivery==='crate' && profile.delivery==='trace'){
+      profile.delivery='found';
+      game.saveProfile();
+      game.ui.revealLoot([['shipment',1]]);
+      game.audio.play('loot');
+      game.ui.notify('Maras Lieferung geborgen · Bring sie nach Kesselstadt oder behalte sie');
+      return;
+    }
+    if(site.delivery==='crate' && profile.delivery==='found'){
+      game.ui.openDeliveryCache(site);
+      return;
+    }
     const signals=game.area().sites.filter(place=>place.signal);
     const gateOpen=site.signal && signals.every(place=>game.profile.discoveries.includes(place.id));
     if(site.shop){
@@ -172,6 +202,64 @@ export class World {
       return;
     }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+  }
+
+  spawnCourier(){
+    const {game}=this;
+    if(game.area().id!=='ford' || game.profile.delivery!=='trace' ||
+       game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
+       game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
+    game.foes.push({...courierCaptain,maxHp:courierCaptain.hp,recovery:.85,flash:0,windup:0,
+      elevation:this.groundHeight(courierCaptain.x,courierCaptain.y)});
+  }
+
+  deliver(action,site){
+    const {game}=this,{profile,ui}=game;
+    if(!game.active || this.nearbySite()!==site) return false;
+    const atMara=site.id==='kessel-mara' && ui.menuType==='merchant';
+    if(atMara && action==='start' && profile.delivery==='idle'){
+      profile.delivery='search';
+    }else if(atMara && action==='return' && profile.delivery==='found'){
+      profile.delivery='returned';
+      this.credit(56);
+      ui.revealLoot([['coins',56]]);
+    }else if(action==='keep' && profile.delivery==='found' &&
+             (atMara || (site.delivery==='crate' && ui.menuType==='delivery'))){
+      profile.delivery='kept';
+      this.credit(16);
+      profile.stock.heal++;
+      ui.revealLoot([['coins',16],['heal',1]]);
+    }else{
+      return false;
+    }
+    game.saveProfile();
+    game.audio.play('loot');
+    return true;
+  }
+
+  shopGoods(site){
+    const goods=shopCatalog[site.shop];
+    if(site.shop!=='outfitter') return goods;
+    if(this.game.profile.delivery==='returned') return {...goods,heal:20,focus:15,reed:74};
+    if(this.game.profile.delivery==='kept'){
+      const {reedhood,...supplies}=goods;
+      return {...supplies,heal:38};
+    }
+    return goods;
+  }
+
+  forgeWeapon(site,id,path){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='merchant' || site.shop!=='smith' || this.nearbySite()!==site ||
+       !Object.hasOwn(forgePaths,path) || !profile.unlocked.includes(id) || id==='fists' ||
+       profile.forged[id] || profile.forgeCores<1 || profile.coins<forgeCost) return false;
+    profile.forgeCores--;
+    profile.coins-=forgeCost;
+    profile.forged[id]=path;
+    game.saveProfile();
+    game.audio.play('hammerHit');
+    game.ui.notify(weapons[id].name+' veredelt · '+forgePaths[path].name);
+    return true;
   }
 
   ownedCount(id){
@@ -202,6 +290,7 @@ export class World {
     const {profile}=this.game;
     if(weapons[id]){
       profile.unlocked=profile.unlocked.filter(weapon=>weapon!==id);
+      delete profile.forged[id];
       if(profile.offhand===id) profile.offhand=null;
     }else if(armorItems[id]){
       profile.armorOwned=profile.armorOwned.filter(armor=>armor!==id);
@@ -237,7 +326,7 @@ export class World {
       this.credit(value);
       game.ui.notify(lootItemName(id)+' verkauft · +'+value+' Taler');
     }else{
-      const goods=shopCatalog[merchant.shop];
+      const goods=this.shopGoods(merchant);
       if(!goods || !Object.hasOwn(goods,id)) return false;
       const price=goods[id];
       if(game.profile.coins<price || (!potions[id] && this.ownedCount(id))) return false;
@@ -279,6 +368,7 @@ export class World {
       encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared).map((foe,i)=>({
         ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
       }));
+    this.spawnCourier();
     ui.updateEncounterBar();
   }
 
@@ -298,6 +388,7 @@ export class World {
       game.audio.play(exit.shaft?'shaftPass':'gatePass');
       return;
     }
+    combat.finishPractice();
     world.visited.set(game.area().id,game.foes);
     game.profile.area=exit.index;
     game.player.x=arrival.x-arrival.dx*.84;
@@ -374,10 +465,7 @@ export class World {
         profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
         const {slot}=armorItems[id];
         if(profile.armor[slot]===id) profile.armor[slot]=null;
-      } else {
-        profile.unlocked=profile.unlocked.filter(owned=>owned!==id);
-        if(profile.offhand===id) profile.offhand=null;
-      }
+      } else this.removeOwned(id);
     }
     if(prize){
       if(prize.id in potions) profile.stock[prize.id]+=prize.count;
@@ -531,54 +619,51 @@ export class World {
     if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
   }
 
-  causeway(x, y) {
-    const area=this.game.profile.area;
-    if(this.game.area().id==='gorge') return Math.abs(y+3.4)<.96;
-    if(this.game.area().id==='aurora'){
+  causeway(x,y,region=this.game.area().id) {
+    if(region==='gorge') return Math.abs(y+3.4)<.96;
+    if(region==='aurora'){
       return Math.abs(y+3.4)<.95 || x>3 && Math.abs(x-4.3-Math.sin(y*.5)*.49)<1.08;
     }
-    if(area===1){
+    if(region==='ford'){
       return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
         y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
     }
-    if(area===3){
+    if(region==='archive'){
       return y<.65 && Math.abs(x-1.55-Math.sin(y*.51)*.65)<1.15 ||
         x>1.3 && Math.abs(y-.55-Math.sin(x*.41)*.38)<1.11;
     }
-    if(this.game.area().underground) return trailCoverage('roots',x,y)>.5;
+    if(region==='roots') return trailCoverage('roots',x,y)>.5;
     return false;
   }
 
-  floodwater(x, y) {
-    const area=this.game.profile.area;
-    if(this.causeway(x,y)) return false;
-    if(this.groundHeight(x,y)>.24) return false;
-    if(this.game.area().id==='gorge'){
+  floodwater(x,y,region=this.game.area().id) {
+    if(this.causeway(x,y,region)) return false;
+    if(this.groundHeight(x,y,region)>.24) return false;
+    if(region==='gorge'){
       if(this.onMistIsland(x,y)) return false;
       return this.inEllipse(x,y,mistBridge.moat) || Math.abs(x-Math.sin(y*.35)*.72)<2.64;
     }
-    if(this.game.area().id==='aurora'){
+    if(region==='aurora'){
       const island=Math.hypot((x-8.8)/2.05,(y+8.4)/1.7)<1;
       return !island && Math.hypot((x-5.8)/5.7,(y+5.7)/5.85)<1;
     }
-    if(area===3){
+    if(region==='archive'){
       return Math.hypot((x+3.1)/5.5,(y+4.3)/5.5)<1 ||
         Math.hypot((x-3.1)/4.3,(y-4.8)/3.7)<1;
     }
-    if(this.game.area().underground){
+    if(region==='roots'){
       return this.inEllipse(x,y,{x:2.9,y:-.88,rx:4.7,ry:3.9}) ||
         this.inEllipse(x,y,{x:-5.5,y:5.8,rx:3.9,ry:4.4});
     }
-    if(area!==1) return false;
+    if(region!=='ford') return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
     return north || south;
   }
 
-  groundHeight(x, y) {
-    const game = this.game;
-    const height=reliefHeight(game.area().id,x,y);
-    if(game.profile.area!==0) return height;
+  groundHeight(x,y,region=this.game.area().id) {
+    const height=reliefHeight(region,x,y);
+    if(region!=='meadow') return height;
     const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
     if(u*u+v*v>1.32) return height;
     const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));

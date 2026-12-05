@@ -203,3 +203,22 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   .sorted-items{max-height:33dvh;overflow:auto}
   #menuContent.skill-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#practiceHint{position:absolute;z-index:2;bottom:clamp(125px,18vh,180px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:88vw;pointer-events:none;background:#142126ef;border:1px solid #ba9972;
+  padding:10px 15px;color:#ffe1ad;font-size:clamp(12px,2.1vw,15px);text-align:center}
+.map-select,.map-note-form{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+.map-select select,.map-note-form input{width:100%;min-width:0;background:#101b22;border:1px solid #607268;
+  color:#e4ddcb;padding:7px 8px;font:inherit}
+.map-plot{display:grid;gap:7px;min-width:0}
+.area-map canvas{cursor:crosshair}
+.map-note-form{grid-template-columns:minmax(0,1fr)}
+#menuContent .map-key button{display:inline-block;width:auto;min-height:26px;margin-left:auto;padding:3px 6px;font-size:10px}
+.map-key li{flex-wrap:wrap}
+.journal-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#menuContent .journal-actions button{width:auto;min-height:33px;padding:5px 9px}
+#menuContent .journal-actions button[aria-pressed=true]{border-color:#b59670;color:#fce0a7}
+.forge-comparison{display:grid;gap:5px;color:#dfd3b9}
+.forge-comparison h4{margin:4px 0 0;font-size:13px;color:#efcea0}
+.forge-comparison [data-path]{display:grid;gap:2px;background:#1a282b;padding:6px 8px;border:1px solid #56695e}
+.forge-comparison [data-chosen]{border-color:#d4a875;background:#38322c}
+.forge-comparison span{font-size:11px;color:#c5d0c5}

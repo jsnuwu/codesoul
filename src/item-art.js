@@ -13,7 +13,7 @@ export function paintItemImage(image,id) {
 function drawItemImage(id){
   if(id==='foundryprint') return drawFoundryPrint();
   if(keepsakes[id]) return drawRootPrint();
-  if(id.startsWith('talent:') || id==='coins' || id==='sigil' || id==='echo') return drawTokenImage(id);
+  if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment'].includes(id)) return drawTokenImage(id);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d');
@@ -171,7 +171,8 @@ function drawTokenImage(id){
   image.width=image.height=96;
   const ctx=image.getContext('2d');
   const key=id.split(':').at(-1);
-  const [ink,design]=id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
+  const [ink,design]=id==='forgecore'?['#ffa270','core']:id==='shipment'?['#d7c19a','parcel']:
+    id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
     id==='echo'?['#f0a58e','flame']:talents[key]?(skillInk[key]??['#c8dbba','pulse']):['#c8dbba','pulse'];
   const glow=ctx.createRadialGradient(49,45,2,49,44,55);
   glow.addColorStop(0,ink+'5b');
@@ -188,7 +189,14 @@ function drawTokenImage(id){
     ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
     if(fill) ctx.fill();else ctx.stroke();
   };
-  if(design==='blade'){
+  if(design==='core'){
+    lines([[48,18],[69,32],[77,54],[61,74],[34,75],[19,51],[30,30],[48,18]]);
+    lines([[48,18],[43,45],[55,52],[46,72]]);
+    lines([[43,45],[22,49]]);lines([[55,52],[74,52]]);
+  }else if(design==='parcel'){
+    lines([[20,36],[47,20],[76,38],[76,67],[48,80],[20,65],[20,36],[48,52],[76,38]]);
+    lines([[48,52],[48,80]]);lines([[33,27],[61,44],[61,74]]);
+  }else if(design==='blade'){
     lines([[28,71],[34,63],[61,29],[75,20],[71,35],[39,66],[28,71]]);
     lines([[28,56],[47,73]]); lines([[28,50],[49,23]]);
     if(key==='dual') lines([[71,72],[47,52],[30,25],[44,34],[71,72]]);

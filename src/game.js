@@ -83,6 +83,7 @@ export class Game {
     const sceneRenderer = this.sceneRenderer;
     const combat = this.combat;
     ui.showMenu('');
+    combat.finishPractice();
     world.visited.delete(this.area().id);
     const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
     if(checkpoint>=0){
@@ -111,6 +112,7 @@ export class Game {
     combat.sprintDelay=0;
     combat.lifeDelay=0;
     combat.hitStop=0;
+    combat.attackSpec=null;
     combat.fatalAttack=null;
     combat.playerDeath=null;
     combat.resultDelay=0;
@@ -139,10 +141,11 @@ export class Game {
     world.visited.clear();
     world.chartCell=null;
     world.machineUntil=0;
-    const {playerName,audio}=this.profile;
-    this.profile={...defaultProfile(),playerName,audio};
+    const {playerName,audio,effectStrength}=this.profile;
+    this.profile={...defaultProfile(),playerName,audio,effectStrength};
     ui.invItem=null;
     ui.invTab='weapons';
+    ui.mapArea=null;
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -184,12 +187,14 @@ export class Game {
         }
         return;
       }
+      if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if(ui.menuType==='pause') return;
       const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
       if(ui.menuType==='restart') return;
       if(key in screens){
         if(!e.repeat && (ui.menuType || this.active)){
           e.preventDefault();
+          if(key==='m' && ui.menuType!=='map') ui.mapArea=null;
           ui.showMenu(ui.menuType===screens[key]?'':screens[key]);
         }
         return;

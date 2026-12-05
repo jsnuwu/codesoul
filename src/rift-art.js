@@ -22,8 +22,9 @@ export function drawRiftPath(game){
   const {angle,age}=effect;
   const spec=abilitySpecs.rift;
   const still=riftMotion?.matches;
+  const strength=.20+.80*game.profile.effectStrength/100;
   const q=riftCast?clamp(age/spec.charge,0,1):clamp(age/spec.sweep,0,1);
-  const energy=riftCast?Math.sin(q*Math.PI*.72):clamp(1-age/spec.linger,0,1);
+  const energy=(riftCast?Math.sin(q*Math.PI*.72):clamp(1-age/spec.linger,0,1))*strength;
   const at=(a,dist,z=0)=>{
     const u=x+Math.cos(a)*dist,v=y+Math.sin(a)*dist;
     return r.project(u,v,world.groundHeight(u,v)+z);
@@ -61,14 +62,14 @@ export function drawRiftPath(game){
       const stem=at(a,corona*.31,.07);
       const bend=at(a+.037,corona*.68,.055);
       const edge=at(a-.023,corona,.047);
-      traceRift(ctx,[stem,bend,edge],'#fa8750',Math.max(1.1,scale*.042),tail*.74);
-      traceRift(ctx,[bend,at(a+.093,corona*.86,.06)],'#ffbf81',.9,tail*.65);
+      traceRift(ctx,[stem,bend,edge],'#fa8750',Math.max(1.1,scale*.042),tail*.74*strength);
+      traceRift(ctx,[bend,at(a+.093,corona*.86,.06)],'#ffbf81',.9,tail*.65*strength);
       const arc=Array.from({length:7},(_,i)=>at(a+.16+i*.064,corona*.82,.047));
-      traceRift(ctx,arc,'#ffa56f',1.3,tail*.73);
+      traceRift(ctx,arc,'#ffa56f',1.3,tail*.73*strength);
     }
     const hot=clamp(1-age/.78,0,1);
     ctx.globalAlpha=1;
-    r.lighting.groundGlow(x,y,world.groundHeight(x,y)+.036,1+q*3.1,'#e76536',hot*.48);
+    r.lighting.groundGlow(x,y,world.groundHeight(x,y)+.036,1+q*3.1,'#e76536',hot*.48*strength);
   }
   ctx.restore();
 }
@@ -79,6 +80,7 @@ export function drawRiftArt(game){
   const {sceneRenderer:r,time,world}=game;
   const {ctx,scale}=r;
   const still=riftMotion?.matches;
+  const strength=.20+.80*game.profile.effectStrength/100;
   ctx.save();
   ctx.globalCompositeOperation='lighter';
   if(riftCast){
@@ -89,12 +91,12 @@ export function drawRiftArt(game){
       const a=angle+i*Math.PI/7+(still?0:time*(2+q*5));
       const radius=.20+(1-q)*(.47+i%3*.09);
       const base=elevation+.24+q*.56+i%3*.12;
-      ctx.globalAlpha=.25+q*.42;
+      ctx.globalAlpha=(.25+q*.42)*strength;
       r.glyph(x+Math.cos(a)*radius,y+Math.sin(a)*radius,base,i,'#ff8b67',Math.max(7,scale*.23));
       if(i%2===0 && !still){
         const edge=r.project(x+Math.cos(a)*radius,y+Math.sin(a)*radius,base);
         const tail=r.project(x+Math.cos(a-.14)*(radius+.19),y+Math.sin(a-.14)*(radius+.19),base-.26);
-        traceRift(ctx,[tail,edge],'#fa9061',1.1,q*.72);
+        traceRift(ctx,[tail,edge],'#fa9061',1.1,q*.72*strength);
       }
     }
   }else{
@@ -106,18 +108,18 @@ export function drawRiftArt(game){
       const lower=r.project(foe.x,foe.y,z+.055);
       const mid=r.project(foe.x-.06,foe.y,z+h*.63);
       const tip=r.project(foe.x+.08,foe.y,z+h);
-      traceRift(ctx,[lower,mid,tip],'#f76d44',Math.max(2,scale*.086),energy*.56);
-      traceRift(ctx,[lower,mid,tip],'#ffe0a2',1,energy*.91);
-      ctx.globalAlpha=energy*.8;
+      traceRift(ctx,[lower,mid,tip],'#f76d44',Math.max(2,scale*.086),energy*.56*strength);
+      traceRift(ctx,[lower,mid,tip],'#ffe0a2',1,energy*.91*strength);
+      ctx.globalAlpha=energy*.8*strength;
       r.glyph(foe.x+.08,foe.y,z+h+.045,3,'#ffd880',Math.max(7,scale*.19));
     }
     ctx.font=Math.max(7,scale*.18)+'px monospace';
-    for(let i=0;i<(still?0:22);i++){
+    for(let i=0;i<(still?0:22)*strength;i++){
       const phase=(1-energy)*(1+i%4*.17);
       const a=riftWake.angle+i*2.399;
       const d=(.35+phase*(2.5+i%5*.42));
       const x=riftWake.x+Math.cos(a)*d,y=riftWake.y+Math.sin(a)*d;
-      ctx.globalAlpha=energy*(.38+i%3*.15);
+      ctx.globalAlpha=energy*(.38+i%3*.15)*strength;
       ctx.fillStyle=i%3?'#e98461':'#ffe3bd';
       ctx.fillText(riftMarks[i%riftMarks.length],...r.project(x,y,world.groundHeight(x,y)+.10+phase*.87));
     }
@@ -134,6 +136,8 @@ export class RiftSplitRenderer {
   draw(wake,ratio){
     if(!wake) return false;
     const r=this.renderer;
+    const strength=r.game.profile.effectStrength/100;
+    if(strength<.12) return false;
     const {x,y,z,angle,age}=wake;
     const {display:ctx,width,height,scale}=r;
     const opening=clamp(age/.065,0,1);
@@ -144,7 +148,7 @@ export class RiftSplitRenderer {
     const [sx,sy]=r.project(x,y,z+.45);
     const [ex,ey]=r.project(x+Math.cos(angle),y+Math.sin(angle),z+.45);
     const tilt=Math.atan2(ey-sy,ex-sx);
-    const gap=this.reducedMotion?.matches?0:Math.min(4.5,1.8+scale*.06)*spread;
+    const gap=this.reducedMotion?.matches?0:Math.min(4.5,1.8+scale*.06)*spread*strength;
     const extent=Math.max(Math.hypot(sx,sy),Math.hypot(width-sx,sy),
       Math.hypot(sx,height-sy),Math.hypot(width-sx,height-sy))+12;
     const overscan=(gap+2)/Math.min(width,height);
@@ -180,7 +184,7 @@ export class RiftSplitRenderer {
       ctx.restore();
     }
 
-    const shimmer=Math.max(0,1-age/.65);
+    const shimmer=Math.max(0,1-age/.65)*strength;
     const glint=Math.max(20,Math.min(54,scale*1.35));
     const light=ctx.createLinearGradient(-glint,0,glint*2,0);
     light.addColorStop(0,'#e56b69');

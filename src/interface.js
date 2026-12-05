@@ -1,6 +1,6 @@
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, shopCatalog, talents } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -42,6 +42,7 @@ export class GameInterface {
     this.findPreview=document.querySelector('#findPreview');
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
+    this.practiceHint=document.querySelector('#practiceHint');
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -55,6 +56,8 @@ export class GameInterface {
     this.invTab='weapons';
     this.invItem=null;
     this.discardPending=null;
+    this.mapArea=null;
+    this.forgeItem=null;
     this.hintUntil = 0;
   }
 
@@ -340,6 +343,7 @@ export class GameInterface {
       return button;
     };
     if(weapons[current]){
+      if(current!=='fists') detail.append(this.forgeComparison(current));
       action('equip','In die Haupthand',()=>this.equip('weapon',current),current===profile.weapon);
       if(profile.talents.includes('dual') && current!=='fists'){
         const off=profile.offhand===current;
@@ -400,7 +404,8 @@ export class GameInterface {
 
   openMerchant(site){
     this.merchant=site;
-    this.tradeMode='buy';
+    this.tradeMode=site.id==='kessel-mara' && ['idle','found'].includes(this.game.profile.delivery)?'delivery':'buy';
+    this.forgeItem=null;
     this.showMenu('merchant');
   }
 
@@ -410,12 +415,21 @@ export class GameInterface {
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
     this.emptyMessage(this.menuContent,world.siteText(merchant));
-    this.appendTabs(this.menuContent,[['buy','Kaufen'],['sell','Verkaufen']],this.tradeMode,mode=>{
+    if(merchant.id==='kessel-mara' && this.tradeMode!=='delivery'){
+      if(profile.delivery==='returned') this.emptyMessage(this.menuContent,'„Für dich gibt es den Proviant zum Freundschaftspreis.“');
+      if(profile.delivery==='kept') this.emptyMessage(this.menuContent,'„Über den Warenballen reden wir nicht mehr. Was brauchst du?“');
+    }
+    const tabs=[['buy','Kaufen'],['sell','Verkaufen']];
+    if(merchant.shop==='smith') tabs.push(['forge','Veredeln']);
+    if(merchant.id==='kessel-mara') tabs.push(['delivery','Lieferung']);
+    this.appendTabs(this.menuContent,tabs,this.tradeMode,mode=>{
       this.tradeMode=mode;
       this.showMenu('merchant');
     });
+    if(this.tradeMode==='forge'){this.drawForge(merchant);return;}
+    if(this.tradeMode==='delivery'){this.drawDelivery(merchant);return;}
     const selling=this.tradeMode==='sell';
-    const goods=shopCatalog[merchant.shop];
+    const goods=world.shopGoods(merchant);
     const ids=(selling?[...profile.unlocked,...profile.armorOwned,...Object.keys(potions)]
       .filter(id=>world.ownedCount(id)>0&&world.resale(id)>0):Object.keys(goods))
       .sort((a,b)=>lootItemName(a).localeCompare(lootItemName(b),'de'));
@@ -432,21 +446,160 @@ export class GameInterface {
     }
   }
 
+  forgeComparison(id){
+    const section=document.createElement('section');
+    section.className='forge-comparison';
+    const heading=document.createElement('h4');
+    heading.textContent='Veredelungen';
+    section.append(heading);
+    const {forged}=this.game.profile;
+    for(const [path,{name,detail}] of Object.entries(forgePaths)){
+      const card=document.createElement('div');
+      card.dataset.path=path;
+      if(forged[id]===path) card.dataset.chosen='';
+      const label=document.createElement('strong');
+      label.textContent=name+(forged[id]===path?' · Aktiv':'');
+      const copy=document.createElement('span');
+      const spec=forgedWeapon(id,path);
+      const baseline=weapons[id];
+      const format=item=>Math.min(...(item.strikes??[item]).map(strike=>strike.impact)).toLocaleString('de-DE',{maximumFractionDigits:2});
+      copy.textContent=path==='recovery'?format(baseline)+' s → '+format(spec)+' s Erholung':detail;
+      card.append(label,copy);
+      section.append(card);
+    }
+    return section;
+  }
+
+  drawForge(merchant){
+    const {world,profile}=this.game;
+    this.emptyMessage(this.menuContent,profile.forgeCores+' Bosskern'+(profile.forgeCores===1?'':'e')+
+      ' · Pro Waffe kannst du eine Veredelung wählen. Sie kostet 1 Bosskern und '+forgeCost+' Taler.');
+    if(!profile.unlocked.length){this.emptyMessage(this.menuContent,'Du brauchst eine Waffe im Inventar.');return;}
+    const label=document.createElement('label');
+    label.className='map-select';
+    label.textContent='Waffe';
+    const pick=document.createElement('select');
+    for(const id of profile.unlocked) pick.append(new Option(weapons[id].name,id));
+    const id=profile.unlocked.includes(this.forgeItem)?this.forgeItem:profile.unlocked[0];
+    pick.value=id;
+    pick.onchange=()=>{
+      this.forgeItem=pick.value;
+      this.showMenu('merchant');
+    };
+    label.append(pick);
+    this.menuContent.append(label,this.forgeComparison(id));
+    if(profile.forged[id]) return;
+    for(const [path,{name,detail}] of Object.entries(forgePaths)){
+      const action=this.menuButton(name+' schmieden',detail,()=>{
+        if(world.forgeWeapon(merchant,id,path)) this.showMenu('merchant');
+      },{disabled:profile.forgeCores<1 || profile.coins<forgeCost});
+      action.dataset.forge=path;
+    }
+  }
+
+  openDeliveryCache(site){
+    this.deliverySite=site;
+    this.showMenu('delivery');
+  }
+
+  drawDelivery(site){
+    const {game}=this,{profile,world}=game;
+    const lines={
+      idle:'„Mein Karren hätte längst hier sein sollen. Schau in der Furt am Ostufer, wo der Weg nach Süden abbiegt.“',
+      search:'Suche am Ostufer der Versunkenen Furt nach Maras Karren.',
+      trace:'Die Schleifspuren führen vom Karren das Ostufer hinauf zur roten Lagerlaterne.',
+      found:'Maras Warenballen ist geborgen. Du kannst ihn abgeben oder für dich öffnen.',
+      returned:'„Danke. Ab jetzt bekommst du meinen Reiseproviant günstiger. Schau dir auch den Schilfpanzer an.“',
+      kept:'„Ich habe von meinem Warenballen gehört. Ab jetzt gibt es hier nur den kleinen Reisevorrat.“'
+    };
+    this.emptyMessage(this.menuContent,lines[profile.delivery]);
+    const cache=site.delivery==='crate';
+    const add=(id,name,detail)=>{
+      const button=this.menuButton(name,detail,()=>{
+        if(world.deliver(id,site)) this.showMenu(cache?'':'merchant');
+      });
+      button.dataset.deliveryAction=id;
+    };
+    if(profile.delivery==='idle') add('start','Nach der Lieferung suchen','Versunkene Furt');
+    if(profile.delivery==='found'){
+      if(!cache) add('return','Lieferung zurückgeben','56 Taler und günstigerer Proviant bei Mara');
+      add('keep','Lieferung behalten','16 Taler und ein Heilmittel. Maras Angebot ändert sich.');
+    }
+  }
+
+  openPractice(site){
+    this.practiceSite=site;
+    this.showMenu('practice');
+  }
+
+  drawMap(){
+    const {game}=this,{profile}=game;
+    const known=areas.filter(area=>area===game.area() || profile.charted[area.id]?.length ||
+      area.sites?.some(site=>profile.discoveries.includes(site.id)));
+    const area=known.find(area=>area.id===this.mapArea)??game.area();
+    this.mapArea=area.id;
+    this.menuDetail.textContent='Erkundetes Gelände · Klicke auf die Karte, um eine Markierung zu setzen';
+    const label=document.createElement('label');
+    label.className='map-select';
+    label.textContent='Gebiet';
+    const select=document.createElement('select');
+    for(const region of known){
+      const pinned=region.sites?.some(site=>profile.pinnedHints.includes(site.id));
+      select.append(new Option((pinned?'◆ ':'')+region.name,region.id));
+    }
+    select.value=area.id;
+    select.onchange=()=>{
+      this.mapArea=select.value;
+      this.showMenu('map');
+    };
+    label.append(select);
+    this.menuContent.append(label);
+    drawAreaMap(game,this.menuContent,area);
+  }
+
   drawJournal() {
     this.menuDetail.textContent='Entdeckte Spuren und Hinweise';
     let entries=0;
+    const {game}=this,{profile}=game;
+    const hints=[];
     for(const area of areas){
       for(const site of area.sites||[]){
-        if(!this.game.profile.discoveries.includes(site.id)) continue;
-        entries++;
-        const entry=document.createElement('article');
-        const title=document.createElement('h3');
-        const text=document.createElement('p');
-        title.textContent=site.name+' · '+area.name;
-        text.textContent=this.game.world.siteText(site);
-        entry.append(title,text);
-        this.menuContent.append(entry);
+        if(profile.discoveries.includes(site.id)) hints.push({area,site});
       }
+    }
+    const isPinned=id=>profile.pinnedHints.includes(id);
+    hints.sort((a,b)=>Number(isPinned(b.site.id))-Number(isPinned(a.site.id)));
+    for(const {area,site} of hints){
+      entries++;
+      const entry=document.createElement('article');
+      const title=document.createElement('h3');
+      const text=document.createElement('p');
+      title.textContent=site.name+' · '+area.name;
+      text.textContent=game.world.siteText(site);
+      if(site.id==='kessel-mara' && profile.delivery==='search')
+        text.textContent+=' Suche den Karren am Ostufer der Versunkenen Furt.';
+      const actions=document.createElement('div');
+      actions.className='journal-actions';
+      const pin=document.createElement('button');
+      pin.type='button';
+      pin.textContent=isPinned(site.id)?'Lösen':'Anheften';
+      pin.dataset.pinHint=site.id;
+      pin.setAttribute('aria-pressed',String(isPinned(site.id)));
+      pin.onclick=()=>{
+        profile.pinnedHints=isPinned(site.id)?profile.pinnedHints.filter(id=>id!==site.id):[...profile.pinnedHints,site.id];
+        game.saveProfile();
+        this.showMenu('journal');
+      };
+      const locate=document.createElement('button');
+      locate.type='button';
+      locate.textContent='Auf Karte zeigen';
+      locate.onclick=()=>{
+        this.mapArea=area.id;
+        this.showMenu('map');
+      };
+      actions.append(pin,locate);
+      entry.append(title,text,actions);
+      this.menuContent.append(entry);
     }
     if(!entries){
       const empty=document.createElement('p');
@@ -505,6 +658,26 @@ export class GameInterface {
       audio.append(row);
     }
     this.menuContent.append(audio);
+    const effect=document.createElement('label');
+    effect.className='setting-row';
+    const effectLabel=document.createElement('span');
+    effectLabel.textContent='Visuelle Effektstärke';
+    const control=document.createElement('input');
+    control.type='range';
+    control.min=0;
+    control.max=100;
+    control.value=game.profile.effectStrength;
+    const amount=document.createElement('span');
+    amount.className='setting-value';
+    amount.textContent=control.value+' %';
+    amount.setAttribute('aria-hidden','true');
+    control.oninput=()=>{
+      game.profile.effectStrength=Number(control.value);
+      amount.textContent=control.value+' %';
+      game.saveProfile();
+    };
+    effect.append(effectLabel,control,amount);
+    this.menuContent.append(effect);
   }
 
   showMenu(type) {
@@ -517,9 +690,11 @@ export class GameInterface {
     if(!type) return;
     ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
-      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?'}[type];
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
+      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
-      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation'}[type];
+      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
+      practice:'practice-menu',delivery:'delivery-menu'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -528,8 +703,19 @@ export class GameInterface {
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
     }else if(type==='map'){
-      ui.menuDetail.textContent='Erkundetes Gelände';
-      drawAreaMap(game,ui.menuContent);
+      ui.drawMap();
+    }else if(type==='practice'){
+      ui.menuDetail.textContent=game.profile.practiceComplete?'Übung bestanden':'Schlag, Rolle und Steinkonter';
+      ui.emptyMessage(ui.menuContent,ui.practiceSite.text);
+      if(game.combat.practice){
+        ui.menuButton('Übung beenden','Zurück zur Erkundung',()=>{
+          game.combat.finishPractice();
+          ui.showMenu('');
+        });
+      }else ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+    }else if(type==='delivery'){
+      ui.menuDetail.textContent='Lager am Ostufer';
+      ui.drawDelivery(ui.deliverySite);
     }else if(type==='journal'){
       ui.drawJournal();
     } else if(type==='pause'){
@@ -609,13 +795,19 @@ export class GameInterface {
       machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
-        site.npc?' sprechen':site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
+        site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
+        site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
     }
     const counterReady=combat.wardCharge>0 && combat.cooldowns.pulse===0;
+    const instructions={hit:'J · Triff den Übungsgegner',dodge:'Leertaste · Rolle, wenn der Hieb herunterkommt',
+      counter:counterReady?'1 · Schlag jetzt mit dem Steinkonter zurück':'2 · Aktiviere Steinhaut und fange den Hieb ab'};
+    ui.practiceHint.hidden=!combat.practice;
+    if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
+      ui.practiceHint.textContent=instructions[combat.practice.step];
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
       '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
@@ -651,7 +843,11 @@ export class GameInterface {
     };
     this.closeMenu.onclick = () => this.showMenu("");
     for (const button of document.querySelectorAll(".controls [data-menu]")) {
-      button.onclick = () => { if (this.game.active) this.showMenu(button.dataset.menu); };
+      button.onclick = () => {
+        if(!this.game.active) return;
+        if(button.dataset.menu==='map') this.mapArea=null;
+        this.showMenu(button.dataset.menu);
+      };
     }
     this.resultButton.onclick = () => {
       if (this.resultButton.dataset.newRun === "yes") this.showMenu('restart');

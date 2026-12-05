@@ -17,7 +17,7 @@ export class CharacterRenderer {
     const direction=game.aim;
     const cast=combat.riftCast;
     const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !combat.riftCast;
-    const activeWeapon=weapons[combat.swingWeapon];
+    const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
     const fencing=game.attack>0 && activeWeapon.style==='rapier';
     const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
@@ -362,8 +362,8 @@ export class CharacterRenderer {
           [.73,.032,-.062,.056],[weapon.length,0,-.116,.095]]);
       }
     }
-    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?weapons[combat.swingWeapon]:game.equipped(),1);
-    if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?weapons[combat.swingWeapon]:weapons[game.profile.offhand],-1);
+    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
+    if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       sceneRenderer.polygon(panel.points,panel.color);
     }
@@ -522,6 +522,7 @@ export class CharacterRenderer {
         const at=(u,v)=>sceneRenderer.project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+.035);
         const width=move.hit?move.hit*.65:.12;
         sceneRenderer.polygon([at(0,-width),at(reach,-width),at(reach,width),at(0,width)],color+'32');
+        sceneRenderer.threatStroke('#f6c99c',Math.max(1,sceneRenderer.scale*.025));
         ctx.strokeStyle=color+(charge>.7?'cb':'69');
         ctx.lineWidth=Math.max(1,sceneRenderer.scale*.018);
         ctx.beginPath();
@@ -538,11 +539,12 @@ export class CharacterRenderer {
             foe.y+Math.sin(angle)*5.5,foe.elevation+.034));
         }
         sceneRenderer.polygon(points,'#86d2b24c');
+        sceneRenderer.threatStroke('#e0ffc3',Math.max(1,sceneRenderer.scale*.027));
       }
       const reach=foe.pattern==='wave'?1.65:foe.small?1.05:foe.phaseTwo?2.75:2.28;
       const echo=foe.impact>0;
       sceneRenderer.ring(foe,echo?reach*(1-foe.impact*.95):reach,
-        foe.pattern==='wave'?(foe.bossId==='archive-keeper'?'#7fcaa879':'#ca7ee655'):echo?'#ffa37569':'#e15e373f');
+        foe.pattern==='wave'?(foe.bossId==='archive-keeper'?'#7fcaa879':'#ca7ee655'):echo?'#ffa37569':'#e15e373f',!echo);
       for(let i=0;i<16;i++){
         const a=i/16*Math.PI*2+game.time*.4;
         sceneRenderer.glyph(foe.x+reach*Math.cos(a),foe.y+reach*Math.sin(a),foe.elevation+.04,i,'#ff9b72',Math.max(8,sceneRenderer.scale*.22));

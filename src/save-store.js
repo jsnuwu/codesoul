@@ -1,5 +1,5 @@
-import { areas, companionMaxLife, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
-import { loadChart } from "./cartography.js";
+import { areas, companionMaxLife, deliveryStages, forgePaths, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
+import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
 
@@ -10,7 +10,8 @@ export const defaultProfile = ()=>({
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
-  companionHp:companionMaxLife,prints:[],coins:0
+  companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
+  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[]
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -29,6 +30,11 @@ export class SaveStore {
       const previousRoll=['lost','kept','won'].includes(armorRoll)?
         {outcome:armorRoll,stake:'starter',prize:armorRoll==='won'?{id:'jackpot',count:1}:null}:null;
       const owned=Array.isArray(saved.armorOwned)?saved.armorOwned:[];
+      const unlocked=saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id));
+      const defeatedBosses=Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
+        clears.includes('sanctum')?['eye-keeper']:[];
+      const discoveries=Array.isArray(saved.discoveries)?
+        saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -36,7 +42,7 @@ export class SaveStore {
           const value=saved.audio?.[id];
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
-        unlocked:saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id)),
+        unlocked,
         stock:{...defaultProfile().stock,...saved.stock},
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
         armor:{head:saved.armor?.head??null,body:saved.armor?.body??(legacyArmor?'starter':null)},
@@ -44,16 +50,22 @@ export class SaveStore {
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
-        discoveries:Array.isArray(saved.discoveries)?
-          saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[],
+        discoveries,
         charted:loadChart(saved.charted),
         shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
         companion:saved.companion===true,
         companionHp:Number.isFinite(saved.companionHp)?Math.max(0,Math.min(companionMaxLife,saved.companionHp)):companionMaxLife,
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
-        defeatedBosses:Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
-          clears.includes('sanctum')?['eye-keeper']:[],
+        defeatedBosses,
+        effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
+        practiceComplete:saved.practiceComplete===true,
+        delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
+        forgeCores:Number.isSafeInteger(saved.forgeCores)?Math.max(0,saved.forgeCores):new Set(defeatedBosses).size,
+        forged:Object.fromEntries(unlocked.filter(id=>Object.hasOwn(forgePaths,saved.forged?.[id]))
+          .map(id=>[id,saved.forged[id]])),
+        pinnedHints:Array.isArray(saved.pinnedHints)?[...new Set(saved.pinnedHints.filter(id=>discoveries.includes(id)))]:[],
+        mapNotes:loadMapNotes(saved.mapNotes),
         area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
         checkpoint:areas.some(area=>area.id===saved.checkpoint)?saved.checkpoint:null,
         cleared:Array.isArray(saved.cleared)?saved.cleared:[],
