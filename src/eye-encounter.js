@@ -101,11 +101,11 @@ export class EyeEncounter {
       else this.fissures.push(fault);
       this.delay=keeper.phaseThree?2.45:3.85;
       game.audio.play(sealed?'eyeSeal':'eyeFracture');
-      const {player,combat}=game;
-      const struck=sealed?fault.centers.some(center=>distance(player,center)<=sealRadius):
-        this.nearFault(fault,player.x,player.y,gazeWidth);
-      if(struck && combat.playerCanBeHit()){
-        combat.hurt(player,sealed?28:31,'#ffb399',facing(player,keeper));
+      const {combat}=game;
+      for(const victim of combat.defenders()){
+        const struck=sealed?fault.centers.some(center=>distance(victim,center)<=sealRadius):
+          this.nearFault(fault,victim.x,victim.y,gazeWidth);
+        if(struck && combat.canHit(victim)) combat.hurt(victim,sealed?28:31,'#ffb399',facing(victim,keeper));
       }
       return;
     }

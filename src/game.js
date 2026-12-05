@@ -93,8 +93,7 @@ export class Game {
       {x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55};
     this.player={...spawn,hp:this.maxLife(),flash:0,elevation:world.groundHeight(spawn.x,spawn.y)};
     if(wake){
-      this.profile.stock.heal=Math.max(2,this.profile.stock.heal);
-      this.profile.stock.focus=Math.max(1,this.profile.stock.focus);
+      if(checkpoint>=0) combat.companion.rest();
       sceneRenderer.cameraLift=0;
     }
     sceneRenderer.camera=[this.player.x*.76,this.player.y*.76];
@@ -149,6 +148,7 @@ export class Game {
     this.profile.shortcuts=[];
     this.profile.discoveries=[];
     this.profile.charted={};
+    this.combat.companion.rest();
     this.profile.defeatedBosses=[];
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
@@ -207,6 +207,7 @@ export class Game {
       if(key==='e') world.interact();
       if(key==='f' && this.active) combat.cyclePotion();
       if(key==='x') combat.usePotion();
+      if(key==='g') combat.usePotion('companion');
       if(key==='1') combat.useAbility('pulse');
       if(key==='2') combat.useAbility('ward');
       if(key==='3') combat.useAbility('rift');

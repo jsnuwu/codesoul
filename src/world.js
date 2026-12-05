@@ -1,6 +1,6 @@
-import { areas, weapons, armorItems, keepsakes, potions, armorMachine, mapLimit, routes, mistBridge } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge } from "./data.js";
 import { clamp, distance } from "./math.js";
-import { hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
+import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
 
 export class World {
@@ -162,7 +162,88 @@ export class World {
     }
     const signals=game.area().sites.filter(place=>place.signal);
     const gateOpen=site.signal && signals.every(place=>game.profile.discoveries.includes(place.id));
+    if(site.shop){
+      game.ui.openMerchant(site);
+      return;
+    }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':site.text);
+  }
+
+  ownedCount(id){
+    const {profile}=this.game;
+    if(Object.hasOwn(weapons,id)) return Number(profile.unlocked.includes(id));
+    if(Object.hasOwn(armorItems,id)) return Number(profile.armorOwned.includes(id));
+    if(Object.hasOwn(keepsakes,id)) return Number(profile.prints.includes(id));
+    return Object.hasOwn(potions,id)?profile.stock[id]:0;
+  }
+
+  credit(amount){
+    const {profile}=this.game;
+    profile.coins=Math.min(Number.MAX_SAFE_INTEGER,profile.coins+amount);
+  }
+
+  grantItem(id,count){
+    const {profile}=this.game;
+    if(weapons[id]) profile.unlocked.push(id);
+    else if(armorItems[id]) profile.armorOwned.push(id);
+    else if(keepsakes[id]) profile.prints.push(id);
+    else if(potions[id]) profile.stock[id]+=count;
+    else if(id==='sigil') profile.points+=count;
+    else if(id==='coins') this.credit(count);
+  }
+
+  removeOwned(id){
+    if(!this.ownedCount(id) || id==='fists' || keepsakes[id]) return false;
+    const {profile}=this.game;
+    if(weapons[id]){
+      profile.unlocked=profile.unlocked.filter(weapon=>weapon!==id);
+      if(profile.offhand===id) profile.offhand=null;
+    }else if(armorItems[id]){
+      profile.armorOwned=profile.armorOwned.filter(armor=>armor!==id);
+      const {slot}=armorItems[id];
+      if(profile.armor[slot]===id) profile.armor[slot]=null;
+    }else{
+      profile.stock[id]--;
+    }
+    return true;
+  }
+
+  discardWeapon(id){
+    const {game}=this;
+    if(!game.active || game.ui.menuType!=='bag' || !Object.hasOwn(weapons,id) || !this.removeOwned(id)) return false;
+    game.saveProfile();
+    game.ui.notify(lootItemName(id)+' weggeworfen');
+    return true;
+  }
+
+  resale(id){
+    if(potions[id]) return id==='heal'?8:6;
+    if(weapons[id] && id!=='fists') return [8,17,28][weapons[id].tier];
+    if(armorItems[id]) return Math.max(5,Math.round(armorItems[id].guard*86));
+    return 0;
+  }
+
+  trade(merchant,id,selling){
+    const {game}=this;
+    if(!game.active || game.ui.menuType!=='merchant' || this.nearbySite()!==merchant) return false;
+    if(selling){
+      const value=this.resale(id);
+      if(!value || !this.removeOwned(id)) return false;
+      this.credit(value);
+      game.ui.notify(lootItemName(id)+' verkauft · +'+value+' Taler');
+    }else{
+      const goods=shopCatalog[merchant.shop];
+      if(!goods || !Object.hasOwn(goods,id)) return false;
+      const price=goods[id];
+      if(game.profile.coins<price || (!potions[id] && this.ownedCount(id))) return false;
+      game.profile.coins-=price;
+      this.grantItem(id,1);
+      game.ui.revealLoot([[id,1]]);
+      game.ui.notify(lootItemName(id)+' gekauft');
+    }
+    game.audio.play('loot');
+    game.saveProfile();
+    return true;
   }
 
   nearbyEcho() {
@@ -175,6 +256,7 @@ export class World {
     this.game.profile.echo=null;
     const leveled=this.game.gainExperience(echo.xp);
     this.game.ui.notify(echo.xp+' XP geborgen'+(leveled?' · Lvl '+this.game.profile.level:''));
+    this.game.ui.revealLoot([['echo',echo.xp]]);
   }
 
   prepareArea() {
@@ -267,7 +349,7 @@ export class World {
     ].filter(pool=>pool.length);
     const pool=pools[Math.floor(Math.random()*pools.length)];
     const id=pool[Math.floor(Math.random()*pool.length)];
-    return {id,count:id in potions?2:1,keepStake:true};
+    return {id,count:1,keepStake:true};
   }
 
   spinArmorMachine(id) {
@@ -294,6 +376,7 @@ export class World {
       if(prize.id in potions) profile.stock[prize.id]+=prize.count;
       else if(prize.id in armorItems) profile.armorOwned.push(prize.id);
       else profile.unlocked.push(prize.id);
+      game.ui.revealLoot([[prize.id,prize.count]]);
     }
     profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;
@@ -330,13 +413,12 @@ export class World {
     game.profile.checkpoint=game.area().id;
     game.player.hp=game.maxLife();
     game.stamina=game.maxEnergy();
-    game.profile.stock.heal=Math.max(2,game.profile.stock.heal);
-    game.profile.stock.focus=Math.max(1,game.profile.stock.focus);
+    game.combat.companion.rest();
     game.combat.resetAbilities();
     game.combat.projectiles=[];
     game.saveProfile();
     game.audio.play('shrine');
-    game.ui.notify('Rastschrein aktiviert · Leben und Verbrauchsitems aufgefüllt');
+    game.ui.notify('Rastschrein aktiviert · Leben und Ausdauer aufgefüllt');
   }
 
   interact() {
@@ -374,29 +456,17 @@ export class World {
     }
     const freshReward=!game.profile.claimedLoot.includes(chest.id);
     const collectedNow=Object.entries(chest.loot).filter(([id])=>
-      id==='sigil'?freshReward:id in weapons?!game.profile.unlocked.includes(id):
-      id in armorItems?!game.profile.armorOwned.includes(id):
-      id in keepsakes?!game.profile.prints.includes(id):true);
-    for(const [id,count] of collectedNow){
-      if(id in weapons){
-        if(!game.profile.unlocked.includes(id)) game.profile.unlocked.push(id);
-      } else if(id in armorItems){
-        if(!game.profile.armorOwned.includes(id)) game.profile.armorOwned.push(id);
-      } else if(id==='sigil'){
-        game.profile.points+=count;
-      } else if(id in keepsakes){
-        game.profile.prints.push(id);
-        ui.revealPrint(id);
-      } else {
-        game.profile.stock[id]+=count;
-      }
-    }
+      id==='sigil'?freshReward:!this.ownedCount(id)||Object.hasOwn(potions,id));
+    for(const [id,count] of collectedNow) this.grantItem(id,count);
     chest.state='empty';
     game.profile.collected.push(chest.id);
     if(freshReward) game.profile.claimedLoot.push(chest.id);
-    if(collectedNow.length) game.audio.play('loot');
+    if(collectedNow.length){
+      game.audio.play('loot');
+      ui.revealLoot(collectedNow);
+    }
     ui.notify(collectedNow.length?collectedNow.map(([id,count])=>
-      (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||keepsakes[id]||{name:'Talentpunkt'}).name).join(' · '):
+      (count>1?count+'× ':'')+lootItemName(id)).join(' · '):
       'Diese Ausrüstung hast du bereits');
     game.saveProfile();
   }
@@ -404,10 +474,12 @@ export class World {
   blocked(x, y) {
     const game = this.game;
     const area=game.area();
-    const treePresent=!area.frontier && !area.underground && game.profile.area!==2;
+    const treePresent=!area.frontier && !area.underground && !area.safe && area.id!=='slag' && game.profile.area!==2;
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
     if(Math.hypot(x-landmark.x,y-landmark.y)<landmark.solid) return true;
+    if(area.safe && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
+      return true;
     if(game.profile.area===0 && Math.hypot(x-armorMachine.x,y-armorMachine.y)<.52) return true;
     if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
     if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;

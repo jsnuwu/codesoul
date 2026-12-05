@@ -1,6 +1,6 @@
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, potions, talents } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, shopCatalog, talents } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -17,6 +17,11 @@ export class GameInterface {
     this.game = game;
     this.life = document.querySelector('#life');
     this.energy = document.querySelector('#energy');
+    this.coinText=document.querySelector('#coinText');
+    this.companionStatus=document.querySelector('#companionStatus');
+    this.companionLife=document.querySelector('#companionLife');
+    this.companionText=document.querySelector('#companionText');
+    this.companionControl=document.querySelector('#companionControl');
     this.boss = document.querySelector('#boss');
     this.result = document.querySelector('#result');
     this.bossName = document.querySelector('#bossName');
@@ -46,6 +51,9 @@ export class GameInterface {
     this.resultButton = this.result.querySelector('button');
     this.exploreButton=document.querySelector('#keepExploring');
     this.menuType = "";
+    this.invTab='weapons';
+    this.invItem=null;
+    this.discardPending=null;
     this.hintUntil = 0;
   }
 
@@ -54,6 +62,7 @@ export class GameInterface {
     const ui = this;
     ui.life.max=game.maxLife();
     ui.energy.max=game.maxEnergy();
+    ui.coinText.textContent=game.profile.coins+' Taler';
     ui.areaName.textContent=game.area().name;
     ui.playerLevelLabel.textContent='Lvl '+game.profile.level;
     ui.playerXpText.textContent=game.profile.xp+' / '+game.xpNeeded()+' XP';
@@ -100,11 +109,18 @@ export class GameInterface {
     this.resultButton.focus({preventScroll:true});
   }
 
-  revealPrint(id){
-    const picture=this.findPreview.querySelector('img');
-    paintItemImage(picture,id);
-    picture.alt=keepsakes[id].description;
-    this.findPreview.querySelector('figcaption').textContent=keepsakes[id].name;
+  revealLoot(items){
+    const rows=items.map(([id,count])=>{
+      const card=document.createElement('figure');
+      const picture=document.createElement('img');
+      picture.alt='';
+      paintItemImage(picture,id);
+      const label=document.createElement('figcaption');
+      label.textContent=(count>1?count+'× ':'')+lootItemName(id);
+      card.append(picture,label);
+      return card;
+    });
+    this.findPreview.replaceChildren(...rows);
     this.findPreview.hidden=false;
     this.findUntil=this.game.time+4.4;
   }
@@ -115,7 +131,7 @@ export class GameInterface {
     if(!foe) return;
     if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
     if(this.boss.value!==foe.hp) this.boss.value=foe.hp;
-    const title=foe.name+(foe.phaseThree?' · Zerfall':foe.phaseTwo?' · Erwacht':'');
+    const title=foe.name+(foe.phaseThree?(foe.kind==='founder'?' · Überhitzt':' · Zerfall'):foe.phaseTwo?' · Erwacht':'');
     if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 
@@ -222,72 +238,191 @@ export class GameInterface {
     }
   }
 
-  drawInventory() {
-    const game = this.game;
-    const ui = this;
-    ui.menuDetail.textContent='Wähle ein Fundstück zum Anlegen. Klicke einen belegten Slot zum Ablegen.';
-    function group(title,className){
-      const section=document.createElement('section');
-      const heading=document.createElement('h3');
-      section.className=className;
-      heading.textContent=title;
-      section.append(heading);
-      ui.menuContent.append(section);
-      return section;
+  appendTabs(parent,options,selected,onChange){
+    const row=document.createElement('div');
+    row.className='item-tabs';
+    for(const [id,label] of options){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=label;
+      button.dataset.tab=id;
+      button.setAttribute('aria-pressed',String(selected===id));
+      button.onclick=()=>onChange(id);
+      row.append(button);
     }
-    function entry(section,title,info,action,options){
-      const button=ui.menuButton(title,info,action,options);
-      if(options?.weapon) button.style.setProperty('--weapon-color',weaponTiers[options.weapon.tier].color);
-      section.append(button);
-    }
-    const slots=group('Ausgerüstet','pack-gear');
-    for(const [slot,label] of Object.entries(armorSlots)){
-      const id=game.profile.armor[slot];
-      entry(slots,label,id?armorItems[id].name+' · Ablegen':'Leer',()=>{
-        game.profile.armor[slot]=null;
-        game.saveProfile();
-        ui.showMenu('bag');
-      },{disabled:!id,selected:Boolean(id),itemId:id});
-    }
-    const offhand=game.profile.offhand;
-    entry(slots,'Nebenhand',offhand?weapons[offhand].name+' · Ablegen':
-      game.profile.talents.includes('dual')?'Leer':'Talent: Zwei Klingen',()=>{
-      game.profile.offhand=null;
-      game.saveProfile();
-      ui.showMenu('bag');
-    },{disabled:!offhand,selected:Boolean(offhand),itemId:offhand});
-    const armory=group('Waffen','inventory-group');
-    for(const id of game.profile.unlocked.length?game.profile.unlocked:['fists']){
-      const item=weapons[id];
-      const primary=game.profile.weapon===id;
-      entry(armory,item.name,(primary?'Haupthand · ':'')+ui.weaponStats(item),
-        ()=>ui.equip('weapon',id),{selected:primary,weapon:item,itemId:id});
-      if(id!=='fists' && game.profile.talents.includes('dual') && id!==game.profile.weapon){
-        entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
-          game.profile.offhand=id;
-          game.saveProfile();
-          ui.showMenu('bag');
-        },{selected:offhand===id,itemId:id});
+    parent.append(row);
+  }
+
+  drawInventory(){
+    const {game}=this;
+    const {profile,world}=game;
+    this.menuDetail.textContent=profile.coins+' Taler';
+    const slots=document.createElement('div');
+    slots.className='loadout-overview';
+    for(const [tab,id,label] of [
+      ['weapons',profile.weapon,'Haupthand'],['weapons',profile.offhand,'Nebenhand'],
+      ['armor',profile.armor.head,'Kopf'],['armor',profile.armor.body,'Körper']
+    ]){
+      const slot=document.createElement('button');
+      slot.type='button';
+      slot.className='equipment-slot';
+      if(id){
+        const image=document.createElement('img');
+        image.alt='';
+        paintItemImage(image,id);
+        slot.append(image);
+      }else{
+        slot.classList.add('empty-slot');
       }
+      const text=document.createElement('strong');
+      text.textContent=label;
+      const name=document.createElement('span');
+      name.textContent=id?lootItemName(id):'Leer';
+      slot.append(text,name);
+      slot.onclick=()=>{this.invTab=tab;this.invItem=id;this.discardPending=null;this.showMenu('bag');};
+      slots.append(slot);
     }
-    const satchel=group('Verbrauchsitems','inventory-group');
-    for(const [id,item] of Object.entries(potions)){
-      entry(satchel,item.name,item.restore+' · ×'+game.profile.stock[id],()=>ui.equip('potion',id),{selected:game.profile.potion===id,itemId:id});
+    this.menuContent.append(slots);
+    this.appendTabs(this.menuContent,[['weapons','Waffen'],['armor','Rüstung'],['items','Verbrauch'],['prints','Bilder']],
+      this.invTab,tab=>{this.invTab=tab;this.invItem=null;this.discardPending=null;this.showMenu('bag');});
+    const {invTab}=this;
+    if(invTab==='prints'){
+      for(const id of profile.prints) this.appendPrint(this.menuContent,id);
+      if(!profile.prints.length) this.emptyMessage(this.menuContent,'Du hast noch keine Bilder gesammelt.');
+      return;
     }
-    const armorBag=group('Rüstung im Rucksack','inventory-group armor-supplies');
-    if(!game.profile.armorOwned.length){
-      const empty=document.createElement('p');
-      empty.textContent='Rüstung findest du in Kisten.';
-      armorBag.append(empty);
+    const ids=invTab==='weapons'?(profile.unlocked.length?[...profile.unlocked]:['fists']):
+      invTab==='armor'?[...profile.armorOwned]:Object.keys(potions);
+    const order=id=>id===profile.weapon?3:id===profile.offhand?2:Object.values(profile.armor).includes(id)?1:0;
+    ids.sort((a,b)=>order(b)-order(a) ||
+      (weapons[b]?.tier??armorItems[b]?.guard??0)-(weapons[a]?.tier??armorItems[a]?.guard??0)||
+      lootItemName(a).localeCompare(lootItemName(b),'de'));
+    if(!ids.length){this.emptyMessage(this.menuContent,'Noch keine Rüstung im Gepäck.');return;}
+    const current=ids.includes(this.invItem)?this.invItem:ids[0];
+    const grid=document.createElement('div');
+    grid.className='inventory-columns';
+    const list=document.createElement('div');
+    list.className='sorted-items';
+    for(const id of ids){
+      const status=id===profile.weapon?'Haupthand':id===profile.offhand?'Nebenhand':
+        Object.values(profile.armor).includes(id)?'Ausgerüstet':potions[id]?'× '+profile.stock[id]:'Im Gepäck';
+      const button=this.menuButton(lootItemName(id),status,()=>{
+        this.invItem=id;this.discardPending=null;this.showMenu('bag');
+      },{selected:id===current,itemId:id});
+      button.dataset.inventoryItem=id;
+      list.append(button);
     }
-    for(const id of game.profile.armorOwned){
-      const item=armorItems[id];
-      const equipped=game.profile.armor[item.slot]===id;
-      entry(armorBag,item.name,armorSlots[item.slot]+' · '+Math.round(item.guard*100)+' % Schutz',()=>{
-        game.profile.armor[item.slot]=equipped?null:id;
+    const detail=document.createElement('section');
+    detail.className='inventory-detail';
+    const title=document.createElement('h3');
+    title.textContent=lootItemName(current);
+    const thumb=document.createElement('img');
+    thumb.alt='';
+    paintItemImage(thumb,current);
+    const stats=document.createElement('p');
+    stats.textContent=weapons[current]?this.weaponStats(weapons[current]):
+      armorItems[current]?armorSlots[armorItems[current].slot]+' · '+Math.round(armorItems[current].guard*100)+' % Schutz':
+      potions[current].restore+' · '+profile.stock[current]+' im Vorrat';
+    detail.append(thumb,title,stats);
+    const action=(key,label,run,disabled=false)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.action=key;
+      button.textContent=label;
+      button.disabled=disabled;
+      button.onclick=run;
+      detail.append(button);
+      return button;
+    };
+    if(weapons[current]){
+      action('equip','In die Haupthand',()=>this.equip('weapon',current),current===profile.weapon);
+      if(profile.talents.includes('dual') && current!=='fists'){
+        const off=profile.offhand===current;
+        action('offhand',off?'Nebenhand ablegen':'In die Nebenhand',()=>{
+          profile.offhand=off?null:current;
+          game.saveProfile();
+          this.showMenu('bag');
+        },profile.weapon===current);
+      }
+      if(current!=='fists'){
+        const pending=this.discardPending===current;
+        if(pending) this.emptyMessage(detail,'Das Fundstück verschwindet aus deinem Inventar.');
+        const button=action('discard',pending?'Wegwerfen bestätigen':'Wegwerfen',()=>{
+          if(pending){
+            world.discardWeapon(current);
+            this.invItem=null;
+            this.discardPending=null;
+          }else{
+            this.discardPending=current;
+          }
+          this.showMenu('bag');
+        });
+        button.classList.add('danger-action');
+        if(pending) action('cancel','Behalten',()=>{this.discardPending=null;this.showMenu('bag');});
+      }
+    }else if(armorItems[current]){
+      const {slot}=armorItems[current];
+      const equipped=profile.armor[slot]===current;
+      action('equip',equipped?'Ablegen':'Anlegen',()=>{
+        profile.armor[slot]=equipped?null:current;
         game.saveProfile();
-        ui.showMenu('bag');
-      },{selected:equipped,itemId:id});
+        this.showMenu('bag');
+      });
+    }else{
+      action('select','In den Schnellslot',()=>this.equip('potion',current),profile.potion===current);
+    }
+    grid.append(list,detail);
+    this.menuContent.append(grid);
+  }
+
+  emptyMessage(parent,label){
+    const message=document.createElement('p');
+    message.textContent=label;
+    parent.append(message);
+  }
+
+  appendPrint(parent,id){
+    const print=document.createElement('figure');
+    print.className='found-print';
+    const img=document.createElement('img');
+    img.alt=keepsakes[id].description;
+    paintItemImage(img,id);
+    const caption=document.createElement('figcaption');
+    caption.textContent=keepsakes[id].name;
+    print.append(img,caption);
+    parent.append(print);
+  }
+
+  openMerchant(site){
+    this.merchant=site;
+    this.tradeMode='buy';
+    this.showMenu('merchant');
+  }
+
+  drawMerchant(){
+    const {game,merchant}=this;
+    const {profile,world}=game;
+    this.menuTitle.textContent=merchant.name;
+    this.menuDetail.textContent=profile.coins+' Taler verfügbar';
+    this.appendTabs(this.menuContent,[['buy','Kaufen'],['sell','Verkaufen']],this.tradeMode,mode=>{
+      this.tradeMode=mode;
+      this.showMenu('merchant');
+    });
+    const selling=this.tradeMode==='sell';
+    const goods=shopCatalog[merchant.shop];
+    const ids=(selling?[...profile.unlocked,...profile.armorOwned,...Object.keys(potions)]
+      .filter(id=>world.ownedCount(id)>0&&world.resale(id)>0):Object.keys(goods))
+      .sort((a,b)=>lootItemName(a).localeCompare(lootItemName(b),'de'));
+    if(!ids.length) this.emptyMessage(this.menuContent,'Du hast gerade nichts zum Verkaufen.');
+    for(const id of ids){
+      const owned=world.ownedCount(id);
+      const cost=selling?world.resale(id):goods[id];
+      const status=selling?cost+' Taler erhalten':
+        !potions[id]&&owned?'Bereits im Gepäck':cost+' Taler';
+      const button=this.menuButton(lootItemName(id),status,()=>{
+        if(world.trade(merchant,id,selling)) this.showMenu('merchant');
+      },{disabled:!selling&&((!potions[id]&&owned>0)||profile.coins<cost),itemId:id});
+      button.dataset.tradeItem=id;
     }
   }
 
@@ -312,17 +447,7 @@ export class GameInterface {
       empty.textContent='Lies einen Wegstein mit E, um den ersten Hinweis einzutragen.';
       this.menuContent.append(empty);
     }
-    for(const id of this.game.profile.prints){
-      const print=document.createElement('figure');
-      print.className='found-print';
-      const img=document.createElement('img');
-      img.alt=keepsakes[id].description;
-      paintItemImage(img,id);
-      const caption=document.createElement('figcaption');
-      caption.textContent=keepsakes[id].name;
-      print.append(img,caption);
-      this.menuContent.append(print);
-    }
+    for(const id of this.game.profile.prints) this.appendPrint(this.menuContent,id);
   }
 
   drawPause() {
@@ -379,15 +504,16 @@ export class GameInterface {
   showMenu(type) {
     const game = this.game;
     const ui = this;
+    if(type!=='bag') ui.discardPending=null;
     ui.menuType=type;
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
     ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
-      pause:'Einstellungen',map:'Karte',journal:'Fundbuch'}[type];
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
-      pause:'pause-settings',map:'map',journal:'journal'}[type];
+      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu'}[type];
     ui.menuContent.replaceChildren();
     if(type==='map'){
       ui.menuDetail.textContent='Erkundetes Gelände';
@@ -401,6 +527,8 @@ export class GameInterface {
       ui.drawMachine();
     } else if(type==='bag'){
       ui.drawInventory();
+    } else if(type==='merchant'){
+      ui.drawMerchant();
     } else if(type==='skills'){
       ui.menuDetail.textContent=game.profile.points+' Talentpunkte verfügbar';
       for(const [id,talent] of Object.entries(talents)){
@@ -415,7 +543,7 @@ export class GameInterface {
           if(id==='endurance') game.stamina+=30;
           game.saveProfile();
           ui.showMenu(type);
-        },{disabled:learned||locked||!game.profile.points,selected:learned});
+        },{disabled:learned||locked||!game.profile.points,selected:learned,itemId:'talent:'+id});
         button.dataset.skill=id;
         if(talent.requires) button.dataset.child='';
       }
@@ -468,7 +596,8 @@ export class GameInterface {
     const prompt=echo?'[E] '+echo.xp+' XP bergen':
       machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
-      site?'[E] '+site.name+(site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
+      site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
+        site.npc?' sprechen':site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
@@ -489,6 +618,17 @@ export class GameInterface {
       ui.findPreview.hidden=true;
       ui.findUntil=0;
     }
+  }
+
+  updateCompanionMeter(){
+    const actor=this.game.combat.companion.actor;
+    this.companionStatus.hidden=!actor;
+    this.companionControl.hidden=!actor;
+    if(!actor) return;
+    this.companionLife.max=actor.maxHp;
+    this.updateMeter(this.companionLife,this.companionText,actor.hp);
+    this.companionStatus.toggleAttribute('data-down',actor.hp===0);
+    if(actor.hp===0) this.companionText.textContent='Am Boden';
   }
 
   bindControls() {

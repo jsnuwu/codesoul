@@ -302,11 +302,12 @@ export function drawWard(game,front){
 }
 
 export function drawMistbladeSwing(game){
-  if(game.combat.swingWeapon!=='mistblade' || !game.attack) return;
+  const weapon=weapons[game.combat.swingWeapon];
+  if(!weapon.strikes || !game.attack) return;
   const r=game.sceneRenderer;
   const {ctx,scale}=r;
   const {player,aim,attack}=game;
-  const [sweep,thrust]=weapons.mistblade.strikes;
+  const [sweep,thrust]=weapon.strikes;
   const side=game.combat.swingSide;
   const still=reducedAbilityMotion?.matches;
   const at=(angle,reach,z)=>r.project(player.x+Math.cos(angle)*reach,player.y+Math.sin(angle)*reach,player.elevation+z);
@@ -324,8 +325,8 @@ export function drawMistbladeSwing(game){
     });
     const trail=edge.map(([x,y],i)=>[x,y+Math.sin(i/14*Math.PI)*scale*.115]);
     ctx.globalAlpha=fade*.41;
-    r.polygon([...edge,...trail.reverse()],'#7cccb4');
-    abilityLine(ctx,edge,'#bdf9e4',1.3,fade*.9);
+    r.polygon([...edge,...trail.reverse()],weapon.color);
+    abilityLine(ctx,edge,weapon.color,1.3,fade*.9);
   }
   if(jab>0 && jab<1){
     const fade=Math.sin(jab*Math.PI);
@@ -333,7 +334,7 @@ export function drawMistbladeSwing(game){
     for(let i=-1;i<=1;i++){
       const angle=aim+i*.055;
       const line=[at(angle,.73,.60),at(angle,reach*.79,.73+.09*i),at(aim,reach,.76)];
-      abilityLine(ctx,line,i?'#6bcdb4':'#dcfff0',i?1:1.75,fade*(i?.54:.95));
+      abilityLine(ctx,line,i?weapon.color:'#fff4d3',i?1:1.75,fade*(i?.54:.95));
     }
   }
   ctx.restore();

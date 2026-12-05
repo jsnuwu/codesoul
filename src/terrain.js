@@ -44,7 +44,9 @@ export class TerrainRenderer {
       return;
     }
     const path=surface.path(x+.5,y+.5)>.21;
-    if(seed>.45 && !path && game.area().id!=='gorge' && game.area().id!=='sanctum'){
+    const region=game.area().id;
+    if(region==='kessel'&&path) this.cobbles(x,y);
+    if(seed>.45 && !path && region!=='gorge' && region!=='sanctum' && region!=='kessel' && region!=='slag'){
       this.grass(x,y,Math.floor(seed*4));
     }
     if(seed>.46) this.gravel(x,y);
@@ -52,6 +54,24 @@ export class TerrainRenderer {
     if(game.area().id==='gorge' && game.world.causeway(x+.5,y+.5) && Math.abs(x)<4){
       this.bridgeGrain(x,y);
     }
+  }
+
+  cobbles(x,y){
+    const {sceneRenderer:r}=this.game,{ctx}=r;
+    ctx.strokeStyle='#514940a0';
+    ctx.lineWidth=Math.max(.56,r.scale*.014);
+    ctx.beginPath();
+    for(let row=0;row<3;row++){
+      const v=y+row*.33,step=row%2?.13:.02;
+      ctx.moveTo(...r.project(x,v,.020));
+      ctx.lineTo(...r.project(x+1,v,.020));
+      for(let col=0;col<4;col++){
+        const u=x+step+col*.25;
+        ctx.moveTo(...r.project(u,v,.020));
+        ctx.lineTo(...r.project(u+.015,v+.32,.020));
+      }
+    }
+    ctx.stroke();
   }
 
   bridgeGrain(x,y){
@@ -336,7 +356,9 @@ export class TerrainRenderer {
       gorge:[[-9,-2.1],[-2.8,-4.49],[2.8,-4.49],[7.2,-4.6],[-5.5,5.3]],
       aurora:[[-8.75,-4.6],[1.4,-3.9],[4.5,6.7],[5.5,-8.2]],
       archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]],
-      roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]]
+      roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]],
+      kessel:[[-9.75,.3],[-5.48,-.38],[-2.8,2.1],[-1.95,-1.05],[2.92,-.65],[5.3,1.35],[9.3,.46]],
+      slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]]
     };
     return lights[area].map(([x,y])=>({x,y}));
   }
@@ -355,7 +377,7 @@ export class TerrainRenderer {
     }
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
-    if(area==='roots') return [];
+    if(area==='roots'||area==='kessel'||area==='slag') return [];
     return [{x:-2.1,y:11.35,draw:()=>this.archivePillar(-2.1,11.35,2)}];
   }
 

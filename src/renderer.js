@@ -199,7 +199,8 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,draw:()=>terrain.frontier.site(site)})),
+      ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,
+        draw:()=>site.npc?this.landscapes.npc(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
@@ -214,7 +215,7 @@ export class SceneRenderer {
       this.landscapes.landmark(),
       ...this.landscapes.habitat(),
       ...(game.profile.area===0?[{x:-7.9,y:-6.83,draw:()=>terrain.tree(-7.9,-6.83)}]:[]),
-      ...(!game.area().frontier && !game.area().underground && game.profile.area!==2?
+      ...(!game.area().frontier && !game.area().underground && !game.area().safe && game.area().id!=='slag' && game.profile.area!==2?
         [{x:-4.56,y:-1.31,draw:()=>terrain.tree(-4.56,-1.31)}]:[]),
       ...world.chests.filter(chest=>world.chestVisible(chest)).map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>terrain.crate(chest)})),
       ...(game.profile.area===1 || game.profile.area===2?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
@@ -296,6 +297,7 @@ export class SceneRenderer {
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);
+    ui.updateCompanionMeter();
     ui.energy.toggleAttribute('data-sprint',combat.sprinting);
     ui.updateEncounterBar();
   }

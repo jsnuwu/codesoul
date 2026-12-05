@@ -17,12 +17,15 @@ export class CharacterRenderer {
     const direction=game.aim;
     const cast=combat.riftCast;
     const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !combat.riftCast;
-    const usingGleve=game.attack>0 && combat.swingWeapon==='mistblade';
-    const gleveThrust=usingGleve?Math.sin(clamp((.36-game.attack)/.29,0,1)*Math.PI):0;
+    const activeWeapon=weapons[combat.swingWeapon];
+    const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
+    const fencing=game.attack>0 && activeWeapon.style==='rapier';
+    const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
+    const gleveThrust=usingGleve||fencing?Math.sin(clamp((thrustStart-game.attack)/.29,0,1)*Math.PI):0;
     const gleveSwing=usingGleve?clamp((.70-game.attack)/.29,0,1):0;
     const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
     const twist=(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
-    const weight=usingGleve?.18*gleveThrust-.045*gleveRecover:0;
+    const weight=usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
     const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const fall=combat.playerDeath?clamp(combat.playerDeath.age/.65,0,1)**1.65:0;
@@ -37,7 +40,7 @@ export class CharacterRenderer {
     if(!a.flash) palette.steel=armorItems[game.profile.armor.body]?.colors||palette.cloth;
     const breath=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
     function point(side,front,height){
-      if(usingGleve){
+      if(usingGleve||fencing){
         const upper=clamp(height/.84,0,1);
         const lean=twist*upper;
         const c=Math.cos(lean),s=Math.sin(lean);
@@ -75,7 +78,7 @@ export class CharacterRenderer {
     }
     sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
-      const step=usingGleve?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
+      const step=usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
       armor(leg*.139,foot+.09,.02,.127,.29,.132,.21,.093,palette.steel);
       armor(leg*.145,foot*.65,.104,.099,.13,.151,.145,.208,palette.cloth);
@@ -117,6 +120,16 @@ export class CharacterRenderer {
     armor(0,.01,.620,.31,.225,.423,.273,.197,palette.steel);
     armor(0,0,.806,.425,.26,.29,.204,.106,palette.steel);
     armor(0,.01,.49,.36,.28,.39,.278,.061,palette.trim);
+    const badge=a.flash?'#fff0c1':'#c6a579';
+    const cloth=a.flash?'#dca47b':'#8c5a51';
+    face([point(-.19,.047,.89),point(-.078,.151,.848),point(.035,.154,.866),
+      point(.173,.061,.914),point(.064,.061,.974),point(-.092,.047,.957)],cloth);
+    const scarf=.054*Math.sin(game.time*4.3)+Math.abs(stride)*.36;
+    face([point(-.096,-.13,.934),point(-.171,-.08,.907),point(-.242,-.38-scarf,.77),
+      point(-.267,-.55-scarf,.49),point(-.183,-.48-scarf,.58),point(-.116,-.30,.81)],cloth);
+    face([point(-.094,.139,.846),point(-.012,.186,.781),point(.041,.183,.81),
+      point(-.055,.141,.854)],badge);
+    face([point(.102,.144,.49),point(.169,.146,.49),point(.166,.158,.453),point(.109,.160,.45)],badge);
     if(['frostscale','basaltmail','rootcoat'].includes(game.profile.armor.body)){
       for(let row=0;row<3;row++){
         for(let i=0;i<4;i++){
@@ -149,8 +162,9 @@ export class CharacterRenderer {
       }
       if(lift && (side===1 || use.id==='heal')){
         const handSide=shoulder*(1-.79*lift);
-        const handFront=.095+.18*lift;
-        const handHeight=.54+.49*lift;
+        const handing=use.recipient==='companion';
+        const handFront=.095+(handing?.49:.18)*lift;
+        const handHeight=.54+(handing?.05:.49)*lift;
         const pin=(offset,front,height)=>point(handSide+offset,handFront+front,handHeight+height);
         face([point(shoulder-.06,.045,.79),point(shoulder+.06,.045,.79),pin(.052,-.015,0),pin(-.052,-.015,0)],palette.cloth[1]);
         armor(handSide,handFront,handHeight,.092,.084,.085,.076,.085,palette.cloth);
@@ -177,7 +191,7 @@ export class CharacterRenderer {
         armor(handSide,handFront,handHeight-.042,.113,.113,.106,.106,.091,palette.cloth);
         continue;
       }
-      if(usingGleve && side===combat.swingSide){
+      if((usingGleve||fencing) && side===combat.swingSide){
         const handSide=side*(.335-gleveThrust*.19);
         const handFront=.22+gleveThrust*.56;
         const handHeight=.61+gleveThrust*.13;
@@ -238,18 +252,22 @@ export class CharacterRenderer {
     }
     function drawWeapon(weapon,side){
       const swinging=game.attack && combat.swingSide===side;
-      const glaive=weapon===weapons.mistblade;
+      const glaive=Boolean(weapon.strikes);
+      const rapier=weapon.style==='rapier';
       let swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):cast?side*(-.73+cast.age*.46):side*(-.28);
       if(glaive && swinging){
         const sweep=clamp((.67-game.attack)/.27,0,1);
         const align=clamp((.4-game.attack)/.11,0,1);
         swing=side*(-1.43+2.86*sweep*sweep*(3-2*sweep))*(1-align);
       }
-      const thrust=glaive && swinging?gleveThrust:0;
+      if(rapier && swinging) swing=side*(-.22)*(1-gleveThrust);
+      const thrust=(glaive||rapier) && swinging?gleveThrust:0;
       const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const metal=weapon.style==='pike'?['#bde9ef','#5e829f','#d4f7ff']:
+      const metal=rapier?['#d5c6a2','#7d7972','#f8eabd']:
+        weapon.style==='pike'?['#bde9ef','#5e829f','#d4f7ff']:
+        weapon.style==='hook'?['#d6a77a','#866051','#ffddaa']:
         glaive?['#9bc7ba','#416861','#daf8e8']:weapon.tier===2?['#e3bc88','#8f5746','#fff0bf']:
         weapon.tier===1?['#baceda','#758d9f',weapon.color]:['#b5c3c6','#707e86','#d7d8ca'];
       const wood=['#746052','#4b3b37'];
@@ -312,6 +330,10 @@ export class CharacterRenderer {
         face([top[0],top[1],pos(1.09,-.22,-.13),pos(.78,-.20,-.11)],'#563f43');
         face([top[1],top[2],pos(1.26,.14,-.12),pos(1.09,-.22,-.13)],'#755451');
         face([pos(.93,-.175,.07),pos(.98,-.10,.074),pos(1.14,.11,.056),pos(1.09,.12,.057)],'#edbd88');
+      } else if(rapier){
+        strip(-.18,.25,.024,.021,metal);
+        face([pos(.04,-.11,.018),pos(.24,-.085,.06),pos(.28,.067,.06),pos(.03,.111,.022)],'#af9471');
+        blade([[.23,.023,0,.02],[.48,.018,0,.035],[.92,.010,0,.073],[weapon.length,0,0,.087]]);
       } else if(weapon.style==='pike'){
         strip(-.26,1.06,.029,.019,wood);
         strip(.96,1.18,.032,.019,['#bfd9de','#5a8797']);

@@ -6,7 +6,11 @@ const huntPatterns={
       {kind:'circles',radius:1.6,damage:28,time:.98}]},
   rootwarden:{name:'Die Wurzeln erwachen',color:'#efd48d',
     attacks:[{kind:'lane',length:5.7,width:.65,damage:25,time:.90},
-      {kind:'circles',radius:1.37,damage:31,time:1.02}]}
+      {kind:'circles',radius:1.37,damage:31,time:1.02}]},
+  founder:{name:'Die Glocke glüht · Achte auf den freien Innenkreis',color:'#ffc58b',
+    attacks:[{kind:'lane',length:6.4,width:.84,damage:33,time:1.03},
+      {kind:'ring',radius:4.15,inner:1.45,damage:38,time:1.19},
+      {kind:'circles',radius:1.27,damage:28,time:.98}]}
 };
 const lesserKinds=new Set(['mite','newt']);
 const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -16,9 +20,10 @@ export function isLesser(foe){return lesserKinds.has(foe.kind);}
 
 export function updateHuntBoss(combat,foe,dt){
   const {game}=combat;
-  const {player,world}=game;
+  const {world}=game;
+  const target=combat.enemyTarget(foe);
   const spec=huntPatterns[foe.kind];
-  const gap=distance(player,foe);
+  const gap=distance(target,foe);
   if(!foe.alert && gap<6.45) foe.alert=true;
   if(!foe.alert) return;
   if(foe.burst){
@@ -29,6 +34,10 @@ export function updateHuntBoss(combat,foe,dt){
     foe.phaseTwo=true;
     game.ui.notify(spec.name);
   }
+  if(foe.kind==='founder' && !foe.phaseThree && foe.hp<=foe.maxHp*.22){
+    foe.phaseThree=true;
+    game.ui.notify('Der Guss ist überhitzt · Die Schläge kommen schneller');
+  }
   if(foe.intent){
     const intent=foe.intent;
     intent.age+=dt;
@@ -36,35 +45,38 @@ export function updateHuntBoss(combat,foe,dt){
     foe.intent=null;
     foe.burst={...intent,age:0};
     foe.recovery=foe.phaseTwo?.65:1.07;
-    const dx=player.x-intent.x,dy=player.y-intent.y;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
-    const along=dx*c+dy*s,across=dy*c-dx*s;
-    const hit=intent.kind==='circles'?
-      intent.centers.some(center=>distance(player,center)<=intent.radius):
-      intent.kind==='fan'?Math.hypot(dx,dy)<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
-      along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
-    if(hit && combat.playerCanBeHit())
-      combat.hurt(player,intent.damage,spec.color,facing(player,foe));
-    game.audio.play(foe.kind==='dragon'?'iceBlast':'rootSlam');
+    for(const victim of combat.defenders()){
+      const dx=victim.x-intent.x,dy=victim.y-intent.y;
+      const along=dx*c+dy*s,across=dy*c-dx*s;
+      const range=Math.hypot(dx,dy);
+      const hit=intent.kind==='circles'?intent.centers.some(center=>distance(victim,center)<=intent.radius):
+        intent.kind==='ring'?range>=intent.inner&&range<=intent.radius:
+        intent.kind==='fan'?range<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
+        along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
+      if(hit && combat.canHit(victim)) combat.hurt(victim,intent.damage,spec.color,facing(victim,foe));
+    }
+    game.audio.play(foe.kind==='dragon'?'iceBlast':foe.kind==='founder'?'bellSlam':'rootSlam');
     return;
   }
   if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
   if(gap>6.8){
-    world.move(foe,facing(foe,player),dt*foe.speed*(foe.phaseTwo?1.14:1));
+    world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.14:1));
     foe.step=1;
     return;
   }
   const cycle=foe.patternCount??0;
   const next=spec.attacks[cycle%spec.attacks.length];
-  const angle=facing(foe,player);
-  const centers=[{x:player.x,y:player.y}];
+  const angle=facing(foe,target);
+  const centers=[{x:target.x,y:target.y}];
   if(foe.phaseTwo && next.kind==='circles'){
     const bump=1.69*(cycle%4===1?1:-1);
-    centers.push({x:player.x-Math.sin(angle)*bump,y:player.y+Math.cos(angle)*bump});
+    centers.push({x:target.x-Math.sin(angle)*bump,y:target.y+Math.cos(angle)*bump});
+    if(foe.phaseThree) centers.push({x:target.x+Math.sin(angle)*bump,y:target.y-Math.cos(angle)*bump});
   }
-  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration:next.time*(foe.phaseTwo?.77:1)};
+  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration:next.time*(foe.phaseThree?.68:foe.phaseTwo?.77:1)};
   foe.patternCount=cycle+1;
-  game.audio.play(foe.kind==='dragon'?'iceCharge':'rootCharge');
+  game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='founder'?'bellCharge':'rootCharge');
 }
 
 export function drawHuntTell(game,foe){
@@ -103,6 +115,24 @@ export function drawHuntTell(game,foe){
         r.glyph(x,y,game.world.groundHeight(x,y)+lift,i,color,Math.max(7,scale*.21));
       }
     }
+  }else if(move.kind==='ring'){
+    ctx.beginPath();
+    for(const radius of [move.radius,move.inner]){
+      for(let i=0;i<36;i++){
+        const angle=i/36*Math.PI*2;
+        const point=at(move.x+Math.cos(angle)*radius,move.y+Math.sin(angle)*radius);
+        if(i) ctx.lineTo(...point);
+        else ctx.moveTo(...point);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle=color;
+    ctx.globalAlpha=opacity*(active?.13+.15*stage:.59*stage);
+    ctx.fill('evenodd');
+    ctx.strokeStyle=color;
+    ctx.lineWidth=Math.max(.9,scale*.029);
+    ctx.globalAlpha=opacity*(.44+stage*.4);
+    ctx.stroke();
   }else if(move.kind==='fan'){
     const rim=Array.from({length:16},(_,i)=>{
       const a=move.angle+move.arc*(i/15*2-1);
@@ -112,7 +142,7 @@ export function drawHuntTell(game,foe){
   }else{
     surface([offset(0,-move.width),offset(move.length,-move.width),offset(move.length,move.width),offset(0,move.width)]);
   }
-  if(!active && move.kind!=='circles' && !huntReduced?.matches){
+  if(!active && move.length && !huntReduced?.matches){
     for(let i=0;i<21;i++){
       const along=move.length*(.12+((i*.141+(1-stage)*.28)%1)*.86);
       const side=Math.sin(i*12.7)*(move.width??along*move.arc*.85);
@@ -129,6 +159,7 @@ export function drawHuntBoss(game,foe){
   const r=game.sceneRenderer;
   const {ctx}=r,alpha=ctx.globalAlpha;
   const dragon=foe.kind==='dragon';
+  const founder=foe.kind==='founder';
   const intent=foe.intent;
   const action=intent?clamp(intent.age/intent.duration,0,1):0;
   const aim=intent?.angle??facing(foe,game.player);
@@ -136,7 +167,7 @@ export function drawHuntBoss(game,foe){
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
   const leap=dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
-  const bodyScale=dragon?1.40:1.22;
+  const bodyScale=dragon?1.40:founder?1.45:1.22;
   const at=(u,v,z)=>r.project(foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,
     foe.elevation+z*bodyScale+leap);
   const poly=(verts,color)=>r.polygon(verts.map(point=>at(...point)),color);
@@ -155,7 +186,29 @@ export function drawHuntBoss(game,foe){
   ctx.save();
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  if(dragon){
+  if(founder){
+    const side=far===1?-1:1;
+    const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):action*.83;
+    for(const sign of [-1,1]){
+      line([[-.17,sign*.25,.57],[-.10,sign*.32,.23],[.11,sign*.37,.04]],'#473544',.23);
+      line([[-.18,sign*.26,.54],[-.07,sign*.34,.25],[.13,sign*.37,.06]],'#93725e',.085);
+    }
+    poly([[-.38,-.29,.49],[.14,-.38,.55],[.31,.0,1.10],[.13,.37,.73],[-.40,.29,.51]],'#5d494a');
+    poly([[-.35,0,1.04],[.22,-.27,1.15],[.39,.05,.80],[.19,.31,.79],[-.19,.23,.69]],'#a0816c');
+    poly([[-.15,-.21,1.14],[.04,-.16,1.49],[.27,.09,1.47],[.38,.16,1.20],[.10,.26,1.14]],'#c0a184');
+    line([[.26,-.10,1.31],[.34,.04,1.29],[.28,.19,1.26]],foe.phaseThree?'#fff5b0':'#e6a764',.035);
+    line([[.04,side*.17,.97],[.31,side*.47,.79+hammer*.38],[.49,side*.51,.69+hammer*.50]],'#a1846e',.17);
+    line([[.21,side*.50,.49+hammer*.31],[.95,side*.55,.80+hammer]],'#604940',.076);
+    poly([[.77,side*.72,.76+hammer],[1.10,side*.69,.82+hammer],[1.25,side*.42,.74+hammer],
+      [.94,side*.37,.56+hammer],[.76,side*.62,.58+hammer]],'#ab856f');
+    line([[.80,side*.69,.77+hammer],[1.12,side*.67,.81+hammer]],'#ead39b',.039);
+    for(let i=0;i<5;i++){
+      const z=foe.elevation+.44+i*.153;
+      ctx.globalAlpha=alpha*(.54+.29*Math.sin(game.time*4+i));
+      r.glyph(foe.x+.17*c,foe.y+.17*s,z,i,'#f8bc84',Math.max(7,r.scale*.18));
+    }
+    ctx.globalAlpha=alpha;
+  }else if(dragon){
     const wing=(side)=>{
       const flutter=still?0:Math.sin(game.time*4.3+action*5)*(.17+.17*action);
       const joint=[-.12,side*.33,.97],corner=[-.41,side*1.11,1.67+flutter],

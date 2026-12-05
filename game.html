@@ -12,6 +12,11 @@
   <progress id="life" max="100" aria-label="Leben"></progress>
   <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
   <progress id="energy" max="100" aria-label="Ausdauer"></progress>
+  <div class="coin-balance" id="coinText"></div>
+  <div id="companionStatus" hidden>
+    <div class="meter-head"><span>Kohlenfuchs</span><span id="companionText"></span></div>
+    <progress id="companionLife" max="64" aria-label="Leben des Kohlenfuchses"></progress>
+  </div>
 </header>
 <section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben des Bosses"></progress></section>
 <div class="loadout" aria-label="Aktive Ausrüstung">
@@ -23,6 +28,7 @@
   <span><kbd>WASD</kbd> Bewegen</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>J</kbd> Angriff</span>
   <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
   <span><kbd>E</kbd> Interagieren</span><span><kbd>F</kbd> Item wechseln</span>
+  <span id="companionControl" hidden><kbd>G</kbd> Fuchs versorgen</span>
   <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
   <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
@@ -32,7 +38,7 @@
   <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
 </footer>
 <div id="notice" role="status"></div>
-<figure id="findPreview" hidden><img alt=""><figcaption></figcaption></figure>
+<aside id="findPreview" aria-label="Eingesammelte Beute" hidden></aside>
 <div id="interact" hidden></div>
 <div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>

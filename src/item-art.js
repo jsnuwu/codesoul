@@ -1,4 +1,4 @@
-import { armorItems, keepsakes, weapons } from "./data.js";
+import { armorItems, keepsakes, talents, weapons } from "./data.js";
 
 const itemImages=new Map();
 
@@ -12,6 +12,7 @@ export function paintItemImage(image,id) {
 
 function drawItemImage(id){
   if(keepsakes[id]) return drawRootPrint();
+  if(id.startsWith('talent:') || id==='coins' || id==='sigil' || id==='echo') return drawTokenImage(id);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d');
@@ -83,22 +84,28 @@ function drawItemImage(id){
         metal('#c9a783','#65514f'));
       shape([[-15,-47],[-12,-59],[-8,-53],[-8,-40],[-13,-37]],'#81706a');
       rect(4,-57,2,18,'#e1bd89');
-    }else if(style==='pike'){
+    }else if(style==='pike'||style==='rapier'){
       rect(-1.6,-53,3.8,58,metal('#d4c8ae','#527783'));
-      shape([[1,-65],[8,-53],[5,-42],[0,-39],[-5,-46],[-6,-55]],metal('#dcf4f4','#4d7999'));
-      shape([[1,-65],[1,-40],[-5,-49]],'#a9ecf4');
-      rect(-5,-41,10,3,'#c7e9e9');
+      if(style==='rapier'){
+        shape([[1,-65],[4,-23],[2,-9],[-1,-13],[-2,-28]],metal('#f3e5b3','#9b8770'));
+        shape([[-10,-13],[-4,-17],[7,-14],[12,-9],[9,-4],[2,-8]],'#c5a474');
+      }else{
+        shape([[1,-65],[8,-53],[5,-42],[0,-39],[-5,-46],[-6,-55]],metal('#dcf4f4','#4d7999'));
+        shape([[1,-65],[1,-40],[-5,-49]],'#a9ecf4');
+        rect(-5,-41,10,3,'#c7e9e9');
+      }
     }else if(style==='sabre'){
       shape([[-4,-13],[-6,-40],[-5,-56],[3,-62],[2,-47],[5,-16],[2,-11]],metal('#e6f4db','#568477'));
       shape([[3,-62],[2,-47],[4,-23],[2,-15],[-1,-28],[-2,-49]],'#adcfc2');
       rect(-2,-11,5,14,'#555d4a');
       shape([[-8,-16],[9,-14],[8,-9],[-8,-11]],'#a4a477');
-    }else if(id==='mistblade'){
+    }else if(id==='mistblade'||style==='hook'){
       rect(-2,-42,4,50,metal('#9ca99e','#3c4248'));
       rect(-3,-38,6,9,metal('#c9dfd4','#56746e'));
       shape([[-3,-37],[-8,-43],[-13,-51],[-10,-57],[-2,-59],[7,-58],[13,-62],
-        [12,-52],[6,-43],[1,-37]],metal('#dcf4e3','#4d8078'));
-      shape([[13,-61],[12,-53],[6,-44],[1,-38],[-3,-38],[3,-46],[9,-53]],'#cbffe6');
+        [12,-52],[6,-43],[1,-37]],style==='hook'?metal('#ecd2a2','#957058'):metal('#dcf4e3','#4d8078'));
+      shape([[13,-61],[12,-53],[6,-44],[1,-38],[-3,-38],[3,-46],[9,-53]],
+        style==='hook'?'#ffdc9b':'#cbffe6');
       shape([[-7,-51],[-2,-56],[3,-57],[-2,-49]],'#3f6564');
       rect(-3,4,6,4,'#a4b8aa');
     }else if(id==='spear'){
@@ -147,6 +154,73 @@ function drawItemImage(id){
     }
   }
   return canvas.toDataURL('image/png');
+}
+
+const skillInk={
+  vigor:['#f0a184','heart'],mending:['#dfb89d','heart'],tonic:['#e4a77b','flame'],
+  breath:['#9ccab4','wind'],endurance:['#afd59f','wind'],renewal:['#a4d5a5','wind'],ironstride:['#d3d5a6','stride'],
+  edge:['#c9dded','blade'],celerity:['#efe2ad','blade'],dual:['#d5aee9','blade'],
+  pulse:['#b8e4ff','pulse'],rift:['#f4af81','flame'],ward:['#dec68e','ward'],
+  bond:['#f7b981','paw'],kindling:['#f7ce9e','paw'],scavenger:['#f0d182','coin'],
+  tumble:['#add6d2','stride'],momentum:['#d3dc99','stride']
+};
+
+function drawTokenImage(id){
+  const image=document.createElement('canvas');
+  image.width=image.height=96;
+  const ctx=image.getContext('2d');
+  const key=id.split(':').at(-1);
+  const [ink,design]=id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
+    id==='echo'?['#f0a58e','flame']:talents[key]?(skillInk[key]??['#c8dbba','pulse']):['#c8dbba','pulse'];
+  const glow=ctx.createRadialGradient(49,45,2,49,44,55);
+  glow.addColorStop(0,ink+'5b');
+  glow.addColorStop(1,'#19252b00');
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,0,96,96);
+  ctx.lineWidth=3.4;
+  ctx.lineCap=ctx.lineJoin='round';
+  ctx.strokeStyle=ctx.fillStyle=ink;
+  const lines=points=>{
+    ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+  };
+  const ring=(x,y,radius,fill=false)=>{
+    ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
+    if(fill) ctx.fill();else ctx.stroke();
+  };
+  if(design==='blade'){
+    lines([[28,71],[34,63],[61,29],[75,20],[71,35],[39,66],[28,71]]);
+    lines([[28,56],[47,73]]); lines([[28,50],[49,23]]);
+    if(key==='dual') lines([[71,72],[47,52],[30,25],[44,34],[71,72]]);
+  }else if(design==='heart'){
+    lines([[49,72],[21,47],[23,31],[34,25],[48,35],[61,25],[75,32],[77,47],[49,72]]);
+    if(key==='mending'){lines([[42,47],[56,47]]);lines([[49,40],[49,55]]);}
+  }else if(design==='wind'){
+    lines([[19,53],[60,53],[70,48],[70,38],[60,33],[52,37]]);
+    lines([[27,65],[53,65],[59,70],[54,76]]);
+    if(key!=='breath') lines([[23,39],[39,39],[48,33],[44,24]]);
+  }else if(design==='paw'){
+    for(let i=0;i<4;i++) ring(25+i*14,35+(i===0||i===3?7:0),4,true);
+    lines([[31,62],[38,54],[48,48],[56,55],[64,64],[59,71],[49,67],[37,71],[31,62]]);
+  }else if(design==='coin'){
+    ring(48,48,26);ring(48,48,19);
+    lines([[48,34],[42,42],[55,52],[48,62]]);lines([[48,31],[48,65]]);
+  }else if(design==='stride'){
+    lines([[25,65],[39,66],[52,76],[67,74],[64,62],[50,59],[51,26],[37,26],[34,55],[25,65]]);
+    if(key==='momentum') lines([[59,40],[72,40],[69,50],[81,32]]);
+  }else if(design==='ward'){
+    lines([[48,20],[72,33],[71,57],[61,69],[48,78],[35,68],[25,56],[25,34],[48,20]]);
+    lines([[48,33],[55,46],[47,53],[53,63]]);
+  }else if(design==='flame'){
+    lines([[47,77],[33,72],[25,57],[40,36],[40,50],[51,36],[55,21],[70,45],[70,63],[61,74],[47,77]]);
+    lines([[46,69],[42,59],[52,53],[59,63],[53,72]]);
+  }else{
+    ring(48,48,27);ring(48,48,18);
+    lines([[49,38],[59,48],[49,59],[38,48],[49,38]]);
+  }
+  ctx.globalAlpha=.72;
+  ctx.font='9px monospace';
+  for(let i=0;i<4;i++) ctx.fillText('01<>'.charAt(i),11+i*23,85);
+  return image.toDataURL('image/png');
 }
 
 function drawRootPrint(){

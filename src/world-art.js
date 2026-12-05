@@ -1,6 +1,6 @@
 import { clamp } from "./math.js";
 import { mapRadius } from "./data.js";
-import { landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
+import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
 const stillWorld=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -18,7 +18,10 @@ const habitats={
   aurora:[[-8.3,-4.89,'ice'],[-5.5,-5.93,'ice'],[-3.1,-8.7,'ice'],[-5.9,3.2,'ice'],
     [1.27,5.6,'ice'],[7.4,-6.27,'ice'],[9.7,-9.4,'ice'],[6.6,7.4,'ice']],
   roots:[[-3.86,-7.5,'fungi'],[-6.42,-3.43,'fungi'],[-2.55,-4.95,'fungi'],[-3.6,.47,'fungi'],
-    [2.9,1.97,'fungi'],[-2.49,4.67,'fungi'],[3.0,5.58,'fungi'],[6.22,7.95,'fungi'],[8.3,10.05,'fungi']]
+    [2.9,1.97,'fungi'],[-2.49,4.67,'fungi'],[3.0,5.58,'fungi'],[6.22,7.95,'fungi'],[8.3,10.05,'fungi']],
+  kessel:[[-8.75,2.7,'birch'],[5.9,3.8,'flowers'],[9.0,2.7,'birch'],[-1.95,-3.2,'flowers']],
+  slag:[[-9,-3.3,'shale'],[-5.7,-3.9,'basalt'],[-3.62,-5.7,'basalt'],[-.9,4.8,'shale'],
+    [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']]
 };
 
 export class WorldScenery {
@@ -194,11 +197,131 @@ export class WorldScenery {
   habitat(){
     const area=this.game.area().id;
     if(!this.plants.has(area)){
-      this.plants.set(area,habitats[area].map(([x,y,kind],seed)=>({
+      const props=habitats[area].map(([x,y,kind],seed)=>({
         x,y,shadowRadius:kind==='birch'?.45:.24,draw:()=>this.plant(x,y,kind,seed)
-      })));
+      }));
+      if(area==='kessel') cityBuildings.forEach((house,seed)=>props.push({...house,shadowRadius:1.04,
+        draw:()=>this.house(house,seed)}));
+      this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  house(house,seed){
+    const {game}=this,{terrain,sceneRenderer:r,world,time}=game,{ctx,scale}=r;
+    const {x,y,w,d,kind}=house;
+    const z=world.groundHeight(x,y)-.055;
+    const peek=kind==='market'?1.42:kind==='smith'?2.15:1.78+seed%3*.13;
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const wall=['#a09985','#786957','#574f49'];
+    const near=kind==='smith'?'#6c5348':'#7b6254';
+    const far=kind==='market'?'#786652':'#57555b';
+    terrain.block(x-w*.5,y-d*.5,z,w,d,.19,wall);
+    terrain.block(x-w*.46,y-d*.43,z+.19,w*.92,d*.88,peek-.15,wall);
+    const apex=peek+.62;
+    const full=w*.54,wide=d*.55;
+    r.polygon([p(-full,-wide,peek),p(full,-wide,peek),p(full,0,apex),p(-full,0,apex)],far);
+    r.polygon([p(-full,0,apex),p(full,0,apex),p(full,wide,peek),p(-full,wide,peek)],near);
+    r.polygon([p(full,wide,peek),p(full,0,apex),p(full,-wide,peek)],'#51474a');
+    ctx.strokeStyle='#bb997c75';
+    ctx.lineWidth=Math.max(.56,scale*.016);
+    ctx.beginPath();
+    for(let i=0;i<9;i++){
+      const u=-full+.12+i*w/9;
+      ctx.moveTo(...p(u,-.007,apex));
+      ctx.lineTo(...p(u+.012,wide,peek+.015));
+    }
+    ctx.stroke();
+    const front=d*.455;
+    r.polygon([p(-.22,front,.18),p(.18,front,.18),p(.18,front,1.06),p(-.22,front,1.06)],'#312c2e');
+    for(const side of [-.67,.66]){
+      r.polygon([p(side-.14,front,.67),p(side+.13,front,.67),p(side+.13,front,1.03),
+        p(side-.14,front,1.03)],kind==='smith'?'#d18a52':'#b2966d');
+      ctx.strokeStyle='#302a2b';
+      ctx.lineWidth=Math.max(1,scale*.03);
+      ctx.beginPath();
+      ctx.moveTo(...p(side,front,.68));
+      ctx.lineTo(...p(side,front,1.02));
+      ctx.stroke();
+    }
+    if(kind==='market'){
+      const cloth=['#a27154','#c29b70'];
+      for(let i=0;i<7;i++){
+        const u=(i-3)*.25;
+        r.polygon([p(u,front,1.26),p(u+.245,front,1.26),p(u+.245,front+.51,1.02),
+          p(u,front+.51,1.02)],cloth[i%2]);
+      }
+    }
+    if(kind==='smith' || seed%3===0){
+      terrain.block(x-w*.28,y+d*.17,z+peek+.25,.32,.30,.71,['#8d7a68','#66564d','#4b4442']);
+      if(!stillWorld?.matches){
+        const alpha=ctx.globalAlpha;
+        for(let i=0;i<6;i++){
+          const age=(time*.37+i*.17)%1;
+          const [sx,sy]=p(-w*.26+age*.9,d*.22+age*.3,peek+.94+age*1.6);
+          const size=Math.max(3,scale*(.065+.17*age));
+          ctx.globalAlpha=alpha*(1-age)*.23;
+          ctx.fillStyle=kind==='smith'?'#d5a180':'#b3a091';
+          ctx.beginPath();ctx.ellipse(sx,sy,size,size*.62,.4,0,Math.PI*2);ctx.fill();
+        }
+        ctx.globalAlpha=alpha;
+      }
+    }
+  }
+
+  well(x,y){
+    const {game}=this,{terrain,sceneRenderer:r}=game;
+    const z=game.world.groundHeight(x,y);
+    const stone=['#aa9580','#766457','#5b5048'];
+    terrain.block(x-.68,y-.68,z,1.36,1.36,.16,stone);
+    terrain.block(x-.54,y-.49,z+.16,1.08,.98,.44,stone);
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    r.polygon([at(-.38,-.31,.611),at(.37,-.31,.611),at(.38,.34,.611),at(-.36,.34,.611)],'#304547');
+    for(const sign of [-1,1]) terrain.block(x+sign*.49-.045,y-.045,z+.12,.09,.09,1.70,
+      ['#876e58','#5d4e42','#473b36']);
+    terrain.block(x-.61,y-.068,z+1.79,1.2,.14,.13,['#a3886a','#5d4b40','#493e3a']);
+    r.glyph(x,y,z+.64,4,'#a9cbba',Math.max(7,r.scale*.16));
+  }
+
+  furnace(x,y){
+    const {game}=this,{terrain,sceneRenderer:r,time}=game;
+    const z=game.world.groundHeight(x,y)-.1;
+    const stone=['#9d7e71','#6d5351','#4d3e46'];
+    terrain.block(x-.88,y-.70,z,1.76,1.4,.24,stone);
+    for(let i=0;i<5;i++){
+      const width=1.36-i*.13;
+      terrain.block(x-width*.5,y-width*.37,z+.21+i*.44,width,width*.74,.43,stone);
+    }
+    r.lighting.groundGlow(x,y+.65,z+.035,1.47,'#e68b54',.47);
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    r.polygon([at(-.29,.53,.26),at(.27,.53,.26),at(.22,.53,.81),at(-.18,.53,.84)],'#482e2c');
+    r.polygon([at(-.20,.56,.27),at(.19,.56,.27),at(.14,.56,.58),at(-.09,.56,.66)],'#e4a267');
+    for(let i=0;i<8;i++){
+      const t=stillWorld?.matches?i/8:(time*.62+i*.151)%1;
+      r.glyph(x+.18*t-i%3*.12,y+.65,z+.43+t*.78,i,'#f1bc86',Math.max(7,r.scale*.18));
+    }
+  }
+
+  npc(site){
+    const {game}=this,{sceneRenderer:r,time}=game;
+    const z=game.world.groundHeight(site.x,site.y);
+    const turn=Math.atan2(game.player.y-site.y,game.player.x-site.x);
+    const c=Math.cos(turn),s=Math.sin(turn);
+    const at=(side,front,h)=>r.project(site.x+c*front-s*side,site.y+s*front+c*side,z+h);
+    const draw=(panels,color)=>r.polygon(panels.map(point=>at(...point)),color);
+    const smith=site.shop==='smith';
+    const coat=smith?'#8f5d48':site.shop?'#84916f':'#697d94';
+    const breathe=stillWorld?.matches?0:Math.sin(time*2.15+site.x)*.018;
+    const shadow='#3c3b39';
+    draw([[-.15,.02,.66],[.12,.02,.66],[.19,.02,.09],[.04,.04,.04],[0,.015,.29],[-.11,.05,.05]],shadow);
+    draw([[-.18,.09,.71],[-.11,.08,.91+breathe],[.14,.08,.94+breathe],[.22,.10,.55],
+      [.15,.14,.23],[.04,.12,.33],[-.19,.14,.25]],coat);
+    draw([[-.10,.10,.96],[-.073,.115,1.14+breathe],[.06,.116,1.16+breathe],
+      [.107,.113,.98+breathe],[.037,.141,.91]],'#c5a187');
+    draw([[-.14,.11,1.10],[-.095,.10,1.24+breathe],[.08,.11,1.23+breathe],[.13,.13,1.08]],smith?'#573d39':'#50564f');
+    draw([[-.18,.12,.55],[.17,.108,.54],[.18,.11,.49],[-.18,.13,.50]],'#a89772');
+    if(smith) draw([[.06,.143,.78],[.156,.136,.74],[.199,.146,.31],[.045,.16,.29]],'#c49065');
+    r.glyph(site.x,site.y,z+1.35,smith?12:5,'#e9c891',Math.max(7,r.scale*.17));
   }
 
   plant(x,y,kind,seed){

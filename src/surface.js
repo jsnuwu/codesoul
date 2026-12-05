@@ -9,7 +9,9 @@ const surfacePalettes={
   archive:[[42,54,49],[76,93,70],[104,96,72],[22,55,62]],
   gorge:[[48,45,52],[76,71,68],[112,92,78],[24,49,65]],
   aurora:[[48,64,76],[94,119,119],[127,142,134],[22,65,79]],
-  roots:[[40,43,35],[74,80,54],[99,92,66],[20,44,46]]
+  roots:[[40,43,35],[74,80,54],[99,92,66],[20,44,46]],
+  kessel:[[68,60,54],[106,90,75],[130,114,97],[36,54,60]],
+  slag:[[54,41,44],[91,66,59],[125,95,71],[44,52,61]]
 };
 const pixelsPerUnit=34;
 const fieldResolution=5;
@@ -53,7 +55,9 @@ export class TerrainSurface {
 
   path(x,y){
     const {game}=this;
-    const trail=trailCoverage(game.area().id,x,y);
+    const region=game.area().id;
+    const plaza=region==='kessel'?clamp((3.45-Math.hypot(x*.66,y+.35))*.50,0,.92):0;
+    const trail=Math.max(plaza,trailCoverage(region,x,y));
     return game.world.causeway(x,y)?Math.max(.69,trail):trail;
   }
 

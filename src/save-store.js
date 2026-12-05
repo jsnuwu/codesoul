@@ -1,4 +1,4 @@
-import { areas, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, companionMaxLife, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -6,10 +6,11 @@ const defaultAudio={master:65,music:36,effects:75};
 const defaultProfile = ()=>({
   playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
-  unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
+  unlocked:['blade','axe'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
-  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,prints:[]
+  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
+  companionHp:companionMaxLife,prints:[],coins:0
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -48,6 +49,8 @@ export class SaveStore {
         charted:loadChart(saved.charted),
         shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
         companion:saved.companion===true,
+        companionHp:Number.isFinite(saved.companionHp)?Math.max(0,Math.min(companionMaxLife,saved.companionHp)):companionMaxLife,
+        coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses:Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
           clears.includes('sanctum')?['eye-keeper']:[],

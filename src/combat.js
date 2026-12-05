@@ -79,17 +79,25 @@ export class Combat {
     game.saveProfile();
   }
 
-  usePotion() {
+  usePotion(recipient='player') {
     const game = this.game;
     const ui = game.ui;
     if(!game.active || ui.menuType || game.world.passage || game.roll || game.attack || this.usingItem || this.riftCast) return;
-    const id=game.profile.potion;
-    if(!game.profile.stock[id]){ui.notify(id==='heal'?'Kein Heiltrank übrig':'Kein Ausdauertrank übrig');return;}
-    if(id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy()){
-      ui.notify(id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
+    const pet=this.companion.actor;
+    const give=recipient==='companion';
+    const id=give?'heal':game.profile.potion;
+    if(give && (!pet || distance(pet,game.player)>2.35)){
+      ui.notify('Geh näher an den Kohlenfuchs heran');
       return;
     }
-    this.usingItem={id,elapsed:0,committed:false};
+    if(!game.profile.stock[id]){ui.notify(id==='heal'?'Kein Heiltrank übrig':'Kein Ausdauertrank übrig');return;}
+    const full=give?pet.hp>=pet.maxHp:id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy();
+    if(full){
+      ui.notify(give?'Der Kohlenfuchs ist unverletzt':id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
+      return;
+    }
+    if(give) game.aim=facing(game.player,pet);
+    this.usingItem={id,recipient,elapsed:0,committed:false};
   }
 
   updateItem(dt) {
@@ -102,7 +110,14 @@ export class Combat {
     if(!use.committed && use.elapsed>=item.commit){
       use.committed=true;
       const amount=item.amount*(game.profile.talents.includes('tonic')?1.5:1);
-      if(use.id==='heal'){
+      if(use.recipient==='companion'){
+        const extra=game.profile.talents.includes('kindling')?16:0;
+        if(!this.companion.give(amount+extra)){
+          this.finishItem();
+          game.ui.notify('Der Kohlenfuchs ist außer Reichweite');
+          return;
+        }
+      }else if(use.id==='heal'){
         game.player.hp=Math.min(game.maxLife(),game.player.hp+amount);
         this.smokeTime=3.5;
       } else {
@@ -164,6 +179,10 @@ export class Combat {
   hurt(actor, damage, color, direction) {
     const game = this.game;
     const combat = this;
+    if(actor===this.companion.actor){
+      this.companion.hurt(damage);
+      return;
+    }
     if(actor===game.player){
       combat.lifeDelay=5;
       combat.finishItem();
@@ -210,6 +229,9 @@ export class Combat {
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(defeated.length){
       const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
+      const base=defeated.reduce((sum,foe)=>sum+(foe.boss?Math.round(foe.maxHp*.18):Math.max(3,Math.round(foe.maxHp*.09))),0);
+      const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
+      game.world.credit(coins);
       for(const foe of defeated){
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
@@ -219,8 +241,8 @@ export class Combat {
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
       ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Augentor im Osten':
-        defeatedBoss?defeatedBoss.name+' besiegt':
-        advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP');
+        (defeatedBoss?defeatedBoss.name+' besiegt':advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+
+          ' · +'+coins+' Taler');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
     for(const split of fallen){
@@ -234,7 +256,7 @@ export class Combat {
       })));
       ui.updateEncounterBar();
     }
-    if(!game.foes.length && !game.profile.runCleared.includes(game.area().id)){
+    if(!game.area().safe && !game.foes.length && !game.profile.runCleared.includes(game.area().id)){
       game.profile.runCleared.push(game.area().id);
       const firstClear=!game.profile.cleared.includes(game.area().id);
       if(firstClear){
@@ -308,6 +330,22 @@ export class Combat {
     return !game.roll || game.roll>rollDuration*.87 || game.roll<rollDuration*.19;
   }
 
+  defenders(){
+    const pet=this.companion.actor;
+    return pet?.hp>0?[this.game.player,pet]:[this.game.player];
+  }
+
+  enemyTarget(foe){
+    const {player}=this.game;
+    const pet=this.companion.actor;
+    if(pet?.hp>0 && distance(pet,player)<6 && distance(pet,foe)+.20<distance(player,foe)) return pet;
+    return player;
+  }
+
+  canHit(actor){
+    return actor.hp>0 && (actor===this.game.player?this.playerCanBeHit():actor===this.companion.actor);
+  }
+
   scatterFoeDust(foe) {
     for(let i=0;i<8;i++){
       this.game.particles.push({x:foe.x,y:foe.y,z:foe.elevation+.055,
@@ -320,6 +358,8 @@ export class Combat {
     const world = game.world;
     const combat = this;
     const move=enemyMoves[foe.kind];
+    const locked=foe.windup>0||foe.lunge>0?foe.attackTarget:null;
+    const target=locked?.hp>0&&this.defenders().includes(locked)?locked:this.enemyTarget(foe);
     foe.step=Math.max(0,(foe.step||0)-dt*4);
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
@@ -350,9 +390,9 @@ export class Combat {
     if(foe.lunge>0){
       world.move(foe,foe.attackDirection,dt*move.speed);
       foe.lunge=Math.max(0,foe.lunge-dt);
-      if(!foe.connected && combat.playerCanBeHit() && distance(foe,game.player)<move.hit){
+      if(!foe.connected && this.canHit(target) && distance(foe,target)<move.hit){
         foe.connected=true;
-        combat.hurt(game.player,foe.damage,'#ff8368',facing(game.player,foe));
+        combat.hurt(target,foe.damage,'#ff8368',facing(target,foe));
       }
       if(!foe.lunge){
         foe.recovery=foe.kind==='beetle'?1.1:.7;
@@ -362,7 +402,7 @@ export class Combat {
       }
       return;
     }
-    const gap=distance(game.player,foe);
+    const gap=distance(target,foe);
     if(foe.boss && !foe.alert && gap<5.5) foe.alert=true;
     if(gap>5.5 && !foe.alert && foe.windup<=0) return;
     foe.alert=foe.boss?foe.alert:gap<8.5;
@@ -395,7 +435,7 @@ export class Combat {
           }
         } else {
           const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
-          if(combat.playerCanBeHit() && gap<reach) combat.hurt(game.player,foe.damage,'#ff8368',facing(game.player,foe));
+          if(this.canHit(target) && gap<reach) combat.hurt(target,foe.damage,'#ff8368',facing(target,foe));
         }
         foe.recovery=foe.small?.72:foe.phaseThree?.73:foe.phaseTwo?1.03:.82;
       }
@@ -407,16 +447,17 @@ export class Combat {
         foe.nextWave=false;
         foe.windupLength=.98;
         foe.windup=foe.windupLength;
-        foe.attackDirection=facing(foe,game.player);
+        foe.attackDirection=facing(foe,target);
+        foe.attackTarget=target;
         return;
       }
       const range=move?.range??(foe.small?.82:1.75);
       if(gap>range){
-        world.move(foe,facing(foe,game.player),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
+        world.move(foe,facing(foe,target),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
         foe.step=1;
         foe.gait=(foe.gait||0)+dt*foe.speed*5;
       } else if(move?.spread && gap<1.6){
-        world.move(foe,facing(foe,game.player)+Math.PI,dt*foe.speed);
+        world.move(foe,facing(foe,target)+Math.PI,dt*foe.speed);
         foe.step=1;
         foe.gait=(foe.gait||0)+dt*foe.speed*5;
       } else {
@@ -424,7 +465,8 @@ export class Combat {
         if(foe.bossId==='archive-keeper' && foe.phaseTwo) foe.nextWave=true;
         foe.windupLength=move?.windup??(foe.small?.43:foe.phaseThree?.53:foe.phaseTwo?.72:foe.hp<80?.62:.87);
         foe.windup=foe.windupLength;
-        foe.attackDirection=facing(foe,game.player);
+        foe.attackDirection=facing(foe,target);
+        foe.attackTarget=target;
       }
     }
   }
@@ -440,8 +482,9 @@ export class Combat {
       shot.y+=dy;
       shot.life-=dt;
       if(shot.life<=0 || world.blocked(shot.x,shot.y)){shot.life=0;continue;}
-      if(distance(shot,game.player)<.48){
-        if(combat.playerCanBeHit()) combat.hurt(game.player,shot.damage,'#ffb4a1',shot.direction+Math.PI);
+      const target=this.defenders().find(actor=>actor.hp>0&&distance(shot,actor)<.48);
+      if(target){
+        if(this.canHit(target)) combat.hurt(target,shot.damage,'#ffb4a1',shot.direction+Math.PI);
         shot.life=0;
       }
     }
@@ -517,7 +560,7 @@ export class Combat {
     combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
     combat.sprinting=Boolean((dx||dy) && game.keys.has('shift') && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && combat.sprintDelay===0 && game.stamina>0);
     if(combat.sprinting){
-      game.stamina=Math.max(0,game.stamina-dt*20);
+      game.stamina=Math.max(0,game.stamina-dt*(game.profile.talents.includes('ironstride')?16:20));
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
     if((dx || dy) && !game.attack && !game.roll && !combat.riftCast){

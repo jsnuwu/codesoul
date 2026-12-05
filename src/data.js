@@ -7,6 +7,12 @@ export const weapons = {
   rivensabre:{name:'Schilfsäbel',tier:1,damage:29,reach:2.18,cost:16,duration:.37,impact:.22,length:1.02,color:'#bcf0c2',style:'sabre'},
   rootmaul:{name:'Wurzelbrecher',tier:2,damage:65,reach:2.30,cost:38,duration:.91,impact:.40,length:1.20,color:'#f2b98b',style:'maul',arc:1.28,hiddenUntilFound:true},
   frostfang:{name:'Reifzahn',tier:2,damage:50,reach:3.26,cost:27,duration:.58,impact:.29,length:1.63,color:'#b3efff',style:'pike',arc:.51,hiddenUntilFound:true},
+  kesselrapier:{name:'Kesselrapier',tier:1,damage:34,reach:2.66,cost:16,duration:.36,impact:.20,length:1.28,color:'#e1d8b6',style:'rapier',arc:.47,hiddenUntilFound:true},
+  rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:29,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
+  glasssabre:{name:'Glassäbel',tier:2,damage:48,reach:2.49,cost:23,duration:.44,impact:.24,length:1.20,color:'#d4f4ce',style:'sabre',hiddenUntilFound:true},
+  bellhook:{name:'Glockenhaken',tier:2,reach:3.05,cost:33,duration:.88,length:1.46,color:'#ffd28d',style:'hook',hiddenUntilFound:true,
+    strikes:[{impact:.54,damage:28,reach:2.32,arc:1.39,sound:'mistSweep'},
+      {impact:.25,damage:37,reach:3.05,arc:.40,sound:'mistThrust'}]},
   mistblade:{name:'Nebelgleve',tier:2,reach:3.15,cost:28,duration:.83,length:1.36,color:'#b3f4dd',hiddenUntilFound:true,
     strikes:[
       {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
@@ -41,7 +47,9 @@ export const armorItems = {
   reedhood:{name:'Jägerhaube',slot:'head',guard:.13,colors:['#a49974','#5e6950','#343e39']},
   basaltmail:{name:'Basaltkette',slot:'body',guard:.29,colors:['#a5a0ad','#60586b','#383445']},
   frostscale:{name:'Reifschuppenpanzer',slot:'body',guard:.32,colors:['#b8d5d8','#5f8593','#364d62'],hiddenUntilFound:true},
-  rootvisor:{name:'Wurzelvisier',slot:'head',guard:.19,colors:['#bc9c74','#776450','#403e38'],hiddenUntilFound:true}
+  rootvisor:{name:'Wurzelvisier',slot:'head',guard:.19,colors:['#bc9c74','#776450','#403e38'],hiddenUntilFound:true},
+  citycoat:{name:'Nietenmantel',slot:'body',guard:.25,colors:['#b8a18e','#77615b','#443f48'],hiddenUntilFound:true},
+  forgemask:{name:'Gießermaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true}
 };
 
 export const keepsakes={
@@ -51,6 +59,11 @@ export const keepsakes={
 export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 
 export const armorSlots = {head:'Kopf',body:'Körper'};
+export const companionMaxLife=64;
+export const shopCatalog={
+  smith:{kesselrapier:48,rivethammer:65,glasssabre:113,citycoat:72,focus:25},
+  outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
+};
 
 export const rollDuration = .46;
 
@@ -62,6 +75,11 @@ export const abilitySpecs = {
 
 export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
 
+export function lootItemName(id){
+  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id])?.name||
+    (id==='coins'?'Taler':id==='sigil'?'Talentpunkt':id==='echo'?'XP-Echo':'Fundstück');
+}
+
 export const talents = {
   vigor:{name:'Vitalität',effect:'+25 maximales Leben'},
   breath:{name:'Tiefer Atem',effect:'+20 maximale Ausdauer'},
@@ -71,6 +89,10 @@ export const talents = {
   renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
   tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'},
   mending:{name:'Nachglut',effect:'3 LP pro Sekunde nach 5 Sek. ohne erlittenen Treffer',requires:'tonic'},
+  bond:{name:'Rudelbund',effect:'Kohlenfuchs beißt kräftiger und pausiert kürzer',requires:'vigor'},
+  kindling:{name:'Wärmende Glut',effect:'Fuchs füttern heilt zusätzlich 16 LP',requires:'bond'},
+  scavenger:{name:'Finderlohn',effect:'+30 % Taler für besiegte Gegner',requires:'momentum'},
+  ironstride:{name:'Eisenschritt',effect:'Sprint kostet 20 % weniger Ausdauer',requires:'endurance'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
   pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · schleudert geladene Steinplatten · 30 AP',requires:'dual'},
   rift:{name:'Glutriss',effect:'[3] 74 Schaden im ganzen Gebiet · 36 AP',requires:'edge'},
@@ -101,11 +123,11 @@ export const areas = [
     {id:'fox-den',name:'Kohlenfuchs',x:-2.36,y:6.57,
       text:'Der Kohlenfuchs folgt dir. Er fällt Gegner an, die in deiner Nähe kämpfen.',companion:true}
   ],shrine:{x:-.88,y:3.25},treasure:[
-    {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
-    {x:-5.05,y:-5.14,loot:{focus:2}},
+    {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
+    {x:-5.05,y:-5.14,loot:{focus:1}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
     {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}},
-    {id:'root',x:-9.75,y:7.8,loot:{heal:2,focus:1}},
+    {id:'root',x:-9.75,y:7.8,loot:{coins:9,heal:1}},
     {id:'hunter',x:1.55,y:8.55,loot:{reedhood:1,sigil:1}}
   ],encounter:[
     {x:1.6,y:-1.6,hp:64,damage:13,speed:1.75,small:true,variant:0},
@@ -124,10 +146,10 @@ export const areas = [
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
       text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'}
   ],treasure:[
-    {x:4.7,y:3.85,loot:{spear:1,focus:2}},
-    {x:-4.6,y:1.55,loot:{heal:2}},
+    {x:4.7,y:3.85,loot:{spear:1,focus:1}},
+    {x:-4.6,y:1.55,loot:{heal:1}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
-    {id:'bank',x:7.7,y:6.25,loot:{heal:1,focus:1}},
+    {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
     {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
@@ -142,7 +164,7 @@ export const areas = [
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Der steinerne Ring markierte einst den Stand des Himmels. Als er zerbrach, fiel sein Schatten zum ersten Mal nach beiden Seiten.'}
   ],treasure:[
-    {x:-4.6,y:1.55,loot:{heal:2,focus:2}},
+    {x:-4.6,y:1.55,loot:{coins:9,heal:1}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
@@ -161,7 +183,7 @@ export const areas = [
         text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'}
     ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
-      {id:'vault',x:-7.6,y:5.9,loot:{heal:2,focus:2}}
+      {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}}
     ],encounter:[
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
@@ -184,8 +206,8 @@ export const areas = [
       {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,
         text:'Bei Wind ziehen die Basaltsäulen einen tiefen Ton aus der Klamm. Auf der gegenüberliegenden Seite steigt ein schmaler Pfad zur Furt hinauf.'}
     ],treasure:[
-      {id:'bank',x:-8.1,y:8.1,loot:{heal:2,sigil:1}},
-      {id:'basalt',x:8.65,y:6.9,loot:{focus:2,heal:1}},
+      {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
+      {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
       {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}}
     ],encounter:[
@@ -206,7 +228,7 @@ export const areas = [
         text:'Die Kartografin stapelte diese Steine auf der trockenen Kante. Von hier sieht man, wie der alte Damm und die helle Insel am See liegen.'}
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
-      {id:'observatory',x:1.8,y:4.1,loot:{heal:2,focus:2}},
+      {id:'observatory',x:1.8,y:4.1,loot:{coins:9,heal:1}},
       {id:'icehoard',x:8.65,y:1.26,requiresBoss:'frostwing',loot:{frostfang:1,frostscale:1,sigil:2}}
     ],encounter:[
       {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
@@ -224,7 +246,7 @@ export const areas = [
         text:'Das Holz ist verfault. Zwischen seinen Eisenbändern liegt der Harnisch eines Wachpostens, dessen Spuren am Wasser enden.'}
     ],treasure:[
       {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
-      {id:'cistern',x:-7.65,y:.85,loot:{heal:2,focus:2}},
+      {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
       {id:'root-keeper',x:7.8,y:8.9,requiresBoss:'root-watcher',loot:{rootmaul:1,rootvisor:1,sigil:2}},
       {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}}
     ],encounter:[
@@ -235,6 +257,28 @@ export const areas = [
       {x:6.5,y:8.65,hp:251,damage:28,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
       {x:-2.55,y:.10,hp:35,damage:8,speed:2.58,kind:'mite'},
       {x:4.25,y:6.8,hp:44,damage:10,speed:2.45,kind:'newt'}
+    ]},
+  {id:'kessel',name:'Kesselstadt',optional:true,safe:true,entry:{x:-10.98,y:.55},
+    shrine:{x:-5.6,y:1.65},sites:[
+      {id:'kessel-mara',name:'Mara · Proviant',x:-3.35,y:2.65,npc:true,shop:'outfitter',
+        text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.'},
+      {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
+        text:'Ivos Klingen entstehen in der Kupferschmiede am Platz.'},
+      {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
+        text:'Der östliche Hang führt zum Schlackenkamm. Halte Abstand, wenn der Glockengießer seinen Hammer hebt.'}
+    ],treasure:[],encounter:[]},
+  {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
+    shrine:{x:-7.9,y:.38},sites:[
+      {id:'slag-bell',name:'Verstummter Glockenguss',x:2.0,y:-4.7,
+        text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'}
+    ],treasure:[
+      {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
+      {id:'pit',x:-2.0,y:6.1,loot:{coins:16}}
+    ],encounter:[
+      {x:6.25,y:-.83,hp:375,damage:34,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
+      {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
+      {x:3.25,y:-5.91,hp:56,damage:14,speed:2.34,kind:'newt'},
+      {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
     ]}
 ];
 
@@ -246,7 +290,8 @@ export const routes=[
       requiredText:'Lies die Kerben am Wegstein vor der Wurzeltür.'}],
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
     {index:3,x:1.55,y:east,dx:0,dy:1},
-    {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'}],
+    {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},
+    {index:7,x:7.35,y:east,dx:0,dy:1}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},
     {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',canUnlock:true}],
@@ -257,11 +302,15 @@ export const routes=[
     {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',opensFrom:'Wurzelgewölbe'}],
   [{index:0,x:west,y:-3.4,dx:-1,dy:0},
     {index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']},
-    {index:1,x:3.85,y:west,dx:0,dy:-1,shortcut:'cliff-stair',gate:'Klammtreppe',canUnlock:true}],
+    {index:1,x:3.85,y:west,dx:0,dy:-1,shortcut:'cliff-stair',gate:'Klammtreppe',canUnlock:true},
+    {index:8,x:9.85,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',opensFrom:'Schlackenkamm'}],
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
   [{index:0,x:-4.25,y:west,dx:0,dy:-1},
-    {index:3,x:7.1,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}]
+    {index:3,x:7.1,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
+  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:8,x:east,y:1.55,dx:1,dy:0}],
+  [{index:7,x:west,y:1.55,dx:-1,dy:0},
+    {index:4,x:2.77,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true}]
 ];
 
 export const enemyMoves = {
