@@ -71,6 +71,7 @@ export class Game {
   saveProfile() {
     const ui = this.ui;
     normalizeWeaponLoadout(this.profile);
+    if(this.world.memory){ui.refreshStatus();return;}
     this.saveStore.write(this.profile);
     this.world.chartDirty=false;
     this.world.chartSinceSave=0;
@@ -158,7 +159,7 @@ export class Game {
     this.previous = now;
     this.time += dt;
     this.combat.update(dt);
-    if(this.active && !this.ui.menuType) this.world.chart(dt);
+    if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
@@ -183,11 +184,13 @@ export class Game {
       if(key==='escape'){
         if(!e.repeat){
           e.preventDefault();
-          ui.showMenu(ui.menuType?'':'pause');
+          if(world.memory?.outcome) world.leaveMemory();
+          else ui.showMenu(ui.menuType?'':'pause');
         }
         return;
       }
       if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if(world.memory && ['i','q','k','m','l','r'].includes(key)) return;
       if(ui.menuType==='pause') return;
       const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
       if(ui.menuType==='restart') return;
@@ -204,6 +207,7 @@ export class Game {
       this.keys.add(key);
       if(e.repeat) return;
       if(key==='e') world.interact();
+      if(key==='t') world.openShrine();
       if(key==='f' && this.active) combat.cyclePotion();
       if(key==='x') combat.usePotion();
       if(key==='g') combat.usePotion('companion');
@@ -218,7 +222,7 @@ export class Game {
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('pagehide',()=>{
-      if(this.world.chartDirty) this.saveStore.write(this.profile);
+      if(this.world.chartDirty && !this.world.memory) this.saveStore.write(this.profile);
     });
     sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
     sceneRenderer.canvas.addEventListener('wheel', e => {

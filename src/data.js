@@ -185,8 +185,8 @@ export const areas = [
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
     {x:4.25,y:2.25,hp:78,damage:16,speed:2.05,small:true,variant:2},
-    {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
-    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle'},
+    {x:6.42,y:7.29,hp:63,damage:15,speed:1.75,kind:'wisp',group:'ford-bank',role:'shore',leash:{x:6.42,y:7.29}},
+    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle',group:'ford-bank',role:'ram'},
     {x:-3.1,y:-3.4,hp:36,damage:9,speed:2.44,kind:'newt'},
     {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
@@ -241,8 +241,8 @@ export const areas = [
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
       {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}}
     ],encounter:[
-      {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker'},
-      {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp'},
+      {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
+      {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
       {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
       {x:8.1,y:4.6,hp:108,damage:19,speed:1.65,kind:'beetle'},
       {x:7.1,y:1.35,hp:39,damage:9,speed:2.45,kind:'mite'},
@@ -317,6 +317,17 @@ export const areas = [
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
     ]}
 ];
+
+export const bossIndex=Object.fromEntries([
+  ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
+  [courierCaptain.bossId,{foe:courierCaptain,index:1}]
+]);
+
+export function bossEquipment(profile){
+  const {weapon,offhand,armor,forged}=profile;
+  return {weapon,offhand,armor:{...armor},forged:Object.fromEntries([weapon,offhand]
+    .filter(id=>id && Object.hasOwn(forgePaths,forged[id])).map(id=>[id,forged[id]]))};
+}
 
 const east=mapLimit-.25;
 const west=-east;

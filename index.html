@@ -227,6 +227,16 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .forge-comparison [data-path]{display:grid;gap:2px;background:#1a282b;padding:6px 8px;border:1px solid #56695e}
 .forge-comparison [data-chosen]{border-color:#d4a875;background:#38322c}
 .forge-comparison span{font-size:11px;color:#c5d0c5}
+#memoryHint{position:absolute;z-index:2;bottom:clamp(125px,18vh,180px);left:50%;transform:translateX(-50%);
+  max-width:90vw;width:max-content;pointer-events:none;background:#24222deb;border:1px solid #978273;
+  padding:8px 13px;color:#e5c7aa;font-size:12px;text-align:center}
+.armor-preview{display:grid;gap:7px;min-width:0;margin:0}
+.armor-preview canvas{display:block;width:100%;height:auto;border:1px solid #586960;background:#202d32}
+.armor-preview figcaption{color:#e5cda8;font-size:11px}
+.armor-preview label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;color:#c5d0c3;font-size:11px}
+.armor-preview input{width:100%;min-width:0;accent-color:#e1b583}
+.shrine-notice{margin:0;color:#d9c7ab}
+.shrine-notice:empty{display:none}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -251,6 +261,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 </div>
 <div class="abilities" id="abilityStatus"></div>
 <div id="practiceHint" role="status" hidden></div>
+<div id="memoryHint" hidden></div>
 <footer class="controls" aria-label="Steuerung">
   <span><kbd>WASD</kbd> Bewegen</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>J</kbd> Angriff</span>
   <span><kbd>Leertaste</kbd> Rolle</span><span><kbd>Mausrad</kbd> Zoom</span>
@@ -261,6 +272,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
   <button type="button" data-menu="map"><kbd>M</kbd> Karte</button>
   <button type="button" data-menu="journal"><kbd>L</kbd> Fundbuch</button>
+  <button type="button" id="shrineAction"><kbd>T</kbd> Rastschrein</button>
   <button type="button" data-menu="pause"><kbd>Esc</kbd> Einstellungen</button>
   <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
 </footer>
@@ -467,8 +479,8 @@ const areas = [
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
     {x:4.25,y:2.25,hp:78,damage:16,speed:2.05,small:true,variant:2},
-    {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
-    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle'},
+    {x:6.42,y:7.29,hp:63,damage:15,speed:1.75,kind:'wisp',group:'ford-bank',role:'shore',leash:{x:6.42,y:7.29}},
+    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle',group:'ford-bank',role:'ram'},
     {x:-3.1,y:-3.4,hp:36,damage:9,speed:2.44,kind:'newt'},
     {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
@@ -523,8 +535,8 @@ const areas = [
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
       {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}}
     ],encounter:[
-      {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker'},
-      {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp'},
+      {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
+      {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
       {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
       {x:8.1,y:4.6,hp:108,damage:19,speed:1.65,kind:'beetle'},
       {x:7.1,y:1.35,hp:39,damage:9,speed:2.45,kind:'mite'},
@@ -599,6 +611,17 @@ const areas = [
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
     ]}
 ];
+
+const bossIndex=Object.fromEntries([
+  ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
+  [courierCaptain.bossId,{foe:courierCaptain,index:1}]
+]);
+
+function bossEquipment(profile){
+  const {weapon,offhand,armor,forged}=profile;
+  return {weapon,offhand,armor:{...armor},forged:Object.fromEntries([weapon,offhand]
+    .filter(id=>id && Object.hasOwn(forgePaths,forged[id])).map(id=>[id,forged[id]]))};
+}
 
 const east=mapLimit-.25;
 const west=-east;
@@ -937,7 +960,8 @@ function drawAreaMap(game,container,area=game.area()){
     named.append(li);
   };
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
-    marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':'Rastschrein','#f2ca8b');
+    marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':
+      profile.shrines.includes(area.id)?'Freigeschalteter Reisepunkt':'Rastschrein','#f2ca8b');
   const sites=(area.sites||[]).filter(site=>profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{
     const pinned=profile.pinnedHints.includes(site.id);
@@ -1046,10 +1070,20 @@ const defaultProfile = ()=>({
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
-  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[]
+  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
+  shrines:[],bossMemories:{},memoryTimes:{}
 });
 
 const saveKey = 'nullschrein-progress-v1';
+
+function loadBossEquipment(snapshot){
+  if(!snapshot || !Object.hasOwn(weapons,snapshot.weapon)) return null;
+  const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
+    armorItems[snapshot.armor?.[slot]]?.slot===slot?snapshot.armor[slot]:null]));
+  const offhand=Object.hasOwn(weapons,snapshot.offhand) && snapshot.offhand!=='fists' &&
+    snapshot.weapon!==snapshot.offhand?snapshot.offhand:null;
+  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{}});
+}
 
 class SaveStore {
   load(){
@@ -1070,6 +1104,7 @@ class SaveStore {
         clears.includes('sanctum')?['eye-keeper']:[];
       const discoveries=Array.isArray(saved.discoveries)?
         saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
+      const unlockedMemories=[...new Set(defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)))];
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -1093,6 +1128,12 @@ class SaveStore {
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
+        shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
+          Array.isArray(saved.shrines) && saved.shrines.includes(id)),
+        bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])
+          .filter(([,gear])=>gear)),
+        memoryTimes:Object.fromEntries(unlockedMemories.map(id=>[id,saved.memoryTimes?.[id]])
+          .filter(([,time])=>Number.isFinite(time) && time>0)),
         effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
         practiceComplete:saved.practiceComplete===true,
         delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
@@ -1142,6 +1183,13 @@ const soundVoices={
   can:[['sine',1030,814,.13,.20],['triangle',1420,1040,.11,.08,.08]],
   loot:[['sine',440,660,.19,.24],['sine',660,880,.33,.13,.12]],
   shrine:[['sine',196,196,.65,.25],['triangle',294,294,.8,.092,.13]],
+  shrineTravel:[['sine',146,292,.42,.18],['triangle',220,439,.58,.13,.06],['sine',440,587,.46,.12,.17]],
+  gateRattle:[['noise',2050,590,.15,.22],['triangle',505,341,.19,.12],['noise',2700,1290,.11,.14,.24]],
+  distantForge:[['triangle',348,211,.31,.23],['sine',1150,804,.17,.13],['triangle',317,168,.23,.17,.29]],
+  gorgeWind:[['noise',420,850,.82,.16],['sine',93,99,.9,.09,.13]],
+  fogStep:[['noise',880,240,.15,.24],['triangle',143,64,.18,.13],['noise',1130,512,.09,.10,.19]],
+  beetleScuff:[['noise',900,270,.33,.23],['sine',118,61,.38,.16]],
+  waterStep:[['noise',1650,470,.13,.19],['sine',116,79,.14,.08]],
   pulse:[['sine',740,160,.28,.18],['triangle',145,44,.39,.24],['sine',1160,630,.33,.10,.045]],
   wardForm:[['triangle',134,58,.28,.19],['triangle',216,97,.23,.15,.08],['sine',475,310,.36,.13,.16]],
   wardHit:[['triangle',204,57,.15,.16],['noise',1800,390,.17,.13],['sine',710,289,.15,.07]],
@@ -1190,6 +1238,8 @@ class GameAudio {
     this.context=null;
     this.nextPhrase=0;
     this.nextStep=0;
+    this.nextAmbience=0;
+    this.sceneArea=null;
     this.phrase=0;
   }
 
@@ -1225,7 +1275,7 @@ class GameAudio {
     }
   }
 
-  voice(bus,type,from,to,length,volume,start,fadeIn=.012){
+  voice(bus,type,from,to,length,volume,start,fadeIn=.012,pan=0){
     const context=this.context;
     const envelope=context.createGain();
     const source=type==='noise'?context.createBufferSource():context.createOscillator();
@@ -1253,11 +1303,17 @@ class GameAudio {
     envelope.gain.setValueAtTime(.0001,start);
     envelope.gain.exponentialRampToValueAtTime(volume,start+fadeIn);
     envelope.gain.exponentialRampToValueAtTime(.0001,start+length);
-    envelope.connect(bus);
+    const panner=pan && context.createStereoPanner?.();
+    if(panner){
+      panner.pan.value=pan;
+      envelope.connect(panner);
+      panner.connect(bus);
+    }else envelope.connect(bus);
     source.onended=()=>{
       source.disconnect();
       filter?.disconnect();
       envelope.disconnect();
+      panner?.disconnect?.();
     };
     if(filter) source.start(start,Math.random()*.8);
     else source.start(start);
@@ -1265,26 +1321,62 @@ class GameAudio {
   }
 
   play(name,offset=0){
+    this.playVoices(name,offset,1,0);
+  }
+
+  playAt(name,location,radius=8){
+    const player=this.game.player;
+    const gap=distance(player,location);
+    if(gap>=radius) return;
+    const pan=clamp(((location.x-player.x)-(location.y-player.y))/(radius*.91),-.94,.94);
+    this.playVoices(name,0,.18+.82*(1-gap/radius)**1.17,pan);
+  }
+
+  playVoices(name,offset,level,pan){
     if(this.context?.state!=='running') return;
     const {master,effects}=this.game.profile.audio;
     if(!master || !effects) return;
     const now=this.context.currentTime+offset;
     for(const [type,from,to,length,volume,delay=0] of soundVoices[name]){
-      this.voice(this.effects,type,from,to,length,volume,now+delay);
+      this.voice(this.effects,type,from,to,length,volume*level,now+delay,.012,pan);
     }
   }
 
   step(sprinting,usingItem){
     if(this.context?.state!=='running' || this.nextStep>this.context.currentTime) return;
     this.nextStep=this.context.currentTime+(usingItem?.64:sprinting?.29:.43);
-    this.play('step');
+    const {player,world}=this.game;
+    this.play(world.floodwater(player.x,player.y)?'waterStep':'step');
+  }
+
+  updateAmbience(now){
+    const {game}=this;
+    if(!game.active || game.ui.menuType || game.world.memory) return;
+    const area=game.area().id;
+    if(area!==this.sceneArea){
+      this.sceneArea=area;
+      this.nextAmbience=now+.28;
+    }
+    if(now<this.nextAmbience) return;
+    const sources=game.world.exits().filter(exit=>exit.gate && !exit.shaft && game.world.isShortcutLocked(exit))
+      .map(exit=>({x:exit.x,y:exit.y,sound:'gateRattle',radius:5.25,interval:3.3}));
+    if(area==='kessel') sources.push({x:3.85,y:-1.85,sound:'distantForge',radius:9,interval:2.55});
+    if(area==='ford') sources.push({x:7.35,y:12.45,sound:'distantForge',radius:7.3,interval:2.9});
+    if(area==='gorge') sources.push({x:-6.30,y:-7.67,sound:'gorgeWind',radius:8,interval:4.15});
+    const nearest=sources.reduce((best,source)=>{
+      const gap=distance(game.player,source)/source.radius;
+      return gap<1 && (!best||gap<best.gap)?{source,gap}:best;
+    },null);
+    this.nextAmbience=now+(nearest?nearest.source.interval:.55);
+    if(nearest) this.playAt(nearest.source.sound,nearest.source,nearest.source.radius);
   }
 
   update(){
     if(this.context?.state!=='running' || document.hidden) return;
     const {master,music}=this.game.profile.audio;
-    if(!master || !music) return;
     const now=this.context.currentTime;
+    this.updateAmbience(now);
+    if(!master || !music) return;
     if(now<this.nextPhrase) return;
     const notes=areaNotes[this.game.profile.area];
     const root=notes[this.phrase%notes.length];
@@ -1309,6 +1401,7 @@ class World {
     this.chartCell=null;
     this.chartSinceSave=0;
     this.chartDirty=false;
+    this.memory=null;
     this.resetPassages();
   }
 
@@ -1320,6 +1413,7 @@ class World {
   }
 
   exits(region=this.game.area().id) {
+    if(this.memory) return [];
     const index=areas.findIndex(area=>area.id===region);
     return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
@@ -1654,6 +1748,13 @@ class World {
     const game = this.game;
     const world = this;
     const ui = game.ui;
+    if(this.memory){
+      world.chests=[];
+      const {foe}=bossIndex[this.memory.id];
+      game.foes=[{...foe,maxHp:foe.hp,elevation:world.groundHeight(foe.x,foe.y),flash:0,windup:0,recovery:1.04}];
+      ui.updateEncounterBar();
+      return;
+    }
     world.chests=game.area().treasure.map((entry,index)=>{
       const id=game.area().id+'-'+(entry.id||index);
       return {...entry,id,z:world.groundHeight(entry.x+.52,entry.y+.37),
@@ -1670,11 +1771,9 @@ class World {
   }
 
   travel(exit,throughGate=false) {
-    if(this.isShortcutLocked(exit)) return;
+    if(this.memory || this.isShortcutLocked(exit)) return;
     const game = this.game;
     const world = this;
-    const sceneRenderer = game.sceneRenderer;
-    const combat = game.combat;
     const ui = game.ui;
     const from=game.profile.area;
     const returns=routes[exit.index].filter(route=>route.index===from);
@@ -1685,12 +1784,20 @@ class World {
       game.audio.play(exit.shaft?'shaftPass':'gatePass');
       return;
     }
-    combat.finishPractice();
+    game.combat.finishPractice();
     world.visited.set(game.area().id,game.foes);
-    game.profile.area=exit.index;
-    game.player.x=arrival.x-arrival.dx*.84;
-    game.player.y=arrival.y-arrival.dy*.84;
-    game.player.elevation=world.groundHeight(game.player.x,game.player.y);
+    this.enterArea(exit.index,{x:arrival.x-arrival.dx*.84,y:arrival.y-arrival.dy*.84},
+      Math.atan2(-arrival.dy,-arrival.dx),throughGate?this.passage:null);
+    game.saveProfile();
+    ui.notify(game.area().name);
+  }
+
+  enterArea(index,spawn,aim,passage=null){
+    const {game}=this,{combat,sceneRenderer}=game;
+    combat.finishPractice();
+    game.profile.area=index;
+    Object.assign(game.player,spawn);
+    game.player.elevation=this.groundHeight(spawn.x,spawn.y);
     sceneRenderer.camera=[game.player.x*.76,game.player.y*.76];
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
@@ -1701,16 +1808,13 @@ class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.eyeEncounter.cancel();
-    const passage=this.passage;
     this.resetPassages();
-    if(throughGate) this.passage=passage;
-    combat.companion.rejoin();
+    this.passage=passage;
     game.attack=game.roll=0;
-    game.aim=Math.atan2(-arrival.dy,-arrival.dx);
-    game.sceneRenderer.worldReveal.reset(game.player,game.aim);
-    world.prepareArea();
-    game.saveProfile();
-    ui.notify(game.area().name);
+    game.aim=aim;
+    combat.companion.rejoin();
+    sceneRenderer.worldReveal.reset(game.player,aim);
+    this.prepareArea();
   }
 
   nearbyMachine() {
@@ -1795,6 +1899,129 @@ class World {
     return distance(player, shrine)<1.35 ? shrine : null;
   }
 
+  shrineSafe(){
+    const {game}=this;
+    return game.active && !this.memory && !this.passage && !game.attack && !game.roll &&
+      !game.combat.usingItem && !game.combat.riftCast && !game.combat.practice &&
+      !game.foes.some(foe=>foe.hp>0 && distance(game.player,foe)<(foe.alert?5.25:2.5)) &&
+      !game.combat.projectiles.some(shot=>distance(game.player,shot)<3.15);
+  }
+
+  openShrine(){
+    const {game}=this;
+    if(this.memory){this.leaveMemory();return;}
+    if(!this.nearbyShrine()) return;
+    if(!this.shrineSafe()){
+      game.ui.notify('Der Rastschrein ist erst außer Gefahr verfügbar');
+      return;
+    }
+    if(!game.profile.shrines.includes(game.area().id)){
+      game.ui.notify('Aktiviere diesen Rastschrein zuerst mit E');
+      return;
+    }
+    game.ui.showMenu('shrine');
+  }
+
+  shrineTravel(index){
+    const {game}=this;
+    const destination=areas[index];
+    if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() ||
+       !destination || destination===game.area() || !game.profile.shrines.includes(destination.id)) return false;
+    this.visited.set(game.area().id,game.foes);
+    game.ui.showMenu('');
+    this.enterArea(index,destination.shrine,0);
+    game.profile.checkpoint=destination.id;
+    game.saveProfile();
+    game.audio.play('shrineTravel');
+    game.ui.notify('Am Rastschrein angekommen · '+destination.name);
+    return true;
+  }
+
+  startMemory(id,firstGear){
+    const {game}=this,{profile,combat,ui}=game;
+    const original=bossIndex[id];
+    const gear=profile.bossMemories[id];
+    if(ui.menuType!=='shrine' || !original || !profile.defeatedBosses.includes(id) ||
+       !this.nearbyShrine() || !this.shrineSafe() || firstGear && !gear) return false;
+    game.saveProfile();
+    const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
+      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime};
+    this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
+    this.visited.set(game.area().id,game.foes);
+    const duel=structuredClone(profile);
+    if(firstGear){
+      Object.assign(duel,structuredClone(gear));
+      duel.unlocked=[...new Set([...duel.unlocked,gear.weapon,gear.offhand].filter(weapon=>weapon && weapon!=='fists'))];
+    }
+    duel.echo=null;
+    duel.defeatedBosses=duel.defeatedBosses.filter(boss=>boss!==id);
+    duel.area=original.index;
+    game.profile=duel;
+    const {foe,index}=original;
+    const starts=[[-3.65,0],[-2.65,-2.70],[0,-3.56],[2.65,-2.65],[0,3.8]];
+    const points=starts.map(([x,y])=>({x:clamp(foe.x+x,-mapLimit+1,mapLimit-1),
+      y:clamp(foe.y+y,-mapLimit+1,mapLimit-1)}));
+    const spawn=points.find(({x,y})=>!this.blocked(x,y)&&!this.floodwater(x,y))??
+      points.find(({x,y})=>!this.blocked(x,y))??areas[index].shrine;
+    combat.eyeEncounter=new EyeEncounter(game);
+    combat.resetAbilities();
+    combat.wardTime=combat.lifeDelay=0;
+    combat.smokeTime=0;
+    combat.playerDeath=null;
+    combat.nextSide=1;
+    game.player={...spawn,hp:game.maxLife(),flash:0};
+    game.stamina=game.maxEnergy();
+    ui.showMenu('');
+    this.enterArea(index,spawn,facing(spawn,foe));
+    combat.companion.rest();
+    ui.refreshStatus();
+    ui.notify('Erinnerung · '+foe.name);
+    game.audio.play('shrineTravel');
+    return true;
+  }
+
+  finishMemory(won){
+    const {game,memory}=this;
+    if(!memory || memory.outcome) return;
+    memory.outcome=won?'won':'lost';
+    memory.wait=won && memory.id==='eye-keeper'?1.24:won?.36:.75;
+    if(won){
+      const previous=memory.profile.memoryTimes[memory.id]??Infinity;
+      const seconds=Math.max(.01,Math.round(memory.elapsed*100)/100);
+      if(seconds<previous){
+        memory.profile.memoryTimes[memory.id]=seconds;
+        game.saveStore.write(memory.profile);
+      }
+    }
+    game.active=false;
+    game.attack=game.roll=0;
+    game.combat.projectiles=[];
+    game.combat.riftCast=null;
+    game.combat.finishItem();
+  }
+
+  leaveMemory(){
+    const {game,memory}=this;
+    if(!memory) return;
+    const {audio,effectStrength,playerName}=game.profile;
+    game.profile=memory.profile;
+    Object.assign(game.profile,{audio,effectStrength,playerName});
+    this.memory=null;
+    game.player=memory.origin;
+    game.stamina=memory.stamina;
+    game.combat.playerDeath=null;
+    game.combat.fatalAttack=null;
+    game.combat.resetAbilities();
+    game.combat.usingItem=null;
+    game.active=true;
+    game.ui.showMenu('');
+    this.enterArea(game.profile.area,game.player,memory.aim);
+    Object.assign(game.combat,memory.state);
+    game.saveProfile();
+    game.audio.play('shrineTravel');
+    game.ui.notify('Zurück am Rastschrein');
+  }
+
   restAtShrine() {
     const {game} = this;
     if(game.attack || game.roll ||
@@ -1803,6 +2030,7 @@ class World {
       return;
     }
     game.profile.checkpoint=game.area().id;
+    if(!game.profile.shrines.includes(game.area().id)) game.profile.shrines.push(game.area().id);
     game.player.hp=game.maxLife();
     game.stamina=game.maxEnergy();
     game.combat.companion.rest();
@@ -1810,14 +2038,14 @@ class World {
     game.combat.projectiles=[];
     game.saveProfile();
     game.audio.play('shrine');
-    game.ui.notify('Rastschrein aktiviert · Leben und Ausdauer aufgefüllt');
+    game.ui.notify('Rastschrein aktiviert · T öffnet Reisen und Erinnerungen');
   }
 
   interact() {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType || world.passage || game.combat.usingItem || game.combat.riftCast) return;
+    if(!game.active || ui.menuType || world.memory || world.passage || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&
@@ -1879,7 +2107,7 @@ class World {
       const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
-    return game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+    return !this.memory && game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
   }
 
   inEllipse(x,y,ellipse) {
@@ -3285,6 +3513,16 @@ class Combat {
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
     game.foes=game.foes.filter(foe=>foe.hp>0);
+    if(game.world.memory){
+      const boss=defeated.find(foe=>foe.bossId===game.world.memory.id);
+      if(boss){
+        if(boss.bossId==='eye-keeper') this.eyeEncounter.defeat(boss);
+        game.profile.defeatedBosses.push(boss.bossId);
+        game.world.finishMemory(true);
+        ui.updateEncounterBar();
+      }
+      return;
+    }
     if(defeated.length){
       const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
       const base=defeated.reduce((sum,foe)=>sum+(foe.boss?Math.round(foe.maxHp*.18):Math.max(3,Math.round(foe.maxHp*.09))),0);
@@ -3295,6 +3533,7 @@ class Combat {
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
+          game.profile.bossMemories[foe.bossId]=bossEquipment(game.profile);
           cores++;
         }
       }
@@ -3433,6 +3672,53 @@ class Combat {
     }
   }
 
+  stalkInFog(foe,target,gap,dt){
+    if(foe.role!=='ambusher' || foe.ambushStarted || foe.alert) return false;
+    if(gap>8.3){
+      foe.stalkTime=0;
+      foe.nextRustle=0;
+      return true;
+    }
+    const {game}=this;
+    foe.stalkTime=(foe.stalkTime??0)+dt;
+    if(foe.stalkTime>=(foe.nextRustle??0)){
+      game.audio.playAt('fogStep',foe,8.5);
+      if(!foe.nextRustle && (!game.profile.audio.effects || !game.profile.audio.master))
+        game.ui.notify('Leise Schritte im Nebel');
+      foe.nextRustle=foe.stalkTime+.72;
+    }
+    if(foe.stalkTime>=1.43 || gap<2.10){
+      foe.ambushStarted=foe.alert=true;
+      return false;
+    }
+    if(foe.stalkTime>.44 && gap<7.25){
+      game.world.move(foe,facing(foe,target)+.72,dt*1.72);
+      foe.step=1;
+    }
+    return true;
+  }
+
+  shoreShot(foe,target){
+    const {world}=this.game;
+    for(let i=1;i<8;i++){
+      const ratio=i/8;
+      if(world.blocked(foe.x+(target.x-foe.x)*ratio,foe.y+(target.y-foe.y)*ratio)) return false;
+    }
+    return true;
+  }
+
+  holdDryBank(foe,target,gap,dt){
+    const {world}=this.game;
+    const toward=gap<2.35?facing(target,foe):facing(foe,target);
+    for(const angle of [toward,toward+Math.PI*.52,toward-Math.PI*.52]){
+      const x=foe.x+Math.cos(angle)*dt*foe.speed,y=foe.y+Math.sin(angle)*dt*foe.speed;
+      if(Math.hypot(x-foe.leash.x,y-foe.leash.y)>1.65 || world.floodwater(x,y) || world.blocked(x,y)) continue;
+      world.move(foe,angle,dt*foe.speed);
+      foe.step=1;
+      return;
+    }
+  }
+
   updateFoe(foe, dt) {
     const game = this.game;
     const world = game.world;
@@ -3455,7 +3741,8 @@ class Combat {
       foe.phaseTwo=true;
       foe.windup=0;
       foe.recovery=.45;
-      game.ui.notify(foe.bossId==='archive-keeper'?'Die Schilfwache hebt die Flut':'Das Auge erwacht · Weiche der Lichtspur aus');
+      if(foe.bossId==='archive-keeper') game.ui.notify('Die Schilfwache hebt die Flut');
+      if(foe.bossId==='eye-keeper') game.ui.notify('Das Auge erwacht · Weiche der Lichtspur aus');
     }
     if(foe.bossId==='eye-keeper' && !foe.phaseThree && foe.hp<=foe.maxHp*.25){
       foe.phaseThree=true;
@@ -3484,6 +3771,10 @@ class Combat {
       return;
     }
     const gap=distance(target,foe);
+    if(combat.stalkInFog(foe,target,gap,dt)) return;
+    const mate=foe.group?game.foes.find(other=>other!==foe && other.hp>0 && other.group===foe.group):null;
+    if(foe.role==='watcher' && mate && !mate.alert && !foe.alert) return;
+    if(mate?.alert && gap<7.25) foe.alert=true;
     if(foe.boss && !foe.alert && gap<5.5) foe.alert=true;
     if(gap>5.5 && !foe.alert && foe.windup<=0) return;
     foe.alert=foe.boss?foe.alert:gap<8.5;
@@ -3494,7 +3785,8 @@ class Combat {
         foe.lunge=move.lunge;
         foe.connected=false;
         combat.scatterFoeDust(foe);
-        game.audio.play('rush');
+        if(foe.role==='ram' || foe.role==='ambusher') game.audio.playAt('rush',foe);
+        else game.audio.play('rush');
       } else if(move?.spread){
         const spider=foe.kind==='spider';
         for(const offset of move.spread){
@@ -3507,6 +3799,7 @@ class Combat {
         foe.impact=.22;
         foe.recovery=move.recovery;
         if(spider) game.audio.play('spit');
+        else if(foe.group) game.audio.playAt('spit',foe);
       } else {
         foe.impact=.27;
         if(foe.pattern==='wave'){
@@ -3535,9 +3828,17 @@ class Combat {
         foe.attackTarget=target;
         return;
       }
-      const range=move?.range??(foe.small?.82:1.75);
+      const range=foe.role==='shore'?5.65:move?.range??(foe.small?.82:1.75);
+      if(foe.role==='shore'){
+        if(gap>range || gap<1.6 || !combat.shoreShot(foe,target)){
+          combat.holdDryBank(foe,target,gap,dt);
+          return;
+        }
+        if(mate && gap>2.65 && !mate.windup && !mate.lunge && !mate.stagger && mate.recovery>.59) return;
+      }
       if(gap>range){
-        world.move(foe,facing(foe,target),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
+        const flank=foe.role==='ram' && mate && gap>range+.4?Math.sign(mate.y-foe.y)*.21:0;
+        world.move(foe,facing(foe,target)+flank,dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
         foe.step=1;
         foe.gait=(foe.gait||0)+dt*foe.speed*5;
       } else if(move?.spread && gap<1.6){
@@ -3551,6 +3852,7 @@ class Combat {
         foe.windup=foe.windupLength;
         foe.attackDirection=facing(foe,target);
         foe.attackTarget=target;
+        if(foe.role==='ram') game.audio.playAt('beetleScuff',foe);
       }
     }
   }
@@ -3623,6 +3925,15 @@ class Combat {
         if(wave.age>=abilitySpecs.pulse.waveDuration) combat.pulseWave=null;
       }
     }
+    if(world.memory?.outcome){
+      const memory=world.memory;
+      if(combat.playerDeath) combat.playerDeath.age+=dt;
+      if(memory.wait>0){
+        memory.wait=Math.max(0,memory.wait-dt);
+        if(memory.wait===0) ui.showMenu('memory-result');
+      }
+      return;
+    }
     if(!game.active){
       if(combat.riftWake){
         combat.riftWake.age+=dt;
@@ -3644,6 +3955,7 @@ class Combat {
     }
     if(ui.menuType) return;
     if(world.updatePassages(dt)) return;
+    if(world.memory) world.memory.elapsed+=dt;
     if(combat.hitStop>0){
       const stopped=Math.min(dt,combat.hitStop);
       combat.hitStop-=stopped;
@@ -3711,6 +4023,13 @@ class Combat {
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
+      if(world.memory){
+        combat.eyeEncounter.cancel();
+        game.audio.play('death');
+        combat.playerDeath={age:0,attack:combat.fatalAttack};
+        world.finishMemory(false);
+        return;
+      }
       game.active=false;
       combat.eyeEncounter.cancel();
       game.audio.play('death');
@@ -4096,6 +4415,9 @@ class GameInterface {
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
     this.practiceHint=document.querySelector('#practiceHint');
+    this.memoryHint=document.querySelector('#memoryHint');
+    this.shrineTab='travel';
+    this.shrineBoss=null;
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -4111,6 +4433,7 @@ class GameInterface {
     this.discardPending=null;
     this.mapArea=null;
     this.forgeItem=null;
+    this.armorAngle=30;
     this.hintUntil = 0;
   }
 
@@ -4425,6 +4748,7 @@ class GameInterface {
     }else if(armorItems[current]){
       const {slot}=armorItems[current];
       const equipped=profile.armor[slot]===current;
+      detail.append(this.armorPreview({...profile.armor,[slot]:current}));
       action('equip',equipped?'Ablegen':'Anlegen',()=>{
         profile.armor[slot]=equipped?null:current;
         game.saveProfile();
@@ -4435,6 +4759,35 @@ class GameInterface {
     }
     grid.append(list,detail);
     this.menuContent.append(grid);
+  }
+
+  armorPreview(gear){
+    const figure=document.createElement('figure');
+    figure.className='armor-preview';
+    const canvas=document.createElement('canvas');
+    canvas.width=252;
+    canvas.height=192;
+    const caption=document.createElement('figcaption');
+    const names=[gear.head,gear.body].filter(Boolean).map(lootItemName).join(' · ');
+    caption.textContent=names;
+    canvas.setAttribute('aria-label','Rüstungsvorschau · '+names);
+    canvas.setAttribute('role','img');
+    const label=document.createElement('label');
+    label.textContent='Ansicht drehen';
+    const slider=document.createElement('input');
+    slider.type='range';
+    slider.min=0;
+    slider.max=359;
+    slider.value=this.armorAngle;
+    const draw=()=>this.game.models.previewArmor(canvas,gear,this.armorAngle*Math.PI/180);
+    slider.oninput=()=>{
+      this.armorAngle=Number(slider.value);
+      draw();
+    };
+    label.append(slider);
+    figure.append(canvas,caption,label);
+    draw();
+    return figure;
   }
 
   emptyMessage(parent,label){
@@ -4731,23 +5084,75 @@ class GameInterface {
     };
     effect.append(effectLabel,control,amount);
     this.menuContent.append(effect);
+    if(game.world.memory) this.menuButton('Erinnerung verlassen','Zum Rastschrein zurückkehren',()=>game.world.leaveMemory());
+  }
+
+  drawShrine(){
+    const {game}=this,{world,profile}=game;
+    this.menuDetail.textContent=game.area().name;
+    this.appendTabs(this.menuContent,[['travel','Reisen'],['bosses','Boss-Erinnerungen']],this.shrineTab,tab=>{
+      this.shrineTab=tab;
+      this.showMenu('shrine');
+    });
+    const note=document.createElement('p');
+    note.className='shrine-notice';
+    note.setAttribute('role','status');
+    this.menuContent.append(note);
+    if(this.shrineTab==='travel'){
+      const destinations=areas.filter(area=>area!==game.area()&&profile.shrines.includes(area.id));
+      if(!destinations.length) note.textContent='Aktiviere einen weiteren Rastschrein mit E, um zwischen beiden zu reisen.';
+      for(const area of destinations){
+        const button=this.menuButton(area.name,'Am Rastschrein ankommen',()=>world.shrineTravel(areas.indexOf(area)));
+        button.dataset.travelShrine=area.id;
+      }
+      return;
+    }
+    const defeated=Object.keys(bossIndex).filter(id=>profile.defeatedBosses.includes(id));
+    if(!defeated.length){note.textContent='Nach deinem ersten Boss-Sieg findest du hier seine Erinnerung.';return;}
+    note.textContent='Im Duell verbrauchte Gegenstände bleiben dir in der Welt erhalten. Für Erinnerungen gibt es keine Beute.';
+    const label=document.createElement('label');
+    label.className='map-select';
+    label.textContent='Boss';
+    const select=document.createElement('select');
+    for(const id of defeated) select.append(new Option(bossIndex[id].foe.name,id));
+    const id=defeated.includes(this.shrineBoss)?this.shrineBoss:defeated[0];
+    select.value=id;
+    select.onchange=()=>{
+      this.shrineBoss=select.value;
+      this.showMenu('shrine');
+    };
+    label.append(select);
+    this.menuContent.append(label);
+    const {foe,index}=bossIndex[id];
+    const record=profile.memoryTimes[id];
+    this.emptyMessage(this.menuContent,areas[index].name+(record?' · Bestzeit '+record.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':''));
+    const fight=this.menuButton('Mit aktueller Ausrüstung antreten',foe.name,()=>world.startMemory(id,false));
+    fight.dataset.memoryMode='current';
+    const gear=profile.bossMemories[id];
+    const first=this.menuButton('Ausrüstung vom ersten Sieg',
+      gear?[gear.weapon,gear.offhand,gear.armor.head,gear.armor.body].filter(Boolean).map(lootItemName).join(' · '):
+        'Für diesen früheren Sieg ist keine Ausrüstung gespeichert.',
+      ()=>world.startMemory(id,true),{disabled:!gear});
+    first.dataset.memoryMode='first';
   }
 
   showMenu(type) {
     const game = this.game;
     const ui = this;
+    if(game.world.memory && type && !['pause','memory-result'].includes(type)) return;
     if(type!=='bag') ui.discardPending=null;
     ui.menuType=type;
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':'Schließen';
+    ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':
+      type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung'}[type];
+      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',delivery:'delivery-menu'}[type];
+      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -4755,6 +5160,14 @@ class GameInterface {
       const confirm=ui.menuButton('Spielstand zurücksetzen','Neues Spiel in der Mooswiese',()=>game.restartRun());
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
+    }else if(type==='shrine'){
+      ui.drawShrine();
+    }else if(type==='memory-result'){
+      const {id,outcome,elapsed}=game.world.memory;
+      ui.menuTitle.textContent=outcome==='won'?'Erinnerung gemeistert':'Erinnerung verblasst';
+      ui.menuDetail.textContent=bossIndex[id].foe.name;
+      if(outcome==='won') ui.emptyMessage(ui.menuContent,'Zeit · '+elapsed.toLocaleString('de-DE',{maximumFractionDigits:2})+' s');
+      else if(game.combat.fatalAttack) ui.emptyMessage(ui.menuContent,'Letzter Treffer · '+game.combat.fatalAttack);
     }else if(type==='map'){
       ui.drawMap();
     }else if(type==='practice'){
@@ -4837,12 +5250,13 @@ class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
-    const echo=game.active && !ui.menuType && world.nearbyEcho();
-    const machine=game.active && !ui.menuType && !combat.usingItem && world.nearbyMachine();
-    const chest=game.active && !ui.menuType && world.nearbyChest();
-    const site=game.active && !ui.menuType && !combat.usingItem && world.nearbySite();
-    const shrine=game.active && !ui.menuType && world.nearbyShrine();
-    const exit=game.active && !ui.menuType && world.nearbyExit();
+    const roaming=game.active && !ui.menuType && !world.memory;
+    const echo=roaming && world.nearbyEcho();
+    const machine=roaming && !combat.usingItem && world.nearbyMachine();
+    const chest=roaming && world.nearbyChest();
+    const site=roaming && !combat.usingItem && world.nearbySite();
+    const shrine=roaming && world.nearbyShrine();
+    const exit=roaming && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const prompt=echo?'[E] '+echo.xp+' XP bergen':
       machine?'[E] Spielautomat':
@@ -4850,7 +5264,8 @@ class GameInterface {
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
-      shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
+      shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
+      exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
@@ -4861,6 +5276,8 @@ class GameInterface {
     ui.practiceHint.hidden=!combat.practice;
     if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
       ui.practiceHint.textContent=instructions[combat.practice.step];
+    ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
+    if(world.memory && !ui.memoryHint.textContent) ui.memoryHint.textContent='Boss-Erinnerung · T Zurück zum Rastschrein';
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
       '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
@@ -4894,7 +5311,10 @@ class GameInterface {
       this.result.hidden=true;
       this.exploreButton.hidden=true;
     };
-    this.closeMenu.onclick = () => this.showMenu("");
+    this.closeMenu.onclick = () => this.menuType==='memory-result'?this.game.world.leaveMemory():this.showMenu("");
+    document.querySelector('#shrineAction').onclick=()=>{
+      if(!this.menuType) this.game.world.openShrine();
+    };
     for (const button of document.querySelectorAll(".controls [data-menu]")) {
       button.onclick = () => {
         if(!this.game.active) return;
@@ -7123,7 +7543,7 @@ class SceneRenderer {
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
-      if(foe.boss || foe.practice || foe.hp<=0) continue;
+      if(foe.boss || foe.practice || foe.hp<=0 || foe.role==='ambusher' && !foe.alert) continue;
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
@@ -7219,19 +7639,19 @@ class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,
+      ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
-      ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
+      ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
         draw:()=>exit.shaft?this.landscapes.shaftHatch(exit):
           exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
-      {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
+      ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
       ...(combat.companion.actor?[combat.companion.actor]:
-        (game.area().sites||[]).filter(site=>site.companion).map(site=>({...site,shadowRadius:.29,
+        (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
       ...terrain.regionalScenery(),
       this.landscapes.landmark(),
@@ -7259,8 +7679,9 @@ class SceneRenderer {
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
-      this.ctx.globalAlpha=!item.draw && item!==game.player && this.windingUp(item) && alpha>.12?
-        Math.max(alpha,.87):alpha;
+      const hiddenInFog=item.role==='ambusher' && !item.alert;
+      this.ctx.globalAlpha=hiddenInFog?alpha*(.22+.44*clamp((item.stalkTime??0)/1.4,0,1)):
+        !item.draw && item!==game.player && this.windingUp(item) && alpha>.12?Math.max(alpha,.87):alpha;
       if(item===game.player){
         drawWard(game,false);
         models.actor(item);
@@ -7936,11 +8357,37 @@ class CharacterRenderer {
     this.game = game;
   }
 
-  actor(a) {
-    const game = this.game;
+  previewArmor(canvas,armor,direction){
+    const {game}=this;
+    const ctx=canvas.getContext('2d');
+    const {width,height}=canvas;
+    const scale=Math.min(width*.49,height*.54);
+    const light=ctx.createRadialGradient(width*.47,height*.47,12,width*.45,height*.54,width*.59);
+    light.addColorStop(0,'#465450');
+    light.addColorStop(.63,'#243339');
+    light.addColorStop(1,'#111a22');
+    ctx.fillStyle=light;
+    ctx.fillRect(0,0,width,height);
+    const project=(x,y,z)=>[width*.47+(x-y)*scale*.866,height*.83+(x+y)*scale*.46-z*scale];
+    ctx.fillStyle='#10171bdd';
+    ctx.beginPath();
+    ctx.ellipse(width*.47,height*.83,scale*.37,scale*.105,0,0,Math.PI*2);
+    ctx.fill();
+    const sceneRenderer={ctx,scale,project,ring(){},polygon:game.sceneRenderer.polygon};
+    const profile={...game.profile,armor};
+    const weapon=weapons[profile.weapon];
+    const combat={swingSpec:weapon,swingSide:1};
+    this.actor({x:0,y:0,elevation:0},{profile,sceneRenderer,combat,equipped:()=>weapon,
+      attack:0,roll:0,aim:direction,time:0,active:false});
+  }
+
+  actor(a,game=this.game) {
     const combat = game.combat;
     const sceneRenderer = game.sceneRenderer;
     const use=combat.usingItem;
+    const {body,head}=game.profile.armor;
+    const longCoat=body==='citycoat'||body==='woven';
+    const foundryVisor=head==='forgemask';
     const unarmed=game.profile.weapon==='fists';
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
@@ -7967,7 +8414,11 @@ class CharacterRenderer {
     const palette=a.flash
       ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
       : {steel:['#c0c6c3','#7c8790','#353f4b'],trim:['#cfbd9d','#847965','#534e4c'],cloth:['#677478','#48575f','#293740']};
-    if(!a.flash) palette.steel=armorItems[game.profile.armor.body]?.colors||palette.cloth;
+    if(!a.flash){
+      palette.steel=armorItems[body]?.colors||palette.cloth;
+      if(body==='citycoat') palette.cloth=['#8d7165','#67505a','#493743'];
+      if(body==='woven') palette.cloth=['#637069','#42544c','#2b3a36'];
+    }
     const breath=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
     function point(side,front,height){
       if(usingGleve||fencing){
@@ -8017,7 +8468,7 @@ class CharacterRenderer {
     }
     {
       const wind=.028*Math.sin(game.time*2.35+a.x*.9+a.y*.7);
-      const trail=moving?(combat.sprinting?.17:.09):.013;
+      const trail=moving?(combat.sprinting?(longCoat?.31:.17):.09):.013;
       for(let i=0;i<5;i++){
         const side=(i-2)*.103;
         const hem=.12+(i*3%5)*.045;
@@ -8039,11 +8490,13 @@ class CharacterRenderer {
       armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
       const falloff=.06+Math.abs(stride)*.36;
       for(const wing of [-1,1]){
-        const tail=.15+Math.sin(game.time*4.2+wing)*.043+falloff;
+        const tail=.15+Math.sin(game.time*(longCoat&&moving?9.8:4.2)+wing)*.043+falloff+
+          (longCoat?moving&&combat.sprinting?.34:.10:0);
+        const edge=longCoat?.12:0;
         face([point(wing*.07,-.15,.82),point(wing*.22,-.12,.72),point(wing*.24,-tail-.15,.37),
-          point(wing*.18,-tail-.21,.24),point(wing*.08,-tail-.22,.35)],palette.cloth[1]);
+          point(wing*.18,-tail-.21,.24-edge),point(wing*.08,-tail-.22,.35-edge)],palette.cloth[1]);
         face([point(wing*.19,-.13,.77),point(wing*.224,-.15,.71),point(wing*.26,-tail-.15,.37),
-          point(wing*.23,-tail-.17,.35)],palette.trim[1]);
+          point(wing*.23,-tail-.17,.35-edge)],palette.trim[1]);
       }
     }
     armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
@@ -8060,7 +8513,19 @@ class CharacterRenderer {
     face([point(-.094,.139,.846),point(-.012,.186,.781),point(.041,.183,.81),
       point(-.055,.141,.854)],badge);
     face([point(.102,.144,.49),point(.169,.146,.49),point(.166,.158,.453),point(.109,.160,.45)],badge);
-    if(['frostscale','basaltmail','rootcoat'].includes(game.profile.armor.body)){
+    if(longCoat){
+      for(const wing of [-1,1]){
+        face([point(wing*.17,.16,.87),point(wing*.064,.178,.69),point(wing*.026,.183,.50),
+          point(wing*.079,.174,.50),point(wing*.205,.152,.78)],palette.steel[0]);
+        for(let i=0;i<4;i++){
+          const h=.55+i*.068,side=wing*(.064+i*.021);
+          const stud=body==='citycoat'?'#d9b48c':palette.trim[1];
+          face([point(side-.012,.187,h),point(side,.191,h+.013),
+            point(side+.012,.188,h),point(side,.19,h-.016)],stud);
+        }
+      }
+    }
+    if(['frostscale','basaltmail','rootcoat'].includes(body)){
       for(let row=0;row<3;row++){
         for(let i=0;i<4;i++){
           const side=(i-1.6)*.080+(row%2)*.016;
@@ -8141,7 +8606,7 @@ class CharacterRenderer {
     }
     armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
     {
-      const veil=armorItems[game.profile.armor.head]?.colors||['#525660','#30333b','#23282f'];
+      const veil=armorItems[head]?.colors||['#525660','#30333b','#23282f'];
       armor(0,0,.944,.171,.187,.178,.171,.255,veil);
       armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
       face([point(-.10,.106,1.083),point(.10,.106,1.081),point(.074,.130,1.019),
@@ -8150,34 +8615,46 @@ class CharacterRenderer {
         point(-.072,.133,1.044)],'#b6a58c');
       face([point(.016,.139,1.059),point(.074,.133,1.060),point(.068,.135,1.043),
         point(.022,.137,1.041)],'#b6a58c');
-      const brim=[];
-      const seam=[];
-      const crown=[];
-      for(let i=0;i<20;i++){
-        const angle=i*Math.PI/10;
-        const jitter=1+(i*7%5-2)*.023;
-        const side=Math.cos(angle)*.35*jitter;
-        const front=Math.sin(angle)*.266*jitter;
-        const height=1.185+side*.24-front*.18;
-        brim.push(point(side,front,height));
-        seam.push(point(side*.94,front*.94,height+.022));
-        crown.push(point(side*.36,front*.38,1.29+side*.11));
-      }
-      for(let i=0;i<brim.length;i++){
-        const j=(i+1)%brim.length;
-        face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
-        face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
-      }
-      face(crown,veil[0]);
-      for(let i=0;i<brim.length;i+=2){
-        const j=(i+1)%brim.length;
-        face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
-      }
-      if(game.profile.armor.head){
-        face([point(-.115,.13,1.112),point(.106,.13,1.112),point(.092,.166,.997),
-          point(.017,.168,.961),point(-.084,.154,.987)],veil[1]);
-        face([point(-.109,.134,1.084),point(.106,.134,1.087),point(.077,.16,1.068),
-          point(-.083,.16,1.066)],veil[0]);
+      if(foundryVisor){
+        armor(0,-.021,1.10,.211,.216,.132,.163,.161,veil);
+        face([point(-.123,.133,1.165),point(.127,.133,1.165),point(.107,.183,1.057),
+          point(.052,.195,.972),point(-.058,.195,.972),point(-.107,.184,1.055)],veil[1]);
+        face([point(-.104,.191,1.089),point(.103,.191,1.089),point(.089,.197,1.065),
+          point(-.088,.197,1.065)],'#311e26');
+        face([point(-.096,.199,1.082),point(.096,.199,1.083),point(.080,.204,1.073),
+          point(-.081,.204,1.072)],'#ffc873');
+        face([point(-.014,.193,1.163),point(.018,.19,1.162),point(.015,.209,1.109),
+          point(-.019,.206,1.109)],veil[0]);
+      }else{
+        const brim=[];
+        const seam=[];
+        const crown=[];
+        for(let i=0;i<20;i++){
+          const angle=i*Math.PI/10;
+          const jitter=1+(i*7%5-2)*.023;
+          const side=Math.cos(angle)*(head==='reedhood'?.205:.35)*jitter;
+          const front=Math.sin(angle)*(head==='reedhood'?.207:.266)*jitter;
+          const height=1.185+side*.24-front*.18;
+          brim.push(point(side,front,height));
+          seam.push(point(side*.94,front*.94,height+.022));
+          crown.push(point(side*.36,front*.38,1.29+side*.11));
+        }
+        for(let i=0;i<brim.length;i++){
+          const j=(i+1)%brim.length;
+          face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
+          face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
+        }
+        face(crown,veil[0]);
+        for(let i=0;i<brim.length;i+=2){
+          const j=(i+1)%brim.length;
+          face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
+        }
+        if(head){
+          face([point(-.115,.13,1.112),point(.106,.13,1.112),point(.092,.166,.997),
+            point(.017,.168,.961),point(-.084,.154,.987)],veil[1]);
+          face([point(-.109,.134,1.084),point(.106,.134,1.087),point(.077,.16,1.068),
+            point(-.083,.16,1.066)],veil[0]);
+        }
       }
     }
     function drawWeapon(weapon,side){
@@ -9049,6 +9526,7 @@ class Game {
   saveProfile() {
     const ui = this.ui;
     normalizeWeaponLoadout(this.profile);
+    if(this.world.memory){ui.refreshStatus();return;}
     this.saveStore.write(this.profile);
     this.world.chartDirty=false;
     this.world.chartSinceSave=0;
@@ -9136,7 +9614,7 @@ class Game {
     this.previous = now;
     this.time += dt;
     this.combat.update(dt);
-    if(this.active && !this.ui.menuType) this.world.chart(dt);
+    if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
@@ -9161,11 +9639,13 @@ class Game {
       if(key==='escape'){
         if(!e.repeat){
           e.preventDefault();
-          ui.showMenu(ui.menuType?'':'pause');
+          if(world.memory?.outcome) world.leaveMemory();
+          else ui.showMenu(ui.menuType?'':'pause');
         }
         return;
       }
       if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if(world.memory && ['i','q','k','m','l','r'].includes(key)) return;
       if(ui.menuType==='pause') return;
       const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
       if(ui.menuType==='restart') return;
@@ -9182,6 +9662,7 @@ class Game {
       this.keys.add(key);
       if(e.repeat) return;
       if(key==='e') world.interact();
+      if(key==='t') world.openShrine();
       if(key==='f' && this.active) combat.cyclePotion();
       if(key==='x') combat.usePotion();
       if(key==='g') combat.usePotion('companion');
@@ -9196,7 +9677,7 @@ class Game {
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('pagehide',()=>{
-      if(this.world.chartDirty) this.saveStore.write(this.profile);
+      if(this.world.chartDirty && !this.world.memory) this.saveStore.write(this.profile);
     });
     sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
     sceneRenderer.canvas.addEventListener('wheel', e => {

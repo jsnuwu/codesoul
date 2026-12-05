@@ -1,4 +1,4 @@
-import { areas, companionMaxLife, deliveryStages, forgePaths, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, forgePaths, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -11,10 +11,20 @@ export const defaultProfile = ()=>({
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
-  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[]
+  practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
+  shrines:[],bossMemories:{},memoryTimes:{}
 });
 
 const saveKey = 'nullschrein-progress-v1';
+
+function loadBossEquipment(snapshot){
+  if(!snapshot || !Object.hasOwn(weapons,snapshot.weapon)) return null;
+  const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
+    armorItems[snapshot.armor?.[slot]]?.slot===slot?snapshot.armor[slot]:null]));
+  const offhand=Object.hasOwn(weapons,snapshot.offhand) && snapshot.offhand!=='fists' &&
+    snapshot.weapon!==snapshot.offhand?snapshot.offhand:null;
+  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{}});
+}
 
 export class SaveStore {
   load(){
@@ -35,6 +45,7 @@ export class SaveStore {
         clears.includes('sanctum')?['eye-keeper']:[];
       const discoveries=Array.isArray(saved.discoveries)?
         saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
+      const unlockedMemories=[...new Set(defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)))];
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -58,6 +69,12 @@ export class SaveStore {
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
+        shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
+          Array.isArray(saved.shrines) && saved.shrines.includes(id)),
+        bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])
+          .filter(([,gear])=>gear)),
+        memoryTimes:Object.fromEntries(unlockedMemories.map(id=>[id,saved.memoryTimes?.[id]])
+          .filter(([,time])=>Number.isFinite(time) && time>0)),
         effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
         practiceComplete:saved.practiceComplete===true,
         delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',

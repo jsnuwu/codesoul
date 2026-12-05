@@ -222,3 +222,13 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .forge-comparison [data-path]{display:grid;gap:2px;background:#1a282b;padding:6px 8px;border:1px solid #56695e}
 .forge-comparison [data-chosen]{border-color:#d4a875;background:#38322c}
 .forge-comparison span{font-size:11px;color:#c5d0c5}
+#memoryHint{position:absolute;z-index:2;bottom:clamp(125px,18vh,180px);left:50%;transform:translateX(-50%);
+  max-width:90vw;width:max-content;pointer-events:none;background:#24222deb;border:1px solid #978273;
+  padding:8px 13px;color:#e5c7aa;font-size:12px;text-align:center}
+.armor-preview{display:grid;gap:7px;min-width:0;margin:0}
+.armor-preview canvas{display:block;width:100%;height:auto;border:1px solid #586960;background:#202d32}
+.armor-preview figcaption{color:#e5cda8;font-size:11px}
+.armor-preview label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;color:#c5d0c3;font-size:11px}
+.armor-preview input{width:100%;min-width:0;accent-color:#e1b583}
+.shrine-notice{margin:0;color:#d9c7ab}
+.shrine-notice:empty{display:none}

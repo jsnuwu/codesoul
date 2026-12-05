@@ -1,3 +1,5 @@
+import { clamp, distance } from "./math.js";
+
 const soundVoices={
   step:[['sine',112,53,.075,.16]],
   swing:[['triangle',280,82,.15,.25]],
@@ -16,6 +18,13 @@ const soundVoices={
   can:[['sine',1030,814,.13,.20],['triangle',1420,1040,.11,.08,.08]],
   loot:[['sine',440,660,.19,.24],['sine',660,880,.33,.13,.12]],
   shrine:[['sine',196,196,.65,.25],['triangle',294,294,.8,.092,.13]],
+  shrineTravel:[['sine',146,292,.42,.18],['triangle',220,439,.58,.13,.06],['sine',440,587,.46,.12,.17]],
+  gateRattle:[['noise',2050,590,.15,.22],['triangle',505,341,.19,.12],['noise',2700,1290,.11,.14,.24]],
+  distantForge:[['triangle',348,211,.31,.23],['sine',1150,804,.17,.13],['triangle',317,168,.23,.17,.29]],
+  gorgeWind:[['noise',420,850,.82,.16],['sine',93,99,.9,.09,.13]],
+  fogStep:[['noise',880,240,.15,.24],['triangle',143,64,.18,.13],['noise',1130,512,.09,.10,.19]],
+  beetleScuff:[['noise',900,270,.33,.23],['sine',118,61,.38,.16]],
+  waterStep:[['noise',1650,470,.13,.19],['sine',116,79,.14,.08]],
   pulse:[['sine',740,160,.28,.18],['triangle',145,44,.39,.24],['sine',1160,630,.33,.10,.045]],
   wardForm:[['triangle',134,58,.28,.19],['triangle',216,97,.23,.15,.08],['sine',475,310,.36,.13,.16]],
   wardHit:[['triangle',204,57,.15,.16],['noise',1800,390,.17,.13],['sine',710,289,.15,.07]],
@@ -64,6 +73,8 @@ export class GameAudio {
     this.context=null;
     this.nextPhrase=0;
     this.nextStep=0;
+    this.nextAmbience=0;
+    this.sceneArea=null;
     this.phrase=0;
   }
 
@@ -99,7 +110,7 @@ export class GameAudio {
     }
   }
 
-  voice(bus,type,from,to,length,volume,start,fadeIn=.012){
+  voice(bus,type,from,to,length,volume,start,fadeIn=.012,pan=0){
     const context=this.context;
     const envelope=context.createGain();
     const source=type==='noise'?context.createBufferSource():context.createOscillator();
@@ -127,11 +138,17 @@ export class GameAudio {
     envelope.gain.setValueAtTime(.0001,start);
     envelope.gain.exponentialRampToValueAtTime(volume,start+fadeIn);
     envelope.gain.exponentialRampToValueAtTime(.0001,start+length);
-    envelope.connect(bus);
+    const panner=pan && context.createStereoPanner?.();
+    if(panner){
+      panner.pan.value=pan;
+      envelope.connect(panner);
+      panner.connect(bus);
+    }else envelope.connect(bus);
     source.onended=()=>{
       source.disconnect();
       filter?.disconnect();
       envelope.disconnect();
+      panner?.disconnect?.();
     };
     if(filter) source.start(start,Math.random()*.8);
     else source.start(start);
@@ -139,26 +156,62 @@ export class GameAudio {
   }
 
   play(name,offset=0){
+    this.playVoices(name,offset,1,0);
+  }
+
+  playAt(name,location,radius=8){
+    const player=this.game.player;
+    const gap=distance(player,location);
+    if(gap>=radius) return;
+    const pan=clamp(((location.x-player.x)-(location.y-player.y))/(radius*.91),-.94,.94);
+    this.playVoices(name,0,.18+.82*(1-gap/radius)**1.17,pan);
+  }
+
+  playVoices(name,offset,level,pan){
     if(this.context?.state!=='running') return;
     const {master,effects}=this.game.profile.audio;
     if(!master || !effects) return;
     const now=this.context.currentTime+offset;
     for(const [type,from,to,length,volume,delay=0] of soundVoices[name]){
-      this.voice(this.effects,type,from,to,length,volume,now+delay);
+      this.voice(this.effects,type,from,to,length,volume*level,now+delay,.012,pan);
     }
   }
 
   step(sprinting,usingItem){
     if(this.context?.state!=='running' || this.nextStep>this.context.currentTime) return;
     this.nextStep=this.context.currentTime+(usingItem?.64:sprinting?.29:.43);
-    this.play('step');
+    const {player,world}=this.game;
+    this.play(world.floodwater(player.x,player.y)?'waterStep':'step');
+  }
+
+  updateAmbience(now){
+    const {game}=this;
+    if(!game.active || game.ui.menuType || game.world.memory) return;
+    const area=game.area().id;
+    if(area!==this.sceneArea){
+      this.sceneArea=area;
+      this.nextAmbience=now+.28;
+    }
+    if(now<this.nextAmbience) return;
+    const sources=game.world.exits().filter(exit=>exit.gate && !exit.shaft && game.world.isShortcutLocked(exit))
+      .map(exit=>({x:exit.x,y:exit.y,sound:'gateRattle',radius:5.25,interval:3.3}));
+    if(area==='kessel') sources.push({x:3.85,y:-1.85,sound:'distantForge',radius:9,interval:2.55});
+    if(area==='ford') sources.push({x:7.35,y:12.45,sound:'distantForge',radius:7.3,interval:2.9});
+    if(area==='gorge') sources.push({x:-6.30,y:-7.67,sound:'gorgeWind',radius:8,interval:4.15});
+    const nearest=sources.reduce((best,source)=>{
+      const gap=distance(game.player,source)/source.radius;
+      return gap<1 && (!best||gap<best.gap)?{source,gap}:best;
+    },null);
+    this.nextAmbience=now+(nearest?nearest.source.interval:.55);
+    if(nearest) this.playAt(nearest.source.sound,nearest.source,nearest.source.radius);
   }
 
   update(){
     if(this.context?.state!=='running' || document.hidden) return;
     const {master,music}=this.game.profile.audio;
-    if(!master || !music) return;
     const now=this.context.currentTime;
+    this.updateAmbience(now);
+    if(!master || !music) return;
     if(now<this.nextPhrase) return;
     const notes=areaNotes[this.game.profile.area];
     const root=notes[this.phrase%notes.length];

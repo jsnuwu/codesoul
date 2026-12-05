@@ -130,7 +130,8 @@ export function drawAreaMap(game,container,area=game.area()){
     named.append(li);
   };
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
-    marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':'Rastschrein','#f2ca8b');
+    marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':
+      profile.shrines.includes(area.id)?'Freigeschalteter Reisepunkt':'Rastschrein','#f2ca8b');
   const sites=(area.sites||[]).filter(site=>profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{
     const pinned=profile.pinnedHints.includes(site.id);

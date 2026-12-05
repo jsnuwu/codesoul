@@ -1,6 +1,6 @@
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon, bossIndex } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -43,6 +43,9 @@ export class GameInterface {
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
     this.practiceHint=document.querySelector('#practiceHint');
+    this.memoryHint=document.querySelector('#memoryHint');
+    this.shrineTab='travel';
+    this.shrineBoss=null;
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -58,6 +61,7 @@ export class GameInterface {
     this.discardPending=null;
     this.mapArea=null;
     this.forgeItem=null;
+    this.armorAngle=30;
     this.hintUntil = 0;
   }
 
@@ -372,6 +376,7 @@ export class GameInterface {
     }else if(armorItems[current]){
       const {slot}=armorItems[current];
       const equipped=profile.armor[slot]===current;
+      detail.append(this.armorPreview({...profile.armor,[slot]:current}));
       action('equip',equipped?'Ablegen':'Anlegen',()=>{
         profile.armor[slot]=equipped?null:current;
         game.saveProfile();
@@ -382,6 +387,35 @@ export class GameInterface {
     }
     grid.append(list,detail);
     this.menuContent.append(grid);
+  }
+
+  armorPreview(gear){
+    const figure=document.createElement('figure');
+    figure.className='armor-preview';
+    const canvas=document.createElement('canvas');
+    canvas.width=252;
+    canvas.height=192;
+    const caption=document.createElement('figcaption');
+    const names=[gear.head,gear.body].filter(Boolean).map(lootItemName).join(' · ');
+    caption.textContent=names;
+    canvas.setAttribute('aria-label','Rüstungsvorschau · '+names);
+    canvas.setAttribute('role','img');
+    const label=document.createElement('label');
+    label.textContent='Ansicht drehen';
+    const slider=document.createElement('input');
+    slider.type='range';
+    slider.min=0;
+    slider.max=359;
+    slider.value=this.armorAngle;
+    const draw=()=>this.game.models.previewArmor(canvas,gear,this.armorAngle*Math.PI/180);
+    slider.oninput=()=>{
+      this.armorAngle=Number(slider.value);
+      draw();
+    };
+    label.append(slider);
+    figure.append(canvas,caption,label);
+    draw();
+    return figure;
   }
 
   emptyMessage(parent,label){
@@ -678,23 +712,75 @@ export class GameInterface {
     };
     effect.append(effectLabel,control,amount);
     this.menuContent.append(effect);
+    if(game.world.memory) this.menuButton('Erinnerung verlassen','Zum Rastschrein zurückkehren',()=>game.world.leaveMemory());
+  }
+
+  drawShrine(){
+    const {game}=this,{world,profile}=game;
+    this.menuDetail.textContent=game.area().name;
+    this.appendTabs(this.menuContent,[['travel','Reisen'],['bosses','Boss-Erinnerungen']],this.shrineTab,tab=>{
+      this.shrineTab=tab;
+      this.showMenu('shrine');
+    });
+    const note=document.createElement('p');
+    note.className='shrine-notice';
+    note.setAttribute('role','status');
+    this.menuContent.append(note);
+    if(this.shrineTab==='travel'){
+      const destinations=areas.filter(area=>area!==game.area()&&profile.shrines.includes(area.id));
+      if(!destinations.length) note.textContent='Aktiviere einen weiteren Rastschrein mit E, um zwischen beiden zu reisen.';
+      for(const area of destinations){
+        const button=this.menuButton(area.name,'Am Rastschrein ankommen',()=>world.shrineTravel(areas.indexOf(area)));
+        button.dataset.travelShrine=area.id;
+      }
+      return;
+    }
+    const defeated=Object.keys(bossIndex).filter(id=>profile.defeatedBosses.includes(id));
+    if(!defeated.length){note.textContent='Nach deinem ersten Boss-Sieg findest du hier seine Erinnerung.';return;}
+    note.textContent='Im Duell verbrauchte Gegenstände bleiben dir in der Welt erhalten. Für Erinnerungen gibt es keine Beute.';
+    const label=document.createElement('label');
+    label.className='map-select';
+    label.textContent='Boss';
+    const select=document.createElement('select');
+    for(const id of defeated) select.append(new Option(bossIndex[id].foe.name,id));
+    const id=defeated.includes(this.shrineBoss)?this.shrineBoss:defeated[0];
+    select.value=id;
+    select.onchange=()=>{
+      this.shrineBoss=select.value;
+      this.showMenu('shrine');
+    };
+    label.append(select);
+    this.menuContent.append(label);
+    const {foe,index}=bossIndex[id];
+    const record=profile.memoryTimes[id];
+    this.emptyMessage(this.menuContent,areas[index].name+(record?' · Bestzeit '+record.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':''));
+    const fight=this.menuButton('Mit aktueller Ausrüstung antreten',foe.name,()=>world.startMemory(id,false));
+    fight.dataset.memoryMode='current';
+    const gear=profile.bossMemories[id];
+    const first=this.menuButton('Ausrüstung vom ersten Sieg',
+      gear?[gear.weapon,gear.offhand,gear.armor.head,gear.armor.body].filter(Boolean).map(lootItemName).join(' · '):
+        'Für diesen früheren Sieg ist keine Ausrüstung gespeichert.',
+      ()=>world.startMemory(id,true),{disabled:!gear});
+    first.dataset.memoryMode='first';
   }
 
   showMenu(type) {
     const game = this.game;
     const ui = this;
+    if(game.world.memory && type && !['pause','memory-result'].includes(type)) return;
     if(type!=='bag') ui.discardPending=null;
     ui.menuType=type;
     game.keys.clear();
     ui.menu.hidden=!type;
     if(!type) return;
-    ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':'Schließen';
+    ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':
+      type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung'}[type];
+      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',delivery:'delivery-menu'}[type];
+      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -702,6 +788,14 @@ export class GameInterface {
       const confirm=ui.menuButton('Spielstand zurücksetzen','Neues Spiel in der Mooswiese',()=>game.restartRun());
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
+    }else if(type==='shrine'){
+      ui.drawShrine();
+    }else if(type==='memory-result'){
+      const {id,outcome,elapsed}=game.world.memory;
+      ui.menuTitle.textContent=outcome==='won'?'Erinnerung gemeistert':'Erinnerung verblasst';
+      ui.menuDetail.textContent=bossIndex[id].foe.name;
+      if(outcome==='won') ui.emptyMessage(ui.menuContent,'Zeit · '+elapsed.toLocaleString('de-DE',{maximumFractionDigits:2})+' s');
+      else if(game.combat.fatalAttack) ui.emptyMessage(ui.menuContent,'Letzter Treffer · '+game.combat.fatalAttack);
     }else if(type==='map'){
       ui.drawMap();
     }else if(type==='practice'){
@@ -784,12 +878,13 @@ export class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
-    const echo=game.active && !ui.menuType && world.nearbyEcho();
-    const machine=game.active && !ui.menuType && !combat.usingItem && world.nearbyMachine();
-    const chest=game.active && !ui.menuType && world.nearbyChest();
-    const site=game.active && !ui.menuType && !combat.usingItem && world.nearbySite();
-    const shrine=game.active && !ui.menuType && world.nearbyShrine();
-    const exit=game.active && !ui.menuType && world.nearbyExit();
+    const roaming=game.active && !ui.menuType && !world.memory;
+    const echo=roaming && world.nearbyEcho();
+    const machine=roaming && !combat.usingItem && world.nearbyMachine();
+    const chest=roaming && world.nearbyChest();
+    const site=roaming && !combat.usingItem && world.nearbySite();
+    const shrine=roaming && world.nearbyShrine();
+    const exit=roaming && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const prompt=echo?'[E] '+echo.xp+' XP bergen':
       machine?'[E] Spielautomat':
@@ -797,7 +892,8 @@ export class GameInterface {
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
-      shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
+      shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
+      exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
@@ -808,6 +904,8 @@ export class GameInterface {
     ui.practiceHint.hidden=!combat.practice;
     if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
       ui.practiceHint.textContent=instructions[combat.practice.step];
+    ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
+    if(world.memory && !ui.memoryHint.textContent) ui.memoryHint.textContent='Boss-Erinnerung · T Zurück zum Rastschrein';
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
       '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
@@ -841,7 +939,10 @@ export class GameInterface {
       this.result.hidden=true;
       this.exploreButton.hidden=true;
     };
-    this.closeMenu.onclick = () => this.showMenu("");
+    this.closeMenu.onclick = () => this.menuType==='memory-result'?this.game.world.leaveMemory():this.showMenu("");
+    document.querySelector('#shrineAction').onclick=()=>{
+      if(!this.menuType) this.game.world.openShrine();
+    };
     for (const button of document.querySelectorAll(".controls [data-menu]")) {
       button.onclick = () => {
         if(!this.game.active) return;

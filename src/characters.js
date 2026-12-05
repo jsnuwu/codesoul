@@ -6,11 +6,37 @@ export class CharacterRenderer {
     this.game = game;
   }
 
-  actor(a) {
-    const game = this.game;
+  previewArmor(canvas,armor,direction){
+    const {game}=this;
+    const ctx=canvas.getContext('2d');
+    const {width,height}=canvas;
+    const scale=Math.min(width*.49,height*.54);
+    const light=ctx.createRadialGradient(width*.47,height*.47,12,width*.45,height*.54,width*.59);
+    light.addColorStop(0,'#465450');
+    light.addColorStop(.63,'#243339');
+    light.addColorStop(1,'#111a22');
+    ctx.fillStyle=light;
+    ctx.fillRect(0,0,width,height);
+    const project=(x,y,z)=>[width*.47+(x-y)*scale*.866,height*.83+(x+y)*scale*.46-z*scale];
+    ctx.fillStyle='#10171bdd';
+    ctx.beginPath();
+    ctx.ellipse(width*.47,height*.83,scale*.37,scale*.105,0,0,Math.PI*2);
+    ctx.fill();
+    const sceneRenderer={ctx,scale,project,ring(){},polygon:game.sceneRenderer.polygon};
+    const profile={...game.profile,armor};
+    const weapon=weapons[profile.weapon];
+    const combat={swingSpec:weapon,swingSide:1};
+    this.actor({x:0,y:0,elevation:0},{profile,sceneRenderer,combat,equipped:()=>weapon,
+      attack:0,roll:0,aim:direction,time:0,active:false});
+  }
+
+  actor(a,game=this.game) {
     const combat = game.combat;
     const sceneRenderer = game.sceneRenderer;
     const use=combat.usingItem;
+    const {body,head}=game.profile.armor;
+    const longCoat=body==='citycoat'||body==='woven';
+    const foundryVisor=head==='forgemask';
     const unarmed=game.profile.weapon==='fists';
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
@@ -37,7 +63,11 @@ export class CharacterRenderer {
     const palette=a.flash
       ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
       : {steel:['#c0c6c3','#7c8790','#353f4b'],trim:['#cfbd9d','#847965','#534e4c'],cloth:['#677478','#48575f','#293740']};
-    if(!a.flash) palette.steel=armorItems[game.profile.armor.body]?.colors||palette.cloth;
+    if(!a.flash){
+      palette.steel=armorItems[body]?.colors||palette.cloth;
+      if(body==='citycoat') palette.cloth=['#8d7165','#67505a','#493743'];
+      if(body==='woven') palette.cloth=['#637069','#42544c','#2b3a36'];
+    }
     const breath=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
     function point(side,front,height){
       if(usingGleve||fencing){
@@ -87,7 +117,7 @@ export class CharacterRenderer {
     }
     {
       const wind=.028*Math.sin(game.time*2.35+a.x*.9+a.y*.7);
-      const trail=moving?(combat.sprinting?.17:.09):.013;
+      const trail=moving?(combat.sprinting?(longCoat?.31:.17):.09):.013;
       for(let i=0;i<5;i++){
         const side=(i-2)*.103;
         const hem=.12+(i*3%5)*.045;
@@ -109,11 +139,13 @@ export class CharacterRenderer {
       armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
       const falloff=.06+Math.abs(stride)*.36;
       for(const wing of [-1,1]){
-        const tail=.15+Math.sin(game.time*4.2+wing)*.043+falloff;
+        const tail=.15+Math.sin(game.time*(longCoat&&moving?9.8:4.2)+wing)*.043+falloff+
+          (longCoat?moving&&combat.sprinting?.34:.10:0);
+        const edge=longCoat?.12:0;
         face([point(wing*.07,-.15,.82),point(wing*.22,-.12,.72),point(wing*.24,-tail-.15,.37),
-          point(wing*.18,-tail-.21,.24),point(wing*.08,-tail-.22,.35)],palette.cloth[1]);
+          point(wing*.18,-tail-.21,.24-edge),point(wing*.08,-tail-.22,.35-edge)],palette.cloth[1]);
         face([point(wing*.19,-.13,.77),point(wing*.224,-.15,.71),point(wing*.26,-tail-.15,.37),
-          point(wing*.23,-tail-.17,.35)],palette.trim[1]);
+          point(wing*.23,-tail-.17,.35-edge)],palette.trim[1]);
       }
     }
     armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
@@ -130,7 +162,19 @@ export class CharacterRenderer {
     face([point(-.094,.139,.846),point(-.012,.186,.781),point(.041,.183,.81),
       point(-.055,.141,.854)],badge);
     face([point(.102,.144,.49),point(.169,.146,.49),point(.166,.158,.453),point(.109,.160,.45)],badge);
-    if(['frostscale','basaltmail','rootcoat'].includes(game.profile.armor.body)){
+    if(longCoat){
+      for(const wing of [-1,1]){
+        face([point(wing*.17,.16,.87),point(wing*.064,.178,.69),point(wing*.026,.183,.50),
+          point(wing*.079,.174,.50),point(wing*.205,.152,.78)],palette.steel[0]);
+        for(let i=0;i<4;i++){
+          const h=.55+i*.068,side=wing*(.064+i*.021);
+          const stud=body==='citycoat'?'#d9b48c':palette.trim[1];
+          face([point(side-.012,.187,h),point(side,.191,h+.013),
+            point(side+.012,.188,h),point(side,.19,h-.016)],stud);
+        }
+      }
+    }
+    if(['frostscale','basaltmail','rootcoat'].includes(body)){
       for(let row=0;row<3;row++){
         for(let i=0;i<4;i++){
           const side=(i-1.6)*.080+(row%2)*.016;
@@ -211,7 +255,7 @@ export class CharacterRenderer {
     }
     armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
     {
-      const veil=armorItems[game.profile.armor.head]?.colors||['#525660','#30333b','#23282f'];
+      const veil=armorItems[head]?.colors||['#525660','#30333b','#23282f'];
       armor(0,0,.944,.171,.187,.178,.171,.255,veil);
       armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
       face([point(-.10,.106,1.083),point(.10,.106,1.081),point(.074,.130,1.019),
@@ -220,34 +264,46 @@ export class CharacterRenderer {
         point(-.072,.133,1.044)],'#b6a58c');
       face([point(.016,.139,1.059),point(.074,.133,1.060),point(.068,.135,1.043),
         point(.022,.137,1.041)],'#b6a58c');
-      const brim=[];
-      const seam=[];
-      const crown=[];
-      for(let i=0;i<20;i++){
-        const angle=i*Math.PI/10;
-        const jitter=1+(i*7%5-2)*.023;
-        const side=Math.cos(angle)*.35*jitter;
-        const front=Math.sin(angle)*.266*jitter;
-        const height=1.185+side*.24-front*.18;
-        brim.push(point(side,front,height));
-        seam.push(point(side*.94,front*.94,height+.022));
-        crown.push(point(side*.36,front*.38,1.29+side*.11));
-      }
-      for(let i=0;i<brim.length;i++){
-        const j=(i+1)%brim.length;
-        face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
-        face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
-      }
-      face(crown,veil[0]);
-      for(let i=0;i<brim.length;i+=2){
-        const j=(i+1)%brim.length;
-        face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
-      }
-      if(game.profile.armor.head){
-        face([point(-.115,.13,1.112),point(.106,.13,1.112),point(.092,.166,.997),
-          point(.017,.168,.961),point(-.084,.154,.987)],veil[1]);
-        face([point(-.109,.134,1.084),point(.106,.134,1.087),point(.077,.16,1.068),
-          point(-.083,.16,1.066)],veil[0]);
+      if(foundryVisor){
+        armor(0,-.021,1.10,.211,.216,.132,.163,.161,veil);
+        face([point(-.123,.133,1.165),point(.127,.133,1.165),point(.107,.183,1.057),
+          point(.052,.195,.972),point(-.058,.195,.972),point(-.107,.184,1.055)],veil[1]);
+        face([point(-.104,.191,1.089),point(.103,.191,1.089),point(.089,.197,1.065),
+          point(-.088,.197,1.065)],'#311e26');
+        face([point(-.096,.199,1.082),point(.096,.199,1.083),point(.080,.204,1.073),
+          point(-.081,.204,1.072)],'#ffc873');
+        face([point(-.014,.193,1.163),point(.018,.19,1.162),point(.015,.209,1.109),
+          point(-.019,.206,1.109)],veil[0]);
+      }else{
+        const brim=[];
+        const seam=[];
+        const crown=[];
+        for(let i=0;i<20;i++){
+          const angle=i*Math.PI/10;
+          const jitter=1+(i*7%5-2)*.023;
+          const side=Math.cos(angle)*(head==='reedhood'?.205:.35)*jitter;
+          const front=Math.sin(angle)*(head==='reedhood'?.207:.266)*jitter;
+          const height=1.185+side*.24-front*.18;
+          brim.push(point(side,front,height));
+          seam.push(point(side*.94,front*.94,height+.022));
+          crown.push(point(side*.36,front*.38,1.29+side*.11));
+        }
+        for(let i=0;i<brim.length;i++){
+          const j=(i+1)%brim.length;
+          face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
+          face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
+        }
+        face(crown,veil[0]);
+        for(let i=0;i<brim.length;i+=2){
+          const j=(i+1)%brim.length;
+          face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
+        }
+        if(head){
+          face([point(-.115,.13,1.112),point(.106,.13,1.112),point(.092,.166,.997),
+            point(.017,.168,.961),point(-.084,.154,.987)],veil[1]);
+          face([point(-.109,.134,1.084),point(.106,.134,1.087),point(.077,.16,1.068),
+            point(-.083,.16,1.066)],veil[0]);
+        }
       }
     }
     function drawWeapon(weapon,side){

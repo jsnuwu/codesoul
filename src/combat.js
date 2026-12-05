@@ -1,4 +1,4 @@
-import { enemyMoves, forgedWeapon, armorItems, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit } from "./data.js";
+import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { CombatCompanion } from "./companion.js";
@@ -317,6 +317,16 @@ export class Combat {
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
     game.foes=game.foes.filter(foe=>foe.hp>0);
+    if(game.world.memory){
+      const boss=defeated.find(foe=>foe.bossId===game.world.memory.id);
+      if(boss){
+        if(boss.bossId==='eye-keeper') this.eyeEncounter.defeat(boss);
+        game.profile.defeatedBosses.push(boss.bossId);
+        game.world.finishMemory(true);
+        ui.updateEncounterBar();
+      }
+      return;
+    }
     if(defeated.length){
       const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
       const base=defeated.reduce((sum,foe)=>sum+(foe.boss?Math.round(foe.maxHp*.18):Math.max(3,Math.round(foe.maxHp*.09))),0);
@@ -327,6 +337,7 @@ export class Combat {
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
+          game.profile.bossMemories[foe.bossId]=bossEquipment(game.profile);
           cores++;
         }
       }
@@ -465,6 +476,53 @@ export class Combat {
     }
   }
 
+  stalkInFog(foe,target,gap,dt){
+    if(foe.role!=='ambusher' || foe.ambushStarted || foe.alert) return false;
+    if(gap>8.3){
+      foe.stalkTime=0;
+      foe.nextRustle=0;
+      return true;
+    }
+    const {game}=this;
+    foe.stalkTime=(foe.stalkTime??0)+dt;
+    if(foe.stalkTime>=(foe.nextRustle??0)){
+      game.audio.playAt('fogStep',foe,8.5);
+      if(!foe.nextRustle && (!game.profile.audio.effects || !game.profile.audio.master))
+        game.ui.notify('Leise Schritte im Nebel');
+      foe.nextRustle=foe.stalkTime+.72;
+    }
+    if(foe.stalkTime>=1.43 || gap<2.10){
+      foe.ambushStarted=foe.alert=true;
+      return false;
+    }
+    if(foe.stalkTime>.44 && gap<7.25){
+      game.world.move(foe,facing(foe,target)+.72,dt*1.72);
+      foe.step=1;
+    }
+    return true;
+  }
+
+  shoreShot(foe,target){
+    const {world}=this.game;
+    for(let i=1;i<8;i++){
+      const ratio=i/8;
+      if(world.blocked(foe.x+(target.x-foe.x)*ratio,foe.y+(target.y-foe.y)*ratio)) return false;
+    }
+    return true;
+  }
+
+  holdDryBank(foe,target,gap,dt){
+    const {world}=this.game;
+    const toward=gap<2.35?facing(target,foe):facing(foe,target);
+    for(const angle of [toward,toward+Math.PI*.52,toward-Math.PI*.52]){
+      const x=foe.x+Math.cos(angle)*dt*foe.speed,y=foe.y+Math.sin(angle)*dt*foe.speed;
+      if(Math.hypot(x-foe.leash.x,y-foe.leash.y)>1.65 || world.floodwater(x,y) || world.blocked(x,y)) continue;
+      world.move(foe,angle,dt*foe.speed);
+      foe.step=1;
+      return;
+    }
+  }
+
   updateFoe(foe, dt) {
     const game = this.game;
     const world = game.world;
@@ -487,7 +545,8 @@ export class Combat {
       foe.phaseTwo=true;
       foe.windup=0;
       foe.recovery=.45;
-      game.ui.notify(foe.bossId==='archive-keeper'?'Die Schilfwache hebt die Flut':'Das Auge erwacht · Weiche der Lichtspur aus');
+      if(foe.bossId==='archive-keeper') game.ui.notify('Die Schilfwache hebt die Flut');
+      if(foe.bossId==='eye-keeper') game.ui.notify('Das Auge erwacht · Weiche der Lichtspur aus');
     }
     if(foe.bossId==='eye-keeper' && !foe.phaseThree && foe.hp<=foe.maxHp*.25){
       foe.phaseThree=true;
@@ -516,6 +575,10 @@ export class Combat {
       return;
     }
     const gap=distance(target,foe);
+    if(combat.stalkInFog(foe,target,gap,dt)) return;
+    const mate=foe.group?game.foes.find(other=>other!==foe && other.hp>0 && other.group===foe.group):null;
+    if(foe.role==='watcher' && mate && !mate.alert && !foe.alert) return;
+    if(mate?.alert && gap<7.25) foe.alert=true;
     if(foe.boss && !foe.alert && gap<5.5) foe.alert=true;
     if(gap>5.5 && !foe.alert && foe.windup<=0) return;
     foe.alert=foe.boss?foe.alert:gap<8.5;
@@ -526,7 +589,8 @@ export class Combat {
         foe.lunge=move.lunge;
         foe.connected=false;
         combat.scatterFoeDust(foe);
-        game.audio.play('rush');
+        if(foe.role==='ram' || foe.role==='ambusher') game.audio.playAt('rush',foe);
+        else game.audio.play('rush');
       } else if(move?.spread){
         const spider=foe.kind==='spider';
         for(const offset of move.spread){
@@ -539,6 +603,7 @@ export class Combat {
         foe.impact=.22;
         foe.recovery=move.recovery;
         if(spider) game.audio.play('spit');
+        else if(foe.group) game.audio.playAt('spit',foe);
       } else {
         foe.impact=.27;
         if(foe.pattern==='wave'){
@@ -567,9 +632,17 @@ export class Combat {
         foe.attackTarget=target;
         return;
       }
-      const range=move?.range??(foe.small?.82:1.75);
+      const range=foe.role==='shore'?5.65:move?.range??(foe.small?.82:1.75);
+      if(foe.role==='shore'){
+        if(gap>range || gap<1.6 || !combat.shoreShot(foe,target)){
+          combat.holdDryBank(foe,target,gap,dt);
+          return;
+        }
+        if(mate && gap>2.65 && !mate.windup && !mate.lunge && !mate.stagger && mate.recovery>.59) return;
+      }
       if(gap>range){
-        world.move(foe,facing(foe,target),dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
+        const flank=foe.role==='ram' && mate && gap>range+.4?Math.sign(mate.y-foe.y)*.21:0;
+        world.move(foe,facing(foe,target)+flank,dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
         foe.step=1;
         foe.gait=(foe.gait||0)+dt*foe.speed*5;
       } else if(move?.spread && gap<1.6){
@@ -583,6 +656,7 @@ export class Combat {
         foe.windup=foe.windupLength;
         foe.attackDirection=facing(foe,target);
         foe.attackTarget=target;
+        if(foe.role==='ram') game.audio.playAt('beetleScuff',foe);
       }
     }
   }
@@ -655,6 +729,15 @@ export class Combat {
         if(wave.age>=abilitySpecs.pulse.waveDuration) combat.pulseWave=null;
       }
     }
+    if(world.memory?.outcome){
+      const memory=world.memory;
+      if(combat.playerDeath) combat.playerDeath.age+=dt;
+      if(memory.wait>0){
+        memory.wait=Math.max(0,memory.wait-dt);
+        if(memory.wait===0) ui.showMenu('memory-result');
+      }
+      return;
+    }
     if(!game.active){
       if(combat.riftWake){
         combat.riftWake.age+=dt;
@@ -676,6 +759,7 @@ export class Combat {
     }
     if(ui.menuType) return;
     if(world.updatePassages(dt)) return;
+    if(world.memory) world.memory.elapsed+=dt;
     if(combat.hitStop>0){
       const stopped=Math.min(dt,combat.hitStop);
       combat.hitStop-=stopped;
@@ -743,6 +827,13 @@ export class Combat {
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
+      if(world.memory){
+        combat.eyeEncounter.cancel();
+        game.audio.play('death');
+        combat.playerDeath={age:0,attack:combat.fatalAttack};
+        world.finishMemory(false);
+        return;
+      }
       game.active=false;
       combat.eyeEncounter.cancel();
       game.audio.play('death');

@@ -154,7 +154,7 @@ export class SceneRenderer {
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
-      if(foe.boss || foe.practice || foe.hp<=0) continue;
+      if(foe.boss || foe.practice || foe.hp<=0 || foe.role==='ambusher' && !foe.alert) continue;
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
@@ -250,19 +250,19 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,
+      ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
-      ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
+      ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
         draw:()=>exit.shaft?this.landscapes.shaftHatch(exit):
           exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
-      {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
+      ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
       ...(combat.companion.actor?[combat.companion.actor]:
-        (game.area().sites||[]).filter(site=>site.companion).map(site=>({...site,shadowRadius:.29,
+        (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
       ...terrain.regionalScenery(),
       this.landscapes.landmark(),
@@ -290,8 +290,9 @@ export class SceneRenderer {
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
-      this.ctx.globalAlpha=!item.draw && item!==game.player && this.windingUp(item) && alpha>.12?
-        Math.max(alpha,.87):alpha;
+      const hiddenInFog=item.role==='ambusher' && !item.alert;
+      this.ctx.globalAlpha=hiddenInFog?alpha*(.22+.44*clamp((item.stalkTime??0)/1.4,0,1)):
+        !item.draw && item!==game.player && this.windingUp(item) && alpha>.12?Math.max(alpha,.87):alpha;
       if(item===game.player){
         drawWard(game,false);
         models.actor(item);

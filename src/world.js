@@ -1,7 +1,8 @@
-import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths } from "./data.js";
-import { clamp, distance } from "./math.js";
+import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex } from "./data.js";
+import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
+import { EyeEncounter } from "./eye-encounter.js";
 
 export class World {
   constructor(game) {
@@ -12,6 +13,7 @@ export class World {
     this.chartCell=null;
     this.chartSinceSave=0;
     this.chartDirty=false;
+    this.memory=null;
     this.resetPassages();
   }
 
@@ -23,6 +25,7 @@ export class World {
   }
 
   exits(region=this.game.area().id) {
+    if(this.memory) return [];
     const index=areas.findIndex(area=>area.id===region);
     return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
@@ -357,6 +360,13 @@ export class World {
     const game = this.game;
     const world = this;
     const ui = game.ui;
+    if(this.memory){
+      world.chests=[];
+      const {foe}=bossIndex[this.memory.id];
+      game.foes=[{...foe,maxHp:foe.hp,elevation:world.groundHeight(foe.x,foe.y),flash:0,windup:0,recovery:1.04}];
+      ui.updateEncounterBar();
+      return;
+    }
     world.chests=game.area().treasure.map((entry,index)=>{
       const id=game.area().id+'-'+(entry.id||index);
       return {...entry,id,z:world.groundHeight(entry.x+.52,entry.y+.37),
@@ -373,11 +383,9 @@ export class World {
   }
 
   travel(exit,throughGate=false) {
-    if(this.isShortcutLocked(exit)) return;
+    if(this.memory || this.isShortcutLocked(exit)) return;
     const game = this.game;
     const world = this;
-    const sceneRenderer = game.sceneRenderer;
-    const combat = game.combat;
     const ui = game.ui;
     const from=game.profile.area;
     const returns=routes[exit.index].filter(route=>route.index===from);
@@ -388,12 +396,20 @@ export class World {
       game.audio.play(exit.shaft?'shaftPass':'gatePass');
       return;
     }
-    combat.finishPractice();
+    game.combat.finishPractice();
     world.visited.set(game.area().id,game.foes);
-    game.profile.area=exit.index;
-    game.player.x=arrival.x-arrival.dx*.84;
-    game.player.y=arrival.y-arrival.dy*.84;
-    game.player.elevation=world.groundHeight(game.player.x,game.player.y);
+    this.enterArea(exit.index,{x:arrival.x-arrival.dx*.84,y:arrival.y-arrival.dy*.84},
+      Math.atan2(-arrival.dy,-arrival.dx),throughGate?this.passage:null);
+    game.saveProfile();
+    ui.notify(game.area().name);
+  }
+
+  enterArea(index,spawn,aim,passage=null){
+    const {game}=this,{combat,sceneRenderer}=game;
+    combat.finishPractice();
+    game.profile.area=index;
+    Object.assign(game.player,spawn);
+    game.player.elevation=this.groundHeight(spawn.x,spawn.y);
     sceneRenderer.camera=[game.player.x*.76,game.player.y*.76];
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
@@ -404,16 +420,13 @@ export class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.eyeEncounter.cancel();
-    const passage=this.passage;
     this.resetPassages();
-    if(throughGate) this.passage=passage;
-    combat.companion.rejoin();
+    this.passage=passage;
     game.attack=game.roll=0;
-    game.aim=Math.atan2(-arrival.dy,-arrival.dx);
-    game.sceneRenderer.worldReveal.reset(game.player,game.aim);
-    world.prepareArea();
-    game.saveProfile();
-    ui.notify(game.area().name);
+    game.aim=aim;
+    combat.companion.rejoin();
+    sceneRenderer.worldReveal.reset(game.player,aim);
+    this.prepareArea();
   }
 
   nearbyMachine() {
@@ -498,6 +511,129 @@ export class World {
     return distance(player, shrine)<1.35 ? shrine : null;
   }
 
+  shrineSafe(){
+    const {game}=this;
+    return game.active && !this.memory && !this.passage && !game.attack && !game.roll &&
+      !game.combat.usingItem && !game.combat.riftCast && !game.combat.practice &&
+      !game.foes.some(foe=>foe.hp>0 && distance(game.player,foe)<(foe.alert?5.25:2.5)) &&
+      !game.combat.projectiles.some(shot=>distance(game.player,shot)<3.15);
+  }
+
+  openShrine(){
+    const {game}=this;
+    if(this.memory){this.leaveMemory();return;}
+    if(!this.nearbyShrine()) return;
+    if(!this.shrineSafe()){
+      game.ui.notify('Der Rastschrein ist erst außer Gefahr verfügbar');
+      return;
+    }
+    if(!game.profile.shrines.includes(game.area().id)){
+      game.ui.notify('Aktiviere diesen Rastschrein zuerst mit E');
+      return;
+    }
+    game.ui.showMenu('shrine');
+  }
+
+  shrineTravel(index){
+    const {game}=this;
+    const destination=areas[index];
+    if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() ||
+       !destination || destination===game.area() || !game.profile.shrines.includes(destination.id)) return false;
+    this.visited.set(game.area().id,game.foes);
+    game.ui.showMenu('');
+    this.enterArea(index,destination.shrine,0);
+    game.profile.checkpoint=destination.id;
+    game.saveProfile();
+    game.audio.play('shrineTravel');
+    game.ui.notify('Am Rastschrein angekommen · '+destination.name);
+    return true;
+  }
+
+  startMemory(id,firstGear){
+    const {game}=this,{profile,combat,ui}=game;
+    const original=bossIndex[id];
+    const gear=profile.bossMemories[id];
+    if(ui.menuType!=='shrine' || !original || !profile.defeatedBosses.includes(id) ||
+       !this.nearbyShrine() || !this.shrineSafe() || firstGear && !gear) return false;
+    game.saveProfile();
+    const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
+      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime};
+    this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
+    this.visited.set(game.area().id,game.foes);
+    const duel=structuredClone(profile);
+    if(firstGear){
+      Object.assign(duel,structuredClone(gear));
+      duel.unlocked=[...new Set([...duel.unlocked,gear.weapon,gear.offhand].filter(weapon=>weapon && weapon!=='fists'))];
+    }
+    duel.echo=null;
+    duel.defeatedBosses=duel.defeatedBosses.filter(boss=>boss!==id);
+    duel.area=original.index;
+    game.profile=duel;
+    const {foe,index}=original;
+    const starts=[[-3.65,0],[-2.65,-2.70],[0,-3.56],[2.65,-2.65],[0,3.8]];
+    const points=starts.map(([x,y])=>({x:clamp(foe.x+x,-mapLimit+1,mapLimit-1),
+      y:clamp(foe.y+y,-mapLimit+1,mapLimit-1)}));
+    const spawn=points.find(({x,y})=>!this.blocked(x,y)&&!this.floodwater(x,y))??
+      points.find(({x,y})=>!this.blocked(x,y))??areas[index].shrine;
+    combat.eyeEncounter=new EyeEncounter(game);
+    combat.resetAbilities();
+    combat.wardTime=combat.lifeDelay=0;
+    combat.smokeTime=0;
+    combat.playerDeath=null;
+    combat.nextSide=1;
+    game.player={...spawn,hp:game.maxLife(),flash:0};
+    game.stamina=game.maxEnergy();
+    ui.showMenu('');
+    this.enterArea(index,spawn,facing(spawn,foe));
+    combat.companion.rest();
+    ui.refreshStatus();
+    ui.notify('Erinnerung · '+foe.name);
+    game.audio.play('shrineTravel');
+    return true;
+  }
+
+  finishMemory(won){
+    const {game,memory}=this;
+    if(!memory || memory.outcome) return;
+    memory.outcome=won?'won':'lost';
+    memory.wait=won && memory.id==='eye-keeper'?1.24:won?.36:.75;
+    if(won){
+      const previous=memory.profile.memoryTimes[memory.id]??Infinity;
+      const seconds=Math.max(.01,Math.round(memory.elapsed*100)/100);
+      if(seconds<previous){
+        memory.profile.memoryTimes[memory.id]=seconds;
+        game.saveStore.write(memory.profile);
+      }
+    }
+    game.active=false;
+    game.attack=game.roll=0;
+    game.combat.projectiles=[];
+    game.combat.riftCast=null;
+    game.combat.finishItem();
+  }
+
+  leaveMemory(){
+    const {game,memory}=this;
+    if(!memory) return;
+    const {audio,effectStrength,playerName}=game.profile;
+    game.profile=memory.profile;
+    Object.assign(game.profile,{audio,effectStrength,playerName});
+    this.memory=null;
+    game.player=memory.origin;
+    game.stamina=memory.stamina;
+    game.combat.playerDeath=null;
+    game.combat.fatalAttack=null;
+    game.combat.resetAbilities();
+    game.combat.usingItem=null;
+    game.active=true;
+    game.ui.showMenu('');
+    this.enterArea(game.profile.area,game.player,memory.aim);
+    Object.assign(game.combat,memory.state);
+    game.saveProfile();
+    game.audio.play('shrineTravel');
+    game.ui.notify('Zurück am Rastschrein');
+  }
+
   restAtShrine() {
     const {game} = this;
     if(game.attack || game.roll ||
@@ -506,6 +642,7 @@ export class World {
       return;
     }
     game.profile.checkpoint=game.area().id;
+    if(!game.profile.shrines.includes(game.area().id)) game.profile.shrines.push(game.area().id);
     game.player.hp=game.maxLife();
     game.stamina=game.maxEnergy();
     game.combat.companion.rest();
@@ -513,14 +650,14 @@ export class World {
     game.combat.projectiles=[];
     game.saveProfile();
     game.audio.play('shrine');
-    game.ui.notify('Rastschrein aktiviert · Leben und Ausdauer aufgefüllt');
+    game.ui.notify('Rastschrein aktiviert · T öffnet Reisen und Erinnerungen');
   }
 
   interact() {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType || world.passage || game.combat.usingItem || game.combat.riftCast) return;
+    if(!game.active || ui.menuType || world.memory || world.passage || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&
@@ -582,7 +719,7 @@ export class World {
       const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
-    return game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+    return !this.memory && game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
   }
 
   inEllipse(x,y,ellipse) {
