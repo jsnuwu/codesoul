@@ -36,6 +36,7 @@ export class Combat {
     this.wardCharge=0;
     this.riftCast=null;
     this.riftWake=null;
+    this.talismanCharge=0;
   }
 
   get swingSpec(){
@@ -55,7 +56,8 @@ export class Combat {
     const foe={x,y,elevation:game.world.groundHeight(x,y),hp:100,maxHp:100,small:true,variant:1,
       practice:true,flash:0,windup:0,impact:0,recovery:0,alert:true};
     this.practice={site,foe,step:advanced?'counter':'hit',advanced,previous:{cooldowns:this.cooldowns,
-      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,stamina:game.stamina}};
+      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,
+      talismanCharge:this.talismanCharge,stamina:game.stamina}};
     this.cooldowns={...this.cooldowns};
     this.wardTime=this.wardCharge=0;
     this.wardImpact=null;
@@ -279,6 +281,10 @@ export class Combat {
     const {game}=this;
     this.wardImpact={direction,age:0};
     game.audio.play('wardHit');
+    if(!this.practice && game.profile.talisman==='emberband'){
+      if(this.talismanCharge<=0) game.audio.play('charmHeat');
+      this.talismanCharge=5;
+    }
     if(!this.practice && !game.profile.talents.includes('pulse')) return;
     if(!this.wardCharge && this.cooldowns.pulse<Math.min(this.wardTime,abilitySpecs.ward.counterWindow))
       game.audio.play('wardReady');
@@ -479,11 +485,18 @@ export class Combat {
       return true;
     }
     const {game}=this;
-    if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte &&
-       [game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier')){
-      this.rollRiposte=true;
-      this.riposteTime=1.35;
-      game.audio.play('rapierReady');
+    if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte){
+      const rapier=[game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier');
+      const knot=game.profile.talisman==='fogknot';
+      if(rapier || knot) this.rollRiposte=true;
+      if(rapier){
+        this.riposteTime=1.35;
+        game.audio.play('rapierReady');
+      }
+      if(knot){
+        game.stamina=Math.min(game.maxEnergy(),game.stamina+11);
+        game.audio.play('charmWind');
+      }
     }
     return false;
   }
@@ -571,7 +584,7 @@ export class Combat {
     if(foe.bossId==='eye-keeper' && !foe.phaseThree && foe.hp<=foe.maxHp*.25){
       foe.phaseThree=true;
       foe.recovery=Math.min(foe.recovery,.46);
-      game.ui.notify('Der Hüter zerfällt · Weiche den leuchtenden Siegeln aus');
+      game.ui.notify('Der Hüter zerfällt · Weiche Siegeln aus und suche sichere Kreise');
     }
     if(foe.bossId==='eye-keeper' && this.eyeEncounter.tell) return;
     if(foe.hop>0){
@@ -709,6 +722,7 @@ export class Combat {
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
+    const heated=!this.practice && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     for(const foe of this.practice?[this.practice.foe]:game.foes){
       if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
@@ -721,14 +735,19 @@ export class Combat {
           }
         }else{
           const riposte=poised&&!hit;
-          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1);
-          this.hurt(foe,damage+(riposte?12:0),riposte?'#ffe9b1':weapon.color,undefined,undefined,posture);
+          const fire=heated&&!hit;
+          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1)*(fire?1.30:1);
+          this.hurt(foe,damage+(riposte?12:fire?10:0),riposte?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
         }
         hit=true;
       }
     }
     if(!this.practice) this.resolveDefeated();
     if(hit){
+      if(heated){
+        this.talismanCharge=0;
+        game.audio.play('charmHeat');
+      }
       if(poised){
         this.riposteTime=0;
         game.stamina=Math.min(game.maxEnergy(),game.stamina+7);
@@ -800,6 +819,7 @@ export class Combat {
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
+    combat.talismanCharge=Math.max(0,combat.talismanCharge-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
       combat.wardImpact.age+=dt;

@@ -46,6 +46,12 @@ export class SceneRenderer {
     points.forEach(([x,y],i) => i?sceneRenderer.ctx.lineTo(x,y):sceneRenderer.ctx.moveTo(x,y));
     sceneRenderer.ctx.closePath();
     sceneRenderer.ctx.fill();
+    if(this.captureSurface) this.game.typography.occludeInk(points);
+  }
+
+  surfaceFace(points,color,seed,material){
+    this.polygon(points,color);
+    if(this.captureSurface) this.game.typography.stampInk(points,seed,material);
   }
 
   glyph(x, y, z, seed, color, size) {
@@ -224,7 +230,10 @@ export class SceneRenderer {
     combat.eyeEncounter.drawGround();
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
-    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
+    for(const torch of lamps){
+      terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
+      if(game.area().id==='ford') terrain.lanternReflection(torch.x,torch.y);
+    }
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
       if(combat.practice && !foe.practice) continue;
@@ -290,6 +299,8 @@ export class SceneRenderer {
     drawPulse(game,false);
     drawRiftPath(game);
     typography.prepareScene();
+    typography.startSurfaceInk();
+    this.captureSurface=typography.surfaceStrength>0;
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
@@ -332,8 +343,10 @@ export class SceneRenderer {
       sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
     }
     sceneRenderer.ctx.globalAlpha=1;
+    this.captureSurface=false;
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
+    typography.finishSurfaceInk();
     if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.display.font='600 12px system-ui';
@@ -351,6 +364,7 @@ export class SceneRenderer {
     }
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
+    combat.eyeEncounter.drawShelterLabels();
     sceneRenderer.drawPlayerName();
     if(game.area().id==='meadow' && !game.profile.discoveries.includes('meadow-practice') && !world.memory){
       const runa=game.area().sites.find(site=>site.practice);

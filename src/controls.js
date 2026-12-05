@@ -15,6 +15,9 @@ const padNames={0:'A',1:'B',2:'X',3:'Y',4:'LB',5:'RB',6:'LT',7:'RT',8:'View',9:'
 const keyNames={' ':'Leertaste',escape:'Esc',shift:'Shift',arrowup:'↑',arrowdown:'↓',arrowleft:'←',arrowright:'→'};
 const padBack='B';
 const textFields='input:not([type=button]), select, textarea, [contenteditable=true]';
+const coarseControls=globalThis.matchMedia?.('(pointer: coarse)');
+const touchNames={move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
+  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',map:'Karte',zoom:'Menü · Zoom'};
 
 function validBinding(key){
   return typeof key==='string' && (key.length===1 || ['shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key));
@@ -23,7 +26,7 @@ function validBinding(key){
 export class GameInput {
   constructor(game){
     this.game=game;
-    this.device='keyboard';
+    this.device=coarseControls?.matches?'touch':'keyboard';
     this.keysDown=new Map();
     this.padMove=[0,0];
     this.padSprint=false;
@@ -33,6 +36,9 @@ export class GameInput {
     this.padRepeat=0;
     this.padText=null;
     this.capture=null;
+    this.touchMove=[0,0];
+    this.touchSprint=false;
+    this.touchHeld=new Map();
     this.bindings=this.loadBindings();
   }
 
@@ -73,9 +79,15 @@ export class GameInput {
     this.game.keys.clear();
     this.padMove=[0,0];
     this.padSprint=false;
+    this.touchMove=[0,0];
+    this.touchSprint=false;
+    this.touchHeld.clear();
+    this.stickPointer=null;
+    this.paintStick();
   }
 
   label(id,device=this.device){
+    if(device==='touch') return touchNames[id]??'Menü';
     if(id==='move') return device==='pad'?'Linker Stick': ['up','left','down','right'].map(key=>this.label(key,'keyboard')).join('/');
     if(id==='zoom') return device==='pad'?'L3 / R3':'Mausrad';
     if(device==='pad'){
@@ -103,21 +115,100 @@ export class GameInput {
     if(this.device===device) return;
     this.device=device;
     this.refreshLabels();
+    if(device!=='touch'){
+      this.touchMove=[0,0];
+      this.touchSprint=false;
+      this.touchHeld.clear();
+      this.stickPointer=null;
+      this.paintStick();
+    }
   }
 
   movement(){
     const keys=this.game.keys;
     const x=+keys.has('d')-keys.has('a'),y=+keys.has('s')-keys.has('w');
-    return x||y?[x,y]:this.padMove;
+    return x||y?[x,y]:this.touchMove.some(Boolean)?this.touchMove:this.padMove;
   }
 
   sprinting(){
-    return this.game.keys.has('shift') || this.padSprint;
+    return this.game.keys.has('shift') || this.padSprint || this.touchSprint;
   }
 
   holding(id){
     const pad=Object.keys(padActions).find(key=>padActions[key]===id);
-    return this.game.keys.has(keyActions[id][0]) || Boolean(this.padButtons[pad]);
+    return this.game.keys.has(keyActions[id][0]) || Boolean(this.padButtons[pad]) || [...this.touchHeld.values()].includes(id);
+  }
+
+  paintStick(){
+    const puck=this.stick?.firstElementChild;
+    if(puck) puck.style.transform='translate('+this.touchMove.map(value=>value*30+'px').join(',')+')';
+  }
+
+  bindTouch(){
+    this.touchPanel=document.querySelector('#touchControls');
+    this.stick=document.querySelector('#touchStick');
+    const pad=this.stick;
+    const track=event=>{
+      if(event.pointerId!==this.stickPointer) return;
+      const rect=pad.getBoundingClientRect();
+      const x=(event.clientX-(rect.left+rect.width/2))/(rect.width*.40);
+      const y=(event.clientY-(rect.top+rect.height/2))/(rect.height*.40);
+      const distance=Math.hypot(x,y);
+      this.touchMove=distance<.16?[0,0]:[x/Math.max(1,distance),y/Math.max(1,distance)];
+      this.touchSprint=distance>1.17;
+      this.paintStick();
+    };
+    pad.onpointerdown=event=>{
+      if(event.pointerType!=='touch' || this.stickPointer!=null) return;
+      event.preventDefault();
+      this.use('touch');
+      this.stickPointer=event.pointerId;
+      pad.setPointerCapture?.(event.pointerId);
+      track(event);
+    };
+    pad.onpointermove=track;
+    const end=event=>{
+      if(event.pointerId!==this.stickPointer) return;
+      this.touchMove=[0,0];
+      this.touchSprint=false;
+      this.stickPointer=null;
+      this.paintStick();
+    };
+    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=end;
+    this.touchButtons=new Map();
+    for(const button of this.touchPanel.querySelectorAll('[data-touch-action]')){
+      const action=button.dataset.touchAction;
+      this.touchButtons.set(action,button);
+      button.onpointerdown=event=>{
+        if(event.pointerType!=='touch') return;
+        event.preventDefault();
+        this.use('touch');
+        this.touchHeld.set(event.pointerId,action);
+        button.setPointerCapture?.(event.pointerId);
+        this.game.controlAction(action);
+      };
+      button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>this.touchHeld.delete(event.pointerId);
+      button.onclick=event=>{
+        if(event.detail===0) this.game.controlAction(action);
+      };
+    }
+  }
+
+  updateTouch(){
+    const {game,touchPanel}=this;
+    if(!touchPanel) return;
+    const visible=this.device==='touch' && game.active && !game.ui.menuType && game.world.endingAge===null;
+    document.body.toggleAttribute('data-touch',this.device==='touch');
+    touchPanel.hidden=!visible;
+    if(!visible) return;
+    for(const action of ['pulse','ward','rift']){
+      const button=this.touchButtons.get(action);
+      button.hidden=!game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
+      button.disabled=game.combat.cooldowns[action]>0;
+    }
+    const item=this.touchButtons.get('item');
+    const label=game.profile.potion==='heal'?'Heilen':'Ausdauer';
+    if(item.textContent!==label) item.textContent=label;
   }
 
   keyboard(event){

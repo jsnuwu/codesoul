@@ -85,6 +85,10 @@ export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 
 export const armorSlots = {head:'Kopf',body:'Körper'};
 export const companionMaxLife=64;
+export const talismans={
+  fogknot:{name:'Nebelknoten',effect:'Eine präzise Rolle gibt 11 AP zurück.'},
+  emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
+};
 export const shopCatalog={
   smith:{kesselrapier:46,rivethammer:58,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
@@ -96,9 +100,9 @@ export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
 export const endings={
-  share:{name:'Die Lichter der Furt',action:'Das Licht nach Kesselstadt leiten',
+  share:{name:'Die Lichter der Furt',duration:1.55,action:'Das Licht nach Kesselstadt leiten',
     detail:'Das Restlicht speist die Lampen entlang der alten Wege und in Kesselstadt.'},
-  release:{name:'Die erste dunkle Nacht',action:'Das Restlicht freigeben',
+  release:{name:'Die erste dunkle Nacht',duration:2.90,action:'Das Restlicht freigeben',
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
 export const courierCaptain={x:7.85,y:-8.05,hp:144,damage:20,speed:2.55,kind:'stalker',
@@ -115,7 +119,7 @@ export const abilitySpecs = {
 export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
 
 export function lootItemName(id){
-  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id])?.name||
+  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id]||talismans[id])?.name||
     ({coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
 }
 
@@ -259,7 +263,8 @@ export const areas = [
       {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
       {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
-      {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}}
+      {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}},
+      {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}}
     ],encounter:[
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
@@ -332,6 +337,7 @@ export const areas = [
         text:'Durch die offenen Rohre läuft wieder Wasser. Derselbe Kühlkreis reicht bis zum Schrein des Auges.'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
+      {id:'emberband',x:9.55,y:-2.85,requiresBoss:'founder',loot:{emberband:1}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
       {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
@@ -356,8 +362,8 @@ export const bossIndex=Object.fromEntries([
 ]);
 
 export function bossEquipment(profile){
-  const {weapon,offhand,armor,forged}=profile;
-  return {weapon,offhand,armor:{...armor},forged:Object.fromEntries([weapon,offhand]
+  const {weapon,offhand,armor,forged,talisman}=profile;
+  return {weapon,offhand,armor:{...armor},talisman:Object.hasOwn(talismans,talisman)?talisman:null,forged:Object.fromEntries([weapon,offhand]
     .filter(id=>id && Object.hasOwn(forgePaths,forged[id])).map(id=>[id,forged[id]]))};
 }
 

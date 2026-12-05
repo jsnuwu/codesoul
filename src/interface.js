@@ -2,7 +2,7 @@ import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, trainingArms } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, trainingArms } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -278,7 +278,7 @@ export class GameInterface {
     slots.className='loadout-overview';
     for(const [tab,id,label] of [
       ['weapons',profile.weapon,'Haupthand'],['weapons',profile.offhand,'Nebenhand'],
-      ['armor',profile.armor.head,'Kopf'],['armor',profile.armor.body,'Körper']
+      ['armor',profile.armor.head,'Kopf'],['armor',profile.armor.body,'Körper'],['talismans',profile.talisman,'Talisman']
     ]){
       const slot=document.createElement('button');
       slot.type='button';
@@ -300,7 +300,7 @@ export class GameInterface {
       slots.append(slot);
     }
     this.menuContent.append(slots);
-    this.appendTabs(this.menuContent,[['weapons','Waffen'],['armor','Rüstung'],['items','Verbrauch'],['prints','Bilder']],
+    this.appendTabs(this.menuContent,[['weapons','Waffen'],['armor','Rüstung'],['talismans','Talismane'],['items','Verbrauch'],['prints','Bilder']],
       this.invTab,tab=>{this.invTab=tab;this.invItem=null;this.discardPending=null;this.showMenu('bag');});
     const {invTab}=this;
     if(invTab==='prints'){
@@ -309,12 +309,17 @@ export class GameInterface {
       return;
     }
     const ids=invTab==='weapons'?(profile.unlocked.length?[...profile.unlocked]:['fists']):
-      invTab==='armor'?[...profile.armorOwned]:Object.keys(potions);
-    const order=id=>id===profile.weapon?3:id===profile.offhand?2:Object.values(profile.armor).includes(id)?1:0;
+      invTab==='armor'?[...profile.armorOwned]:invTab==='talismans'?[...profile.talismanOwned]:Object.keys(potions);
+    const worn=id=>Object.values(profile.armor).includes(id)||profile.talisman===id;
+    const order=id=>id===profile.weapon?3:id===profile.offhand?2:worn(id)?1:0;
     ids.sort((a,b)=>order(b)-order(a) ||
       (weapons[b]?.tier??armorItems[b]?.guard??0)-(weapons[a]?.tier??armorItems[a]?.guard??0)||
       lootItemName(a).localeCompare(lootItemName(b),'de'));
-    if(!ids.length){this.emptyMessage(this.menuContent,'Noch keine Rüstung im Gepäck.');return;}
+    if(!ids.length){
+      this.emptyMessage(this.menuContent,invTab==='talismans'?'Noch kein Talisman im Gepäck. Einen findest du im Norden der Nebelklamm.':
+        'Noch keine Rüstung im Gepäck.');
+      return;
+    }
     const current=ids.includes(this.invItem)?this.invItem:ids[0];
     const grid=document.createElement('div');
     grid.className='inventory-columns';
@@ -322,7 +327,7 @@ export class GameInterface {
     list.className='sorted-items';
     for(const id of ids){
       const status=id===profile.weapon?'Haupthand':id===profile.offhand?'Nebenhand':
-        Object.values(profile.armor).includes(id)?'Ausgerüstet':potions[id]?'× '+profile.stock[id]:'Im Gepäck';
+        worn(id)?'Ausgerüstet':potions[id]?'× '+profile.stock[id]:'Im Gepäck';
       const button=this.menuButton(lootItemName(id),status,()=>{
         this.invItem=id;this.discardPending=null;this.showMenu('bag');
       },{selected:id===current,itemId:id});
@@ -339,7 +344,7 @@ export class GameInterface {
     const stats=document.createElement('p');
     stats.textContent=weapons[current]?this.weaponStats(weapons[current]):
       armorItems[current]?armorSlots[armorItems[current].slot]+' · '+Math.round(armorItems[current].guard*100)+' % Schutz':
-      potions[current].restore+' · '+profile.stock[current]+' im Vorrat';
+      talismans[current]?.effect??potions[current].restore+' · '+profile.stock[current]+' im Vorrat';
     detail.append(thumb,title,stats);
     const action=(key,label,run,disabled=false)=>{
       const button=document.createElement('button');
@@ -384,6 +389,14 @@ export class GameInterface {
       detail.append(this.armorPreview({...profile.armor,[slot]:current}));
       action('equip',equipped?'Ablegen':'Anlegen',()=>{
         profile.armor[slot]=equipped?null:current;
+        game.saveProfile();
+        this.showMenu('bag');
+      });
+    }else if(talismans[current]){
+      const equipped=profile.talisman===current;
+      action('equip',equipped?'Ablegen':'Anlegen',()=>{
+        profile.talisman=equipped?null:current;
+        game.combat.talismanCharge=0;
         game.saveProfile();
         this.showMenu('bag');
       });
@@ -899,7 +912,7 @@ export class GameInterface {
     fight.dataset.memoryMode='current';
     const gear=profile.bossMemories[id];
     const first=this.menuButton('Ausrüstung vom ersten Sieg',
-      gear?[gear.weapon,gear.offhand,gear.armor.head,gear.armor.body].filter(Boolean).map(lootItemName).join(' · '):
+      gear?[gear.weapon,gear.offhand,gear.armor.head,gear.armor.body,gear.talisman].filter(Boolean).map(lootItemName).join(' · '):
         'Für diesen früheren Sieg ist keine Ausrüstung gespeichert.',
       ()=>world.startMemory(id,true),{disabled:!gear});
     first.dataset.memoryMode='first';
@@ -933,11 +946,14 @@ export class GameInterface {
 
   drawPadMenu(){
     const {game}=this;
-    this.menuDetail.textContent='Steuerkreuz wählt · A öffnet · B zurück';
+    const touch=game.input.device==='touch';
+    this.menuDetail.textContent=touch?'Wähle eine Aktion':'Steuerkreuz wählt · A öffnet · B zurück';
     const buttons=game.world.memory?[['shrine','Erinnerung verlassen'],['pause','Einstellungen']]:
       [['wheel','Ausrüstung'],['bag','Inventar'],['skills','Talente'],['map','Karte'],['journal','Fundbuch'],
        ['shrine','Rastschrein'],['cycle','Item wechseln'],['pause','Einstellungen']];
     if(game.profile.companion) buttons.push(['healFox','Fuchs versorgen'],['recallFox','Fuchs zurückrufen']);
+    if(touch) buttons.push(['zoomIn','Hineinzoomen'],['zoomOut','Herauszoomen']);
+    if(touch && !game.world.memory) buttons.push(['restart','Neuer Durchlauf']);
     for(const [id,caption] of buttons)
       this.menuButton(caption,'',()=>{
         this.showMenu('');
@@ -1216,12 +1232,15 @@ export class GameInterface {
     ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
     if(world.memory) ui.memoryHint.textContent='Boss-Erinnerung · '+(game.input.device==='pad'?
       'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');
+    const touch=game.input.device==='touch';
     const powers=Object.keys(abilitySpecs)
-      .filter(id=>game.profile.talents.includes(id) || combat.practice?.advanced && id!=='rift').map(id=>
-      '['+key(id)+(id==='rift'?' halten':'')+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
+      .filter(id=>game.profile.talents.includes(id) || combat.practice?.advanced && id!=='rift')
+      .filter(id=>!touch || combat.cooldowns[id]>0 || id==='pulse' && counterReady).map(id=>
+      (touch?'':'['+key(id)+(id==='rift'?' halten':'')+'] ')+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
       (combat.practice?.advanced && !game.profile.talents.includes(id)?' (Leihe)':'')+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
     if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');
+    if(combat.talismanCharge>0 && game.profile.talisman==='emberband') powers.unshift('Glutband bereit · '+Math.ceil(combat.talismanCharge)+' s');
     ui.abilityStatus.toggleAttribute('data-counter',counterReady);
     const powerLine=powers.join(' / ');
     if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;
@@ -1229,7 +1248,7 @@ export class GameInterface {
     ui.riftCharge.hidden=!(combat.riftCast || justReleased) || Boolean(ui.menuType);
     if(combat.riftCast){
       ui.riftProgress.value=Math.min(1,combat.riftCast.age/abilitySpecs.rift.charge);
-      ui.riftCharge.querySelector('label').textContent='Glutriss · '+key('rift')+' halten';
+      ui.riftCharge.querySelector('label').textContent=game.input.device==='touch'?'Glutriss · gedrückt halten':'Glutriss · '+key('rift')+' halten';
     }else if(justReleased){
       ui.riftProgress.value=1;
       ui.riftCharge.querySelector('label').textContent='Glutriss ausgelöst';

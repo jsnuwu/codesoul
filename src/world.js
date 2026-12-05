@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms, wagonRoute, returnLamps } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms, wagonRoute, returnLamps } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -114,7 +114,7 @@ export class World {
   updatePassages(dt) {
     if(this.endingAge!==null){
       this.endingAge+=dt;
-      if(this.endingAge>=1.55){
+      if(this.endingAge>=endings[this.game.profile.ending.choice].duration){
         this.endingAge=null;
         this.game.ui.openEpilogue();
       }
@@ -433,6 +433,7 @@ export class World {
     if(Object.hasOwn(weapons,id)) return Number(profile.unlocked.includes(id));
     if(Object.hasOwn(armorItems,id)) return Number(profile.armorOwned.includes(id));
     if(Object.hasOwn(keepsakes,id)) return Number(profile.prints.includes(id));
+    if(Object.hasOwn(talismans,id)) return Number(profile.talismanOwned.includes(id));
     return Object.hasOwn(potions,id)?profile.stock[id]:0;
   }
 
@@ -446,13 +447,14 @@ export class World {
     if(weapons[id]) profile.unlocked.push(id);
     else if(armorItems[id]) profile.armorOwned.push(id);
     else if(keepsakes[id]) profile.prints.push(id);
+    else if(talismans[id]) profile.talismanOwned.push(id);
     else if(potions[id]) profile.stock[id]+=count;
     else if(id==='sigil') profile.points+=count;
     else if(id==='coins') this.credit(count);
   }
 
   removeOwned(id){
-    if(!this.ownedCount(id) || id==='fists' || keepsakes[id]) return false;
+    if(!this.ownedCount(id) || id==='fists' || keepsakes[id] || talismans[id]) return false;
     const {profile}=this.game;
     if(weapons[id]){
       profile.unlocked=profile.unlocked.filter(weapon=>weapon!==id);
@@ -584,6 +586,7 @@ export class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.riposteTime=0;
+    combat.talismanCharge=0;
     combat.eyeEncounter.cancel();
     this.resetPassages();
     this.passage=passage;
@@ -724,7 +727,7 @@ export class World {
        !this.nearbyShrine() || !this.shrineSafe() || firstGear && !gear) return false;
     game.saveProfile();
     const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
-      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime};
+      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,talismanCharge:combat.talismanCharge};
     this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
     this.visited.set(game.area().id,game.foes);
     const duel=structuredClone(profile);

@@ -2,6 +2,7 @@ import { scenicHash } from "./surface.js";
 import { FrontierScenery } from "./frontier.js";
 import { hillside, hillRadius } from "./landscape.js";
 import { returnLamps } from "./data.js";
+const quietWater=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 const hillSamples=Array.from({length:6},(_,band)=>
   Array.from({length:40},(_,i)=>{
@@ -223,13 +224,13 @@ export class TerrainRenderer {
         const points=[rings[band][i],rings[band][n],rings[band+1][n],rings[band+1][i]];
         const depth=points.reduce((sum,[u,v,w])=>sum+u+v+w*.92,0)/4;
         const highlight=Math.cos((i+.5+seed*.1)*Math.PI*2/count+1.65);
-        facets.push({points,depth,tone:Math.round((highlight+1)*1.45)+band,band});
+        facets.push({points,depth,tone:Math.round((highlight+1)*1.45)+band,band,inkSeed:seed*17+band*8+i});
       }
     }
     const {ctx,scale}=sceneRenderer;
-    for(const {points,tone,band} of facets.sort((a,b)=>a.depth-b.depth)){
+    for(const {points,tone,band,inkSeed} of facets.sort((a,b)=>a.depth-b.depth)){
       const flat=points.map(coords=>sceneRenderer.project(...coords));
-      sceneRenderer.polygon(flat,shades[tone]);
+      sceneRenderer.surfaceFace(flat,shades[tone],inkSeed,'stone');
       if(scale<20 || height<.45 || tone<2) continue;
       const [a,b,c,d]=flat;
       const ridge=.22+scenicHash(seed,tone+band)*.4;
@@ -245,7 +246,7 @@ export class TerrainRenderer {
     const cap=ctx.createLinearGradient(px-rx*scale,py-rx*scale*.43,px+rx*scale,py+rx*scale*.43);
     cap.addColorStop(0,basalt?'#7b7880':'#9a9e8d');
     cap.addColorStop(1,shades[3]);
-    sceneRenderer.polygon(top,cap);
+    sceneRenderer.surfaceFace(top,cap,seed*17+17,'stone');
   }
 
   tree(x, y) {
@@ -352,7 +353,7 @@ export class TerrainRenderer {
     const area=this.game.area().id;
     const lights={
       meadow:[[-8.75,7.53],[-10.9,-4.5]],
-      ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10]],
+      ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10],[.45,2.1],[6.8,5.96]],
       sanctum:[[-5,1.61],[2.65,.71],[-1.95,9.42]],
       gorge:[[-9,-2.1],[-2.8,-4.49],[2.8,-4.49],[7.2,-4.6],[-5.5,5.3]],
       aurora:[[-8.75,-4.6],[1.4,-3.9],[4.5,6.7],[5.5,-8.2]],
@@ -415,6 +416,43 @@ export class TerrainRenderer {
     shade.addColorStop(1,'#b4883f00');
     ctx.fillStyle=shade;
     ctx.fillRect(-r,-r,r*2,r*2);
+    ctx.restore();
+  }
+
+  lanternReflection(x,y){
+    const {game}=this,{world,time,sceneRenderer:r}=game,{ctx,scale,surface}=r;
+    if(!this.reflectionBanks) this.reflectionBanks=new Map();
+    const id=x+','+y;
+    if(!this.reflectionBanks.has(id)){
+      const banks=[];
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        for(const distance of [.27,.54,.88,1.26]){
+          const point={x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance,distance};
+          if(surface.water(point.x,point.y)) banks.push(point);
+        }
+      }
+      banks.sort((a,b)=>a.distance-b.distance);
+      this.reflectionBanks.set(id,banks.slice(0,15));
+    }
+    const banks=this.reflectionBanks.get(id);
+    if(!banks.length) return;
+    const still=quietWater?.matches;
+    ctx.save();
+    ctx.globalCompositeOperation='screen';
+    ctx.lineCap='round';
+    const nearest=banks[0];
+    const ground=world.groundHeight(nearest.x,nearest.y);
+    r.lighting.groundGlow(nearest.x,nearest.y,ground+.036,.78,'#f1ae72',.43,0,.39);
+    banks.forEach((point,index)=>{
+      const phase=still?0:time*2.8+index*.99;
+      const [px,py]=r.project(point.x,point.y,world.groundHeight(point.x,point.y)+.045);
+      const span=scale*(.071+.092*(.5+.5*Math.sin(phase)));
+      ctx.globalAlpha=(1-point.distance/1.53)*(.28+.33*(.5+.5*Math.cos(phase)));
+      ctx.strokeStyle=index%4?'#d59d68':'#ffce98';
+      ctx.lineWidth=Math.max(.65,scale*.039);
+      ctx.beginPath();ctx.moveTo(px-span,py);ctx.quadraticCurveTo(px,py-1,px+span,py);ctx.stroke();
+    });
     ctx.restore();
   }
 

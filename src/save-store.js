@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, talents, trainingArms, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, talismans, talents, trainingArms, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -13,7 +13,8 @@ export const defaultProfile = ()=>({
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   practiceComplete:false,counterPractice:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
   shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null,
-  homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false}
+  homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
+  talismanOwned:[],talisman:null
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -30,7 +31,7 @@ function loadBossEquipment(snapshot){
     armorItems[snapshot.armor?.[slot]]?.slot===slot?snapshot.armor[slot]:null]));
   const offhand=Object.hasOwn(weapons,snapshot.offhand) && snapshot.offhand!=='fists' &&
     snapshot.weapon!==snapshot.offhand?snapshot.offhand:null;
-  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{}});
+  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{},talisman:snapshot.talisman});
 }
 
 function decodeProfile(stored){
@@ -55,6 +56,7 @@ function decodeProfile(stored){
       const validEnding=ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper');
       const home=saved.homecoming;
       const stock=Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.stock?.[id],1)]));
+      const talismanOwned=validList(saved.talismanOwned,talismans);
       const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
         Object.hasOwn(armorItems,saved.armor?.[slot]) && armorItems[saved.armor[slot]].slot===slot
           && owned.includes(saved.armor[slot])?saved.armor[slot]:slot==='body'&&legacyArmor&&!saved.armor?.body?'starter':null]));
@@ -71,7 +73,8 @@ function decodeProfile(stored){
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
         unlocked,
-        stock,armor,talents:validList(saved.talents,talents),
+        stock,armor,talents:validList(saved.talents,talents),talismanOwned,
+        talisman:talismanOwned.includes(saved.talisman)?saved.talisman:null,
         potion:Object.hasOwn(potions,saved.potion)?saved.potion:'heal',
         xp:safeInt(saved.xp,0),level:Math.max(1,safeInt(saved.level,1,100000)),points:safeInt(saved.points,0),
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,

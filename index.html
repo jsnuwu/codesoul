@@ -267,6 +267,45 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   .save-card{grid-template-columns:repeat(2,minmax(0,1fr))}
   .save-card [data-load-slot]{grid-column:1/-1}
 }
+.loadout-overview{grid-template-columns:repeat(5,minmax(0,1fr))}
+#touchControls{position:absolute;inset:0;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none}
+#touchControls button,#touchStick{pointer-events:auto;touch-action:none}
+#touchStick{position:absolute;left:max(19px,env(safe-area-inset-left));bottom:calc(21px + env(safe-area-inset-bottom));
+  width:108px;height:108px;border-radius:50%;border:1px solid #a68a686e;background:#14232c92;display:grid;place-items:center;
+  box-shadow:inset 0 0 0 9px #0f191f68}
+#touchStick span{width:44px;height:44px;border-radius:50%;background:#c9aa8275;border:1px solid #d7bc929d;pointer-events:none}
+.touch-utilities{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:7px}
+.touch-actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(15px + env(safe-area-inset-bottom));
+  display:grid;gap:7px;justify-items:end}
+.touch-powers{display:flex;justify-content:flex-end;gap:5px}
+.touch-combat{display:grid;grid-template-columns:repeat(2,69px);gap:6px}
+#touchControls button{min-height:44px;min-width:49px;padding:4px 7px;border:1px solid #9a8068a8;background:#17262dee;
+  color:#f1ddba;font-weight:650;font-size:12px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px #0005}
+#touchControls .touch-combat button{min-height:51px}
+#touchControls [data-touch-action=strike]{background:#684942ef;border-color:#c49b77}
+#touchControls button:not(:disabled):active{background:#a28058;color:#101a22}
+#touchControls button:disabled{opacity:.48}
+#touchControls small{display:block;color:#c6a891;font-size:9px}
+body[data-touch] .controls,body[data-touch] .loadout{display:none}
+body[data-touch] #beginnerGoal{top:68px;right:12px;left:auto;transform:none;max-width:49vw}
+body[data-touch] #notice{top:147px;right:12px;max-width:49vw}
+body[data-touch] #interact{bottom:calc(208px + env(safe-area-inset-bottom));max-width:70vw;text-align:center}
+body[data-touch] .boss{bottom:calc(229px + env(safe-area-inset-bottom))}
+body[data-touch] #riftCharge,body[data-touch] #practiceHint,body[data-touch] #memoryHint{
+  bottom:calc(267px + env(safe-area-inset-bottom))}
+body[data-touch] .abilities{bottom:calc(180px + env(safe-area-inset-bottom));right:12px;max-width:70vw;font-size:10px}
+body[data-touch] .panel{max-height:calc(100dvh - 26px);overflow:auto}
+body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px}
+@media(max-width:550px){
+  .loadout-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #menuContent.inventory .item-tabs{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:500px){
+  body[data-touch] #riftCharge,body[data-touch] #practiceHint,body[data-touch] #memoryHint{bottom:145px;max-width:38vw}
+  body[data-touch] #interact{bottom:92px;max-width:36vw}
+  body[data-touch] .boss{bottom:57px;width:33vw}
+  body[data-touch] .abilities{bottom:179px;max-width:30vw}
+}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -294,6 +333,26 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 <div id="practiceHint" role="status" hidden></div>
 <div id="memoryHint" hidden></div>
 <div id="beginnerGoal" hidden></div>
+<div id="touchControls" hidden aria-label="Touch-Steuerung">
+  <div id="touchStick" role="group" aria-label="Steuerknüppel. Am Rand sprintest du."><span></span></div>
+  <div class="touch-utilities">
+    <button type="button" data-touch-action="map">Karte</button>
+    <button type="button" data-touch-action="padMenu">Menü</button>
+  </div>
+  <div class="touch-actions">
+    <div class="touch-powers">
+      <button type="button" data-touch-action="pulse">Runenstoß</button>
+      <button type="button" data-touch-action="ward">Steinhaut</button>
+      <button type="button" data-touch-action="rift">Glutriss <small>halten</small></button>
+    </div>
+    <div class="touch-combat">
+      <button type="button" data-touch-action="item">Heilen</button>
+      <button type="button" data-touch-action="dodge">Rolle</button>
+      <button type="button" data-touch-action="interact">Benutzen</button>
+      <button type="button" data-touch-action="strike">Angriff</button>
+    </div>
+  </div>
+</div>
 <footer class="controls" aria-label="Steuerung">
   <span><kbd data-control="move">WASD</kbd> Bewegen</span><span><kbd data-control="sprint">Shift</kbd> Sprint</span><span><kbd data-control="strike">J</kbd> Angriff</span>
   <span><kbd data-control="dodge">Leertaste</kbd> Rolle</span><span><kbd data-control="zoom">Mausrad</kbd> Zoom</span>
@@ -411,6 +470,10 @@ const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 
 const armorSlots = {head:'Kopf',body:'Körper'};
 const companionMaxLife=64;
+const talismans={
+  fogknot:{name:'Nebelknoten',effect:'Eine präzise Rolle gibt 11 AP zurück.'},
+  emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
+};
 const shopCatalog={
   smith:{kesselrapier:46,rivethammer:58,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
@@ -422,9 +485,9 @@ const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
 const endings={
-  share:{name:'Die Lichter der Furt',action:'Das Licht nach Kesselstadt leiten',
+  share:{name:'Die Lichter der Furt',duration:1.55,action:'Das Licht nach Kesselstadt leiten',
     detail:'Das Restlicht speist die Lampen entlang der alten Wege und in Kesselstadt.'},
-  release:{name:'Die erste dunkle Nacht',action:'Das Restlicht freigeben',
+  release:{name:'Die erste dunkle Nacht',duration:2.90,action:'Das Restlicht freigeben',
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
 const courierCaptain={x:7.85,y:-8.05,hp:144,damage:20,speed:2.55,kind:'stalker',
@@ -441,7 +504,7 @@ const abilitySpecs = {
 const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
 
 function lootItemName(id){
-  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id])?.name||
+  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id]||talismans[id])?.name||
     ({coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
 }
 
@@ -585,7 +648,8 @@ const areas = [
       {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
       {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
-      {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}}
+      {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}},
+      {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}}
     ],encounter:[
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
@@ -658,6 +722,7 @@ const areas = [
         text:'Durch die offenen Rohre läuft wieder Wasser. Derselbe Kühlkreis reicht bis zum Schrein des Auges.'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
+      {id:'emberband',x:9.55,y:-2.85,requiresBoss:'founder',loot:{emberband:1}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
       {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
@@ -682,8 +747,8 @@ const bossIndex=Object.fromEntries([
 ]);
 
 function bossEquipment(profile){
-  const {weapon,offhand,armor,forged}=profile;
-  return {weapon,offhand,armor:{...armor},forged:Object.fromEntries([weapon,offhand]
+  const {weapon,offhand,armor,forged,talisman}=profile;
+  return {weapon,offhand,armor:{...armor},talisman:Object.hasOwn(talismans,talisman)?talisman:null,forged:Object.fromEntries([weapon,offhand]
     .filter(id=>id && Object.hasOwn(forgePaths,forged[id])).map(id=>[id,forged[id]]))};
 }
 
@@ -759,6 +824,9 @@ const padNames={0:'A',1:'B',2:'X',3:'Y',4:'LB',5:'RB',6:'LT',7:'RT',8:'View',9:'
 const keyNames={' ':'Leertaste',escape:'Esc',shift:'Shift',arrowup:'↑',arrowdown:'↓',arrowleft:'←',arrowright:'→'};
 const padBack='B';
 const textFields='input:not([type=button]), select, textarea, [contenteditable=true]';
+const coarseControls=globalThis.matchMedia?.('(pointer: coarse)');
+const touchNames={move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
+  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',map:'Karte',zoom:'Menü · Zoom'};
 
 function validBinding(key){
   return typeof key==='string' && (key.length===1 || ['shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key));
@@ -767,7 +835,7 @@ function validBinding(key){
 class GameInput {
   constructor(game){
     this.game=game;
-    this.device='keyboard';
+    this.device=coarseControls?.matches?'touch':'keyboard';
     this.keysDown=new Map();
     this.padMove=[0,0];
     this.padSprint=false;
@@ -777,6 +845,9 @@ class GameInput {
     this.padRepeat=0;
     this.padText=null;
     this.capture=null;
+    this.touchMove=[0,0];
+    this.touchSprint=false;
+    this.touchHeld=new Map();
     this.bindings=this.loadBindings();
   }
 
@@ -817,9 +888,15 @@ class GameInput {
     this.game.keys.clear();
     this.padMove=[0,0];
     this.padSprint=false;
+    this.touchMove=[0,0];
+    this.touchSprint=false;
+    this.touchHeld.clear();
+    this.stickPointer=null;
+    this.paintStick();
   }
 
   label(id,device=this.device){
+    if(device==='touch') return touchNames[id]??'Menü';
     if(id==='move') return device==='pad'?'Linker Stick': ['up','left','down','right'].map(key=>this.label(key,'keyboard')).join('/');
     if(id==='zoom') return device==='pad'?'L3 / R3':'Mausrad';
     if(device==='pad'){
@@ -847,21 +924,100 @@ class GameInput {
     if(this.device===device) return;
     this.device=device;
     this.refreshLabels();
+    if(device!=='touch'){
+      this.touchMove=[0,0];
+      this.touchSprint=false;
+      this.touchHeld.clear();
+      this.stickPointer=null;
+      this.paintStick();
+    }
   }
 
   movement(){
     const keys=this.game.keys;
     const x=+keys.has('d')-keys.has('a'),y=+keys.has('s')-keys.has('w');
-    return x||y?[x,y]:this.padMove;
+    return x||y?[x,y]:this.touchMove.some(Boolean)?this.touchMove:this.padMove;
   }
 
   sprinting(){
-    return this.game.keys.has('shift') || this.padSprint;
+    return this.game.keys.has('shift') || this.padSprint || this.touchSprint;
   }
 
   holding(id){
     const pad=Object.keys(padActions).find(key=>padActions[key]===id);
-    return this.game.keys.has(keyActions[id][0]) || Boolean(this.padButtons[pad]);
+    return this.game.keys.has(keyActions[id][0]) || Boolean(this.padButtons[pad]) || [...this.touchHeld.values()].includes(id);
+  }
+
+  paintStick(){
+    const puck=this.stick?.firstElementChild;
+    if(puck) puck.style.transform='translate('+this.touchMove.map(value=>value*30+'px').join(',')+')';
+  }
+
+  bindTouch(){
+    this.touchPanel=document.querySelector('#touchControls');
+    this.stick=document.querySelector('#touchStick');
+    const pad=this.stick;
+    const track=event=>{
+      if(event.pointerId!==this.stickPointer) return;
+      const rect=pad.getBoundingClientRect();
+      const x=(event.clientX-(rect.left+rect.width/2))/(rect.width*.40);
+      const y=(event.clientY-(rect.top+rect.height/2))/(rect.height*.40);
+      const distance=Math.hypot(x,y);
+      this.touchMove=distance<.16?[0,0]:[x/Math.max(1,distance),y/Math.max(1,distance)];
+      this.touchSprint=distance>1.17;
+      this.paintStick();
+    };
+    pad.onpointerdown=event=>{
+      if(event.pointerType!=='touch' || this.stickPointer!=null) return;
+      event.preventDefault();
+      this.use('touch');
+      this.stickPointer=event.pointerId;
+      pad.setPointerCapture?.(event.pointerId);
+      track(event);
+    };
+    pad.onpointermove=track;
+    const end=event=>{
+      if(event.pointerId!==this.stickPointer) return;
+      this.touchMove=[0,0];
+      this.touchSprint=false;
+      this.stickPointer=null;
+      this.paintStick();
+    };
+    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=end;
+    this.touchButtons=new Map();
+    for(const button of this.touchPanel.querySelectorAll('[data-touch-action]')){
+      const action=button.dataset.touchAction;
+      this.touchButtons.set(action,button);
+      button.onpointerdown=event=>{
+        if(event.pointerType!=='touch') return;
+        event.preventDefault();
+        this.use('touch');
+        this.touchHeld.set(event.pointerId,action);
+        button.setPointerCapture?.(event.pointerId);
+        this.game.controlAction(action);
+      };
+      button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>this.touchHeld.delete(event.pointerId);
+      button.onclick=event=>{
+        if(event.detail===0) this.game.controlAction(action);
+      };
+    }
+  }
+
+  updateTouch(){
+    const {game,touchPanel}=this;
+    if(!touchPanel) return;
+    const visible=this.device==='touch' && game.active && !game.ui.menuType && game.world.endingAge===null;
+    document.body.toggleAttribute('data-touch',this.device==='touch');
+    touchPanel.hidden=!visible;
+    if(!visible) return;
+    for(const action of ['pulse','ward','rift']){
+      const button=this.touchButtons.get(action);
+      button.hidden=!game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
+      button.disabled=game.combat.cooldowns[action]>0;
+    }
+    const item=this.touchButtons.get('item');
+    const label=game.profile.potion==='heal'?'Heilen':'Ausdauer';
+    if(item.textContent!==label) item.textContent=label;
   }
 
   keyboard(event){
@@ -1467,7 +1623,8 @@ const defaultProfile = ()=>({
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   practiceComplete:false,counterPractice:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
   shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null,
-  homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false}
+  homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
+  talismanOwned:[],talisman:null
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -1484,7 +1641,7 @@ function loadBossEquipment(snapshot){
     armorItems[snapshot.armor?.[slot]]?.slot===slot?snapshot.armor[slot]:null]));
   const offhand=Object.hasOwn(weapons,snapshot.offhand) && snapshot.offhand!=='fists' &&
     snapshot.weapon!==snapshot.offhand?snapshot.offhand:null;
-  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{}});
+  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{},talisman:snapshot.talisman});
 }
 
 function decodeProfile(stored){
@@ -1509,6 +1666,7 @@ function decodeProfile(stored){
       const validEnding=ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper');
       const home=saved.homecoming;
       const stock=Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.stock?.[id],1)]));
+      const talismanOwned=validList(saved.talismanOwned,talismans);
       const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
         Object.hasOwn(armorItems,saved.armor?.[slot]) && armorItems[saved.armor[slot]].slot===slot
           && owned.includes(saved.armor[slot])?saved.armor[slot]:slot==='body'&&legacyArmor&&!saved.armor?.body?'starter':null]));
@@ -1525,7 +1683,8 @@ function decodeProfile(stored){
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
         unlocked,
-        stock,armor,talents:validList(saved.talents,talents),
+        stock,armor,talents:validList(saved.talents,talents),talismanOwned,
+        talisman:talismanOwned.includes(saved.talisman)?saved.talisman:null,
         potion:Object.hasOwn(potions,saved.potion)?saved.potion:'heal',
         xp:safeInt(saved.xp,0),level:Math.max(1,safeInt(saved.level,1,100000)),points:safeInt(saved.points,0),
         armorOwned:legacyArmor?[...new Set([...owned,'starter'])]:owned,
@@ -1628,6 +1787,10 @@ const soundVoices={
   swing:[['triangle',280,82,.15,.25]],
   hit:[['triangle',154,42,.13,.29],['square',99,52,.055,.064]],
   hammerHit:[['sine',91,31,.27,.39],['noise',1600,180,.24,.31],['triangle',460,148,.22,.11,.027]],
+  hammerQuick:[['triangle',290,495,.18,.18],['noise',1100,650,.19,.15,.13]],
+  hammerHeld:[['noise',780,320,.38,.20],['sine',104,85,.78,.15,.14]],
+  charmWind:[['noise',1150,600,.18,.16],['sine',498,680,.19,.12]],
+  charmHeat:[['triangle',214,88,.23,.20],['noise',2800,590,.20,.14,.08]],
   rapierHit:[['noise',2700,690,.095,.25],['triangle',990,375,.115,.14]],
   rapierReady:[['sine',710,910,.14,.15],['sine',1020,1240,.19,.12,.08]],
   hurt:[['triangle',130,37,.23,.33]],
@@ -1664,6 +1827,9 @@ const soundVoices={
   eyeFracture:[['triangle',185,32,.48,.30],['sine',67,28,.58,.25],
     ['noise',1820,240,.54,.31],['noise',570,180,.42,.15,.20]],
   eyeSealLock:[['sine',112,315,.81,.19],['triangle',182,371,.63,.11,.14]],
+  eyeShelter:[['sine',165,229,.67,.19],['triangle',244,436,.74,.15,.14]],
+  eyeShelterShift:[['sine',380,280,.52,.21],['sine',490,329,.52,.13,.12]],
+  eyeShelterBurst:[['noise',890,290,.29,.26],['triangle',124,58,.31,.22]],
   eyeSeal:[['triangle',204,85,.27,.25],['noise',1220,267,.36,.25],['sine',302,112,.25,.13,.06]],
   eyeFall:[['triangle',153,30,.73,.32],['noise',1850,260,.48,.20,.09],['sine',98,40,1.28,.19,.28]],
   iceCharge:[['sine',98,277,.91,.19],['noise',560,2000,.62,.16,.12]],
@@ -1967,7 +2133,7 @@ class World {
   updatePassages(dt) {
     if(this.endingAge!==null){
       this.endingAge+=dt;
-      if(this.endingAge>=1.55){
+      if(this.endingAge>=endings[this.game.profile.ending.choice].duration){
         this.endingAge=null;
         this.game.ui.openEpilogue();
       }
@@ -2286,6 +2452,7 @@ class World {
     if(Object.hasOwn(weapons,id)) return Number(profile.unlocked.includes(id));
     if(Object.hasOwn(armorItems,id)) return Number(profile.armorOwned.includes(id));
     if(Object.hasOwn(keepsakes,id)) return Number(profile.prints.includes(id));
+    if(Object.hasOwn(talismans,id)) return Number(profile.talismanOwned.includes(id));
     return Object.hasOwn(potions,id)?profile.stock[id]:0;
   }
 
@@ -2299,13 +2466,14 @@ class World {
     if(weapons[id]) profile.unlocked.push(id);
     else if(armorItems[id]) profile.armorOwned.push(id);
     else if(keepsakes[id]) profile.prints.push(id);
+    else if(talismans[id]) profile.talismanOwned.push(id);
     else if(potions[id]) profile.stock[id]+=count;
     else if(id==='sigil') profile.points+=count;
     else if(id==='coins') this.credit(count);
   }
 
   removeOwned(id){
-    if(!this.ownedCount(id) || id==='fists' || keepsakes[id]) return false;
+    if(!this.ownedCount(id) || id==='fists' || keepsakes[id] || talismans[id]) return false;
     const {profile}=this.game;
     if(weapons[id]){
       profile.unlocked=profile.unlocked.filter(weapon=>weapon!==id);
@@ -2437,6 +2605,7 @@ class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.riposteTime=0;
+    combat.talismanCharge=0;
     combat.eyeEncounter.cancel();
     this.resetPassages();
     this.passage=passage;
@@ -2577,7 +2746,7 @@ class World {
        !this.nearbyShrine() || !this.shrineSafe() || firstGear && !gear) return false;
     game.saveProfile();
     const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
-      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime};
+      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,talismanCharge:combat.talismanCharge};
     this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
     this.visited.set(game.area().id,game.foes);
     const duel=structuredClone(profile);
@@ -2916,6 +3085,8 @@ const gazeWidth=.60;
 const sealCharge=.86;
 const sealRadius=.91;
 const fissureLimit=4;
+const sanctuaryRadius=6.9;
+const shelterRadius=1.38;
 const eyeMarks='01<>/+=';
 const faultStone=['#a38b7d','#726063','#40343e'];
 const gentleEyeMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -2967,6 +3138,8 @@ class EyeEncounter {
   cancel(){
     this.tell=null;
     this.sealBurst=null;
+    this.sanctuaryBurst=null;
+    this.sanctuaryTurn=0;
     this.lastKind=null;
     this.delay=.65;
   }
@@ -2994,6 +3167,10 @@ class EyeEncounter {
       this.sealBurst.age+=dt;
       if(this.sealBurst.age>.59) this.sealBurst=null;
     }
+    if(this.sanctuaryBurst){
+      this.sanctuaryBurst.age+=dt;
+      if(this.sanctuaryBurst.age>.30) this.sanctuaryBurst=null;
+    }
     const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper');
     if(!keeper?.phaseTwo || !keeper.hp){
       if(this.tell) this.cancel();
@@ -3003,6 +3180,10 @@ class EyeEncounter {
       const fault=this.tell;
       fault.age+=dt;
       if(fault.age<fault.charge) return;
+      if(fault.kind==='sanctuary'){
+        this.releaseSanctuary(keeper,fault);
+        return;
+      }
       this.tell=null;
       fault.age=0;
       const sealed=fault.kind==='seal';
@@ -3028,6 +3209,15 @@ class EyeEncounter {
     const index=this.fissures.length;
     const direction=facing(sanctumEyeAnchor,target)+(index%2?.61:-.58);
     const c=Math.cos(direction),s=Math.sin(direction);
+    if(keeper.phaseThree && this.lastKind==='seal'){
+      const bounds=mapLimit-4.50;
+      const center={x:clamp(keeper.x,-bounds,bounds),y:clamp(keeper.y,-bounds,bounds)};
+      const angle=Math.PI*(.17+.28*this.sanctuaryTurn++);
+      this.setSanctuary(center,angle,0);
+      this.lastKind='sanctuary';
+      game.ui.notify('Der Blick wandert · Grüne Kreise schützen dich');
+      return;
+    }
     if(keeper.phaseThree && (this.lastKind!=='seal' || full)){
       const centers=[target];
       for(const side of [-1,1]){
@@ -3053,6 +3243,35 @@ class EyeEncounter {
     this.lastKind='fault';
     keeper.recovery=Math.max(keeper.recovery,.5);
     game.audio.play('eyeLock');
+  }
+
+  setSanctuary(center,angle,beat){
+    const {game}=this;
+    const shelters=[-1,1].map(side=>({
+      x:center.x+side*Math.cos(angle)*3.08,y:center.y+side*Math.sin(angle)*3.08
+    }));
+    this.tell={kind:'sanctuary',target:center,angle,beat,shelters,charge:beat?1.13:1.41,age:0};
+    game.audio.play(beat?'eyeShelterShift':'eyeShelter');
+  }
+
+  releaseSanctuary(keeper,attack){
+    const {game}=this,{combat}=game;
+    this.sanctuaryBurst={...attack,age:0};
+    for(const victim of combat.defenders()){
+      if(distance(attack.target,victim)<=sanctuaryRadius &&
+         !attack.shelters.some(shelter=>distance(shelter,victim)<=shelterRadius))
+        combat.enemyHit(victim,35,'#eb9ddb',facing(victim,keeper),'Wandernder Blick');
+    }
+    game.audio.play('eyeShelterBurst');
+    if(attack.beat===0){
+      this.setSanctuary(attack.target,attack.angle+Math.PI/2,1);
+      return;
+    }
+    this.tell=null;
+    this.delay=2.15;
+    keeper.opening=1.34;
+    keeper.recovery=Math.max(keeper.recovery,1.10);
+    game.ui.notify('Das Auge schließt sich · Jetzt kontern');
   }
 
   drawGround(){
@@ -3157,6 +3376,63 @@ class EyeEncounter {
     ctx.restore();
     if(this.sealBurst) this.drawSeals(this.sealBurst,true);
     if(fault?.kind==='seal') this.drawSeals(fault,false);
+    if(this.sanctuaryBurst) this.drawSanctuary(this.sanctuaryBurst,true);
+    if(fault?.kind==='sanctuary') this.drawSanctuary(fault,false);
+  }
+
+  drawSanctuary(attack,released){
+    const {game}=this,{world,sceneRenderer:r}=game,{ctx,scale}=r;
+    const charge=clamp(attack.age/attack.charge,0,1);
+    const alpha=released?1-attack.age/.30:1;
+    const at=(x,y)=>r.project(x,y,world.groundHeight(x,y)+.048);
+    const loop=(center,radius)=>{
+      for(let i=0;i<42;i++){
+        const theta=i*Math.PI/21;
+        const p=at(center.x+Math.cos(theta)*radius,center.y+Math.sin(theta)*radius);
+        if(i) ctx.lineTo(...p);else ctx.moveTo(...p);
+      }
+      ctx.closePath();
+    };
+    ctx.save();
+    ctx.beginPath();
+    loop(attack.target,sanctuaryRadius);
+    for(const shelter of attack.shelters) loop(shelter,shelterRadius);
+    ctx.fillStyle=released?'#c86d9b':'#984d80';
+    ctx.globalAlpha=alpha*(released?.47:.18+charge*.19);
+    ctx.fill('evenodd');
+    if(!released){
+      ctx.globalAlpha=.74;
+      ctx.beginPath();
+      loop(attack.target,sanctuaryRadius);
+      r.threatStroke('#eab1cb',Math.max(1,scale*.036));
+      for(const shelter of attack.shelters){
+        ctx.beginPath();
+        loop(shelter,shelterRadius);
+        ctx.globalAlpha=.46;
+        ctx.fillStyle='#387c71';
+        ctx.fill();
+        ctx.globalAlpha=1;
+        r.threatStroke('#c1ffdb',Math.max(1.7,scale*.047));
+      }
+    }
+    ctx.restore();
+  }
+
+  drawShelterLabels(){
+    if(this.tell?.kind!=='sanctuary') return;
+    const {game}=this,{world,sceneRenderer:r}=game,{display:ctx}=r;
+    ctx.save();
+    ctx.font='650 11px system-ui';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    for(const {x,y} of this.tell.shelters){
+      const [px,py]=r.project(x,y,world.groundHeight(x,y)+.095);
+      ctx.fillStyle='#17322e';
+      ctx.fillRect(px-25,py-8,50,16);
+      ctx.fillStyle='#c9ffe3';
+      ctx.fillText('SICHER',px,py);
+    }
+    ctx.restore();
   }
 
   drawSeals(seal,released){
@@ -3489,6 +3765,7 @@ const huntPatterns={
       {kind:'circles',name:'Glutsiegel',radius:1.27,damage:28,time:.98}]}
 };
 const bellCenter={kind:'core',name:'Glockenschlag',radius:2.38,damage:34,time:1.06};
+const heldHammer={kind:'lane',name:'Verzögerter Hammerhieb',timing:'held',length:7.18,width:1.02,damage:38,time:1.38};
 const foundryChannels=[
   {from:1.18,to:4.10,y:-3.24},{from:5.52,to:10.45,y:-3.24},
   {from:1.30,to:5.30,y:1.76},{from:6.80,to:10.66,y:1.76}
@@ -3532,6 +3809,7 @@ function updateHuntBoss(combat,foe,dt){
     foe.intent=null;
     foe.burst={...intent,age:0};
     foe.recovery=foe.phaseThree?.49:foe.phaseTwo?.59:.92;
+    if(intent.timing==='held') foe.recovery=.96;
     foe.opening=foe.recovery+.22;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
     for(const victim of combat.defenders()){
@@ -3558,7 +3836,11 @@ function updateHuntBoss(combat,foe,dt){
   }
   const molten=foe.kind==='founder'&&foe.phaseThree;
   const cycle=molten?foe.hotPattern:foe.patternCount??0;
-  const next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
+  let next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
+  if(foe.kind==='founder'){
+    if((molten && cycle%6===5) || (foe.phaseTwo && !molten && next.kind==='lane' && cycle%2===1)) next=heldHammer;
+    else if(next.kind==='lane') next={...next,name:'Schneller Hammerschwung',timing:'quick'};
+  }
   const angle=facing(foe,target);
   const centers=[{x:target.x,y:target.y}];
   if(foe.phaseTwo && next.kind==='circles'){
@@ -3566,11 +3848,13 @@ function updateHuntBoss(combat,foe,dt){
     centers.push({x:target.x-Math.sin(angle)*bump,y:target.y+Math.cos(angle)*bump});
     if(foe.phaseThree) centers.push({x:target.x+Math.sin(angle)*bump,y:target.y-Math.cos(angle)*bump});
   }
-  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration:next.time*(molten?.84:foe.phaseTwo?.77:1)};
+  const duration=next.timing==='held'?next.time:next.time*(molten?.84:foe.phaseTwo?.77:1);
+  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration};
   if(molten) foe.hotPattern++;
   else foe.patternCount=cycle+1;
   game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='rootwarden'?'rootCharge':
-    next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
+    next.timing==='held'?'hammerHeld':next.timing==='quick'?'hammerQuick':
+      next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
 }
 
 function updateFoundryFloor(combat,foe,dt){
@@ -3700,7 +3984,7 @@ function drawHuntTell(game,foe){
       r.glyph(x,y,game.world.groundHeight(x,y)+.08+(1-stage)*i%5*.26,i,color,Math.max(7,scale*.22));
     }
   }
-  if(active && foe.kind==='founder' && (move.kind==='core' || move.kind==='ring')){
+  if(active && foe.kind==='founder' && (move.kind==='core' || move.kind==='ring' || move.timing)){
     const [x,y]=at(move.x,move.y,2.50);
     ctx.globalAlpha=opacity;
     ctx.font='600 '+Math.max(11,Math.min(16,scale*.30))+'px system-ui';
@@ -3708,7 +3992,8 @@ function drawHuntTell(game,foe){
     ctx.lineWidth=3.5;
     ctx.strokeStyle='#1d151a';
     ctx.fillStyle='#ffe2a8';
-    const label=move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
+    const label=move.timing==='held'?(stage<.76?'Der Hammer hält oben':'Jetzt ausweichen'):
+      move.timing==='quick'?'Schneller Schwung':move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
     ctx.strokeText(label,x,y);
     ctx.fillText(label,x,y);
   }
@@ -3748,7 +4033,9 @@ function drawHuntBoss(game,foe){
   ctx.lineCap='round';
   if(founder){
     const side=far===1?-1:1;
-    const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):action*.83;
+    const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
+      intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:action*.83;
+    const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):lifted;
     for(const sign of [-1,1]){
       line([[-.17,sign*.25,.57],[-.10,sign*.32,.23],[.11,sign*.37,.04]],'#473544',.23);
       line([[-.18,sign*.26,.54],[-.07,sign*.34,.25],[.13,sign*.37,.06]],'#93725e',.085);
@@ -3909,6 +4196,7 @@ class Combat {
     this.wardCharge=0;
     this.riftCast=null;
     this.riftWake=null;
+    this.talismanCharge=0;
   }
 
   get swingSpec(){
@@ -3928,7 +4216,8 @@ class Combat {
     const foe={x,y,elevation:game.world.groundHeight(x,y),hp:100,maxHp:100,small:true,variant:1,
       practice:true,flash:0,windup:0,impact:0,recovery:0,alert:true};
     this.practice={site,foe,step:advanced?'counter':'hit',advanced,previous:{cooldowns:this.cooldowns,
-      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,stamina:game.stamina}};
+      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,
+      talismanCharge:this.talismanCharge,stamina:game.stamina}};
     this.cooldowns={...this.cooldowns};
     this.wardTime=this.wardCharge=0;
     this.wardImpact=null;
@@ -4152,6 +4441,10 @@ class Combat {
     const {game}=this;
     this.wardImpact={direction,age:0};
     game.audio.play('wardHit');
+    if(!this.practice && game.profile.talisman==='emberband'){
+      if(this.talismanCharge<=0) game.audio.play('charmHeat');
+      this.talismanCharge=5;
+    }
     if(!this.practice && !game.profile.talents.includes('pulse')) return;
     if(!this.wardCharge && this.cooldowns.pulse<Math.min(this.wardTime,abilitySpecs.ward.counterWindow))
       game.audio.play('wardReady');
@@ -4352,11 +4645,18 @@ class Combat {
       return true;
     }
     const {game}=this;
-    if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte &&
-       [game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier')){
-      this.rollRiposte=true;
-      this.riposteTime=1.35;
-      game.audio.play('rapierReady');
+    if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte){
+      const rapier=[game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier');
+      const knot=game.profile.talisman==='fogknot';
+      if(rapier || knot) this.rollRiposte=true;
+      if(rapier){
+        this.riposteTime=1.35;
+        game.audio.play('rapierReady');
+      }
+      if(knot){
+        game.stamina=Math.min(game.maxEnergy(),game.stamina+11);
+        game.audio.play('charmWind');
+      }
     }
     return false;
   }
@@ -4444,7 +4744,7 @@ class Combat {
     if(foe.bossId==='eye-keeper' && !foe.phaseThree && foe.hp<=foe.maxHp*.25){
       foe.phaseThree=true;
       foe.recovery=Math.min(foe.recovery,.46);
-      game.ui.notify('Der Hüter zerfällt · Weiche den leuchtenden Siegeln aus');
+      game.ui.notify('Der Hüter zerfällt · Weiche Siegeln aus und suche sichere Kreise');
     }
     if(foe.bossId==='eye-keeper' && this.eyeEncounter.tell) return;
     if(foe.hop>0){
@@ -4582,6 +4882,7 @@ class Combat {
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
+    const heated=!this.practice && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     for(const foe of this.practice?[this.practice.foe]:game.foes){
       if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
@@ -4594,14 +4895,19 @@ class Combat {
           }
         }else{
           const riposte=poised&&!hit;
-          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1);
-          this.hurt(foe,damage+(riposte?12:0),riposte?'#ffe9b1':weapon.color,undefined,undefined,posture);
+          const fire=heated&&!hit;
+          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1)*(fire?1.30:1);
+          this.hurt(foe,damage+(riposte?12:fire?10:0),riposte?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
         }
         hit=true;
       }
     }
     if(!this.practice) this.resolveDefeated();
     if(hit){
+      if(heated){
+        this.talismanCharge=0;
+        game.audio.play('charmHeat');
+      }
       if(poised){
         this.riposteTime=0;
         game.stamina=Math.min(game.maxEnergy(),game.stamina+7);
@@ -4673,6 +4979,7 @@ class Combat {
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
+    combat.talismanCharge=Math.max(0,combat.talismanCharge-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
       combat.wardImpact.age+=dt;
@@ -4764,7 +5071,7 @@ function drawItemImage(id){
   if(id==='foundryprint') return drawFoundryPrint();
   if(id==='namesprint' || id==='valveprint') return drawDiscoveryPrint(id);
   if(keepsakes[id]) return drawRootPrint();
-  if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment'].includes(id)) return drawTokenImage(id);
+  if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment','fogknot','emberband'].includes(id)) return drawTokenImage(id);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d');
@@ -4922,7 +5229,8 @@ function drawTokenImage(id){
   image.width=image.height=96;
   const ctx=image.getContext('2d');
   const key=id.split(':').at(-1);
-  const [ink,design]=id==='forgecore'?['#ffa270','core']:id==='shipment'?['#d7c19a','parcel']:
+  const [ink,design]=id==='fogknot'?['#afdcdc','knot']:id==='emberband'?['#f5a782','band']:
+    id==='forgecore'?['#ffa270','core']:id==='shipment'?['#d7c19a','parcel']:
     id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
     id==='echo'?['#f0a58e','flame']:talents[key]?(skillInk[key]??['#c8dbba','pulse']):['#c8dbba','pulse'];
   const glow=ctx.createRadialGradient(49,45,2,49,44,55);
@@ -4940,7 +5248,13 @@ function drawTokenImage(id){
     ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
     if(fill) ctx.fill();else ctx.stroke();
   };
-  if(design==='core'){
+  if(design==='knot'){
+    lines([[17,52],[30,35],[46,38],[58,57],[71,66],[80,50],[65,31],[51,36],[40,58],[27,64],[17,52]]);
+    lines([[28,63],[27,76],[19,82]]);lines([[68,64],[69,77],[76,82]]);
+  }else if(design==='band'){
+    ring(48,53,24);ring(48,53,19);
+    lines([[37,32],[44,23],[48,12],[51,25],[60,33],[53,44],[44,45],[37,32]]);
+  }else if(design==='core'){
     lines([[48,18],[69,32],[77,54],[61,74],[34,75],[19,51],[30,30],[48,18]]);
     lines([[48,18],[43,45],[55,52],[46,72]]);
     lines([[43,45],[22,49]]);lines([[55,52],[74,52]]);
@@ -5410,7 +5724,7 @@ class GameInterface {
     slots.className='loadout-overview';
     for(const [tab,id,label] of [
       ['weapons',profile.weapon,'Haupthand'],['weapons',profile.offhand,'Nebenhand'],
-      ['armor',profile.armor.head,'Kopf'],['armor',profile.armor.body,'Körper']
+      ['armor',profile.armor.head,'Kopf'],['armor',profile.armor.body,'Körper'],['talismans',profile.talisman,'Talisman']
     ]){
       const slot=document.createElement('button');
       slot.type='button';
@@ -5432,7 +5746,7 @@ class GameInterface {
       slots.append(slot);
     }
     this.menuContent.append(slots);
-    this.appendTabs(this.menuContent,[['weapons','Waffen'],['armor','Rüstung'],['items','Verbrauch'],['prints','Bilder']],
+    this.appendTabs(this.menuContent,[['weapons','Waffen'],['armor','Rüstung'],['talismans','Talismane'],['items','Verbrauch'],['prints','Bilder']],
       this.invTab,tab=>{this.invTab=tab;this.invItem=null;this.discardPending=null;this.showMenu('bag');});
     const {invTab}=this;
     if(invTab==='prints'){
@@ -5441,12 +5755,17 @@ class GameInterface {
       return;
     }
     const ids=invTab==='weapons'?(profile.unlocked.length?[...profile.unlocked]:['fists']):
-      invTab==='armor'?[...profile.armorOwned]:Object.keys(potions);
-    const order=id=>id===profile.weapon?3:id===profile.offhand?2:Object.values(profile.armor).includes(id)?1:0;
+      invTab==='armor'?[...profile.armorOwned]:invTab==='talismans'?[...profile.talismanOwned]:Object.keys(potions);
+    const worn=id=>Object.values(profile.armor).includes(id)||profile.talisman===id;
+    const order=id=>id===profile.weapon?3:id===profile.offhand?2:worn(id)?1:0;
     ids.sort((a,b)=>order(b)-order(a) ||
       (weapons[b]?.tier??armorItems[b]?.guard??0)-(weapons[a]?.tier??armorItems[a]?.guard??0)||
       lootItemName(a).localeCompare(lootItemName(b),'de'));
-    if(!ids.length){this.emptyMessage(this.menuContent,'Noch keine Rüstung im Gepäck.');return;}
+    if(!ids.length){
+      this.emptyMessage(this.menuContent,invTab==='talismans'?'Noch kein Talisman im Gepäck. Einen findest du im Norden der Nebelklamm.':
+        'Noch keine Rüstung im Gepäck.');
+      return;
+    }
     const current=ids.includes(this.invItem)?this.invItem:ids[0];
     const grid=document.createElement('div');
     grid.className='inventory-columns';
@@ -5454,7 +5773,7 @@ class GameInterface {
     list.className='sorted-items';
     for(const id of ids){
       const status=id===profile.weapon?'Haupthand':id===profile.offhand?'Nebenhand':
-        Object.values(profile.armor).includes(id)?'Ausgerüstet':potions[id]?'× '+profile.stock[id]:'Im Gepäck';
+        worn(id)?'Ausgerüstet':potions[id]?'× '+profile.stock[id]:'Im Gepäck';
       const button=this.menuButton(lootItemName(id),status,()=>{
         this.invItem=id;this.discardPending=null;this.showMenu('bag');
       },{selected:id===current,itemId:id});
@@ -5471,7 +5790,7 @@ class GameInterface {
     const stats=document.createElement('p');
     stats.textContent=weapons[current]?this.weaponStats(weapons[current]):
       armorItems[current]?armorSlots[armorItems[current].slot]+' · '+Math.round(armorItems[current].guard*100)+' % Schutz':
-      potions[current].restore+' · '+profile.stock[current]+' im Vorrat';
+      talismans[current]?.effect??potions[current].restore+' · '+profile.stock[current]+' im Vorrat';
     detail.append(thumb,title,stats);
     const action=(key,label,run,disabled=false)=>{
       const button=document.createElement('button');
@@ -5516,6 +5835,14 @@ class GameInterface {
       detail.append(this.armorPreview({...profile.armor,[slot]:current}));
       action('equip',equipped?'Ablegen':'Anlegen',()=>{
         profile.armor[slot]=equipped?null:current;
+        game.saveProfile();
+        this.showMenu('bag');
+      });
+    }else if(talismans[current]){
+      const equipped=profile.talisman===current;
+      action('equip',equipped?'Ablegen':'Anlegen',()=>{
+        profile.talisman=equipped?null:current;
+        game.combat.talismanCharge=0;
         game.saveProfile();
         this.showMenu('bag');
       });
@@ -6031,7 +6358,7 @@ class GameInterface {
     fight.dataset.memoryMode='current';
     const gear=profile.bossMemories[id];
     const first=this.menuButton('Ausrüstung vom ersten Sieg',
-      gear?[gear.weapon,gear.offhand,gear.armor.head,gear.armor.body].filter(Boolean).map(lootItemName).join(' · '):
+      gear?[gear.weapon,gear.offhand,gear.armor.head,gear.armor.body,gear.talisman].filter(Boolean).map(lootItemName).join(' · '):
         'Für diesen früheren Sieg ist keine Ausrüstung gespeichert.',
       ()=>world.startMemory(id,true),{disabled:!gear});
     first.dataset.memoryMode='first';
@@ -6065,11 +6392,14 @@ class GameInterface {
 
   drawPadMenu(){
     const {game}=this;
-    this.menuDetail.textContent='Steuerkreuz wählt · A öffnet · B zurück';
+    const touch=game.input.device==='touch';
+    this.menuDetail.textContent=touch?'Wähle eine Aktion':'Steuerkreuz wählt · A öffnet · B zurück';
     const buttons=game.world.memory?[['shrine','Erinnerung verlassen'],['pause','Einstellungen']]:
       [['wheel','Ausrüstung'],['bag','Inventar'],['skills','Talente'],['map','Karte'],['journal','Fundbuch'],
        ['shrine','Rastschrein'],['cycle','Item wechseln'],['pause','Einstellungen']];
     if(game.profile.companion) buttons.push(['healFox','Fuchs versorgen'],['recallFox','Fuchs zurückrufen']);
+    if(touch) buttons.push(['zoomIn','Hineinzoomen'],['zoomOut','Herauszoomen']);
+    if(touch && !game.world.memory) buttons.push(['restart','Neuer Durchlauf']);
     for(const [id,caption] of buttons)
       this.menuButton(caption,'',()=>{
         this.showMenu('');
@@ -6348,12 +6678,15 @@ class GameInterface {
     ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
     if(world.memory) ui.memoryHint.textContent='Boss-Erinnerung · '+(game.input.device==='pad'?
       'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');
+    const touch=game.input.device==='touch';
     const powers=Object.keys(abilitySpecs)
-      .filter(id=>game.profile.talents.includes(id) || combat.practice?.advanced && id!=='rift').map(id=>
-      '['+key(id)+(id==='rift'?' halten':'')+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
+      .filter(id=>game.profile.talents.includes(id) || combat.practice?.advanced && id!=='rift')
+      .filter(id=>!touch || combat.cooldowns[id]>0 || id==='pulse' && counterReady).map(id=>
+      (touch?'':'['+key(id)+(id==='rift'?' halten':'')+'] ')+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
       (combat.practice?.advanced && !game.profile.talents.includes(id)?' (Leihe)':'')+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
     if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');
+    if(combat.talismanCharge>0 && game.profile.talisman==='emberband') powers.unshift('Glutband bereit · '+Math.ceil(combat.talismanCharge)+' s');
     ui.abilityStatus.toggleAttribute('data-counter',counterReady);
     const powerLine=powers.join(' / ');
     if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;
@@ -6361,7 +6694,7 @@ class GameInterface {
     ui.riftCharge.hidden=!(combat.riftCast || justReleased) || Boolean(ui.menuType);
     if(combat.riftCast){
       ui.riftProgress.value=Math.min(1,combat.riftCast.age/abilitySpecs.rift.charge);
-      ui.riftCharge.querySelector('label').textContent='Glutriss · '+key('rift')+' halten';
+      ui.riftCharge.querySelector('label').textContent=game.input.device==='touch'?'Glutriss · gedrückt halten':'Glutriss · '+key('rift')+' halten';
     }else if(justReleased){
       ui.riftProgress.value=1;
       ui.riftCharge.querySelector('label').textContent='Glutriss ausgelöst';
@@ -8038,7 +8371,7 @@ class WorldScenery {
     const {ending}=profile;
     const age=world.endingAge;
     const still=stillWorld?.matches;
-    const closing=ending?age===null?1:clamp(age/1.53,0,1):0;
+    const closing=ending?age===null?1:clamp(age/endings[ending.choice].duration,0,1):0;
     const shared=ending?.choice==='share';
     const color=shared?'#ffa36e':ending?'#b4caf1':'#d99ce3';
     const stone=['#847076','#5b505e','#413945'];
@@ -8050,7 +8383,8 @@ class WorldScenery {
       terrain.block(x+side*1.14-.21,y-.18,z+.39,.43,.43,.76,stone);
       r.polygon([at(side*1.15,-.26,1.14),at(side*1.40,0,1.14),at(side*1.18,.08,1.64),at(side*.95,0,1.20)],stone[0]);
     }
-    r.lighting.groundGlow(x,y,z+.48,3.46,color,shared?.79:.76*(1-closing)+.07);
+    const embers=(1-closing)**1.45;
+    r.lighting.groundGlow(x,y,z+.48,shared?3.46:1.18+2.28*embers,color,shared?.79:.76*embers+.035);
     ctx.save();
     const opacity=ctx.globalAlpha;
     const routes=shared?[-1,1]:[0];
@@ -8062,7 +8396,7 @@ class WorldScenery {
         const u=(shared?side*t*(1.0+closing*2.94):0)+Math.cos(angle)*(.15+t*.53*phase);
         const v=(shared?t*2.8*closing:0)+Math.sin(angle)*(.17+t*.44);
         const h=.55+(shared?.28:.67+closing*2.45)*t;
-        ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(shared?.89:phase*.94);
+        ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(shared?.89:embers*.96);
         r.glyph(x+u,y+v,z+h,i,color,Math.max(8,scale*.24));
       }
     }
@@ -8656,6 +8990,12 @@ class SceneRenderer {
     points.forEach(([x,y],i) => i?sceneRenderer.ctx.lineTo(x,y):sceneRenderer.ctx.moveTo(x,y));
     sceneRenderer.ctx.closePath();
     sceneRenderer.ctx.fill();
+    if(this.captureSurface) this.game.typography.occludeInk(points);
+  }
+
+  surfaceFace(points,color,seed,material){
+    this.polygon(points,color);
+    if(this.captureSurface) this.game.typography.stampInk(points,seed,material);
   }
 
   glyph(x, y, z, seed, color, size) {
@@ -8834,7 +9174,10 @@ class SceneRenderer {
     combat.eyeEncounter.drawGround();
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
-    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
+    for(const torch of lamps){
+      terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
+      if(game.area().id==='ford') terrain.lanternReflection(torch.x,torch.y);
+    }
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
       if(combat.practice && !foe.practice) continue;
@@ -8900,6 +9243,8 @@ class SceneRenderer {
     drawPulse(game,false);
     drawRiftPath(game);
     typography.prepareScene();
+    typography.startSurfaceInk();
+    this.captureSurface=typography.surfaceStrength>0;
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
@@ -8942,8 +9287,10 @@ class SceneRenderer {
       sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
     }
     sceneRenderer.ctx.globalAlpha=1;
+    this.captureSurface=false;
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
+    typography.finishSurfaceInk();
     if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.display.font='600 12px system-ui';
@@ -8961,6 +9308,7 @@ class SceneRenderer {
     }
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
+    combat.eyeEncounter.drawShelterLabels();
     sceneRenderer.drawPlayerName();
     if(game.area().id==='meadow' && !game.profile.discoveries.includes('meadow-practice') && !world.memory){
       const runa=game.area().sites.find(site=>site.practice);
@@ -8983,6 +9331,8 @@ class SceneRenderer {
 }
 
 // src/terrain.js
+const quietWater=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
 const hillSamples=Array.from({length:6},(_,band)=>
   Array.from({length:40},(_,i)=>{
     const angle=i*Math.PI*2/40;
@@ -9203,13 +9553,13 @@ class TerrainRenderer {
         const points=[rings[band][i],rings[band][n],rings[band+1][n],rings[band+1][i]];
         const depth=points.reduce((sum,[u,v,w])=>sum+u+v+w*.92,0)/4;
         const highlight=Math.cos((i+.5+seed*.1)*Math.PI*2/count+1.65);
-        facets.push({points,depth,tone:Math.round((highlight+1)*1.45)+band,band});
+        facets.push({points,depth,tone:Math.round((highlight+1)*1.45)+band,band,inkSeed:seed*17+band*8+i});
       }
     }
     const {ctx,scale}=sceneRenderer;
-    for(const {points,tone,band} of facets.sort((a,b)=>a.depth-b.depth)){
+    for(const {points,tone,band,inkSeed} of facets.sort((a,b)=>a.depth-b.depth)){
       const flat=points.map(coords=>sceneRenderer.project(...coords));
-      sceneRenderer.polygon(flat,shades[tone]);
+      sceneRenderer.surfaceFace(flat,shades[tone],inkSeed,'stone');
       if(scale<20 || height<.45 || tone<2) continue;
       const [a,b,c,d]=flat;
       const ridge=.22+scenicHash(seed,tone+band)*.4;
@@ -9225,7 +9575,7 @@ class TerrainRenderer {
     const cap=ctx.createLinearGradient(px-rx*scale,py-rx*scale*.43,px+rx*scale,py+rx*scale*.43);
     cap.addColorStop(0,basalt?'#7b7880':'#9a9e8d');
     cap.addColorStop(1,shades[3]);
-    sceneRenderer.polygon(top,cap);
+    sceneRenderer.surfaceFace(top,cap,seed*17+17,'stone');
   }
 
   tree(x, y) {
@@ -9332,7 +9682,7 @@ class TerrainRenderer {
     const area=this.game.area().id;
     const lights={
       meadow:[[-8.75,7.53],[-10.9,-4.5]],
-      ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10]],
+      ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10],[.45,2.1],[6.8,5.96]],
       sanctum:[[-5,1.61],[2.65,.71],[-1.95,9.42]],
       gorge:[[-9,-2.1],[-2.8,-4.49],[2.8,-4.49],[7.2,-4.6],[-5.5,5.3]],
       aurora:[[-8.75,-4.6],[1.4,-3.9],[4.5,6.7],[5.5,-8.2]],
@@ -9395,6 +9745,43 @@ class TerrainRenderer {
     shade.addColorStop(1,'#b4883f00');
     ctx.fillStyle=shade;
     ctx.fillRect(-r,-r,r*2,r*2);
+    ctx.restore();
+  }
+
+  lanternReflection(x,y){
+    const {game}=this,{world,time,sceneRenderer:r}=game,{ctx,scale,surface}=r;
+    if(!this.reflectionBanks) this.reflectionBanks=new Map();
+    const id=x+','+y;
+    if(!this.reflectionBanks.has(id)){
+      const banks=[];
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        for(const distance of [.27,.54,.88,1.26]){
+          const point={x:x+Math.cos(a)*distance,y:y+Math.sin(a)*distance,distance};
+          if(surface.water(point.x,point.y)) banks.push(point);
+        }
+      }
+      banks.sort((a,b)=>a.distance-b.distance);
+      this.reflectionBanks.set(id,banks.slice(0,15));
+    }
+    const banks=this.reflectionBanks.get(id);
+    if(!banks.length) return;
+    const still=quietWater?.matches;
+    ctx.save();
+    ctx.globalCompositeOperation='screen';
+    ctx.lineCap='round';
+    const nearest=banks[0];
+    const ground=world.groundHeight(nearest.x,nearest.y);
+    r.lighting.groundGlow(nearest.x,nearest.y,ground+.036,.78,'#f1ae72',.43,0,.39);
+    banks.forEach((point,index)=>{
+      const phase=still?0:time*2.8+index*.99;
+      const [px,py]=r.project(point.x,point.y,world.groundHeight(point.x,point.y)+.045);
+      const span=scale*(.071+.092*(.5+.5*Math.sin(phase)));
+      ctx.globalAlpha=(1-point.distance/1.53)*(.28+.33*(.5+.5*Math.cos(phase)));
+      ctx.strokeStyle=index%4?'#d59d68':'#ffce98';
+      ctx.lineWidth=Math.max(.65,scale*.039);
+      ctx.beginPath();ctx.moveTo(px-span,py);ctx.quadraticCurveTo(px,py-1,px+span,py);ctx.stroke();
+    });
     ctx.restore();
   }
 
@@ -9682,7 +10069,7 @@ class CharacterRenderer {
     }
     function face(points,color){
       const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
-      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth});
+      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth,seed:faces.length});
     }
     function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
       function section(w,d,z){
@@ -10015,7 +10402,8 @@ class CharacterRenderer {
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
     if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
-      sceneRenderer.polygon(panel.points,panel.color);
+      if(sceneRenderer.surfaceFace) sceneRenderer.surfaceFace(panel.points,panel.color,panel.seed,'gear');
+      else sceneRenderer.polygon(panel.points,panel.color);
     }
     for(const spark of bladeSparks){
       sceneRenderer.glyph(...spark.point,spark.seed,'#ffb96cd9',Math.max(6,sceneRenderer.scale*.16));
@@ -10362,6 +10750,9 @@ class GlyphRenderer {
     this.sampler=this.samples.getContext('2d',{willReadFrequently:true});
     this.glyphLayer=document.createElement('canvas');
     this.layerContext=this.glyphLayer.getContext('2d');
+    this.surfaceLayer=document.createElement('canvas');
+    this.surfaceContext=this.surfaceLayer.getContext('2d');
+    this.surfaceStrength=0;
     this.glyphBudget=1;
   }
 
@@ -10405,6 +10796,86 @@ class GlyphRenderer {
     this.sampler.clearRect(0,0,columns,rows);
     this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
     return this.sampler.getImageData(0,0,columns,rows).data;
+  }
+
+  startSurfaceInk(){
+    const r=this.game.sceneRenderer;
+    this.surfaceStrength=clamp((r.reveal()-.43)/.48,0,1);
+    this.surfaceFaces=0;
+    if(!this.surfaceStrength) return;
+    const width=Math.ceil(r.width),height=Math.ceil(r.height);
+    if(this.surfaceLayer.width!==width || this.surfaceLayer.height!==height){
+      this.surfaceLayer.width=width;
+      this.surfaceLayer.height=height;
+    }
+    this.surfaceContext.clearRect(0,0,width,height);
+  }
+
+  surfacePath(points){
+    const {surfaceContext:ctx,surfaceLayer}=this;
+    if(!points.some(([x,y])=>x>-140 && x<surfaceLayer.width+140 && y>-140 && y<surfaceLayer.height+140)) return false;
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();
+    return true;
+  }
+
+  occludeInk(points){
+    if(!this.surfaceStrength || !this.surfaceFaces || !this.surfacePath(points)) return;
+    const ctx=this.surfaceContext;
+    ctx.globalCompositeOperation='destination-out';
+    ctx.globalAlpha=this.game.sceneRenderer.ctx.globalAlpha;
+    ctx.fill();
+    ctx.globalCompositeOperation='source-over';
+    ctx.globalAlpha=1;
+  }
+
+  stampInk(points,seed,material){
+    if(!this.surfaceStrength || this.surfaceFaces>=155 || points.length<3) return;
+    const [a,b]=points,c=points[2],d=points.at(-1);
+    const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+    const width=Math.max(length(a,b),length(d,c)),height=Math.max(length(a,d),length(b,c));
+    const area=Math.abs(points.reduce((sum,p,i)=>{
+      const q=points[(i+1)%points.length];
+      return sum+p[0]*q[1]-q[0]*p[1];
+    },0))*.5;
+    if(area<45 || width<8 || height<6 || !this.surfacePath(points)) return;
+    this.surfaceFaces++;
+    const ctx=this.surfaceContext,r=this.game.sceneRenderer;
+    const size=clamp(r.scale*.083,5,12);
+    const rows=Math.max(1,Math.min(4,Math.floor(height/(size*1.17))));
+    const cols=Math.max(1,Math.min(9,Math.floor(width/(size*.83))));
+    const offset=Math.abs(Math.trunc(seed))%codeFragments.length;
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha=r.ctx.globalAlpha*this.surfaceStrength*(material==='stone'?.67:.88);
+    ctx.fillStyle=material==='stone'?'#d8d1b3':'#fff0c8';
+    ctx.font='600 '+size+'px monospace';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    for(let row=0;row<rows;row++){
+      const v=(row+.52)/rows;
+      const left=[a[0]+(d[0]-a[0])*v,a[1]+(d[1]-a[1])*v];
+      const right=[b[0]+(c[0]-b[0])*v,b[1]+(c[1]-b[1])*v];
+      let angle=Math.atan2(right[1]-left[1],right[0]-left[0]);
+      if(Math.cos(angle)<0) angle+=Math.PI;
+      const code=codeFragments[(offset+row)%codeFragments.length].replaceAll(' ',';');
+      for(let col=0;col<cols;col++){
+        const u=(col+.53)/cols;
+        const x=left[0]+(right[0]-left[0])*u,y=left[1]+(right[1]-left[1])*u;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(angle);
+        ctx.fillText(code[(col+offset)%code.length],0,0);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  finishSurfaceInk(){
+    if(this.surfaceStrength && this.surfaceFaces)
+      this.game.sceneRenderer.ctx.drawImage(this.surfaceLayer,0,0);
   }
 
   renderGlyphs(){
@@ -10882,6 +11353,7 @@ class Game {
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
+    this.input.updateTouch();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
     for(const a of [this.player,...this.foes]){
       const target=this.world.groundHeight(a.x,a.y);
@@ -10929,9 +11401,10 @@ class Game {
 
   bindInput() {
     const {world,combat,sceneRenderer,input}=this;
-    window.addEventListener('pointerdown',()=>{
+    input.bindTouch();
+    window.addEventListener('pointerdown',event=>{
       this.audio.unlock();
-      input.use('keyboard');
+      input.use(event.pointerType==='touch'?'touch':'keyboard');
     },{capture:true,passive:true});
     window.addEventListener('keydown',event=>input.keyboard(event));
     window.addEventListener('keyup',event=>input.release(event.key));
@@ -10940,7 +11413,7 @@ class Game {
       if(world.chartDirty && !world.memory) this.saveStore.write(this.profile);
     });
     sceneRenderer.canvas.addEventListener('pointerdown',event=>{
-      if(event.button===0 && world.endingAge===null) combat.strike();
+      if(event.button===0 && event.pointerType!=='touch' && world.endingAge===null) combat.strike();
     });
     sceneRenderer.canvas.addEventListener('wheel',event=>{
       event.preventDefault();

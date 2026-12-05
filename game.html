@@ -28,6 +28,26 @@
 <div id="practiceHint" role="status" hidden></div>
 <div id="memoryHint" hidden></div>
 <div id="beginnerGoal" hidden></div>
+<div id="touchControls" hidden aria-label="Touch-Steuerung">
+  <div id="touchStick" role="group" aria-label="Steuerknüppel. Am Rand sprintest du."><span></span></div>
+  <div class="touch-utilities">
+    <button type="button" data-touch-action="map">Karte</button>
+    <button type="button" data-touch-action="padMenu">Menü</button>
+  </div>
+  <div class="touch-actions">
+    <div class="touch-powers">
+      <button type="button" data-touch-action="pulse">Runenstoß</button>
+      <button type="button" data-touch-action="ward">Steinhaut</button>
+      <button type="button" data-touch-action="rift">Glutriss <small>halten</small></button>
+    </div>
+    <div class="touch-combat">
+      <button type="button" data-touch-action="item">Heilen</button>
+      <button type="button" data-touch-action="dodge">Rolle</button>
+      <button type="button" data-touch-action="interact">Benutzen</button>
+      <button type="button" data-touch-action="strike">Angriff</button>
+    </div>
+  </div>
+</div>
 <footer class="controls" aria-label="Steuerung">
   <span><kbd data-control="move">WASD</kbd> Bewegen</span><span><kbd data-control="sprint">Shift</kbd> Sprint</span><span><kbd data-control="strike">J</kbd> Angriff</span>
   <span><kbd data-control="dodge">Leertaste</kbd> Rolle</span><span><kbd data-control="zoom">Mausrad</kbd> Zoom</span>

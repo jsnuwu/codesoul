@@ -88,7 +88,7 @@ export class CharacterRenderer {
     }
     function face(points,color){
       const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
-      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth});
+      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth,seed:faces.length});
     }
     function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
       function section(w,d,z){
@@ -421,7 +421,8 @@ export class CharacterRenderer {
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
     if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
-      sceneRenderer.polygon(panel.points,panel.color);
+      if(sceneRenderer.surfaceFace) sceneRenderer.surfaceFace(panel.points,panel.color,panel.seed,'gear');
+      else sceneRenderer.polygon(panel.points,panel.color);
     }
     for(const spark of bladeSparks){
       sceneRenderer.glyph(...spark.point,spark.seed,'#ffb96cd9',Math.max(6,sceneRenderer.scale*.16));

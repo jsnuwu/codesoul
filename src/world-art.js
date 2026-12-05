@@ -1,5 +1,5 @@
 import { clamp } from "./math.js";
-import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps } from "./data.js";
+import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -342,7 +342,7 @@ export class WorldScenery {
     const {ending}=profile;
     const age=world.endingAge;
     const still=stillWorld?.matches;
-    const closing=ending?age===null?1:clamp(age/1.53,0,1):0;
+    const closing=ending?age===null?1:clamp(age/endings[ending.choice].duration,0,1):0;
     const shared=ending?.choice==='share';
     const color=shared?'#ffa36e':ending?'#b4caf1':'#d99ce3';
     const stone=['#847076','#5b505e','#413945'];
@@ -354,7 +354,8 @@ export class WorldScenery {
       terrain.block(x+side*1.14-.21,y-.18,z+.39,.43,.43,.76,stone);
       r.polygon([at(side*1.15,-.26,1.14),at(side*1.40,0,1.14),at(side*1.18,.08,1.64),at(side*.95,0,1.20)],stone[0]);
     }
-    r.lighting.groundGlow(x,y,z+.48,3.46,color,shared?.79:.76*(1-closing)+.07);
+    const embers=(1-closing)**1.45;
+    r.lighting.groundGlow(x,y,z+.48,shared?3.46:1.18+2.28*embers,color,shared?.79:.76*embers+.035);
     ctx.save();
     const opacity=ctx.globalAlpha;
     const routes=shared?[-1,1]:[0];
@@ -366,7 +367,7 @@ export class WorldScenery {
         const u=(shared?side*t*(1.0+closing*2.94):0)+Math.cos(angle)*(.15+t*.53*phase);
         const v=(shared?t*2.8*closing:0)+Math.sin(angle)*(.17+t*.44);
         const h=.55+(shared?.28:.67+closing*2.45)*t;
-        ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(shared?.89:phase*.94);
+        ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(shared?.89:embers*.96);
         r.glyph(x+u,y+v,z+h,i,color,Math.max(8,scale*.24));
       }
     }

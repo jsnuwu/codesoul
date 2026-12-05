@@ -13,6 +13,7 @@ const huntPatterns={
       {kind:'circles',name:'Glutsiegel',radius:1.27,damage:28,time:.98}]}
 };
 const bellCenter={kind:'core',name:'Glockenschlag',radius:2.38,damage:34,time:1.06};
+const heldHammer={kind:'lane',name:'Verzögerter Hammerhieb',timing:'held',length:7.18,width:1.02,damage:38,time:1.38};
 const foundryChannels=[
   {from:1.18,to:4.10,y:-3.24},{from:5.52,to:10.45,y:-3.24},
   {from:1.30,to:5.30,y:1.76},{from:6.80,to:10.66,y:1.76}
@@ -56,6 +57,7 @@ export function updateHuntBoss(combat,foe,dt){
     foe.intent=null;
     foe.burst={...intent,age:0};
     foe.recovery=foe.phaseThree?.49:foe.phaseTwo?.59:.92;
+    if(intent.timing==='held') foe.recovery=.96;
     foe.opening=foe.recovery+.22;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
     for(const victim of combat.defenders()){
@@ -82,7 +84,11 @@ export function updateHuntBoss(combat,foe,dt){
   }
   const molten=foe.kind==='founder'&&foe.phaseThree;
   const cycle=molten?foe.hotPattern:foe.patternCount??0;
-  const next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
+  let next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
+  if(foe.kind==='founder'){
+    if((molten && cycle%6===5) || (foe.phaseTwo && !molten && next.kind==='lane' && cycle%2===1)) next=heldHammer;
+    else if(next.kind==='lane') next={...next,name:'Schneller Hammerschwung',timing:'quick'};
+  }
   const angle=facing(foe,target);
   const centers=[{x:target.x,y:target.y}];
   if(foe.phaseTwo && next.kind==='circles'){
@@ -90,11 +96,13 @@ export function updateHuntBoss(combat,foe,dt){
     centers.push({x:target.x-Math.sin(angle)*bump,y:target.y+Math.cos(angle)*bump});
     if(foe.phaseThree) centers.push({x:target.x+Math.sin(angle)*bump,y:target.y-Math.cos(angle)*bump});
   }
-  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration:next.time*(molten?.84:foe.phaseTwo?.77:1)};
+  const duration=next.timing==='held'?next.time:next.time*(molten?.84:foe.phaseTwo?.77:1);
+  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration};
   if(molten) foe.hotPattern++;
   else foe.patternCount=cycle+1;
   game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='rootwarden'?'rootCharge':
-    next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
+    next.timing==='held'?'hammerHeld':next.timing==='quick'?'hammerQuick':
+      next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
 }
 
 export function updateFoundryFloor(combat,foe,dt){
@@ -224,7 +232,7 @@ export function drawHuntTell(game,foe){
       r.glyph(x,y,game.world.groundHeight(x,y)+.08+(1-stage)*i%5*.26,i,color,Math.max(7,scale*.22));
     }
   }
-  if(active && foe.kind==='founder' && (move.kind==='core' || move.kind==='ring')){
+  if(active && foe.kind==='founder' && (move.kind==='core' || move.kind==='ring' || move.timing)){
     const [x,y]=at(move.x,move.y,2.50);
     ctx.globalAlpha=opacity;
     ctx.font='600 '+Math.max(11,Math.min(16,scale*.30))+'px system-ui';
@@ -232,7 +240,8 @@ export function drawHuntTell(game,foe){
     ctx.lineWidth=3.5;
     ctx.strokeStyle='#1d151a';
     ctx.fillStyle='#ffe2a8';
-    const label=move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
+    const label=move.timing==='held'?(stage<.76?'Der Hammer hält oben':'Jetzt ausweichen'):
+      move.timing==='quick'?'Schneller Schwung':move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
     ctx.strokeText(label,x,y);
     ctx.fillText(label,x,y);
   }
@@ -272,7 +281,9 @@ export function drawHuntBoss(game,foe){
   ctx.lineCap='round';
   if(founder){
     const side=far===1?-1:1;
-    const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):action*.83;
+    const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
+      intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:action*.83;
+    const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):lifted;
     for(const sign of [-1,1]){
       line([[-.17,sign*.25,.57],[-.10,sign*.32,.23],[.11,sign*.37,.04]],'#473544',.23);
       line([[-.18,sign*.26,.54],[-.07,sign*.34,.25],[.13,sign*.37,.06]],'#93725e',.085);

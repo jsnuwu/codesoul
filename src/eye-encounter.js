@@ -7,6 +7,8 @@ const gazeWidth=.60;
 const sealCharge=.86;
 const sealRadius=.91;
 const fissureLimit=4;
+const sanctuaryRadius=6.9;
+const shelterRadius=1.38;
 const eyeMarks='01<>/+=';
 const faultStone=['#a38b7d','#726063','#40343e'];
 const gentleEyeMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -58,6 +60,8 @@ export class EyeEncounter {
   cancel(){
     this.tell=null;
     this.sealBurst=null;
+    this.sanctuaryBurst=null;
+    this.sanctuaryTurn=0;
     this.lastKind=null;
     this.delay=.65;
   }
@@ -85,6 +89,10 @@ export class EyeEncounter {
       this.sealBurst.age+=dt;
       if(this.sealBurst.age>.59) this.sealBurst=null;
     }
+    if(this.sanctuaryBurst){
+      this.sanctuaryBurst.age+=dt;
+      if(this.sanctuaryBurst.age>.30) this.sanctuaryBurst=null;
+    }
     const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper');
     if(!keeper?.phaseTwo || !keeper.hp){
       if(this.tell) this.cancel();
@@ -94,6 +102,10 @@ export class EyeEncounter {
       const fault=this.tell;
       fault.age+=dt;
       if(fault.age<fault.charge) return;
+      if(fault.kind==='sanctuary'){
+        this.releaseSanctuary(keeper,fault);
+        return;
+      }
       this.tell=null;
       fault.age=0;
       const sealed=fault.kind==='seal';
@@ -119,6 +131,15 @@ export class EyeEncounter {
     const index=this.fissures.length;
     const direction=facing(sanctumEyeAnchor,target)+(index%2?.61:-.58);
     const c=Math.cos(direction),s=Math.sin(direction);
+    if(keeper.phaseThree && this.lastKind==='seal'){
+      const bounds=mapLimit-4.50;
+      const center={x:clamp(keeper.x,-bounds,bounds),y:clamp(keeper.y,-bounds,bounds)};
+      const angle=Math.PI*(.17+.28*this.sanctuaryTurn++);
+      this.setSanctuary(center,angle,0);
+      this.lastKind='sanctuary';
+      game.ui.notify('Der Blick wandert · Grüne Kreise schützen dich');
+      return;
+    }
     if(keeper.phaseThree && (this.lastKind!=='seal' || full)){
       const centers=[target];
       for(const side of [-1,1]){
@@ -144,6 +165,35 @@ export class EyeEncounter {
     this.lastKind='fault';
     keeper.recovery=Math.max(keeper.recovery,.5);
     game.audio.play('eyeLock');
+  }
+
+  setSanctuary(center,angle,beat){
+    const {game}=this;
+    const shelters=[-1,1].map(side=>({
+      x:center.x+side*Math.cos(angle)*3.08,y:center.y+side*Math.sin(angle)*3.08
+    }));
+    this.tell={kind:'sanctuary',target:center,angle,beat,shelters,charge:beat?1.13:1.41,age:0};
+    game.audio.play(beat?'eyeShelterShift':'eyeShelter');
+  }
+
+  releaseSanctuary(keeper,attack){
+    const {game}=this,{combat}=game;
+    this.sanctuaryBurst={...attack,age:0};
+    for(const victim of combat.defenders()){
+      if(distance(attack.target,victim)<=sanctuaryRadius &&
+         !attack.shelters.some(shelter=>distance(shelter,victim)<=shelterRadius))
+        combat.enemyHit(victim,35,'#eb9ddb',facing(victim,keeper),'Wandernder Blick');
+    }
+    game.audio.play('eyeShelterBurst');
+    if(attack.beat===0){
+      this.setSanctuary(attack.target,attack.angle+Math.PI/2,1);
+      return;
+    }
+    this.tell=null;
+    this.delay=2.15;
+    keeper.opening=1.34;
+    keeper.recovery=Math.max(keeper.recovery,1.10);
+    game.ui.notify('Das Auge schließt sich · Jetzt kontern');
   }
 
   drawGround(){
@@ -248,6 +298,63 @@ export class EyeEncounter {
     ctx.restore();
     if(this.sealBurst) this.drawSeals(this.sealBurst,true);
     if(fault?.kind==='seal') this.drawSeals(fault,false);
+    if(this.sanctuaryBurst) this.drawSanctuary(this.sanctuaryBurst,true);
+    if(fault?.kind==='sanctuary') this.drawSanctuary(fault,false);
+  }
+
+  drawSanctuary(attack,released){
+    const {game}=this,{world,sceneRenderer:r}=game,{ctx,scale}=r;
+    const charge=clamp(attack.age/attack.charge,0,1);
+    const alpha=released?1-attack.age/.30:1;
+    const at=(x,y)=>r.project(x,y,world.groundHeight(x,y)+.048);
+    const loop=(center,radius)=>{
+      for(let i=0;i<42;i++){
+        const theta=i*Math.PI/21;
+        const p=at(center.x+Math.cos(theta)*radius,center.y+Math.sin(theta)*radius);
+        if(i) ctx.lineTo(...p);else ctx.moveTo(...p);
+      }
+      ctx.closePath();
+    };
+    ctx.save();
+    ctx.beginPath();
+    loop(attack.target,sanctuaryRadius);
+    for(const shelter of attack.shelters) loop(shelter,shelterRadius);
+    ctx.fillStyle=released?'#c86d9b':'#984d80';
+    ctx.globalAlpha=alpha*(released?.47:.18+charge*.19);
+    ctx.fill('evenodd');
+    if(!released){
+      ctx.globalAlpha=.74;
+      ctx.beginPath();
+      loop(attack.target,sanctuaryRadius);
+      r.threatStroke('#eab1cb',Math.max(1,scale*.036));
+      for(const shelter of attack.shelters){
+        ctx.beginPath();
+        loop(shelter,shelterRadius);
+        ctx.globalAlpha=.46;
+        ctx.fillStyle='#387c71';
+        ctx.fill();
+        ctx.globalAlpha=1;
+        r.threatStroke('#c1ffdb',Math.max(1.7,scale*.047));
+      }
+    }
+    ctx.restore();
+  }
+
+  drawShelterLabels(){
+    if(this.tell?.kind!=='sanctuary') return;
+    const {game}=this,{world,sceneRenderer:r}=game,{display:ctx}=r;
+    ctx.save();
+    ctx.font='650 11px system-ui';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    for(const {x,y} of this.tell.shelters){
+      const [px,py]=r.project(x,y,world.groundHeight(x,y)+.095);
+      ctx.fillStyle='#17322e';
+      ctx.fillRect(px-25,py-8,50,16);
+      ctx.fillStyle='#c9ffe3';
+      ctx.fillText('SICHER',px,py);
+    }
+    ctx.restore();
   }
 
   drawSeals(seal,released){

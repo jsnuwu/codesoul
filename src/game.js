@@ -185,6 +185,7 @@ export class Game {
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
+    this.input.updateTouch();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
     for(const a of [this.player,...this.foes]){
       const target=this.world.groundHeight(a.x,a.y);
@@ -232,9 +233,10 @@ export class Game {
 
   bindInput() {
     const {world,combat,sceneRenderer,input}=this;
-    window.addEventListener('pointerdown',()=>{
+    input.bindTouch();
+    window.addEventListener('pointerdown',event=>{
       this.audio.unlock();
-      input.use('keyboard');
+      input.use(event.pointerType==='touch'?'touch':'keyboard');
     },{capture:true,passive:true});
     window.addEventListener('keydown',event=>input.keyboard(event));
     window.addEventListener('keyup',event=>input.release(event.key));
@@ -243,7 +245,7 @@ export class Game {
       if(world.chartDirty && !world.memory) this.saveStore.write(this.profile);
     });
     sceneRenderer.canvas.addEventListener('pointerdown',event=>{
-      if(event.button===0 && world.endingAge===null) combat.strike();
+      if(event.button===0 && event.pointerType!=='touch' && world.endingAge===null) combat.strike();
     });
     sceneRenderer.canvas.addEventListener('wheel',event=>{
       event.preventDefault();

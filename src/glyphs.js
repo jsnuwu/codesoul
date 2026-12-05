@@ -47,6 +47,9 @@ export class GlyphRenderer {
     this.sampler=this.samples.getContext('2d',{willReadFrequently:true});
     this.glyphLayer=document.createElement('canvas');
     this.layerContext=this.glyphLayer.getContext('2d');
+    this.surfaceLayer=document.createElement('canvas');
+    this.surfaceContext=this.surfaceLayer.getContext('2d');
+    this.surfaceStrength=0;
     this.glyphBudget=1;
   }
 
@@ -90,6 +93,86 @@ export class GlyphRenderer {
     this.sampler.clearRect(0,0,columns,rows);
     this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
     return this.sampler.getImageData(0,0,columns,rows).data;
+  }
+
+  startSurfaceInk(){
+    const r=this.game.sceneRenderer;
+    this.surfaceStrength=clamp((r.reveal()-.43)/.48,0,1);
+    this.surfaceFaces=0;
+    if(!this.surfaceStrength) return;
+    const width=Math.ceil(r.width),height=Math.ceil(r.height);
+    if(this.surfaceLayer.width!==width || this.surfaceLayer.height!==height){
+      this.surfaceLayer.width=width;
+      this.surfaceLayer.height=height;
+    }
+    this.surfaceContext.clearRect(0,0,width,height);
+  }
+
+  surfacePath(points){
+    const {surfaceContext:ctx,surfaceLayer}=this;
+    if(!points.some(([x,y])=>x>-140 && x<surfaceLayer.width+140 && y>-140 && y<surfaceLayer.height+140)) return false;
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();
+    return true;
+  }
+
+  occludeInk(points){
+    if(!this.surfaceStrength || !this.surfaceFaces || !this.surfacePath(points)) return;
+    const ctx=this.surfaceContext;
+    ctx.globalCompositeOperation='destination-out';
+    ctx.globalAlpha=this.game.sceneRenderer.ctx.globalAlpha;
+    ctx.fill();
+    ctx.globalCompositeOperation='source-over';
+    ctx.globalAlpha=1;
+  }
+
+  stampInk(points,seed,material){
+    if(!this.surfaceStrength || this.surfaceFaces>=155 || points.length<3) return;
+    const [a,b]=points,c=points[2],d=points.at(-1);
+    const length=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+    const width=Math.max(length(a,b),length(d,c)),height=Math.max(length(a,d),length(b,c));
+    const area=Math.abs(points.reduce((sum,p,i)=>{
+      const q=points[(i+1)%points.length];
+      return sum+p[0]*q[1]-q[0]*p[1];
+    },0))*.5;
+    if(area<45 || width<8 || height<6 || !this.surfacePath(points)) return;
+    this.surfaceFaces++;
+    const ctx=this.surfaceContext,r=this.game.sceneRenderer;
+    const size=clamp(r.scale*.083,5,12);
+    const rows=Math.max(1,Math.min(4,Math.floor(height/(size*1.17))));
+    const cols=Math.max(1,Math.min(9,Math.floor(width/(size*.83))));
+    const offset=Math.abs(Math.trunc(seed))%codeFragments.length;
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha=r.ctx.globalAlpha*this.surfaceStrength*(material==='stone'?.67:.88);
+    ctx.fillStyle=material==='stone'?'#d8d1b3':'#fff0c8';
+    ctx.font='600 '+size+'px monospace';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    for(let row=0;row<rows;row++){
+      const v=(row+.52)/rows;
+      const left=[a[0]+(d[0]-a[0])*v,a[1]+(d[1]-a[1])*v];
+      const right=[b[0]+(c[0]-b[0])*v,b[1]+(c[1]-b[1])*v];
+      let angle=Math.atan2(right[1]-left[1],right[0]-left[0]);
+      if(Math.cos(angle)<0) angle+=Math.PI;
+      const code=codeFragments[(offset+row)%codeFragments.length].replaceAll(' ',';');
+      for(let col=0;col<cols;col++){
+        const u=(col+.53)/cols;
+        const x=left[0]+(right[0]-left[0])*u,y=left[1]+(right[1]-left[1])*u;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(angle);
+        ctx.fillText(code[(col+offset)%code.length],0,0);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  finishSurfaceInk(){
+    if(this.surfaceStrength && this.surfaceFaces)
+      this.game.sceneRenderer.ctx.drawImage(this.surfaceLayer,0,0);
   }
 
   renderGlyphs(){
