@@ -11,25 +11,45 @@ export class SceneLighting {
     ctx.save();
     ctx.translate(px + r*.23*length, py + r*.075);
     ctx.scale(length, .4);
-    const shadow = ctx.createRadialGradient(0,0,r*.08,0,0,r);
-    shadow.addColorStop(0,'#060b11b5');
-    shadow.addColorStop(.48,'#080c1164');
+    const shadow = ctx.createRadialGradient(-r*.25,0,r*.06,0,0,r);
+    shadow.addColorStop(0,'#060b11c9');
+    shadow.addColorStop(.48,'#080c1184');
     shadow.addColorStop(1,'#080c1100');
     ctx.fillStyle = shadow;
     ctx.fillRect(-r,-r,r*2,r*2);
     ctx.restore();
   }
 
-  finish(area) {
-    const {ctx, width, height} = this.renderer;
-    const x = width*.57;
-    const y = height*.43;
-    const radius = Math.max(width,height)*.71;
-    const air = ctx.createRadialGradient(x,y,radius*.14,x,y,radius);
+  finish(area,time) {
+    const {ctx,width,height}=this.renderer;
+    const radius=Math.max(width,height)*.78;
+    const dusk=area==='sanctum'||area==='gorge';
+    const lightColor=area==='aurora'?'#86e4c522':dusk?'#dca48218':'#f3d9a51f';
+    const light=ctx.createRadialGradient(width*.35,height*.30,0,width*.37,height*.37,radius*.7);
+    light.addColorStop(0,lightColor);
+    light.addColorStop(.64,lightColor.slice(0,7)+'0a');
+    light.addColorStop(1,lightColor.slice(0,7)+'00');
+    ctx.fillStyle=light;
+    ctx.fillRect(0,0,width,height);
+    const air=ctx.createRadialGradient(width*.54,height*.49,radius*.15,width*.52,height*.48,radius);
     air.addColorStop(0,'#0e142100');
     air.addColorStop(.57,'#1017220c');
-    air.addColorStop(1, area === 'sanctum' ? '#1b101c93' : '#08152086');
-    ctx.fillStyle = air;
+    air.addColorStop(1,dusk?'#1a111db7':'#09182396');
+    ctx.fillStyle=air;
     ctx.fillRect(0,0,width,height);
+
+    const sparks=area==='meadow'||area==='ford'||area==='archive';
+    ctx.save();
+    ctx.fillStyle=sparks?'#f4dda9':area==='aurora'?'#a6e9db':'#c6c6d1';
+    for(let i=0;i<26;i++){
+      const drift=(time*(.008+i%4*.003)+i*.137)%1;
+      const x=width*drift;
+      const y=height*(.18+i*.068% .69)+Math.sin(time*.7+i*2.7)*11;
+      ctx.globalAlpha=(.30+.7*Math.sin(drift*Math.PI))*(.12+i%4*.036);
+      ctx.beginPath();
+      ctx.ellipse(x,y,1+i%3*.42,.65+i%3*.28,.28,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }

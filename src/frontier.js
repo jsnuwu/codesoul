@@ -1,13 +1,9 @@
 export const frontierStyles = {
   gorge:{
-    sky:'#373545', ground:'#2b2930', water:['#172937','#1d3243','#233c4d'],
-    bank:['#39373e','#423c45','#48424b'], road:['#61535a','#594b54','#6c5a5d'],
-    marks:'._-:=', glints:'#a58380'
+    sky:'#373545', marks:'._-:='
   },
   aurora:{
-    sky:'#193d48', ground:'#23363f', water:['#193d48','#234b53','#2a535e'],
-    bank:['#314650','#3b535c','#476069'], road:['#4b6264','#577075','#677d7d'],
-    marks:'.*+01', glints:'#8acbc0'
+    sky:'#193d48', marks:'.*+01'
   }
 };
 
@@ -15,33 +11,6 @@ export class FrontierScenery {
   constructor(game,terrain){
     this.game=game;
     this.terrain=terrain;
-  }
-
-  tile(x,y){
-    const {game}=this;
-    const {sceneRenderer:r,world,time}=game;
-    const style=frontierStyles[game.area().id];
-    const road=world.causeway(x+.5,y+.5);
-    const water=world.floodwater(x+.5,y+.5);
-    const palette=water?style.water:road?style.road:style.bank;
-    const seed=Math.abs(x*31+y*73+x*y*3);
-    const project=(u,v,z=0)=>r.project(x+u,y+v,z);
-    r.polygon([project(0,0),project(1.005,0),project(1.005,1.005),project(0,1.005)],style.ground);
-    const inset=water?.004:.037;
-    r.polygon([project(inset,inset,.007),project(1-inset,inset,.007),
-      project(1-inset,1-inset,.007),project(inset,1-inset,.007)],palette[seed%3]);
-    if(water){
-      if(seed%3===0) this.terrain.ripples(x,y,seed%4);
-    } else if(road){
-      r.polygon([project(.04,.44,.012),project(.94,.44,.012),
-        project(.94,.49,.012),project(.04,.49,.012)],style.ground);
-    } else if(seed%6===0){
-      const ctx=r.ctx;
-      const [px,py]=project(.26,.64,.018);
-      ctx.fillStyle=style.glints+'aa';
-      ctx.font=Math.max(6,r.scale*.16)+'px monospace';
-      ctx.fillText(style.marks[(seed+Math.floor(time*1.6))%style.marks.length],px,py);
-    }
   }
 
   atmosphere(){
@@ -69,6 +38,20 @@ export class FrontierScenery {
       const ribbonMarks='.:*+01';
       const colors=['#79f8bd','#70c6e9','#b1a1fa'];
       const size=Math.max(8,Math.min(14,width/78));
+      for(let band=0;band<3;band++){
+        const sx=width*(.32+band*.16);
+        const sy=height*(.23+Math.sin(time*.37+band)*.04);
+        const radius=Math.max(60,width*.31);
+        ctx.save();
+        ctx.translate(sx,sy);
+        ctx.scale(1,.38);
+        const glow=ctx.createRadialGradient(0,0,0,0,0,radius);
+        glow.addColorStop(0,colors[band]+'31');
+        glow.addColorStop(1,colors[band]+'00');
+        ctx.fillStyle=glow;
+        ctx.fillRect(-radius,-radius,radius*2,radius*2);
+        ctx.restore();
+      }
       ctx.font=size+'px monospace';
       for(let band=0;band<rows;band++){
         ctx.fillStyle=colors[band];

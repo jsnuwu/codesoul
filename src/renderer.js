@@ -1,3 +1,4 @@
+import { TerrainSurface } from "./surface.js";
 import { frontierStyles } from "./frontier.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
@@ -17,6 +18,7 @@ export class SceneRenderer {
     this.cameraLift = 0;
     this.worldReveal = new WorldReveal();
     this.lighting = new SceneLighting(this);
+    this.surface = new TerrainSurface(game);
     this.lastDraw = -Infinity;
   }
 
@@ -137,7 +139,7 @@ export class SceneRenderer {
     const world = game.world;
     const typography = game.typography;
     const ui = game.ui;
-    const ratio=Math.min(devicePixelRatio||1,1,1120/Math.max(1,sceneRenderer.canvas.clientWidth),820/Math.max(1,sceneRenderer.canvas.clientHeight));
+    const ratio=Math.min(devicePixelRatio||1,1.35,1440/Math.max(1,sceneRenderer.canvas.clientWidth),980/Math.max(1,sceneRenderer.canvas.clientHeight));
     sceneRenderer.width=sceneRenderer.canvas.clientWidth; sceneRenderer.height=sceneRenderer.canvas.clientHeight;
     if(sceneRenderer.canvas.width!==Math.round(sceneRenderer.width*ratio)||sceneRenderer.canvas.height!==Math.round(sceneRenderer.height*ratio)){
       sceneRenderer.canvas.width=Math.round(sceneRenderer.width*ratio);sceneRenderer.canvas.height=Math.round(sceneRenderer.height*ratio);
@@ -159,12 +161,13 @@ export class SceneRenderer {
     const maxX=Math.min(mapRadius,Math.ceil(game.player.x+revealRadius));
     const minY=Math.max(-mapRadius,Math.floor(game.player.y-revealRadius));
     const maxY=Math.min(mapRadius,Math.ceil(game.player.y+revealRadius));
+    this.surface.draw();
     for(let x=minX;x<maxX;x++){
       for(let y=minY;y<maxY;y++){
         const alpha=this.worldReveal.visibility(x+.5,y+.5);
         if(alpha<.015) continue;
         this.ctx.globalAlpha=alpha;
-        terrain.tile(x,y);
+        terrain.surfaceDetails(x,y);
         if(alpha<.985) this.worldReveal.drawFragments(this,x,y,alpha,game.time);
       }
     }
@@ -246,7 +249,7 @@ export class SceneRenderer {
       sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
     }
     sceneRenderer.ctx.globalAlpha=1;
-    this.lighting.finish(game.area().id);
+    this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);

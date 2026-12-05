@@ -27,8 +27,9 @@ export class CharacterRenderer {
       ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
       : {steel:['#c0c6c3','#7c8790','#353f4b'],trim:['#cfbd9d','#847965','#534e4c'],cloth:['#677478','#48575f','#293740']};
     if(!a.flash) palette.steel=armorItems[game.profile.armor.body]?.colors||palette.cloth;
+    const breath=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
     function point(side,front,height){
-      const vertical=height-.61;
+      const vertical=height+breath*Math.max(0,height-.41)-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
       const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
       return [
@@ -66,13 +67,15 @@ export class CharacterRenderer {
       armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
     }
     {
+      const wind=.028*Math.sin(game.time*2.35+a.x*.9+a.y*.7);
+      const trail=moving?(combat.sprinting?.17:.09):.013;
       for(let i=0;i<5;i++){
         const side=(i-2)*.103;
         const hem=.12+(i*3%5)*.045;
-        const drape=.026*Math.sin(game.time*(moving?11:3)+i*.81);
+        const drape=wind+.026*Math.sin(game.time*(moving?11:3)+i*.81);
         face([point(side-.065,-.14,.59),point(side+.058,-.14,.59),
-          point(side+.07,-.24+drape,hem+.09),point(side+.017,-.26+drape,hem),
-          point(side-.052,-.24+drape,hem+.045)],palette.cloth[1+i%2]);
+          point(side+.07,-.24+drape-trail,hem+.09),point(side+.017,-.26+drape-trail,hem),
+          point(side-.052,-.24+drape-trail,hem+.045)],palette.cloth[1+i%2]);
         face([point(side-.052,.135,.55),point(side+.054,.135,.55),
           point(side+.067,.19+drape,hem+.13),point(side-.037,.176+drape,hem+.07)],
           palette.cloth[i%2]);
@@ -93,6 +96,12 @@ export class CharacterRenderer {
     {
       face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
         point(.06,.158,.616)],palette.cloth[0]);
+      for(let i=0;i<4;i++){
+        const side=-.145+i*.062;
+        const height=.831-i*.051;
+        face([point(side,.184,height),point(side+.028,.184,height+.013),
+          point(side+.037,.184,height+.001),point(side+.009,.184,height-.012)],palette.trim[1]);
+      }
     }
     for(const side of [-1,1]){
       const shoulder=side*.27;

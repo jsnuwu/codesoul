@@ -80,7 +80,7 @@ export class GlyphRenderer {
     const typography = this;
     const detail = sceneRenderer.reveal();
     const blend = detail*detail*(3-2*detail);
-    const cellWidth = (Math.max(6,sceneRenderer.width/140) + blend*8)*typography.glyphBudget;
+    const cellWidth = (Math.max(5,sceneRenderer.width/183) + blend*9)*typography.glyphBudget;
     const cellHeight = cellWidth*1.52;
     const columns = Math.max(1,Math.floor(sceneRenderer.width/cellWidth));
     const rows = Math.max(1,Math.floor(sceneRenderer.height/cellHeight));
@@ -96,7 +96,7 @@ export class GlyphRenderer {
     typography.sampler.drawImage(sceneRenderer.scene,0,0,columns,rows);
     const pixels=typography.sampler.getImageData(0,0,columns,rows).data;
     sceneRenderer.ctx.fillStyle='#05080b';
-    sceneRenderer.ctx.globalAlpha=.045+blend*.82;
+    sceneRenderer.ctx.globalAlpha=blend*.67;
     sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     const stride=typography.glyphLayer.width;
     const regional=frontierStyles[game.area().id]?.marks;
@@ -116,9 +116,10 @@ export class GlyphRenderer {
         const living=g>r*1.10 && g>b*1.07;
         const water=b>g*1.065 && g>r*1.16;
         const material=living?'|/\\Yv':water?'~_()/-':textCode;
-        const ambient=.066+clamp((light-24)/135,0,1)*.16;
-        const opacity=(ambient+edge*.37+(living||water?.1:0))*(1-blend)+blend;
         const seed=(row*37+col*13)%97;
+        if(blend<.28 && light<94 && edge<.12 && seed%7>1+(water?1:0)) continue;
+        const ambient=.032+clamp((light-24)/135,0,1)*.13;
+        const opacity=clamp((ambient+edge*.48+(living||water?.055:0))*(1-blend)+blend*.94,0,1);
         const tone=Math.min(tones.length-1,Math.max(1,Math.round((light-11)/19)));
         const step=water?Math.floor(game.time*7+col*.25-row*.4+700):
           living?Math.floor((tick+col*.8+row*.36)/2):0;
