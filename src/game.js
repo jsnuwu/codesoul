@@ -107,7 +107,7 @@ export class Game {
     combat.sprintDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     sceneRenderer.worldReveal.reset(this.player,this.aim);
-    this.attack=this.roll=combat.wardTime=combat.pulseTime=0;
+    this.attack=this.roll=combat.wardTime=0;
     combat.resetAbilities();
     combat.nextSide=1;
     this.active=true;

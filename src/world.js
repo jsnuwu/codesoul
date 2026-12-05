@@ -131,7 +131,7 @@ export class World {
     game.particles=[];
     combat.projectiles=[];
     combat.emptyCans=[];
-    combat.riftCast=combat.riftWake=null;
+    combat.pulseWave=combat.riftCast=combat.riftWake=null;
     game.attack=game.roll=0;
     game.aim=Math.atan2(-arrival.dy,-arrival.dx);
     game.sceneRenderer.worldReveal.reset(game.player,game.aim);

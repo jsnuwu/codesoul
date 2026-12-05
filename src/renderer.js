@@ -1,3 +1,4 @@
+import { drawPulse, drawWard } from "./ability-art.js";
 import { drawRiftArt, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { frontierStyles } from "./frontier.js";
@@ -188,8 +189,6 @@ export class SceneRenderer {
         sceneRenderer.glyph(game.player.x+swing.reach*.8*Math.cos(a),game.player.y+swing.reach*.8*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
       }
     }
-    if(combat.pulseTime>0) sceneRenderer.ring(game.player,.7+(1-combat.pulseTime/.4)*2.1,'#93b7f55b');
-    if(combat.wardTime>0) sceneRenderer.ring(game.player,.7,'#c7c78148');
     if(game.profile.area===0) terrain.hill();
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
@@ -223,11 +222,16 @@ export class SceneRenderer {
         isPlayer?.49:radius,item.draw?1.38:1.04);
     }
     this.ctx.globalAlpha=1;
+    drawPulse(game);
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
       this.ctx.globalAlpha=alpha;
-      if(item===game.player) models.actor(item);
+      if(item===game.player){
+        drawWard(game,false);
+        models.actor(item);
+        drawWard(game,true);
+      }
       else if(item.draw) item.draw();
       else if(item.kind==='wisp') models.drawWisp(item);
       else if(item.kind) models.drawCrawler(item);

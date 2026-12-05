@@ -8,7 +8,6 @@ export class Combat {
     this.swingSide = 1;
     this.nextSide = 1;
     this.wardTime = 0;
-    this.pulseTime = 0;
     this.projectiles = [];
     this.sprinting = false;
     this.usingItem = null;
@@ -20,6 +19,7 @@ export class Combat {
 
   resetAbilities() {
     this.cooldowns=Object.fromEntries(Object.keys(abilitySpecs).map(id=>[id,0]));
+    this.pulseWave=null;
     this.riftCast=null;
     this.riftWake=null;
   }
@@ -256,7 +256,8 @@ export class Combat {
       combat.wardTime=4;
       ui.notify('Steinhaut aktiv');
     } else {
-      combat.pulseTime=.4;
+      const {x,y}=game.player;
+      combat.pulseWave={x,y,age:0};
       for(const foe of game.foes){
         if(!foe.hop && distance(game.player,foe)<2.8) combat.hurt(foe,36,'#c8dcff');
       }
@@ -418,6 +419,13 @@ export class Combat {
     }
     game.particles = game.particles.filter(p => p.age>0);
     game.player.flash = Math.max(0,game.player.flash-dt);
+    if(!ui.menuType || !game.active){
+      const wave=combat.pulseWave;
+      if(wave){
+        wave.age+=dt;
+        if(wave.age>=.72) combat.pulseWave=null;
+      }
+    }
     if(!game.active){
       if(combat.riftWake){
         combat.riftWake.age+=dt;
@@ -430,7 +438,6 @@ export class Combat {
     combat.updateRift(dt);
     if(!game.active) return;
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
-    combat.pulseTime=Math.max(0,combat.pulseTime-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     const dx = +game.keys.has('d')-game.keys.has('a');
     const dy = +game.keys.has('s')-game.keys.has('w');

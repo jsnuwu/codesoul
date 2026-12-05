@@ -5,7 +5,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 $modules = [
     'data', 'math', 'landscape', 'save-store', 'audio', 'world', 'combat', 'item-art', 'interface',
-    'world-reveal', 'frontier', 'lighting', 'surface', 'rift-art', 'renderer', 'terrain', 'characters',
+    'world-reveal', 'frontier', 'lighting', 'surface', 'ability-art', 'rift-art', 'renderer', 'terrain', 'characters',
     'glyphs', 'eye', 'game', 'main',
 ];
 
