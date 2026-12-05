@@ -237,6 +237,13 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .armor-preview input{width:100%;min-width:0;accent-color:#e1b583}
 .shrine-notice{margin:0;color:#d9c7ab}
 .shrine-notice:empty{display:none}
+.finale-panel p,.epilogue-panel p{margin:0;color:#e3c9b0;line-height:1.55}
+#menuContent.finale-panel [data-ending-confirm]{border-color:#b79675;color:#f8dfae}
+.run-summary{display:grid;gap:7px;padding:10px 12px;border:1px solid #596860;background:#172328}
+.run-summary h3{margin:0;color:#e0c49f;font-size:15px}
+.run-summary ul{margin:0;padding-left:17px;display:grid;gap:5px;font-size:12px;color:#d5d9c8}
+.summary-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.summary-gallery .found-print{width:100%}
 </style>
 <canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -288,7 +295,6 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <div class="death-cause" id="deathCause" hidden></div>
   <p>Wachtposten Runa wartet am Rastplatz der Mooswiese. Sprich sie mit E an, wenn du Schlag, Rolle und Konter üben willst.</p>
   <button class="primary">Duell beginnen</button>
-  <button type="button" class="primary" id="keepExploring" hidden>Weiter erkunden</button>
 </section></div>
 <script type="module">
 // src/data.js
@@ -302,7 +308,9 @@ const weapons = {
   rootmaul:{name:'Wurzelbrecher',tier:2,damage:65,reach:2.30,cost:38,duration:.91,impact:.40,length:1.20,color:'#f2b98b',style:'maul',arc:1.28,hiddenUntilFound:true},
   frostfang:{name:'Reifzahn',tier:2,damage:50,reach:3.26,cost:27,duration:.58,impact:.29,length:1.63,color:'#b3efff',style:'pike',arc:.51,hiddenUntilFound:true},
   kesselrapier:{name:'Kesselrapier',tier:1,damage:34,reach:2.66,cost:16,duration:.36,impact:.20,length:1.28,color:'#e1d8b6',style:'rapier',arc:.47,hiddenUntilFound:true},
-  rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:29,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
+  rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:27,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
+  watchrapier:{name:'Wachrapier',tier:0,damage:26,reach:2.43,cost:15,duration:.38,impact:.20,length:1.10,color:'#cbd8ce',style:'rapier',arc:.48,hiddenUntilFound:true},
+  watchhammer:{name:'Wachhammer',tier:0,damage:37,reach:1.98,cost:23,duration:.67,impact:.32,length:.91,color:'#c6ab98',style:'maul',arc:1.10,hiddenUntilFound:true},
   glasssabre:{name:'Glassäbel',tier:2,damage:48,reach:2.49,cost:23,duration:.44,impact:.24,length:1.20,color:'#d4f4ce',style:'sabre',hiddenUntilFound:true},
   bellhook:{name:'Glockenhaken',tier:2,reach:3.05,cost:33,duration:.88,length:1.46,color:'#ffd28d',style:'hook',hiddenUntilFound:true,
     strikes:[{impact:.54,damage:28,reach:2.32,arc:1.39,sound:'mistSweep'},
@@ -367,7 +375,9 @@ const armorItems = {
 
 const keepsakes={
   rootprint:{name:'Mond über den Wurzeln',description:'Ein kleiner, handkolorierter Druck aus dem Wurzelgewölbe.'},
-  foundryprint:{name:'Das letzte Schichtlicht',description:'Ein Druck des alten Wartungsschachts mit drei erlöschenden Grubenlampen.'}
+  foundryprint:{name:'Das letzte Schichtlicht',description:'Ein Druck des alten Wartungsschachts mit drei erlöschenden Grubenlampen.'},
+  namesprint:{name:'Namen im Kalk',description:'Eine Abreibung der Namen, die im Schilfarchiv hinter Putz verborgen waren.'},
+  valveprint:{name:'Die Nacht am Kühlrad',description:'Eine Zeichnung des Kühlrads mit den Kerben der letzten Schicht.'}
 };
 const shaftLamps=[[-5.65,-1.80],[-6.72,-3.56],[-5.96,-5.22],[-4.13,-6.20]];
 
@@ -376,10 +386,19 @@ const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 const armorSlots = {head:'Kopf',body:'Körper'};
 const companionMaxLife=64;
 const shopCatalog={
-  smith:{kesselrapier:48,rivethammer:65,glasssabre:113,citycoat:72,focus:25},
+  smith:{kesselrapier:46,rivethammer:58,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
 const deliveryStages=['idle','search','trace','found','returned','kept'];
+const trainingArms=['watchrapier','watchhammer'];
+const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
+const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
+const endings={
+  share:{name:'Die Lichter der Furt',action:'Das Licht nach Kesselstadt leiten',
+    detail:'Das Restlicht speist die Lampen entlang der alten Wege und in Kesselstadt.'},
+  release:{name:'Die erste dunkle Nacht',action:'Das Restlicht freigeben',
+    detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
+};
 const courierCaptain={x:7.85,y:-8.05,hp:126,damage:18,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
@@ -486,7 +505,7 @@ const areas = [
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
-      text:'Der steinerne Ring markierte einst den Stand des Himmels. Als er zerbrach, fiel sein Schatten zum ersten Mal nach beiden Seiten.'}
+      text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
   ],treasure:[
     {x:-4.6,y:1.55,loot:{coins:9,heal:1}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
@@ -504,10 +523,15 @@ const areas = [
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
       {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
-        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'}
+        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'},
+      {id:'archive-tapping',name:'Klopfzeichen im Putz',x:-4.55,y:-6.11,
+        text:'Hinter der kalten Steinwand hallt es. Ein Runenstoß vor den drei eingekerbten Bögen könnte die Fuge lösen.'},
+      {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
+        text:'Die ersten Träger des Lichts ließen ihre Namen hinter dem Kalk. Kein Name gehört dem Auge allein.'}
     ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
-      {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}}
+      {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
+      {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}}
     ],encounter:[
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
@@ -599,17 +623,29 @@ const areas = [
       {id:'slag-bell',name:'Verstummter Glockenguss',x:2.0,y:-4.7,
         text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'},
       {id:'slag-shift',name:'Schichtbuch',x:-5.05,y:-5.16,
-        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'}
+        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'},
+      {id:'slag-hot-sign',name:'Warnschild am Kühlgang',x:-6.07,y:3.57,
+        text:'Vor dem Steg Steinhaut mit 2 aktivieren. Am anderen Ende öffnet das Kühlrad den Wasserzulauf.'},
+      {id:'slag-coolant',name:'Kühlrad',x:-5.49,y:8.42,fieldValve:true,
+        text:'Durch die offenen Rohre läuft wieder Wasser. Derselbe Kühlkreis reicht bis zum Schrein des Auges.'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
-      {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}}
+      {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
+      {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
     ],encounter:[
       {x:6.25,y:-.83,hp:375,damage:34,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
       {x:3.25,y:-5.91,hp:56,damage:14,speed:2.34,kind:'newt'},
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
-    ]}
+    ]},
+  {id:'heart',name:'Herzkammer',optional:true,safe:true,underground:true,entry:{x:0,y:8.9},
+    shrine:{x:-2.8,y:6.25},sites:[
+      {id:'heart-vow',name:'Eid der Lichthüter',x:2.3,y:3.6,
+        text:'„Das Licht war für die Wege bestimmt. Als wir es an einen Hüter banden, begann es uns zu beobachten.“'},
+      {id:'heart-focus',name:'Letztes Licht',x:.02,y:-2.56,finale:true,
+        text:'Zwei alte Leitungen führen aus dem Becken. Eine reicht bis Kesselstadt, die andere öffnet sich zum Nachthimmel.'}
+    ],treasure:[],encounter:[]}
 ];
 
 const bossIndex=Object.fromEntries([
@@ -635,7 +671,8 @@ const routes=[
     {index:7,x:7.35,y:east,dx:0,dy:1}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},
     {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
-      boss:'eye-keeper',canUnlock:true}],
+      boss:'eye-keeper',canUnlock:true},
+    {index:9,x:-1.70,y:-8.81,dx:0,dy:-1,boss:'eye-keeper',finalGate:true,gate:'Treppe zur Herzkammer'}],
   [{index:1,x:1.55,y:west,dx:0,dy:-1},
     {index:2,x:east,y:.55,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',opensFrom:'Schrein des Auges'},
@@ -655,7 +692,8 @@ const routes=[
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
     {index:4,x:2.77,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
     {index:7,x:-3.94,y:-6.94,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',canUnlock:true,
-      gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}]
+      gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
+  [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}]
 ];
 
 const enemyMoves = {
@@ -679,7 +717,7 @@ const angleDelta = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const hillside = {x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
 const terrainMarks={
   meadow:'./;:i',ford:'~.,-:',sanctum:'<>/:.',archive:'|i~.:',gorge:'.:_/=',aurora:'.+*:=',roots:'.,|:;',
-  kessel:'.:-[]',slag:'.,:#='
+  kessel:'.:-[]',slag:'.,:#=',heart:'.:=|*'
 };
 
 const cityBuildings=[
@@ -800,6 +838,14 @@ const landscapes={
       [[-1.5,.31],[-.38,-2.61],[2,-4.7],[1.65,-6]],
       [[2.65,-.25],[4.4,3.3],[3.66,6.23],[2.77,12.5]]
     ]
+  },
+  heart:{
+    sky:['#41414b','#24242f','#10151f'],haze:'#ae9887',ink:'#d9c6a9',weather:'spores',
+    relief:[[-8.26,1.05,3.8,5.6,1.32],[8.7,-2.62,3.82,5.9,1.55],[-.50,-9.6,3.78,2.52,1.07]],
+    landmark:{x:.02,y:-3.85,kind:'reliquary',solid:.97},
+    rock:['#383743','#504952','#756467','#9b8578'],
+    trails:[[[0,10.15],[.12,8.52],[.16,6.42],[0,2.97],[.02,-1.7],[.02,-3.85]],
+      [[.16,6.42],[-2.8,6.25]],[[0,2.97],[2.3,3.6],[4.4,1.75]]]
   }
 };
 
@@ -1071,7 +1117,7 @@ const defaultProfile = ()=>({
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{}
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -1105,6 +1151,7 @@ class SaveStore {
       const discoveries=Array.isArray(saved.discoveries)?
         saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
       const unlockedMemories=[...new Set(defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)))];
+      const ending=saved.ending;
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -1128,6 +1175,10 @@ class SaveStore {
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
+        ending:ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper')?
+          {choice:ending.choice,delivery:deliveryStages.includes(ending.delivery)?ending.delivery:'idle',
+            names:ending.names===true,coolant:ending.coolant===true}:null,
+        trainingWeapon:trainingArms.includes(saved.trainingWeapon)?saved.trainingWeapon:null,
         shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
           Array.isArray(saved.shrines) && saved.shrines.includes(id)),
         bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])
@@ -1171,6 +1222,7 @@ const soundVoices={
   hit:[['triangle',154,42,.13,.29],['square',99,52,.055,.064]],
   hammerHit:[['sine',91,31,.27,.39],['noise',1600,180,.24,.31],['triangle',460,148,.22,.11,.027]],
   rapierHit:[['noise',2700,690,.095,.25],['triangle',990,375,.115,.14]],
+  rapierReady:[['sine',710,910,.14,.15],['sine',1020,1240,.19,.12,.08]],
   hurt:[['triangle',130,37,.23,.33]],
   riftCharge:[['sine',83,323,.54,.15],['triangle',124,424,.50,.10]],
   riftBlast:[['triangle',304,52,.35,.30],['sine',880,212,.23,.15],['square',118,72,.17,.08]],
@@ -1180,6 +1232,12 @@ const soundVoices={
   roll:[['triangle',205,51,.24,.21]],
   drink:[['sine',185,355,.14,.21],['sine',251,498,.12,.12,.09]],
   light:[['triangle',340,640,.13,.17]],
+  heartDoor:[['noise',910,280,.45,.22],['triangle',98,55,.56,.14,.12]],
+  lightShared:[['sine',147,196,1.22,.21],['sine',247,294,1.19,.13,.15],['triangle',392,587,.92,.11,.44]],
+  lightFreed:[['sine',196,123,1.15,.18],['sine',440,277,1.24,.13,.15],['noise',990,336,1.10,.15,.37]],
+  wallResonance:[['triangle',124,50,.41,.30],['noise',1470,230,.65,.25,.10],['sine',255,405,.52,.13,.34]],
+  heatSurge:[['noise',980,180,.32,.26],['triangle',190,87,.29,.12]],
+  coolant:[['noise',2100,570,.89,.23],['sine',103,55,.71,.18,.10]],
   can:[['sine',1030,814,.13,.20],['triangle',1420,1040,.11,.08,.08]],
   loot:[['sine',440,660,.19,.24],['sine',660,880,.33,.13,.12]],
   shrine:[['sine',196,196,.65,.25],['triangle',294,294,.8,.092,.13]],
@@ -1230,7 +1288,7 @@ const soundVoices={
 };
 
 const areaNotes=[[55,65.41,49],[49,58.27,43.65],[41.2,46.25,36.71],[46.25,55,41.2],[41.2,49,36.71],
-  [55,73.42,61.74],[32.70,38.89,43.65],[65.41,73.42,55],[36.71,49,41.2]];
+  [55,73.42,61.74],[32.70,38.89,43.65],[65.41,73.42,55],[36.71,49,41.2],[49,58.27,65.41]];
 
 class GameAudio {
   constructor(game){
@@ -1402,6 +1460,8 @@ class World {
     this.chartSinceSave=0;
     this.chartDirty=false;
     this.memory=null;
+    this.endingAge=null;
+    this.heatHintAt=0;
     this.resetPassages();
   }
 
@@ -1410,6 +1470,7 @@ class World {
     this.bridgeFromEast=false;
     this.gateOpening=null;
     this.passage=null;
+    this.endingAge=null;
   }
 
   exits(region=this.game.area().id) {
@@ -1420,7 +1481,7 @@ class World {
 
   exitAlong(angle) {
     const exit=this.nearbyExit();
-    if(!exit || exit.eyeGate || exit.shaft || this.isShortcutLocked(exit)) return null;
+    if(!exit || exit.eyeGate || exit.shaft || exit.finalGate || this.isShortcutLocked(exit)) return null;
     const player=this.game.player;
     const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
     const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
@@ -1441,7 +1502,8 @@ class World {
 
   isShortcutLocked(exit) {
     const {profile}=this.game;
-    return Boolean(exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
+    return Boolean(exit.finalGate && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
+      exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
       exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
 
@@ -1450,6 +1512,7 @@ class World {
   }
 
   exitPrompt(exit) {
+    if(exit.finalGate) return this.isShortcutLocked(exit)?'[E] Versiegelte Treppe prüfen':'[E] '+(exit.label??exit.gate);
     if(exit.eyeGate){
       const {profile}=this.game;
       if(this.gateOpening!==null) return 'Das Augentor öffnet sich';
@@ -1469,7 +1532,7 @@ class World {
     }
     const {game}=this;
     if(exit.boss && !game.profile.defeatedBosses.includes(exit.boss)){
-      game.ui.notify('Das Augentor ist an den Hüter gebunden');
+      game.ui.notify(exit.finalGate?'Die Treppe öffnet sich erst nach dem Sieg über das Auge':'Das Augentor ist an den Hüter gebunden');
       return;
     }
     if(exit.requires){
@@ -1491,6 +1554,14 @@ class World {
   }
 
   updatePassages(dt) {
+    if(this.endingAge!==null){
+      this.endingAge+=dt;
+      if(this.endingAge>=1.55){
+        this.endingAge=null;
+        this.game.ui.openEpilogue();
+      }
+      return true;
+    }
     if(this.bridgeAge!==null){
       this.bridgeAge+=dt;
       if(this.bridgeAge>=mistBridge.duration) this.bridgeAge=null;
@@ -1502,7 +1573,16 @@ class World {
         this.game.ui.notify('Augentor geöffnet · Das Schilfarchiv liegt dahinter');
       }
     }
-    if(!this.passage) return false;
+    if(!this.passage){
+      const {game}=this;
+      if(!game.combat.wardTime && this.hotFloor(game.player.x,game.player.y)){
+        game.player.y=hotPassage.y-.13;
+        game.player.elevation=this.groundHeight(game.player.x,game.player.y);
+        game.audio.play('heatSurge');
+        game.ui.notify('Die Steinhaut ist zerbrochen · Du weichst vor der Hitze zurück');
+      }
+      return false;
+    }
     const passage=this.passage;
     const before=passage.age;
     passage.age+=dt;
@@ -1515,7 +1595,8 @@ class World {
 
   nearbySite() {
     const {player}=this.game;
-    return this.game.area().sites?.find(site=>this.siteVisible(site) && distance(site,player)<1.42);
+    return this.game.area().sites?.find(site=>this.siteVisible(site) && distance(site,player)<1.42 &&
+      (!site.fieldValve || this.insidePocket(hotPassage,player)));
   }
 
   chart(dt) {
@@ -1539,19 +1620,44 @@ class World {
 
   siteVisible(site) {
     const {profile}=this.game;
+    if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
     if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
     return site.id!==mistBridge.discovery || this.game.profile.discoveries.includes(site.id);
   }
 
   siteText(site){
-    return site.afterEye && this.game.profile.defeatedBosses.includes('eye-keeper')?
-      site.afterEye+' '+site.text:site.text;
+    const {profile}=this.game;
+    const {ending}=profile;
+    if(ending && site.id==='kessel-nele'){
+      const light=ending.choice==='share'?'„Die Furt leuchtet wieder. Ich sehe die Reisenden schon vom Tor aus.“':
+        '„Heute ist der Himmel zum ersten Mal dunkel. Die Wachen tragen jetzt eigene Laternen.“';
+      return light+' '+(ending.names?'„Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
+    }
+    if(ending && site.id==='kessel-mara'){
+      if(ending.delivery==='returned') return ending.choice==='share'?
+        '„Der erste Wagen ist im Licht angekommen. Der nächste trägt deinen Namen.“':
+        '„Mit dem Karren, den du gerettet hast, fahre ich wieder los. Dieses Mal nehme ich eigene Lampen mit.“';
+      if(ending.delivery==='kept') return '„Vom Schrein spricht die ganze Stadt. Meine nächste Ladung hole ich selbst.“';
+      return ending.choice==='share'?'„Jetzt sehen wir die Wagen schon in der Furt ankommen.“':'„Für die nächste Fahrt packe ich mehr Dochte ein.“';
+    }
+    if(ending && site.id==='kessel-ivo' && ending.coolant)
+      return '„Das Wasser aus dem Kühlgang ist da. Die Rohre bleiben auch nach deiner Entscheidung offen.“';
+    return site.afterEye && profile.defeatedBosses.includes('eye-keeper')?site.afterEye+' '+site.text:site.text;
   }
 
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.fieldValve){
+      if(!profile.discoveries.includes(hotPassage.discovery)){
+        profile.discoveries.push(hotPassage.discovery);
+        game.audio.play('coolant');
+        game.saveProfile();
+      }
+      game.ui.notify(site.text);
+      return;
+    }
     if(site.delivery==='crate' && !profile.defeatedBosses.includes(courierCaptain.bossId)){
       game.ui.notify('Der Furtplünderer bewacht Maras Ware');
       return;
@@ -1567,6 +1673,11 @@ class World {
     }
     if(site.practice){
       game.ui.openPractice(site);
+      return;
+    }
+    if(site.finale){
+      if(profile.ending) game.ui.openEpilogue();
+      else game.ui.openFinale();
       return;
     }
     if(site.delivery==='tracks' && profile.delivery==='search'){
@@ -1593,6 +1704,33 @@ class World {
       return;
     }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+  }
+
+  acceptTrainingWeapon(site,id){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='practice' || !site.practice || this.nearbySite()!==site ||
+       game.combat.practice || profile.trainingWeapon || !trainingArms.includes(id)) return false;
+    profile.trainingWeapon=id;
+    if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
+    profile.weapon=id;
+    game.saveProfile();
+    game.audio.play('loot');
+    game.ui.revealLoot([[id,1]]);
+    return true;
+  }
+
+  chooseEnding(choice){
+    const {game}=this,{profile,ui}=game;
+    if(!game.active || this.memory || ui.menuType!=='finale' || !this.nearbySite()?.finale ||
+       !Object.hasOwn(endings,choice) || profile.ending || !profile.defeatedBosses.includes('eye-keeper')) return false;
+    profile.ending={choice,delivery:profile.delivery,names:profile.discoveries.includes(hollowWall.discovery),
+      coolant:profile.discoveries.includes(hotPassage.discovery)};
+    game.saveProfile();
+    game.attack=game.roll=0;
+    ui.showMenu('');
+    this.endingAge=0;
+    game.audio.play(choice==='share'?'lightShared':'lightFreed');
+    return true;
   }
 
   spawnCourier(){
@@ -1778,10 +1916,10 @@ class World {
     const from=game.profile.area;
     const returns=routes[exit.index].filter(route=>route.index===from);
     const arrival=returns.find(route=>route.shortcut===exit.shortcut)??returns[0];
-    if((exit.eyeGate || exit.shaft) && !throughGate){
+    if((exit.eyeGate || exit.shaft || exit.finalGate) && !throughGate){
       this.passage={age:0,origin:exit,destination:arrival};
       game.attack=game.roll=0;
-      game.audio.play(exit.shaft?'shaftPass':'gatePass');
+      game.audio.play(exit.shaft?'shaftPass':exit.finalGate?'heartDoor':'gatePass');
       return;
     }
     game.combat.finishPractice();
@@ -1807,6 +1945,7 @@ class World {
     combat.wardImpact=null;
     combat.wardCharge=0;
     combat.hitStop=0;
+    combat.riposteTime=0;
     combat.eyeEncounter.cancel();
     this.resetPassages();
     this.passage=passage;
@@ -1886,7 +2025,9 @@ class World {
     const world = this;
     return world.chests.find(chest=>chest.state!=='empty' && this.chestVisible(chest) &&
       Math.hypot(game.player.x-chest.x-.52,game.player.y-chest.y-.37)<1.64 &&
-      Math.abs(game.player.elevation-chest.z)<.65);
+      Math.abs(game.player.elevation-chest.z)<.65 &&
+      (chest.requiresDiscovery!==hollowWall.discovery || this.insidePocket(hollowWall,game.player)) &&
+      (chest.requiresDiscovery!==hotPassage.discovery || this.insidePocket(hotPassage,game.player)));
   }
 
   chestVisible(chest) {
@@ -2045,7 +2186,7 @@ class World {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType || world.memory || world.passage || game.combat.usingItem || game.combat.riftCast) return;
+    if(!game.active || ui.menuType || world.memory || world.passage || world.endingAge!==null || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&
@@ -2098,8 +2239,10 @@ class World {
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
     if(Math.hypot(x-landmark.x,y-landmark.y)<landmark.solid) return true;
-    if(area.safe && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
+    if(area.id==='kessel' && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
       return true;
+    const pocket=area.id==='archive'?hollowWall:area.id==='slag'?hotPassage:null;
+    if(pocket && !this.memory && this.pocketWall(pocket,x,y)) return true;
     if(game.profile.area===0 && Math.hypot(x-armorMachine.x,y-armorMachine.y)<.52) return true;
     if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
     if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
@@ -2108,6 +2251,36 @@ class World {
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
     return !this.memory && game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+  }
+
+  pocketWall(pocket,x,y){
+    const along=(y-pocket.y)*pocket.dir,side=Math.abs(x-pocket.x);
+    if(along>=-.19 && along<=pocket.depth+.22 && Math.abs(side-pocket.width)<.19) return true;
+    if(Math.abs(along-pocket.depth)<.22 && side<pocket.width+.19) return true;
+    return pocket===hollowWall && Math.abs(along)<.19 && side<pocket.width &&
+      !this.game.profile.discoveries.includes(pocket.discovery);
+  }
+
+  insidePocket(pocket,point){
+    const along=(point.y-pocket.y)*pocket.dir;
+    return along>(pocket.heatEnd??.2) && along<pocket.depth &&
+      Math.abs(point.x-pocket.x)<pocket.width-.16;
+  }
+
+  hotFloor(x,y){
+    if(this.game.area().id!=='slag'||this.memory || this.game.profile.discoveries.includes(hotPassage.discovery)) return false;
+    const {heatStart,heatEnd,width}=hotPassage;
+    return Math.abs(x-hotPassage.x)<width && y>hotPassage.y+heatStart && y<hotPassage.y+heatEnd;
+  }
+
+  revealHollow(wave){
+    const {game}=this;
+    if(this.memory || game.area().id!=='archive' || distance(wave,hollowWall)>wave.radius ||
+       game.profile.discoveries.includes(hollowWall.discovery)) return;
+    game.profile.discoveries.push(hollowWall.discovery);
+    game.saveProfile();
+    game.audio.play('wallResonance');
+    game.ui.notify('Die hohle Wand weicht · Ein beschrifteter Gang liegt dahinter');
   }
 
   inEllipse(x,y,ellipse) {
@@ -2136,12 +2309,22 @@ class World {
 
   move(actor, angle, amount) {
     const game = this.game;
-    const world = this;
     const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
     const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
     const solid=actor===game.player || actor===game.combat.companion.actor || game.foes.includes(actor);
-    if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
-    if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
+    if(!solid || !this.movementBlocked(actor,nextX,actor.y)) actor.x=nextX;
+    if(!solid || !this.movementBlocked(actor,actor.x,nextY)) actor.y=nextY;
+  }
+
+  movementBlocked(actor,x,y){
+    if(this.blocked(x,y)) return true;
+    const {game}=this;
+    if(actor!==game.player || game.combat.wardTime>0 || !this.hotFloor(x,y)) return false;
+    if(game.time>=this.heatHintAt){
+      this.heatHintAt=game.time+2.6;
+      game.ui.notify('Der Steg glüht · Aktiviere Steinhaut mit 2');
+    }
+    return true;
   }
 
   causeway(x,y,region=this.game.area().id) {
@@ -2333,13 +2516,14 @@ class EyeEncounter {
       if(sealed) this.sealBurst=fault;
       else this.fissures.push(fault);
       this.delay=keeper.phaseThree?2.45:3.85;
+      keeper.opening=.88;
       game.audio.play(sealed?'eyeSeal':'eyeFracture');
       const {combat}=game;
       for(const victim of combat.defenders()){
         const struck=sealed?fault.centers.some(center=>distance(victim,center)<=sealRadius):
           this.nearFault(fault,victim.x,victim.y,gazeWidth);
-        if(struck && combat.canHit(victim))
-          combat.hurt(victim,sealed?28:31,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
+        if(struck)
+          combat.enemyHit(victim,sealed?28:31,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
       }
       return;
     }
@@ -2855,6 +3039,7 @@ function updateHuntBoss(combat,foe,dt){
     foe.intent=null;
     foe.burst={...intent,age:0};
     foe.recovery=foe.phaseTwo?.65:1.07;
+    foe.opening=foe.recovery+.22;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
     for(const victim of combat.defenders()){
       const dx=victim.x-intent.x,dy=victim.y-intent.y;
@@ -2865,8 +3050,8 @@ function updateHuntBoss(combat,foe,dt){
         intent.kind==='ring'?range>=intent.inner&&range<=intent.radius:
         intent.kind==='fan'?range<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
         along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
-      if(hit && combat.canHit(victim))
-        combat.hurt(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
+      if(hit)
+        combat.enemyHit(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
           intent.kind==='fan'?'Frostatem':intent.kind==='circles'?'Bodensiegel':'Schlagbahn')));
     }
     game.audio.play(foe.kind==='dragon'?'iceBlast':foe.kind==='founder'?'bellSlam':'rootSlam');
@@ -2905,8 +3090,7 @@ function updateFoundryFloor(combat,foe,dt){
   for(const victim of combat.defenders()){
     const inChannel=foundryChannels.some(({from,to,y})=>
       victim.x>=from && victim.x<=to && Math.abs(victim.y-y)<=channelWidth);
-    if(inChannel && combat.canHit(victim))
-      combat.hurt(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
+    if(inChannel) combat.enemyHit(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
   }
 }
 
@@ -3220,7 +3404,8 @@ class Combat {
     this.companion=new CombatCompanion(game);
     this.lifeDelay=0;
     this.playerDeath=null;
-    this.resultDelay=0;
+    this.riposteTime=0;
+    this.rollRiposte=false;
     this.resetAbilities();
   }
 
@@ -3455,6 +3640,7 @@ class Combat {
     if(disengage) game.attack=0;
     game.stamina-=cost;
     game.roll=rollDuration;
+    this.rollRiposte=false;
     game.audio.play('roll');
   }
 
@@ -3543,7 +3729,7 @@ class Combat {
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
-      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Augentor im Osten':
+      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Die Treppe am Meridian ist frei':
         (defeatedBoss?defeatedBoss.name+' besiegt':advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+
           ' · +'+coins+' Taler');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
@@ -3568,18 +3754,8 @@ class Combat {
       }
       ui.updateEncounterBar();
       game.saveProfile();
-      if(!game.area().optional && game.runComplete()){
-        ui.resultButton.textContent='Neuen Durchlauf starten';
-        ui.resultButton.dataset.newRun='yes';
-        ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
-        ui.resultNote.textContent='Ein neuer Durchlauf beginnt auf Stufe 1 mit der Startausrüstung.';
-        this.resultDelay=this.eyeEncounter.death?Math.max(0,1.35-this.eyeEncounter.death.age):0;
-        ui.result.hidden=this.resultDelay>0;
-        ui.exploreButton.hidden=false;
-        game.active=false;
-      } else {
+      if(!defeated.some(foe=>foe.bossId==='eye-keeper'))
         ui.notify(game.area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
-      }
     }
   }
 
@@ -3636,6 +3812,7 @@ class Combat {
         return;
       }
       game.world.revealMistBridge(combat.pulseWave);
+      game.world.revealHollow(combat.pulseWave);
       for(const foe of game.foes){
         if(!foe.hop && distance(game.player,foe)<radius)
           combat.hurt(foe,counter?ability.counterDamage:ability.damage,counter?'#fbd298':'#c8dcff');
@@ -3663,6 +3840,21 @@ class Combat {
 
   canHit(actor){
     return actor.hp>0 && (actor===this.game.player?this.playerCanBeHit():actor===this.companion.actor);
+  }
+
+  enemyHit(actor,damage,color,direction,name){
+    if(this.canHit(actor)){
+      this.hurt(actor,damage,color,direction,name);
+      return true;
+    }
+    const {game}=this;
+    if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte &&
+       [game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier')){
+      this.rollRiposte=true;
+      this.riposteTime=1.35;
+      game.audio.play('rapierReady');
+    }
+    return false;
   }
 
   scatterFoeDust(foe) {
@@ -3729,6 +3921,7 @@ class Combat {
     foe.step=Math.max(0,(foe.step||0)-dt*4);
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
+    foe.opening=Math.max(0,(foe.opening||0)-dt);
     foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
     if(foe.kind==='founder') updateFoundryFloor(combat,foe,dt);
     if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
@@ -3758,12 +3951,12 @@ class Combat {
     if(foe.lunge>0){
       world.move(foe,foe.attackDirection,dt*move.speed);
       foe.lunge=Math.max(0,foe.lunge-dt);
-      if(!foe.connected && this.canHit(target) && distance(foe,target)<move.hit){
-        foe.connected=true;
-        combat.hurt(target,foe.damage,'#ff8368',facing(target,foe),meleeNames[foe.kind]);
+      if(!foe.connected && distance(foe,target)<move.hit){
+        foe.connected=combat.enemyHit(target,foe.damage,'#ff8368',facing(target,foe),meleeNames[foe.kind]);
       }
       if(!foe.lunge){
         foe.recovery=foe.kind==='beetle'?1.1:.7;
+        foe.opening=foe.recovery+.13;
         foe.impact=.26;
         combat.scatterFoeDust(foe);
         game.audio.play('land');
@@ -3798,6 +3991,7 @@ class Combat {
         }
         foe.impact=.22;
         foe.recovery=move.recovery;
+        foe.opening=foe.recovery*.82;
         if(spider) game.audio.play('spit');
         else if(foe.group) game.audio.playAt('spit',foe);
       } else {
@@ -3811,10 +4005,11 @@ class Combat {
           }
         } else {
           const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
-          if(this.canHit(target) && gap<reach)
-            combat.hurt(target,foe.damage,'#ff8368',facing(target,foe),foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
+          if(gap<reach)
+            combat.enemyHit(target,foe.damage,'#ff8368',facing(target,foe),foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
         }
         foe.recovery=foe.small?.72:foe.phaseThree?.73:foe.phaseTwo?1.03:.82;
+        foe.opening=foe.recovery+.10;
       }
     } else if(foe.recovery>0){
       foe.recovery-=dt;
@@ -3870,7 +4065,7 @@ class Combat {
       if(shot.life<=0 || world.blocked(shot.x,shot.y)){shot.life=0;continue;}
       const target=this.defenders().find(actor=>actor.hp>0&&distance(shot,actor)<.48);
       if(target){
-        if(this.canHit(target)) combat.hurt(target,shot.damage,'#ffb4a1',shot.direction+Math.PI,shot.attackName);
+        combat.enemyHit(target,shot.damage,'#ffb4a1',shot.direction+Math.PI,shot.attackName);
         shot.life=0;
       }
     }
@@ -3882,8 +4077,9 @@ class Combat {
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
+    const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
     for(const foe of this.practice?[this.practice.foe]:game.foes){
-      if(!foe.hop && distance(game.player,foe)<strike.reach &&
+      if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         if(foe.practice){
           foe.flash=.18;
@@ -3892,12 +4088,21 @@ class Combat {
             foe.recovery=.37;
             game.stamina=game.maxEnergy();
           }
-        }else this.hurt(foe,damage,weapon.color,undefined,undefined,weapon.postureBonus);
+        }else{
+          const riposte=poised&&!hit;
+          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1);
+          this.hurt(foe,damage+(riposte?12:0),riposte?'#ffe9b1':weapon.color,undefined,undefined,posture);
+        }
         hit=true;
       }
     }
     if(!this.practice) this.resolveDefeated();
     if(hit){
+      if(poised){
+        this.riposteTime=0;
+        game.stamina=Math.min(game.maxEnergy(),game.stamina+7);
+        game.audio.play('rapierReady');
+      }
       const heavy=weapon.style==='maul'||this.swingWeapon==='axe';
       const thrust=weapon.style==='rapier';
       this.hitStop=heavy?.068:thrust?.022:.033;
@@ -3947,10 +4152,6 @@ class Combat {
           ui.showDeath(death.lost,death.attack);
         }
       }
-      if(combat.resultDelay>0){
-        combat.resultDelay=Math.max(0,combat.resultDelay-dt);
-        if(combat.resultDelay===0) ui.result.hidden=false;
-      }
       return;
     }
     if(ui.menuType) return;
@@ -3967,6 +4168,7 @@ class Combat {
     if(!game.active) return;
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
+    combat.riposteTime=Math.max(0,combat.riposteTime-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
       combat.wardImpact.age+=dt;
@@ -4057,6 +4259,7 @@ function paintItemImage(image,id) {
 
 function drawItemImage(id){
   if(id==='foundryprint') return drawFoundryPrint();
+  if(id==='namesprint' || id==='valveprint') return drawDiscoveryPrint(id);
   if(keepsakes[id]) return drawRootPrint();
   if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment'].includes(id)) return drawTokenImage(id);
   const canvas=document.createElement('canvas');
@@ -4319,6 +4522,62 @@ function drawRootPrint(){
   return image.toDataURL('image/png');
 }
 
+function drawDiscoveryPrint(id){
+  const image=document.createElement('canvas');
+  image.width=260;
+  image.height=158;
+  const pen=image.getContext('2d');
+  const steam=id==='valveprint';
+  const ink=steam?'#dca187':'#eee0ab';
+  pen.fillStyle=steam?'#ad8273':'#bcb189';
+  pen.fillRect(0,0,260,158);
+  const wash=pen.createRadialGradient(130,87,9,130,80,134);
+  wash.addColorStop(0,steam?'#64423e':'#656853');
+  wash.addColorStop(1,'#22232b');
+  pen.fillStyle=wash;
+  pen.fillRect(8,8,244,142);
+  const line=(points,color,width=2)=>{
+    pen.beginPath();
+    points.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));
+    pen.lineWidth=width;pen.strokeStyle=color;pen.stroke();
+  };
+  if(steam){
+    line([[32,124],[86,124],[86,86],[194,86],[194,44],[231,44]],'#39333a',15);
+    line([[31,122],[85,122],[85,83],[191,83],[191,42],[231,42]],'#ac7971',4);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      line([[130,79],[130+36*Math.cos(a),79+36*Math.sin(a)]],ink,3.4);
+    }
+    pen.strokeStyle=ink;
+    pen.lineWidth=5;
+    pen.beginPath();pen.arc(130,79,34,0,Math.PI*2);pen.stroke();
+    for(const x of [154,177,200]){
+      pen.strokeStyle='#c9d4c393';pen.lineWidth=2;
+      pen.beginPath();pen.moveTo(x,62);pen.bezierCurveTo(x-16,38,x+15,31,x+5,20);pen.stroke();
+    }
+  }else{
+    for(let column=0;column<3;column++){
+      const x=48+column*80;
+      line([[x-25,123],[x-25,57],[x-18,40],[x,28],[x+18,40],[x+25,57],[x+25,123]],'#9e9377',4);
+      for(let i=0;i<7;i++){
+        const w=12+(i*19+column*5)%30;
+        const y=61+i*8.6;
+        line([[x-w*.5,y],[x+w*.5,y-.23]],i%2?ink:'#a7a287',1.8);
+      }
+    }
+    line([[13,128],[244,128]],'#8f8b70',3.3);
+    line([[29,24],[44,54],[41,66],[55,99]],'#292a30',1.8);
+  }
+  pen.font='10px monospace';
+  for(let i=0;i<96;i++){
+    pen.fillStyle=i%4===0?'#dcbf9770':'#bca98b45';
+    pen.fillText('01.:'.charAt(i%4),12+i*59%237,14+i*37%130);
+  }
+  pen.strokeStyle='#5e554a';
+  pen.strokeRect(4.5,4.5,251,149);
+  return image.toDataURL('image/png');
+}
+
 function drawFoundryPrint(){
   const image=document.createElement('canvas');
   image.width=260;
@@ -4418,6 +4677,8 @@ class GameInterface {
     this.memoryHint=document.querySelector('#memoryHint');
     this.shrineTab='travel';
     this.shrineBoss=null;
+    this.journalTab='notes';
+    this.finaleChoice=null;
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -4426,7 +4687,6 @@ class GameInterface {
     this.menuContent = document.querySelector('#menuContent');
     this.closeMenu = document.querySelector('#closeMenu');
     this.resultButton = this.result.querySelector('button');
-    this.exploreButton=document.querySelector('#keepExploring');
     this.menuType = "";
     this.invTab='weapons';
     this.invItem=null;
@@ -4484,9 +4744,7 @@ class GameInterface {
       ?'Dein Echo mit '+lost+' XP wartet am Todesort. Birg es mit E.'
       :'Du hast kein ungesichertes Echo zurückgelassen.';
     this.resultButton.textContent=checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
-    this.resultButton.dataset.newRun='no';
     this.resultButton.dataset.wake='yes';
-    this.exploreButton.hidden=true;
     this.result.hidden=false;
     this.resultButton.focus({preventScroll:true});
   }
@@ -4559,8 +4817,8 @@ class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m';
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    const move=item.style==='rapier'?' · Ausfallschritt, danach mit Leertaste zurückweichen':
-      item.style==='maul'?' · Schwerer Treffer':'';
+    const move=item.style==='rapier'?' · Präziser Rollkonter. Nach einem Stich mit Leertaste zurückweichen.':
+      item.style==='maul'?' · Mehr Haltungsschaden direkt nach einem gegnerischen Angriff.':'';
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m'+move;
   }
@@ -4967,6 +5225,13 @@ class GameInterface {
     this.menuDetail.textContent='Entdeckte Spuren und Hinweise';
     let entries=0;
     const {game}=this,{profile}=game;
+    if(profile.ending){
+      this.appendTabs(this.menuContent,[['notes','Hinweise'],['ending','Abschluss']],this.journalTab,tab=>{
+        this.journalTab=tab;
+        this.showMenu('journal');
+      });
+      if(this.journalTab==='ending'){this.drawRunSummary();return;}
+    }
     const hints=[];
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -5013,6 +5278,95 @@ class GameInterface {
       this.menuContent.append(empty);
     }
     for(const id of this.game.profile.prints) this.appendPrint(this.menuContent,id);
+  }
+
+  openFinale(){
+    this.finaleChoice=null;
+    this.showMenu('finale');
+  }
+
+  openEpilogue(){
+    this.showMenu('epilogue');
+  }
+
+  drawFinale(){
+    const {game}=this;
+    this.menuDetail.textContent='Herzkammer';
+    this.emptyMessage(this.menuContent,'Du stehst vor dem Licht, das einst die Furt erhellte. Der Hüter ist fort.');
+    for(const [id,{action,detail}] of Object.entries(endings)){
+      const option=this.menuButton(action,detail,()=>{
+        this.finaleChoice=id;
+        this.showMenu('finale');
+      },{selected:id===this.finaleChoice});
+      option.dataset.endingChoice=id;
+    }
+    if(this.finaleChoice){
+      const confirm=this.menuButton('Entscheidung bestätigen',endings[this.finaleChoice].action,
+        ()=>game.world.chooseEnding(this.finaleChoice));
+      confirm.dataset.endingConfirm='';
+    }
+  }
+
+  drawEpilogue(){
+    const ending=this.game.profile.ending;
+    this.menuTitle.textContent=endings[ending.choice].name;
+    this.menuDetail.textContent='Epilog';
+    const share=ending.choice==='share';
+    this.emptyMessage(this.menuContent,share?
+      'Eine Lampe nach der anderen zündet am Ufer. Im Schein sieht Kesselstadt zum ersten Mal den ganzen Weg hinab zur Furt.':
+      'Das Licht zieht wie aufsteigende Funken durch den Schacht. Als der letzte Funke vergeht, werden über dem Schrein die Sterne sichtbar.');
+    if(ending.delivery==='returned') this.emptyMessage(this.menuContent,
+      'Mara schickt ihren Karren wieder los. Auf der neuen Plane hat sie deinen Namen gestickt.');
+    else if(ending.delivery==='kept') this.emptyMessage(this.menuContent,
+      'Mara holt ihre nächste Ladung selbst. Den geöffneten Warenballen hat sie nicht vergessen.');
+    if(ending.names) this.emptyMessage(this.menuContent,'Nele hängt die Namen aus dem Archiv ans Stadttor. Ein Kind liest sie den Ankommenden laut vor.');
+    if(ending.coolant) this.emptyMessage(this.menuContent,'Unter Ivos Werkstatt fließt wieder Kühlwasser. Über der Esse dampft es, als die ersten Glocken erklingen.');
+    this.menuButton('Abschluss im Fundbuch','Entscheidungen, Funde und Bestzeiten ansehen',()=>{
+      this.journalTab='ending';
+      this.showMenu('journal');
+    });
+    this.menuButton('Weiter erkunden','Zur Herzkammer zurückkehren',()=>this.showMenu(''));
+  }
+
+  drawRunSummary(){
+    const {profile}=this.game,{ending}=profile;
+    const section=(title,rows)=>{
+      const panel=document.createElement('section');
+      panel.className='run-summary';
+      const headline=document.createElement('h3');
+      headline.textContent=title;
+      const list=document.createElement('ul');
+      for(const row of rows){
+        const entry=document.createElement('li');
+        entry.textContent=row;
+        list.append(entry);
+      }
+      panel.append(headline,list);
+      this.menuContent.append(panel);
+    };
+    const delivery={returned:'Zurückgebracht',kept:'Behalten',found:'Geborgen',idle:'Nicht begonnen',
+      search:'Suche begonnen',trace:'Spur gefunden'};
+    section('Dein Weg zum Finale',[
+      endings[ending.choice].action,
+      'Runas Waffe · '+(profile.trainingWeapon?lootItemName(profile.trainingWeapon):'Keine gewählt'),
+      'Maras Lieferung · '+delivery[ending.delivery],
+      'Namen aus dem Archiv · '+(ending.names?'Entdeckt':'Offen'),
+      'Kühlgang · '+(ending.coolant?'Geöffnet':'Offen')
+    ]);
+    section('Besiegte Bosse',profile.defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)).map(id=>{
+      const time=profile.memoryTimes[id];
+      return bossIndex[id].foe.name+(time?' · Bestzeit '+time.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':'');
+    }));
+    section('Sammelbilder · '+profile.prints.length+' / '+Object.keys(keepsakes).length,
+      profile.prints.length?profile.prints.map(lootItemName):['Du hast noch keine Bilder gesammelt.']);
+    if(profile.prints.length){
+      const gallery=document.createElement('div');
+      gallery.className='summary-gallery';
+      for(const id of profile.prints) this.appendPrint(gallery,id);
+      this.menuContent.append(gallery);
+    }
+    this.menuButton('Epilog erneut lesen','Deine letzte Szene',()=>this.openEpilogue());
+    this.menuButton('Weiter erkunden','Fundbuch schließen',()=>this.showMenu(''));
   }
 
   drawPause() {
@@ -5140,6 +5494,7 @@ class GameInterface {
     const game = this.game;
     const ui = this;
     if(game.world.memory && type && !['pause','memory-result'].includes(type)) return;
+    if(game.world.endingAge!==null && type) return;
     if(type!=='bag') ui.discardPending=null;
     ui.menuType=type;
     game.keys.clear();
@@ -5149,10 +5504,12 @@ class GameInterface {
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung'}[type];
+      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
+      finale:'Das letzte Licht',epilogue:'Epilog'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result'}[type];
+      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
+      finale:'finale-panel',epilogue:'epilogue-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -5160,6 +5517,10 @@ class GameInterface {
       const confirm=ui.menuButton('Spielstand zurücksetzen','Neues Spiel in der Mooswiese',()=>game.restartRun());
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
+    }else if(type==='finale'){
+      ui.drawFinale();
+    }else if(type==='epilogue'){
+      ui.drawEpilogue();
     }else if(type==='shrine'){
       ui.drawShrine();
     }else if(type==='memory-result'){
@@ -5178,7 +5539,18 @@ class GameInterface {
           game.combat.finishPractice();
           ui.showMenu('');
         });
-      }else ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+      }else{
+        ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+        if(!game.profile.trainingWeapon){
+          ui.emptyMessage(ui.menuContent,'Runa gibt dir eine Waffe für den Aufbruch mit. Wähle eine davon.');
+          for(const [index,id] of trainingArms.entries()){
+            const button=ui.menuButton(weapons[id].name,index===0?'Ausfallschritt und Rollkonter':'Schwerer Treffer und Haltungsschaden',()=>{
+              if(game.world.acceptTrainingWeapon(ui.practiceSite,id)) ui.showMenu('practice');
+            },{itemId:id});
+            button.dataset.trainingWeapon=id;
+          }
+        }
+      }
     }else if(type==='delivery'){
       ui.menuDetail.textContent='Lager am Ostufer';
       ui.drawDelivery(ui.deliverySite);
@@ -5250,7 +5622,7 @@ class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
-    const roaming=game.active && !ui.menuType && !world.memory;
+    const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
     const machine=roaming && !combat.usingItem && world.nearbyMachine();
     const chest=roaming && world.nearbyChest();
@@ -5263,6 +5635,7 @@ class GameInterface {
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
+        site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
       exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
@@ -5281,9 +5654,11 @@ class GameInterface {
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
       '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
-      (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':'')).join(' / ');
+      (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
+    if(combat.riposteTime>0) powers.unshift('[J] Riposte bereit');
     ui.abilityStatus.toggleAttribute('data-counter',counterReady);
-    if(ui.abilityStatus.textContent!==powers) ui.abilityStatus.textContent=powers;
+    const powerLine=powers.join(' / ');
+    if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;
     if(ui.hintUntil && game.time>ui.hintUntil){
       ui.notice.textContent='';
       ui.hintUntil=0;
@@ -5306,11 +5681,6 @@ class GameInterface {
   }
 
   bindControls() {
-    this.exploreButton.onclick=()=>{
-      this.game.active=true;
-      this.result.hidden=true;
-      this.exploreButton.hidden=true;
-    };
     this.closeMenu.onclick = () => this.menuType==='memory-result'?this.game.world.leaveMemory():this.showMenu("");
     document.querySelector('#shrineAction').onclick=()=>{
       if(!this.menuType) this.game.world.openShrine();
@@ -5323,19 +5693,16 @@ class GameInterface {
       };
     }
     this.resultButton.onclick = () => {
-      if (this.resultButton.dataset.newRun === "yes") this.showMenu('restart');
-      else this.game.reset({wake:this.resultButton.dataset.wake === "yes"});
-    this.resultButton.dataset.wake = "no";
+      this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
     };
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
   }
 
   showWelcome(complete) {
     this.result.hidden = false;
-    this.result.querySelector("h2").textContent = "Betritt den Schrein";
-    this.resultButton.textContent = complete ? "Neuen Durchlauf starten" : "Erkundung beginnen";
-    this.resultButton.dataset.newRun = complete ? "yes" : "no";
-    this.exploreButton.hidden=!complete;
+    this.result.querySelector("h2").textContent = complete ? 'Die Geschichte ist erzählt' : 'Betritt den Schrein';
+    if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
+    this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';
   }
 }
 
@@ -5615,7 +5982,8 @@ const surfacePalettes={
   aurora:[[48,64,76],[94,119,119],[127,142,134],[22,65,79]],
   roots:[[40,43,35],[74,80,54],[99,92,66],[20,44,46]],
   kessel:[[68,60,54],[106,90,75],[130,114,97],[36,54,60]],
-  slag:[[54,41,44],[91,66,59],[125,95,71],[44,52,61]]
+  slag:[[54,41,44],[91,66,59],[125,95,71],[44,52,61]],
+  heart:[[42,36,47],[71,57,65],[91,75,77],[36,54,60]]
 };
 const pixelsPerUnit=34;
 const fieldResolution=5;
@@ -6381,7 +6749,7 @@ function drawPassageVeil(game){
   const {display:ctx,width,height,scale}=renderer;
   const darkness=clamp(Math.min(passage.age/.23,(.56-passage.age)/.28),0,1);
   ctx.save();
-  if(passage.origin.shaft || gentlePassageMotion?.matches){
+  if(passage.origin.shaft || passage.origin.finalGate || gentlePassageMotion?.matches){
     ctx.globalAlpha=darkness;
     ctx.fillStyle='#100c19';
     ctx.fillRect(0,0,width,height);
@@ -6638,7 +7006,8 @@ const habitats={
     [2.9,1.97,'fungi'],[-2.49,4.67,'fungi'],[3.0,5.58,'fungi'],[6.22,7.95,'fungi'],[8.3,10.05,'fungi']],
   kessel:[[-8.75,2.7,'birch'],[5.9,3.8,'flowers'],[9.0,2.7,'birch'],[-1.95,-3.2,'flowers']],
   slag:[[-9,-3.3,'shale'],[-5.7,-3.9,'basalt'],[-3.62,-5.7,'basalt'],[-.9,4.8,'shale'],
-    [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']]
+    [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']],
+  heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']]
 };
 
 class WorldScenery {
@@ -6709,6 +7078,18 @@ class WorldScenery {
           ctx.fillText(terrainMarks[area][i%terrainMarks[area].length],x,y+(below?-1:1)*seed*18);
           if(seed>.58) ctx.fillText('.',x+3,y+(below?-1:1)*(9+seed*28));
         }
+      }
+    }
+    if(game.profile.ending?.choice==='release' && ['meadow','ford','sanctum','kessel'].includes(area)){
+      ctx.globalAlpha=.31;
+      ctx.fillStyle='#192242';
+      ctx.fillRect(0,0,width,height*.51);
+      ctx.fillStyle='#d5daef';
+      for(let i=0;i<36;i++){
+        const x=width*scenicHash(i,296),y=height*(.039+.29*scenicHash(i,713));
+        ctx.globalAlpha=.25+.42*scenicHash(i,35);
+        const size=i%7===0?2:1;
+        ctx.fillRect(x,y,size,size);
       }
     }
     if(area==='meadow') this.cityBeacon(horizon);
@@ -6846,6 +7227,97 @@ class WorldScenery {
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  fieldWalls(){
+    const region=this.game.area().id;
+    const pocket=region==='archive'?hollowWall:region==='slag'?hotPassage:null;
+    if(!pocket || this.game.world.memory) return [];
+    const {game}=this,{world,terrain,sceneRenderer:r}=game;
+    const {x,y,width,depth,dir}=pocket;
+    const wall=(u,v,w,d)=>({x:u,y:v,shadowRadius:.19,draw:()=>{
+      const z=world.groundHeight(u,v);
+      terrain.block(u-w*.5,v-d*.5,z,w,d,.58,['#8a7772','#5f5156','#40383f']);
+    }});
+    const posts=[];
+    for(let i=0;i<5;i++){
+      const at=y+depth*(i+.48)/5*dir;
+      posts.push(wall(x-width,at,.34,depth*.208),wall(x+width,at,.34,depth*.208));
+    }
+    posts.push(wall(x,y+dir*depth,width*2+.37,.36));
+    const opened=game.profile.discoveries.includes(pocket.discovery);
+    if(pocket===hollowWall && !opened){
+      posts.push(wall(x,y,width*2,.34),{x,y:y+.1,draw:()=>{
+        for(let i=-1;i<=1;i++)
+          r.glyph(x+i*.53,y+.22,world.groundHeight(x,y)+.38,i+2,'#d7c6a9',Math.max(9,r.scale*.23));
+      }});
+    }
+    if(pocket===hotPassage){
+      posts.push({x,y:y+1.25,draw:()=>this.heatBridge(opened)});
+      posts.push({x:x-.61,y:y+3.46,draw:()=>terrain.sluice({x:x-.61,y:y+3.46,dx:0,dy:1},!opened)});
+    }
+    return posts;
+  }
+
+  heatBridge(cooled){
+    const {game}=this,{world,sceneRenderer:r,time}=game,{ctx,scale}=r;
+    const {x,y,width,heatStart,heatEnd}=hotPassage;
+    const at=(u,v)=>r.project(x+u,y+v,world.groundHeight(x+u,y+v)+.047);
+    ctx.save();
+    const opacity=ctx.globalAlpha;
+    const edge=width-.23;
+    r.polygon([at(-edge,heatStart),at(edge,heatStart),at(edge,heatEnd),at(-edge,heatEnd)],
+      cooled?'#43606a':'#6d2927');
+    for(let i=0;i<6;i++){
+      const v=heatStart+.06+i*(heatEnd-heatStart)/6;
+      r.polygon([at(-edge,v),at(edge,v),at(edge,v+.12),at(-edge,v+.12)],cooled?'#829e9d':'#cc7950');
+    }
+    r.lighting.groundGlow(x,y+1.4,world.groundHeight(x,y+1.4)+.07,1.8,cooled?'#9bc7cb':'#fa703d',cooled?.25:.63);
+    const still=stillWorld?.matches;
+    for(let i=0;i<14;i++){
+      const t=still?(i+.3)/14:(time*(cooled?.24:.56)+i*.173)%1;
+      const u=Math.sin(i*12.7)*edge*.89,v=heatStart+t*(heatEnd-heatStart);
+      ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(cooled?.54:.89);
+      r.glyph(x+u,y+v,world.groundHeight(x+u,y+v)+.1+t*.39,i,cooled?'#b4d7d4':'#ffc080',Math.max(8,scale*.24));
+    }
+    ctx.restore();
+  }
+
+  reliquary(x,y){
+    const {game}=this,{world,sceneRenderer:r,terrain,time,profile}=game,{ctx,scale}=r;
+    const z=world.groundHeight(x,y);
+    const {ending}=profile;
+    const age=world.endingAge;
+    const still=stillWorld?.matches;
+    const closing=ending?age===null?1:clamp(age/1.53,0,1):0;
+    const shared=ending?.choice==='share';
+    const color=shared?'#ffa36e':ending?'#b4caf1':'#d99ce3';
+    const stone=['#847076','#5b505e','#413945'];
+    const at=(u,v,h=0)=>r.project(x+u,y+v,z+h);
+    terrain.block(x-1.6,y-1.55,z,3.2,3.1,.18,stone);
+    terrain.block(x-1.23,y-1.17,z+.18,2.46,2.34,.27,stone);
+    r.polygon([at(-.96,-.68,.46),at(.68,-.96,.46),at(.96,.68,.46),at(-.68,.96,.46)],'#282337');
+    for(const side of [-1,1]){
+      terrain.block(x+side*1.14-.21,y-.18,z+.39,.43,.43,.76,stone);
+      r.polygon([at(side*1.15,-.26,1.14),at(side*1.40,0,1.14),at(side*1.18,.08,1.64),at(side*.95,0,1.20)],stone[0]);
+    }
+    r.lighting.groundGlow(x,y,z+.48,3.46,color,shared?.79:.76*(1-closing)+.07);
+    ctx.save();
+    const opacity=ctx.globalAlpha;
+    const routes=shared?[-1,1]:[0];
+    for(const side of routes){
+      for(let i=0;i<32;i++){
+        const t=still?(i+.2)/32:(time*.28+i*.097)%1;
+        const phase=1-closing;
+        const angle=i*2.39+(still?0:time*.69);
+        const u=(shared?side*t*(1.0+closing*2.94):0)+Math.cos(angle)*(.15+t*.53*phase);
+        const v=(shared?t*2.8*closing:0)+Math.sin(angle)*(.17+t*.44);
+        const h=.55+(shared?.28:.67+closing*2.45)*t;
+        ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(shared?.89:phase*.94);
+        r.glyph(x+u,y+v,z+h,i,color,Math.max(8,scale*.24));
+      }
+    }
+    ctx.restore();
   }
 
   shaftLights(){
@@ -7611,8 +8083,9 @@ class SceneRenderer {
     this.landscapes.drawFootsteps(dt);
     drawMistBridge(game);
     combat.eyeEncounter.drawGround();
+    const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
-    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
+    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
       if(combat.practice && !foe.practice) continue;
@@ -7639,17 +8112,18 @@ class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&world.siteVisible(site)).map(site=>({...site,
+      ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
-      ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
-        draw:()=>exit.shaft?this.landscapes.shaftHatch(exit):
+      ...world.exits().filter(exit=>exit.shortcut||exit.gate||exit.finalGate).map(exit=>({...exit,
+        draw:()=>exit.shaft||exit.finalGate?this.landscapes.shaftHatch(exit):
           exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
       ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
+      ...this.landscapes.fieldWalls(),
       ...(combat.companion.actor?[combat.companion.actor]:
         (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
@@ -7792,8 +8266,8 @@ class TerrainRenderer {
     }
     const path=surface.path(x+.5,y+.5)>.21;
     const region=game.area().id;
-    if(region==='kessel'&&path) this.cobbles(x,y);
-    if(seed>.45 && !path && region!=='gorge' && region!=='sanctum' && region!=='kessel' && region!=='slag'){
+    if((region==='kessel'||region==='heart')&&path) this.cobbles(x,y);
+    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart'].includes(region)){
       this.grass(x,y,Math.floor(seed*4));
     }
     if(seed>.46) this.gravel(x,y);
@@ -8105,9 +8579,13 @@ class TerrainRenderer {
       archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]],
       roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]],
       kessel:[[-9.75,.3],[-5.48,-.38],[-2.8,2.1],[-1.95,-1.05],[2.92,-.65],[5.3,1.35],[9.3,.46]],
-      slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]]
+      slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]],
+      heart:[[-2.5,8.9],[2.3,6.95],[-2.32,1.83],[2.61,.12],[-2.38,-4.88],[2.45,-5.1]]
     };
-    return lights[area].map(([x,y])=>({x,y}));
+    const posts=lights[area].map(([x,y])=>({x,y}));
+    if(this.game.profile.ending?.choice==='share' && area==='ford')
+      posts.push({x:4.7,y:8.85},{x:7.7,y:9.2},{x:6.37,y:11.42});
+    return posts;
   }
 
   regionalScenery() {
@@ -8125,6 +8603,9 @@ class TerrainRenderer {
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
     if(area==='roots'||area==='kessel'||area==='slag') return [];
+    if(area==='heart') return [[-4.9,3.5],[5.1,3.6],[-4.6,-4.6],[4.6,-4.48]].map(([x,y],i)=>({
+      x,y,draw:()=>this.archivePillar(x,y,i)
+    }));
     return [{x:-2.1,y:11.35,draw:()=>this.archivePillar(-2.1,11.35,2)}];
   }
 
@@ -9490,10 +9971,6 @@ class Game {
     return areas[this.profile.area];
   }
 
-  runComplete() {
-    return areas.every(section=>section.optional || this.profile.runCleared.includes(section.id));
-  }
-
   maxLife() {
     return 100+(this.profile.talents.includes('vigor')?25:0);
   }
@@ -9571,7 +10048,8 @@ class Game {
     combat.attackSpec=null;
     combat.fatalAttack=null;
     combat.playerDeath=null;
-    combat.resultDelay=0;
+    combat.riposteTime=0;
+    combat.rollRiposte=false;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     combat.companion.rejoin();
     sceneRenderer.worldReveal.reset(this.player,this.aim);
@@ -9585,8 +10063,6 @@ class Game {
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
     ui.findUntil=0;
-    ui.exploreButton.hidden=true;
-    ui.resultButton.dataset.newRun='no';
     if(wake) this.saveProfile();
   }
 
@@ -9602,6 +10078,7 @@ class Game {
     ui.invItem=null;
     ui.invTab='weapons';
     ui.mapArea=null;
+    ui.journalTab='notes';
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -9636,6 +10113,7 @@ class Game {
     window.addEventListener('keydown', e => {
       this.audio.unlock();
       const key = e.key.toLowerCase();
+      if(world.endingAge!==null) return;
       if(key==='escape'){
         if(!e.repeat){
           e.preventDefault();
@@ -9679,7 +10157,9 @@ class Game {
     window.addEventListener('pagehide',()=>{
       if(this.world.chartDirty && !this.world.memory) this.saveStore.write(this.profile);
     });
-    sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
+    sceneRenderer.canvas.addEventListener('pointerdown', e => {
+      if(e.button===0 && world.endingAge===null) combat.strike();
+    });
     sceneRenderer.canvas.addEventListener('wheel', e => {
       e.preventDefault();
       sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.66,3.8);
@@ -9691,7 +10171,7 @@ class Game {
     this.ui.bindControls();
     this.reset();
     this.active = false;
-    this.ui.showWelcome(this.runComplete());
+    this.ui.showWelcome(Boolean(this.profile.ending));
     requestAnimationFrame(this.frame);
   }
 }

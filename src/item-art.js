@@ -12,6 +12,7 @@ export function paintItemImage(image,id) {
 
 function drawItemImage(id){
   if(id==='foundryprint') return drawFoundryPrint();
+  if(id==='namesprint' || id==='valveprint') return drawDiscoveryPrint(id);
   if(keepsakes[id]) return drawRootPrint();
   if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment'].includes(id)) return drawTokenImage(id);
   const canvas=document.createElement('canvas');
@@ -270,6 +271,62 @@ function drawRootPrint(){
     pen.strokeStyle='#766c4e';pen.lineWidth=1.5;pen.stroke();
   }
   pen.strokeStyle='#85744b';pen.lineWidth=1;
+  pen.strokeRect(4.5,4.5,251,149);
+  return image.toDataURL('image/png');
+}
+
+function drawDiscoveryPrint(id){
+  const image=document.createElement('canvas');
+  image.width=260;
+  image.height=158;
+  const pen=image.getContext('2d');
+  const steam=id==='valveprint';
+  const ink=steam?'#dca187':'#eee0ab';
+  pen.fillStyle=steam?'#ad8273':'#bcb189';
+  pen.fillRect(0,0,260,158);
+  const wash=pen.createRadialGradient(130,87,9,130,80,134);
+  wash.addColorStop(0,steam?'#64423e':'#656853');
+  wash.addColorStop(1,'#22232b');
+  pen.fillStyle=wash;
+  pen.fillRect(8,8,244,142);
+  const line=(points,color,width=2)=>{
+    pen.beginPath();
+    points.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));
+    pen.lineWidth=width;pen.strokeStyle=color;pen.stroke();
+  };
+  if(steam){
+    line([[32,124],[86,124],[86,86],[194,86],[194,44],[231,44]],'#39333a',15);
+    line([[31,122],[85,122],[85,83],[191,83],[191,42],[231,42]],'#ac7971',4);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      line([[130,79],[130+36*Math.cos(a),79+36*Math.sin(a)]],ink,3.4);
+    }
+    pen.strokeStyle=ink;
+    pen.lineWidth=5;
+    pen.beginPath();pen.arc(130,79,34,0,Math.PI*2);pen.stroke();
+    for(const x of [154,177,200]){
+      pen.strokeStyle='#c9d4c393';pen.lineWidth=2;
+      pen.beginPath();pen.moveTo(x,62);pen.bezierCurveTo(x-16,38,x+15,31,x+5,20);pen.stroke();
+    }
+  }else{
+    for(let column=0;column<3;column++){
+      const x=48+column*80;
+      line([[x-25,123],[x-25,57],[x-18,40],[x,28],[x+18,40],[x+25,57],[x+25,123]],'#9e9377',4);
+      for(let i=0;i<7;i++){
+        const w=12+(i*19+column*5)%30;
+        const y=61+i*8.6;
+        line([[x-w*.5,y],[x+w*.5,y-.23]],i%2?ink:'#a7a287',1.8);
+      }
+    }
+    line([[13,128],[244,128]],'#8f8b70',3.3);
+    line([[29,24],[44,54],[41,66],[55,99]],'#292a30',1.8);
+  }
+  pen.font='10px monospace';
+  for(let i=0;i<96;i++){
+    pen.fillStyle=i%4===0?'#dcbf9770':'#bca98b45';
+    pen.fillText('01.:'.charAt(i%4),12+i*59%237,14+i*37%130);
+  }
+  pen.strokeStyle='#5e554a';
   pen.strokeRect(4.5,4.5,251,149);
   return image.toDataURL('image/png');
 }

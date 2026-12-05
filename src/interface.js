@@ -1,6 +1,6 @@
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon, bossIndex } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, trainingArms } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -46,6 +46,8 @@ export class GameInterface {
     this.memoryHint=document.querySelector('#memoryHint');
     this.shrineTab='travel';
     this.shrineBoss=null;
+    this.journalTab='notes';
+    this.finaleChoice=null;
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -54,7 +56,6 @@ export class GameInterface {
     this.menuContent = document.querySelector('#menuContent');
     this.closeMenu = document.querySelector('#closeMenu');
     this.resultButton = this.result.querySelector('button');
-    this.exploreButton=document.querySelector('#keepExploring');
     this.menuType = "";
     this.invTab='weapons';
     this.invItem=null;
@@ -112,9 +113,7 @@ export class GameInterface {
       ?'Dein Echo mit '+lost+' XP wartet am Todesort. Birg es mit E.'
       :'Du hast kein ungesichertes Echo zurückgelassen.';
     this.resultButton.textContent=checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
-    this.resultButton.dataset.newRun='no';
     this.resultButton.dataset.wake='yes';
-    this.exploreButton.hidden=true;
     this.result.hidden=false;
     this.resultButton.focus({preventScroll:true});
   }
@@ -187,8 +186,8 @@ export class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m';
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    const move=item.style==='rapier'?' · Ausfallschritt, danach mit Leertaste zurückweichen':
-      item.style==='maul'?' · Schwerer Treffer':'';
+    const move=item.style==='rapier'?' · Präziser Rollkonter. Nach einem Stich mit Leertaste zurückweichen.':
+      item.style==='maul'?' · Mehr Haltungsschaden direkt nach einem gegnerischen Angriff.':'';
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m'+move;
   }
@@ -595,6 +594,13 @@ export class GameInterface {
     this.menuDetail.textContent='Entdeckte Spuren und Hinweise';
     let entries=0;
     const {game}=this,{profile}=game;
+    if(profile.ending){
+      this.appendTabs(this.menuContent,[['notes','Hinweise'],['ending','Abschluss']],this.journalTab,tab=>{
+        this.journalTab=tab;
+        this.showMenu('journal');
+      });
+      if(this.journalTab==='ending'){this.drawRunSummary();return;}
+    }
     const hints=[];
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -641,6 +647,95 @@ export class GameInterface {
       this.menuContent.append(empty);
     }
     for(const id of this.game.profile.prints) this.appendPrint(this.menuContent,id);
+  }
+
+  openFinale(){
+    this.finaleChoice=null;
+    this.showMenu('finale');
+  }
+
+  openEpilogue(){
+    this.showMenu('epilogue');
+  }
+
+  drawFinale(){
+    const {game}=this;
+    this.menuDetail.textContent='Herzkammer';
+    this.emptyMessage(this.menuContent,'Du stehst vor dem Licht, das einst die Furt erhellte. Der Hüter ist fort.');
+    for(const [id,{action,detail}] of Object.entries(endings)){
+      const option=this.menuButton(action,detail,()=>{
+        this.finaleChoice=id;
+        this.showMenu('finale');
+      },{selected:id===this.finaleChoice});
+      option.dataset.endingChoice=id;
+    }
+    if(this.finaleChoice){
+      const confirm=this.menuButton('Entscheidung bestätigen',endings[this.finaleChoice].action,
+        ()=>game.world.chooseEnding(this.finaleChoice));
+      confirm.dataset.endingConfirm='';
+    }
+  }
+
+  drawEpilogue(){
+    const ending=this.game.profile.ending;
+    this.menuTitle.textContent=endings[ending.choice].name;
+    this.menuDetail.textContent='Epilog';
+    const share=ending.choice==='share';
+    this.emptyMessage(this.menuContent,share?
+      'Eine Lampe nach der anderen zündet am Ufer. Im Schein sieht Kesselstadt zum ersten Mal den ganzen Weg hinab zur Furt.':
+      'Das Licht zieht wie aufsteigende Funken durch den Schacht. Als der letzte Funke vergeht, werden über dem Schrein die Sterne sichtbar.');
+    if(ending.delivery==='returned') this.emptyMessage(this.menuContent,
+      'Mara schickt ihren Karren wieder los. Auf der neuen Plane hat sie deinen Namen gestickt.');
+    else if(ending.delivery==='kept') this.emptyMessage(this.menuContent,
+      'Mara holt ihre nächste Ladung selbst. Den geöffneten Warenballen hat sie nicht vergessen.');
+    if(ending.names) this.emptyMessage(this.menuContent,'Nele hängt die Namen aus dem Archiv ans Stadttor. Ein Kind liest sie den Ankommenden laut vor.');
+    if(ending.coolant) this.emptyMessage(this.menuContent,'Unter Ivos Werkstatt fließt wieder Kühlwasser. Über der Esse dampft es, als die ersten Glocken erklingen.');
+    this.menuButton('Abschluss im Fundbuch','Entscheidungen, Funde und Bestzeiten ansehen',()=>{
+      this.journalTab='ending';
+      this.showMenu('journal');
+    });
+    this.menuButton('Weiter erkunden','Zur Herzkammer zurückkehren',()=>this.showMenu(''));
+  }
+
+  drawRunSummary(){
+    const {profile}=this.game,{ending}=profile;
+    const section=(title,rows)=>{
+      const panel=document.createElement('section');
+      panel.className='run-summary';
+      const headline=document.createElement('h3');
+      headline.textContent=title;
+      const list=document.createElement('ul');
+      for(const row of rows){
+        const entry=document.createElement('li');
+        entry.textContent=row;
+        list.append(entry);
+      }
+      panel.append(headline,list);
+      this.menuContent.append(panel);
+    };
+    const delivery={returned:'Zurückgebracht',kept:'Behalten',found:'Geborgen',idle:'Nicht begonnen',
+      search:'Suche begonnen',trace:'Spur gefunden'};
+    section('Dein Weg zum Finale',[
+      endings[ending.choice].action,
+      'Runas Waffe · '+(profile.trainingWeapon?lootItemName(profile.trainingWeapon):'Keine gewählt'),
+      'Maras Lieferung · '+delivery[ending.delivery],
+      'Namen aus dem Archiv · '+(ending.names?'Entdeckt':'Offen'),
+      'Kühlgang · '+(ending.coolant?'Geöffnet':'Offen')
+    ]);
+    section('Besiegte Bosse',profile.defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)).map(id=>{
+      const time=profile.memoryTimes[id];
+      return bossIndex[id].foe.name+(time?' · Bestzeit '+time.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':'');
+    }));
+    section('Sammelbilder · '+profile.prints.length+' / '+Object.keys(keepsakes).length,
+      profile.prints.length?profile.prints.map(lootItemName):['Du hast noch keine Bilder gesammelt.']);
+    if(profile.prints.length){
+      const gallery=document.createElement('div');
+      gallery.className='summary-gallery';
+      for(const id of profile.prints) this.appendPrint(gallery,id);
+      this.menuContent.append(gallery);
+    }
+    this.menuButton('Epilog erneut lesen','Deine letzte Szene',()=>this.openEpilogue());
+    this.menuButton('Weiter erkunden','Fundbuch schließen',()=>this.showMenu(''));
   }
 
   drawPause() {
@@ -768,6 +863,7 @@ export class GameInterface {
     const game = this.game;
     const ui = this;
     if(game.world.memory && type && !['pause','memory-result'].includes(type)) return;
+    if(game.world.endingAge!==null && type) return;
     if(type!=='bag') ui.discardPending=null;
     ui.menuType=type;
     game.keys.clear();
@@ -777,10 +873,12 @@ export class GameInterface {
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung'}[type];
+      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
+      finale:'Das letzte Licht',epilogue:'Epilog'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result'}[type];
+      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
+      finale:'finale-panel',epilogue:'epilogue-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -788,6 +886,10 @@ export class GameInterface {
       const confirm=ui.menuButton('Spielstand zurücksetzen','Neues Spiel in der Mooswiese',()=>game.restartRun());
       confirm.classList.add('danger-action');
       ui.menuContent.append(confirm);
+    }else if(type==='finale'){
+      ui.drawFinale();
+    }else if(type==='epilogue'){
+      ui.drawEpilogue();
     }else if(type==='shrine'){
       ui.drawShrine();
     }else if(type==='memory-result'){
@@ -806,7 +908,18 @@ export class GameInterface {
           game.combat.finishPractice();
           ui.showMenu('');
         });
-      }else ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+      }else{
+        ui.menuButton('Übung starten','Du trittst gegen einen einzelnen Übungsgegner an',()=>game.combat.startPractice(ui.practiceSite));
+        if(!game.profile.trainingWeapon){
+          ui.emptyMessage(ui.menuContent,'Runa gibt dir eine Waffe für den Aufbruch mit. Wähle eine davon.');
+          for(const [index,id] of trainingArms.entries()){
+            const button=ui.menuButton(weapons[id].name,index===0?'Ausfallschritt und Rollkonter':'Schwerer Treffer und Haltungsschaden',()=>{
+              if(game.world.acceptTrainingWeapon(ui.practiceSite,id)) ui.showMenu('practice');
+            },{itemId:id});
+            button.dataset.trainingWeapon=id;
+          }
+        }
+      }
     }else if(type==='delivery'){
       ui.menuDetail.textContent='Lager am Ostufer';
       ui.drawDelivery(ui.deliverySite);
@@ -878,7 +991,7 @@ export class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
-    const roaming=game.active && !ui.menuType && !world.memory;
+    const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
     const machine=roaming && !combat.usingItem && world.nearbyMachine();
     const chest=roaming && world.nearbyChest();
@@ -891,6 +1004,7 @@ export class GameInterface {
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
+        site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
       exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
@@ -909,9 +1023,11 @@ export class GameInterface {
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
       '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
-      (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':'')).join(' / ');
+      (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
+    if(combat.riposteTime>0) powers.unshift('[J] Riposte bereit');
     ui.abilityStatus.toggleAttribute('data-counter',counterReady);
-    if(ui.abilityStatus.textContent!==powers) ui.abilityStatus.textContent=powers;
+    const powerLine=powers.join(' / ');
+    if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;
     if(ui.hintUntil && game.time>ui.hintUntil){
       ui.notice.textContent='';
       ui.hintUntil=0;
@@ -934,11 +1050,6 @@ export class GameInterface {
   }
 
   bindControls() {
-    this.exploreButton.onclick=()=>{
-      this.game.active=true;
-      this.result.hidden=true;
-      this.exploreButton.hidden=true;
-    };
     this.closeMenu.onclick = () => this.menuType==='memory-result'?this.game.world.leaveMemory():this.showMenu("");
     document.querySelector('#shrineAction').onclick=()=>{
       if(!this.menuType) this.game.world.openShrine();
@@ -951,18 +1062,15 @@ export class GameInterface {
       };
     }
     this.resultButton.onclick = () => {
-      if (this.resultButton.dataset.newRun === "yes") this.showMenu('restart');
-      else this.game.reset({wake:this.resultButton.dataset.wake === "yes"});
-    this.resultButton.dataset.wake = "no";
+      this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
     };
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
   }
 
   showWelcome(complete) {
     this.result.hidden = false;
-    this.result.querySelector("h2").textContent = "Betritt den Schrein";
-    this.resultButton.textContent = complete ? "Neuen Durchlauf starten" : "Erkundung beginnen";
-    this.resultButton.dataset.newRun = complete ? "yes" : "no";
-    this.exploreButton.hidden=!complete;
+    this.result.querySelector("h2").textContent = complete ? 'Die Geschichte ist erzählt' : 'Betritt den Schrein';
+    if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
+    this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';
   }
 }

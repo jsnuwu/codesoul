@@ -222,8 +222,9 @@ export class SceneRenderer {
     this.landscapes.drawFootsteps(dt);
     drawMistBridge(game);
     combat.eyeEncounter.drawGround();
+    const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
-    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
+    for(const torch of lamps) terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
       if(combat.practice && !foe.practice) continue;
@@ -250,17 +251,18 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&world.siteVisible(site)).map(site=>({...site,
+      ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
-      ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
-        draw:()=>exit.shaft?this.landscapes.shaftHatch(exit):
+      ...world.exits().filter(exit=>exit.shortcut||exit.gate||exit.finalGate).map(exit=>({...exit,
+        draw:()=>exit.shaft||exit.finalGate?this.landscapes.shaftHatch(exit):
           exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
       ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
+      ...this.landscapes.fieldWalls(),
       ...(combat.companion.actor?[combat.companion.actor]:
         (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),

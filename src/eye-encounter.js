@@ -100,13 +100,14 @@ export class EyeEncounter {
       if(sealed) this.sealBurst=fault;
       else this.fissures.push(fault);
       this.delay=keeper.phaseThree?2.45:3.85;
+      keeper.opening=.88;
       game.audio.play(sealed?'eyeSeal':'eyeFracture');
       const {combat}=game;
       for(const victim of combat.defenders()){
         const struck=sealed?fault.centers.some(center=>distance(victim,center)<=sealRadius):
           this.nearFault(fault,victim.x,victim.y,gazeWidth);
-        if(struck && combat.canHit(victim))
-          combat.hurt(victim,sealed?28:31,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
+        if(struck)
+          combat.enemyHit(victim,sealed?28:31,'#ffb399',facing(victim,keeper),sealed?'Augensiegel':'Lichtspalt des Auges');
       }
       return;
     }

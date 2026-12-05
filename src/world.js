@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -14,6 +14,8 @@ export class World {
     this.chartSinceSave=0;
     this.chartDirty=false;
     this.memory=null;
+    this.endingAge=null;
+    this.heatHintAt=0;
     this.resetPassages();
   }
 
@@ -22,6 +24,7 @@ export class World {
     this.bridgeFromEast=false;
     this.gateOpening=null;
     this.passage=null;
+    this.endingAge=null;
   }
 
   exits(region=this.game.area().id) {
@@ -32,7 +35,7 @@ export class World {
 
   exitAlong(angle) {
     const exit=this.nearbyExit();
-    if(!exit || exit.eyeGate || exit.shaft || this.isShortcutLocked(exit)) return null;
+    if(!exit || exit.eyeGate || exit.shaft || exit.finalGate || this.isShortcutLocked(exit)) return null;
     const player=this.game.player;
     const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
     const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
@@ -53,7 +56,8 @@ export class World {
 
   isShortcutLocked(exit) {
     const {profile}=this.game;
-    return Boolean(exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
+    return Boolean(exit.finalGate && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
+      exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
       exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
 
@@ -62,6 +66,7 @@ export class World {
   }
 
   exitPrompt(exit) {
+    if(exit.finalGate) return this.isShortcutLocked(exit)?'[E] Versiegelte Treppe prüfen':'[E] '+(exit.label??exit.gate);
     if(exit.eyeGate){
       const {profile}=this.game;
       if(this.gateOpening!==null) return 'Das Augentor öffnet sich';
@@ -81,7 +86,7 @@ export class World {
     }
     const {game}=this;
     if(exit.boss && !game.profile.defeatedBosses.includes(exit.boss)){
-      game.ui.notify('Das Augentor ist an den Hüter gebunden');
+      game.ui.notify(exit.finalGate?'Die Treppe öffnet sich erst nach dem Sieg über das Auge':'Das Augentor ist an den Hüter gebunden');
       return;
     }
     if(exit.requires){
@@ -103,6 +108,14 @@ export class World {
   }
 
   updatePassages(dt) {
+    if(this.endingAge!==null){
+      this.endingAge+=dt;
+      if(this.endingAge>=1.55){
+        this.endingAge=null;
+        this.game.ui.openEpilogue();
+      }
+      return true;
+    }
     if(this.bridgeAge!==null){
       this.bridgeAge+=dt;
       if(this.bridgeAge>=mistBridge.duration) this.bridgeAge=null;
@@ -114,7 +127,16 @@ export class World {
         this.game.ui.notify('Augentor geöffnet · Das Schilfarchiv liegt dahinter');
       }
     }
-    if(!this.passage) return false;
+    if(!this.passage){
+      const {game}=this;
+      if(!game.combat.wardTime && this.hotFloor(game.player.x,game.player.y)){
+        game.player.y=hotPassage.y-.13;
+        game.player.elevation=this.groundHeight(game.player.x,game.player.y);
+        game.audio.play('heatSurge');
+        game.ui.notify('Die Steinhaut ist zerbrochen · Du weichst vor der Hitze zurück');
+      }
+      return false;
+    }
     const passage=this.passage;
     const before=passage.age;
     passage.age+=dt;
@@ -127,7 +149,8 @@ export class World {
 
   nearbySite() {
     const {player}=this.game;
-    return this.game.area().sites?.find(site=>this.siteVisible(site) && distance(site,player)<1.42);
+    return this.game.area().sites?.find(site=>this.siteVisible(site) && distance(site,player)<1.42 &&
+      (!site.fieldValve || this.insidePocket(hotPassage,player)));
   }
 
   chart(dt) {
@@ -151,19 +174,44 @@ export class World {
 
   siteVisible(site) {
     const {profile}=this.game;
+    if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
     if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
     return site.id!==mistBridge.discovery || this.game.profile.discoveries.includes(site.id);
   }
 
   siteText(site){
-    return site.afterEye && this.game.profile.defeatedBosses.includes('eye-keeper')?
-      site.afterEye+' '+site.text:site.text;
+    const {profile}=this.game;
+    const {ending}=profile;
+    if(ending && site.id==='kessel-nele'){
+      const light=ending.choice==='share'?'„Die Furt leuchtet wieder. Ich sehe die Reisenden schon vom Tor aus.“':
+        '„Heute ist der Himmel zum ersten Mal dunkel. Die Wachen tragen jetzt eigene Laternen.“';
+      return light+' '+(ending.names?'„Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
+    }
+    if(ending && site.id==='kessel-mara'){
+      if(ending.delivery==='returned') return ending.choice==='share'?
+        '„Der erste Wagen ist im Licht angekommen. Der nächste trägt deinen Namen.“':
+        '„Mit dem Karren, den du gerettet hast, fahre ich wieder los. Dieses Mal nehme ich eigene Lampen mit.“';
+      if(ending.delivery==='kept') return '„Vom Schrein spricht die ganze Stadt. Meine nächste Ladung hole ich selbst.“';
+      return ending.choice==='share'?'„Jetzt sehen wir die Wagen schon in der Furt ankommen.“':'„Für die nächste Fahrt packe ich mehr Dochte ein.“';
+    }
+    if(ending && site.id==='kessel-ivo' && ending.coolant)
+      return '„Das Wasser aus dem Kühlgang ist da. Die Rohre bleiben auch nach deiner Entscheidung offen.“';
+    return site.afterEye && profile.defeatedBosses.includes('eye-keeper')?site.afterEye+' '+site.text:site.text;
   }
 
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.fieldValve){
+      if(!profile.discoveries.includes(hotPassage.discovery)){
+        profile.discoveries.push(hotPassage.discovery);
+        game.audio.play('coolant');
+        game.saveProfile();
+      }
+      game.ui.notify(site.text);
+      return;
+    }
     if(site.delivery==='crate' && !profile.defeatedBosses.includes(courierCaptain.bossId)){
       game.ui.notify('Der Furtplünderer bewacht Maras Ware');
       return;
@@ -179,6 +227,11 @@ export class World {
     }
     if(site.practice){
       game.ui.openPractice(site);
+      return;
+    }
+    if(site.finale){
+      if(profile.ending) game.ui.openEpilogue();
+      else game.ui.openFinale();
       return;
     }
     if(site.delivery==='tracks' && profile.delivery==='search'){
@@ -205,6 +258,33 @@ export class World {
       return;
     }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+  }
+
+  acceptTrainingWeapon(site,id){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='practice' || !site.practice || this.nearbySite()!==site ||
+       game.combat.practice || profile.trainingWeapon || !trainingArms.includes(id)) return false;
+    profile.trainingWeapon=id;
+    if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
+    profile.weapon=id;
+    game.saveProfile();
+    game.audio.play('loot');
+    game.ui.revealLoot([[id,1]]);
+    return true;
+  }
+
+  chooseEnding(choice){
+    const {game}=this,{profile,ui}=game;
+    if(!game.active || this.memory || ui.menuType!=='finale' || !this.nearbySite()?.finale ||
+       !Object.hasOwn(endings,choice) || profile.ending || !profile.defeatedBosses.includes('eye-keeper')) return false;
+    profile.ending={choice,delivery:profile.delivery,names:profile.discoveries.includes(hollowWall.discovery),
+      coolant:profile.discoveries.includes(hotPassage.discovery)};
+    game.saveProfile();
+    game.attack=game.roll=0;
+    ui.showMenu('');
+    this.endingAge=0;
+    game.audio.play(choice==='share'?'lightShared':'lightFreed');
+    return true;
   }
 
   spawnCourier(){
@@ -390,10 +470,10 @@ export class World {
     const from=game.profile.area;
     const returns=routes[exit.index].filter(route=>route.index===from);
     const arrival=returns.find(route=>route.shortcut===exit.shortcut)??returns[0];
-    if((exit.eyeGate || exit.shaft) && !throughGate){
+    if((exit.eyeGate || exit.shaft || exit.finalGate) && !throughGate){
       this.passage={age:0,origin:exit,destination:arrival};
       game.attack=game.roll=0;
-      game.audio.play(exit.shaft?'shaftPass':'gatePass');
+      game.audio.play(exit.shaft?'shaftPass':exit.finalGate?'heartDoor':'gatePass');
       return;
     }
     game.combat.finishPractice();
@@ -419,6 +499,7 @@ export class World {
     combat.wardImpact=null;
     combat.wardCharge=0;
     combat.hitStop=0;
+    combat.riposteTime=0;
     combat.eyeEncounter.cancel();
     this.resetPassages();
     this.passage=passage;
@@ -498,7 +579,9 @@ export class World {
     const world = this;
     return world.chests.find(chest=>chest.state!=='empty' && this.chestVisible(chest) &&
       Math.hypot(game.player.x-chest.x-.52,game.player.y-chest.y-.37)<1.64 &&
-      Math.abs(game.player.elevation-chest.z)<.65);
+      Math.abs(game.player.elevation-chest.z)<.65 &&
+      (chest.requiresDiscovery!==hollowWall.discovery || this.insidePocket(hollowWall,game.player)) &&
+      (chest.requiresDiscovery!==hotPassage.discovery || this.insidePocket(hotPassage,game.player)));
   }
 
   chestVisible(chest) {
@@ -657,7 +740,7 @@ export class World {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType || world.memory || world.passage || game.combat.usingItem || game.combat.riftCast) return;
+    if(!game.active || ui.menuType || world.memory || world.passage || world.endingAge!==null || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&
@@ -710,8 +793,10 @@ export class World {
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
     if(Math.hypot(x-landmark.x,y-landmark.y)<landmark.solid) return true;
-    if(area.safe && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
+    if(area.id==='kessel' && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
       return true;
+    const pocket=area.id==='archive'?hollowWall:area.id==='slag'?hotPassage:null;
+    if(pocket && !this.memory && this.pocketWall(pocket,x,y)) return true;
     if(game.profile.area===0 && Math.hypot(x-armorMachine.x,y-armorMachine.y)<.52) return true;
     if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
     if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
@@ -720,6 +805,36 @@ export class World {
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
     return !this.memory && game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+  }
+
+  pocketWall(pocket,x,y){
+    const along=(y-pocket.y)*pocket.dir,side=Math.abs(x-pocket.x);
+    if(along>=-.19 && along<=pocket.depth+.22 && Math.abs(side-pocket.width)<.19) return true;
+    if(Math.abs(along-pocket.depth)<.22 && side<pocket.width+.19) return true;
+    return pocket===hollowWall && Math.abs(along)<.19 && side<pocket.width &&
+      !this.game.profile.discoveries.includes(pocket.discovery);
+  }
+
+  insidePocket(pocket,point){
+    const along=(point.y-pocket.y)*pocket.dir;
+    return along>(pocket.heatEnd??.2) && along<pocket.depth &&
+      Math.abs(point.x-pocket.x)<pocket.width-.16;
+  }
+
+  hotFloor(x,y){
+    if(this.game.area().id!=='slag'||this.memory || this.game.profile.discoveries.includes(hotPassage.discovery)) return false;
+    const {heatStart,heatEnd,width}=hotPassage;
+    return Math.abs(x-hotPassage.x)<width && y>hotPassage.y+heatStart && y<hotPassage.y+heatEnd;
+  }
+
+  revealHollow(wave){
+    const {game}=this;
+    if(this.memory || game.area().id!=='archive' || distance(wave,hollowWall)>wave.radius ||
+       game.profile.discoveries.includes(hollowWall.discovery)) return;
+    game.profile.discoveries.push(hollowWall.discovery);
+    game.saveProfile();
+    game.audio.play('wallResonance');
+    game.ui.notify('Die hohle Wand weicht · Ein beschrifteter Gang liegt dahinter');
   }
 
   inEllipse(x,y,ellipse) {
@@ -748,12 +863,22 @@ export class World {
 
   move(actor, angle, amount) {
     const game = this.game;
-    const world = this;
     const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
     const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
     const solid=actor===game.player || actor===game.combat.companion.actor || game.foes.includes(actor);
-    if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
-    if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
+    if(!solid || !this.movementBlocked(actor,nextX,actor.y)) actor.x=nextX;
+    if(!solid || !this.movementBlocked(actor,actor.x,nextY)) actor.y=nextY;
+  }
+
+  movementBlocked(actor,x,y){
+    if(this.blocked(x,y)) return true;
+    const {game}=this;
+    if(actor!==game.player || game.combat.wardTime>0 || !this.hotFloor(x,y)) return false;
+    if(game.time>=this.heatHintAt){
+      this.heatHintAt=game.time+2.6;
+      game.ui.notify('Der Steg glüht · Aktiviere Steinhaut mit 2');
+    }
+    return true;
   }
 
   causeway(x,y,region=this.game.area().id) {

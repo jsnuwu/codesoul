@@ -3,7 +3,7 @@ import { clamp } from "./math.js";
 export const hillside = {x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
 export const terrainMarks={
   meadow:'./;:i',ford:'~.,-:',sanctum:'<>/:.',archive:'|i~.:',gorge:'.:_/=',aurora:'.+*:=',roots:'.,|:;',
-  kessel:'.:-[]',slag:'.,:#='
+  kessel:'.:-[]',slag:'.,:#=',heart:'.:=|*'
 };
 
 export const cityBuildings=[
@@ -124,6 +124,14 @@ export const landscapes={
       [[-1.5,.31],[-.38,-2.61],[2,-4.7],[1.65,-6]],
       [[2.65,-.25],[4.4,3.3],[3.66,6.23],[2.77,12.5]]
     ]
+  },
+  heart:{
+    sky:['#41414b','#24242f','#10151f'],haze:'#ae9887',ink:'#d9c6a9',weather:'spores',
+    relief:[[-8.26,1.05,3.8,5.6,1.32],[8.7,-2.62,3.82,5.9,1.55],[-.50,-9.6,3.78,2.52,1.07]],
+    landmark:{x:.02,y:-3.85,kind:'reliquary',solid:.97},
+    rock:['#383743','#504952','#756467','#9b8578'],
+    trails:[[[0,10.15],[.12,8.52],[.16,6.42],[0,2.97],[.02,-1.7],[.02,-3.85]],
+      [[.16,6.42],[-2.8,6.25]],[[0,2.97],[2.3,3.6],[4.4,1.75]]]
   }
 };
 

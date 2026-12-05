@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, forgePaths, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, trainingArms, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -12,7 +12,7 @@ export const defaultProfile = ()=>({
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   practiceComplete:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{}
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -46,6 +46,7 @@ export class SaveStore {
       const discoveries=Array.isArray(saved.discoveries)?
         saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[];
       const unlockedMemories=[...new Set(defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)))];
+      const ending=saved.ending;
       return normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -69,6 +70,10 @@ export class SaveStore {
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
+        ending:ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper')?
+          {choice:ending.choice,delivery:deliveryStages.includes(ending.delivery)?ending.delivery:'idle',
+            names:ending.names===true,coolant:ending.coolant===true}:null,
+        trainingWeapon:trainingArms.includes(saved.trainingWeapon)?saved.trainingWeapon:null,
         shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
           Array.isArray(saved.shrines) && saved.shrines.includes(id)),
         bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])

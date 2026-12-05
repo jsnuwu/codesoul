@@ -289,7 +289,7 @@ export function drawPassageVeil(game){
   const {display:ctx,width,height,scale}=renderer;
   const darkness=clamp(Math.min(passage.age/.23,(.56-passage.age)/.28),0,1);
   ctx.save();
-  if(passage.origin.shaft || gentlePassageMotion?.matches){
+  if(passage.origin.shaft || passage.origin.finalGate || gentlePassageMotion?.matches){
     ctx.globalAlpha=darkness;
     ctx.fillStyle='#100c19';
     ctx.fillRect(0,0,width,height);

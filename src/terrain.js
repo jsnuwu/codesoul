@@ -45,8 +45,8 @@ export class TerrainRenderer {
     }
     const path=surface.path(x+.5,y+.5)>.21;
     const region=game.area().id;
-    if(region==='kessel'&&path) this.cobbles(x,y);
-    if(seed>.45 && !path && region!=='gorge' && region!=='sanctum' && region!=='kessel' && region!=='slag'){
+    if((region==='kessel'||region==='heart')&&path) this.cobbles(x,y);
+    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart'].includes(region)){
       this.grass(x,y,Math.floor(seed*4));
     }
     if(seed>.46) this.gravel(x,y);
@@ -358,9 +358,13 @@ export class TerrainRenderer {
       archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]],
       roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]],
       kessel:[[-9.75,.3],[-5.48,-.38],[-2.8,2.1],[-1.95,-1.05],[2.92,-.65],[5.3,1.35],[9.3,.46]],
-      slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]]
+      slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]],
+      heart:[[-2.5,8.9],[2.3,6.95],[-2.32,1.83],[2.61,.12],[-2.38,-4.88],[2.45,-5.1]]
     };
-    return lights[area].map(([x,y])=>({x,y}));
+    const posts=lights[area].map(([x,y])=>({x,y}));
+    if(this.game.profile.ending?.choice==='share' && area==='ford')
+      posts.push({x:4.7,y:8.85},{x:7.7,y:9.2},{x:6.37,y:11.42});
+    return posts;
   }
 
   regionalScenery() {
@@ -378,6 +382,9 @@ export class TerrainRenderer {
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
     if(area==='roots'||area==='kessel'||area==='slag') return [];
+    if(area==='heart') return [[-4.9,3.5],[5.1,3.6],[-4.6,-4.6],[4.6,-4.48]].map(([x,y],i)=>({
+      x,y,draw:()=>this.archivePillar(x,y,i)
+    }));
     return [{x:-2.1,y:11.35,draw:()=>this.archivePillar(-2.1,11.35,2)}];
   }
 

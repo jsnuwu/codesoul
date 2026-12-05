@@ -35,10 +35,6 @@ export class Game {
     return areas[this.profile.area];
   }
 
-  runComplete() {
-    return areas.every(section=>section.optional || this.profile.runCleared.includes(section.id));
-  }
-
   maxLife() {
     return 100+(this.profile.talents.includes('vigor')?25:0);
   }
@@ -116,7 +112,8 @@ export class Game {
     combat.attackSpec=null;
     combat.fatalAttack=null;
     combat.playerDeath=null;
-    combat.resultDelay=0;
+    combat.riposteTime=0;
+    combat.rollRiposte=false;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     combat.companion.rejoin();
     sceneRenderer.worldReveal.reset(this.player,this.aim);
@@ -130,8 +127,6 @@ export class Game {
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
     ui.findUntil=0;
-    ui.exploreButton.hidden=true;
-    ui.resultButton.dataset.newRun='no';
     if(wake) this.saveProfile();
   }
 
@@ -147,6 +142,7 @@ export class Game {
     ui.invItem=null;
     ui.invTab='weapons';
     ui.mapArea=null;
+    ui.journalTab='notes';
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
@@ -181,6 +177,7 @@ export class Game {
     window.addEventListener('keydown', e => {
       this.audio.unlock();
       const key = e.key.toLowerCase();
+      if(world.endingAge!==null) return;
       if(key==='escape'){
         if(!e.repeat){
           e.preventDefault();
@@ -224,7 +221,9 @@ export class Game {
     window.addEventListener('pagehide',()=>{
       if(this.world.chartDirty && !this.world.memory) this.saveStore.write(this.profile);
     });
-    sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
+    sceneRenderer.canvas.addEventListener('pointerdown', e => {
+      if(e.button===0 && world.endingAge===null) combat.strike();
+    });
     sceneRenderer.canvas.addEventListener('wheel', e => {
       e.preventDefault();
       sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.66,3.8);
@@ -236,7 +235,7 @@ export class Game {
     this.ui.bindControls();
     this.reset();
     this.active = false;
-    this.ui.showWelcome(this.runComplete());
+    this.ui.showWelcome(Boolean(this.profile.ending));
     requestAnimationFrame(this.frame);
   }
 }

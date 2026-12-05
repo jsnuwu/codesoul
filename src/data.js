@@ -8,7 +8,9 @@ export const weapons = {
   rootmaul:{name:'Wurzelbrecher',tier:2,damage:65,reach:2.30,cost:38,duration:.91,impact:.40,length:1.20,color:'#f2b98b',style:'maul',arc:1.28,hiddenUntilFound:true},
   frostfang:{name:'Reifzahn',tier:2,damage:50,reach:3.26,cost:27,duration:.58,impact:.29,length:1.63,color:'#b3efff',style:'pike',arc:.51,hiddenUntilFound:true},
   kesselrapier:{name:'Kesselrapier',tier:1,damage:34,reach:2.66,cost:16,duration:.36,impact:.20,length:1.28,color:'#e1d8b6',style:'rapier',arc:.47,hiddenUntilFound:true},
-  rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:29,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
+  rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:27,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
+  watchrapier:{name:'Wachrapier',tier:0,damage:26,reach:2.43,cost:15,duration:.38,impact:.20,length:1.10,color:'#cbd8ce',style:'rapier',arc:.48,hiddenUntilFound:true},
+  watchhammer:{name:'Wachhammer',tier:0,damage:37,reach:1.98,cost:23,duration:.67,impact:.32,length:.91,color:'#c6ab98',style:'maul',arc:1.10,hiddenUntilFound:true},
   glasssabre:{name:'Glassäbel',tier:2,damage:48,reach:2.49,cost:23,duration:.44,impact:.24,length:1.20,color:'#d4f4ce',style:'sabre',hiddenUntilFound:true},
   bellhook:{name:'Glockenhaken',tier:2,reach:3.05,cost:33,duration:.88,length:1.46,color:'#ffd28d',style:'hook',hiddenUntilFound:true,
     strikes:[{impact:.54,damage:28,reach:2.32,arc:1.39,sound:'mistSweep'},
@@ -73,7 +75,9 @@ export const armorItems = {
 
 export const keepsakes={
   rootprint:{name:'Mond über den Wurzeln',description:'Ein kleiner, handkolorierter Druck aus dem Wurzelgewölbe.'},
-  foundryprint:{name:'Das letzte Schichtlicht',description:'Ein Druck des alten Wartungsschachts mit drei erlöschenden Grubenlampen.'}
+  foundryprint:{name:'Das letzte Schichtlicht',description:'Ein Druck des alten Wartungsschachts mit drei erlöschenden Grubenlampen.'},
+  namesprint:{name:'Namen im Kalk',description:'Eine Abreibung der Namen, die im Schilfarchiv hinter Putz verborgen waren.'},
+  valveprint:{name:'Die Nacht am Kühlrad',description:'Eine Zeichnung des Kühlrads mit den Kerben der letzten Schicht.'}
 };
 export const shaftLamps=[[-5.65,-1.80],[-6.72,-3.56],[-5.96,-5.22],[-4.13,-6.20]];
 
@@ -82,10 +86,19 @@ export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
 export const armorSlots = {head:'Kopf',body:'Körper'};
 export const companionMaxLife=64;
 export const shopCatalog={
-  smith:{kesselrapier:48,rivethammer:65,glasssabre:113,citycoat:72,focus:25},
+  smith:{kesselrapier:46,rivethammer:58,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
+export const trainingArms=['watchrapier','watchhammer'];
+export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
+export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
+export const endings={
+  share:{name:'Die Lichter der Furt',action:'Das Licht nach Kesselstadt leiten',
+    detail:'Das Restlicht speist die Lampen entlang der alten Wege und in Kesselstadt.'},
+  release:{name:'Die erste dunkle Nacht',action:'Das Restlicht freigeben',
+    detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
+};
 export const courierCaptain={x:7.85,y:-8.05,hp:126,damage:18,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
@@ -192,7 +205,7 @@ export const areas = [
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
-      text:'Der steinerne Ring markierte einst den Stand des Himmels. Als er zerbrach, fiel sein Schatten zum ersten Mal nach beiden Seiten.'}
+      text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
   ],treasure:[
     {x:-4.6,y:1.55,loot:{coins:9,heal:1}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
@@ -210,10 +223,15 @@ export const areas = [
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
       {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
-        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'}
+        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'},
+      {id:'archive-tapping',name:'Klopfzeichen im Putz',x:-4.55,y:-6.11,
+        text:'Hinter der kalten Steinwand hallt es. Ein Runenstoß vor den drei eingekerbten Bögen könnte die Fuge lösen.'},
+      {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
+        text:'Die ersten Träger des Lichts ließen ihre Namen hinter dem Kalk. Kein Name gehört dem Auge allein.'}
     ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
-      {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}}
+      {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
+      {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}}
     ],encounter:[
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
@@ -305,17 +323,29 @@ export const areas = [
       {id:'slag-bell',name:'Verstummter Glockenguss',x:2.0,y:-4.7,
         text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'},
       {id:'slag-shift',name:'Schichtbuch',x:-5.05,y:-5.16,
-        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'}
+        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'},
+      {id:'slag-hot-sign',name:'Warnschild am Kühlgang',x:-6.07,y:3.57,
+        text:'Vor dem Steg Steinhaut mit 2 aktivieren. Am anderen Ende öffnet das Kühlrad den Wasserzulauf.'},
+      {id:'slag-coolant',name:'Kühlrad',x:-5.49,y:8.42,fieldValve:true,
+        text:'Durch die offenen Rohre läuft wieder Wasser. Derselbe Kühlkreis reicht bis zum Schrein des Auges.'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
-      {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}}
+      {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
+      {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
     ],encounter:[
       {x:6.25,y:-.83,hp:375,damage:34,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
       {x:3.25,y:-5.91,hp:56,damage:14,speed:2.34,kind:'newt'},
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
-    ]}
+    ]},
+  {id:'heart',name:'Herzkammer',optional:true,safe:true,underground:true,entry:{x:0,y:8.9},
+    shrine:{x:-2.8,y:6.25},sites:[
+      {id:'heart-vow',name:'Eid der Lichthüter',x:2.3,y:3.6,
+        text:'„Das Licht war für die Wege bestimmt. Als wir es an einen Hüter banden, begann es uns zu beobachten.“'},
+      {id:'heart-focus',name:'Letztes Licht',x:.02,y:-2.56,finale:true,
+        text:'Zwei alte Leitungen führen aus dem Becken. Eine reicht bis Kesselstadt, die andere öffnet sich zum Nachthimmel.'}
+    ],treasure:[],encounter:[]}
 ];
 
 export const bossIndex=Object.fromEntries([
@@ -341,7 +371,8 @@ export const routes=[
     {index:7,x:7.35,y:east,dx:0,dy:1}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},
     {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
-      boss:'eye-keeper',canUnlock:true}],
+      boss:'eye-keeper',canUnlock:true},
+    {index:9,x:-1.70,y:-8.81,dx:0,dy:-1,boss:'eye-keeper',finalGate:true,gate:'Treppe zur Herzkammer'}],
   [{index:1,x:1.55,y:west,dx:0,dy:-1},
     {index:2,x:east,y:.55,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',opensFrom:'Schrein des Auges'},
@@ -361,7 +392,8 @@ export const routes=[
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
     {index:4,x:2.77,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
     {index:7,x:-3.94,y:-6.94,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',canUnlock:true,
-      gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}]
+      gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
+  [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}]
 ];
 
 export const enemyMoves = {

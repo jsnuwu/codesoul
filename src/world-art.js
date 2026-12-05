@@ -1,5 +1,5 @@
 import { clamp } from "./math.js";
-import { mapRadius, shaftLamps } from "./data.js";
+import { mapRadius, shaftLamps, hollowWall, hotPassage } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -21,7 +21,8 @@ const habitats={
     [2.9,1.97,'fungi'],[-2.49,4.67,'fungi'],[3.0,5.58,'fungi'],[6.22,7.95,'fungi'],[8.3,10.05,'fungi']],
   kessel:[[-8.75,2.7,'birch'],[5.9,3.8,'flowers'],[9.0,2.7,'birch'],[-1.95,-3.2,'flowers']],
   slag:[[-9,-3.3,'shale'],[-5.7,-3.9,'basalt'],[-3.62,-5.7,'basalt'],[-.9,4.8,'shale'],
-    [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']]
+    [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']],
+  heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']]
 };
 
 export class WorldScenery {
@@ -92,6 +93,18 @@ export class WorldScenery {
           ctx.fillText(terrainMarks[area][i%terrainMarks[area].length],x,y+(below?-1:1)*seed*18);
           if(seed>.58) ctx.fillText('.',x+3,y+(below?-1:1)*(9+seed*28));
         }
+      }
+    }
+    if(game.profile.ending?.choice==='release' && ['meadow','ford','sanctum','kessel'].includes(area)){
+      ctx.globalAlpha=.31;
+      ctx.fillStyle='#192242';
+      ctx.fillRect(0,0,width,height*.51);
+      ctx.fillStyle='#d5daef';
+      for(let i=0;i<36;i++){
+        const x=width*scenicHash(i,296),y=height*(.039+.29*scenicHash(i,713));
+        ctx.globalAlpha=.25+.42*scenicHash(i,35);
+        const size=i%7===0?2:1;
+        ctx.fillRect(x,y,size,size);
       }
     }
     if(area==='meadow') this.cityBeacon(horizon);
@@ -229,6 +242,97 @@ export class WorldScenery {
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  fieldWalls(){
+    const region=this.game.area().id;
+    const pocket=region==='archive'?hollowWall:region==='slag'?hotPassage:null;
+    if(!pocket || this.game.world.memory) return [];
+    const {game}=this,{world,terrain,sceneRenderer:r}=game;
+    const {x,y,width,depth,dir}=pocket;
+    const wall=(u,v,w,d)=>({x:u,y:v,shadowRadius:.19,draw:()=>{
+      const z=world.groundHeight(u,v);
+      terrain.block(u-w*.5,v-d*.5,z,w,d,.58,['#8a7772','#5f5156','#40383f']);
+    }});
+    const posts=[];
+    for(let i=0;i<5;i++){
+      const at=y+depth*(i+.48)/5*dir;
+      posts.push(wall(x-width,at,.34,depth*.208),wall(x+width,at,.34,depth*.208));
+    }
+    posts.push(wall(x,y+dir*depth,width*2+.37,.36));
+    const opened=game.profile.discoveries.includes(pocket.discovery);
+    if(pocket===hollowWall && !opened){
+      posts.push(wall(x,y,width*2,.34),{x,y:y+.1,draw:()=>{
+        for(let i=-1;i<=1;i++)
+          r.glyph(x+i*.53,y+.22,world.groundHeight(x,y)+.38,i+2,'#d7c6a9',Math.max(9,r.scale*.23));
+      }});
+    }
+    if(pocket===hotPassage){
+      posts.push({x,y:y+1.25,draw:()=>this.heatBridge(opened)});
+      posts.push({x:x-.61,y:y+3.46,draw:()=>terrain.sluice({x:x-.61,y:y+3.46,dx:0,dy:1},!opened)});
+    }
+    return posts;
+  }
+
+  heatBridge(cooled){
+    const {game}=this,{world,sceneRenderer:r,time}=game,{ctx,scale}=r;
+    const {x,y,width,heatStart,heatEnd}=hotPassage;
+    const at=(u,v)=>r.project(x+u,y+v,world.groundHeight(x+u,y+v)+.047);
+    ctx.save();
+    const opacity=ctx.globalAlpha;
+    const edge=width-.23;
+    r.polygon([at(-edge,heatStart),at(edge,heatStart),at(edge,heatEnd),at(-edge,heatEnd)],
+      cooled?'#43606a':'#6d2927');
+    for(let i=0;i<6;i++){
+      const v=heatStart+.06+i*(heatEnd-heatStart)/6;
+      r.polygon([at(-edge,v),at(edge,v),at(edge,v+.12),at(-edge,v+.12)],cooled?'#829e9d':'#cc7950');
+    }
+    r.lighting.groundGlow(x,y+1.4,world.groundHeight(x,y+1.4)+.07,1.8,cooled?'#9bc7cb':'#fa703d',cooled?.25:.63);
+    const still=stillWorld?.matches;
+    for(let i=0;i<14;i++){
+      const t=still?(i+.3)/14:(time*(cooled?.24:.56)+i*.173)%1;
+      const u=Math.sin(i*12.7)*edge*.89,v=heatStart+t*(heatEnd-heatStart);
+      ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(cooled?.54:.89);
+      r.glyph(x+u,y+v,world.groundHeight(x+u,y+v)+.1+t*.39,i,cooled?'#b4d7d4':'#ffc080',Math.max(8,scale*.24));
+    }
+    ctx.restore();
+  }
+
+  reliquary(x,y){
+    const {game}=this,{world,sceneRenderer:r,terrain,time,profile}=game,{ctx,scale}=r;
+    const z=world.groundHeight(x,y);
+    const {ending}=profile;
+    const age=world.endingAge;
+    const still=stillWorld?.matches;
+    const closing=ending?age===null?1:clamp(age/1.53,0,1):0;
+    const shared=ending?.choice==='share';
+    const color=shared?'#ffa36e':ending?'#b4caf1':'#d99ce3';
+    const stone=['#847076','#5b505e','#413945'];
+    const at=(u,v,h=0)=>r.project(x+u,y+v,z+h);
+    terrain.block(x-1.6,y-1.55,z,3.2,3.1,.18,stone);
+    terrain.block(x-1.23,y-1.17,z+.18,2.46,2.34,.27,stone);
+    r.polygon([at(-.96,-.68,.46),at(.68,-.96,.46),at(.96,.68,.46),at(-.68,.96,.46)],'#282337');
+    for(const side of [-1,1]){
+      terrain.block(x+side*1.14-.21,y-.18,z+.39,.43,.43,.76,stone);
+      r.polygon([at(side*1.15,-.26,1.14),at(side*1.40,0,1.14),at(side*1.18,.08,1.64),at(side*.95,0,1.20)],stone[0]);
+    }
+    r.lighting.groundGlow(x,y,z+.48,3.46,color,shared?.79:.76*(1-closing)+.07);
+    ctx.save();
+    const opacity=ctx.globalAlpha;
+    const routes=shared?[-1,1]:[0];
+    for(const side of routes){
+      for(let i=0;i<32;i++){
+        const t=still?(i+.2)/32:(time*.28+i*.097)%1;
+        const phase=1-closing;
+        const angle=i*2.39+(still?0:time*.69);
+        const u=(shared?side*t*(1.0+closing*2.94):0)+Math.cos(angle)*(.15+t*.53*phase);
+        const v=(shared?t*2.8*closing:0)+Math.sin(angle)*(.17+t*.44);
+        const h=.55+(shared?.28:.67+closing*2.45)*t;
+        ctx.globalAlpha=opacity*Math.sin(t*Math.PI)*(shared?.89:phase*.94);
+        r.glyph(x+u,y+v,z+h,i,color,Math.max(8,scale*.24));
+      }
+    }
+    ctx.restore();
   }
 
   shaftLights(){

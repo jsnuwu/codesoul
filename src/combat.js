@@ -1,4 +1,4 @@
-import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit } from "./data.js";
+import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { CombatCompanion } from "./companion.js";
@@ -24,7 +24,8 @@ export class Combat {
     this.companion=new CombatCompanion(game);
     this.lifeDelay=0;
     this.playerDeath=null;
-    this.resultDelay=0;
+    this.riposteTime=0;
+    this.rollRiposte=false;
     this.resetAbilities();
   }
 
@@ -259,6 +260,7 @@ export class Combat {
     if(disengage) game.attack=0;
     game.stamina-=cost;
     game.roll=rollDuration;
+    this.rollRiposte=false;
     game.audio.play('roll');
   }
 
@@ -347,7 +349,7 @@ export class Combat {
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
-      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Augentor im Osten':
+      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Die Treppe am Meridian ist frei':
         (defeatedBoss?defeatedBoss.name+' besiegt':advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+
           ' · +'+coins+' Taler');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
@@ -372,18 +374,8 @@ export class Combat {
       }
       ui.updateEncounterBar();
       game.saveProfile();
-      if(!game.area().optional && game.runComplete()){
-        ui.resultButton.textContent='Neuen Durchlauf starten';
-        ui.resultButton.dataset.newRun='yes';
-        ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
-        ui.resultNote.textContent='Ein neuer Durchlauf beginnt auf Stufe 1 mit der Startausrüstung.';
-        this.resultDelay=this.eyeEncounter.death?Math.max(0,1.35-this.eyeEncounter.death.age):0;
-        ui.result.hidden=this.resultDelay>0;
-        ui.exploreButton.hidden=false;
-        game.active=false;
-      } else {
+      if(!defeated.some(foe=>foe.bossId==='eye-keeper'))
         ui.notify(game.area().name+' gesichert'+(firstClear?' · +1 Talentpunkt':''));
-      }
     }
   }
 
@@ -440,6 +432,7 @@ export class Combat {
         return;
       }
       game.world.revealMistBridge(combat.pulseWave);
+      game.world.revealHollow(combat.pulseWave);
       for(const foe of game.foes){
         if(!foe.hop && distance(game.player,foe)<radius)
           combat.hurt(foe,counter?ability.counterDamage:ability.damage,counter?'#fbd298':'#c8dcff');
@@ -467,6 +460,21 @@ export class Combat {
 
   canHit(actor){
     return actor.hp>0 && (actor===this.game.player?this.playerCanBeHit():actor===this.companion.actor);
+  }
+
+  enemyHit(actor,damage,color,direction,name){
+    if(this.canHit(actor)){
+      this.hurt(actor,damage,color,direction,name);
+      return true;
+    }
+    const {game}=this;
+    if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte &&
+       [game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier')){
+      this.rollRiposte=true;
+      this.riposteTime=1.35;
+      game.audio.play('rapierReady');
+    }
+    return false;
   }
 
   scatterFoeDust(foe) {
@@ -533,6 +541,7 @@ export class Combat {
     foe.step=Math.max(0,(foe.step||0)-dt*4);
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
+    foe.opening=Math.max(0,(foe.opening||0)-dt);
     foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
     if(foe.kind==='founder') updateFoundryFloor(combat,foe,dt);
     if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
@@ -562,12 +571,12 @@ export class Combat {
     if(foe.lunge>0){
       world.move(foe,foe.attackDirection,dt*move.speed);
       foe.lunge=Math.max(0,foe.lunge-dt);
-      if(!foe.connected && this.canHit(target) && distance(foe,target)<move.hit){
-        foe.connected=true;
-        combat.hurt(target,foe.damage,'#ff8368',facing(target,foe),meleeNames[foe.kind]);
+      if(!foe.connected && distance(foe,target)<move.hit){
+        foe.connected=combat.enemyHit(target,foe.damage,'#ff8368',facing(target,foe),meleeNames[foe.kind]);
       }
       if(!foe.lunge){
         foe.recovery=foe.kind==='beetle'?1.1:.7;
+        foe.opening=foe.recovery+.13;
         foe.impact=.26;
         combat.scatterFoeDust(foe);
         game.audio.play('land');
@@ -602,6 +611,7 @@ export class Combat {
         }
         foe.impact=.22;
         foe.recovery=move.recovery;
+        foe.opening=foe.recovery*.82;
         if(spider) game.audio.play('spit');
         else if(foe.group) game.audio.playAt('spit',foe);
       } else {
@@ -615,10 +625,11 @@ export class Combat {
           }
         } else {
           const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
-          if(this.canHit(target) && gap<reach)
-            combat.hurt(target,foe.damage,'#ff8368',facing(target,foe),foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
+          if(gap<reach)
+            combat.enemyHit(target,foe.damage,'#ff8368',facing(target,foe),foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
         }
         foe.recovery=foe.small?.72:foe.phaseThree?.73:foe.phaseTwo?1.03:.82;
+        foe.opening=foe.recovery+.10;
       }
     } else if(foe.recovery>0){
       foe.recovery-=dt;
@@ -674,7 +685,7 @@ export class Combat {
       if(shot.life<=0 || world.blocked(shot.x,shot.y)){shot.life=0;continue;}
       const target=this.defenders().find(actor=>actor.hp>0&&distance(shot,actor)<.48);
       if(target){
-        if(this.canHit(target)) combat.hurt(target,shot.damage,'#ffb4a1',shot.direction+Math.PI,shot.attackName);
+        combat.enemyHit(target,shot.damage,'#ffb4a1',shot.direction+Math.PI,shot.attackName);
         shot.life=0;
       }
     }
@@ -686,8 +697,9 @@ export class Combat {
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
+    const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
     for(const foe of this.practice?[this.practice.foe]:game.foes){
-      if(!foe.hop && distance(game.player,foe)<strike.reach &&
+      if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         if(foe.practice){
           foe.flash=.18;
@@ -696,12 +708,21 @@ export class Combat {
             foe.recovery=.37;
             game.stamina=game.maxEnergy();
           }
-        }else this.hurt(foe,damage,weapon.color,undefined,undefined,weapon.postureBonus);
+        }else{
+          const riposte=poised&&!hit;
+          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1);
+          this.hurt(foe,damage+(riposte?12:0),riposte?'#ffe9b1':weapon.color,undefined,undefined,posture);
+        }
         hit=true;
       }
     }
     if(!this.practice) this.resolveDefeated();
     if(hit){
+      if(poised){
+        this.riposteTime=0;
+        game.stamina=Math.min(game.maxEnergy(),game.stamina+7);
+        game.audio.play('rapierReady');
+      }
       const heavy=weapon.style==='maul'||this.swingWeapon==='axe';
       const thrust=weapon.style==='rapier';
       this.hitStop=heavy?.068:thrust?.022:.033;
@@ -751,10 +772,6 @@ export class Combat {
           ui.showDeath(death.lost,death.attack);
         }
       }
-      if(combat.resultDelay>0){
-        combat.resultDelay=Math.max(0,combat.resultDelay-dt);
-        if(combat.resultDelay===0) ui.result.hidden=false;
-      }
       return;
     }
     if(ui.menuType) return;
@@ -771,6 +788,7 @@ export class Combat {
     if(!game.active) return;
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
+    combat.riposteTime=Math.max(0,combat.riposteTime-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
       combat.wardImpact.age+=dt;

@@ -56,6 +56,7 @@ export function updateHuntBoss(combat,foe,dt){
     foe.intent=null;
     foe.burst={...intent,age:0};
     foe.recovery=foe.phaseTwo?.65:1.07;
+    foe.opening=foe.recovery+.22;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
     for(const victim of combat.defenders()){
       const dx=victim.x-intent.x,dy=victim.y-intent.y;
@@ -66,8 +67,8 @@ export function updateHuntBoss(combat,foe,dt){
         intent.kind==='ring'?range>=intent.inner&&range<=intent.radius:
         intent.kind==='fan'?range<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
         along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
-      if(hit && combat.canHit(victim))
-        combat.hurt(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
+      if(hit)
+        combat.enemyHit(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
           intent.kind==='fan'?'Frostatem':intent.kind==='circles'?'Bodensiegel':'Schlagbahn')));
     }
     game.audio.play(foe.kind==='dragon'?'iceBlast':foe.kind==='founder'?'bellSlam':'rootSlam');
@@ -106,8 +107,7 @@ export function updateFoundryFloor(combat,foe,dt){
   for(const victim of combat.defenders()){
     const inChannel=foundryChannels.some(({from,to,y})=>
       victim.x>=from && victim.x<=to && Math.abs(victim.y-y)<=channelWidth);
-    if(inChannel && combat.canHit(victim))
-      combat.hurt(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
+    if(inChannel) combat.enemyHit(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
   }
 }
 

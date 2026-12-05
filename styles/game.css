@@ -232,3 +232,10 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .armor-preview input{width:100%;min-width:0;accent-color:#e1b583}
 .shrine-notice{margin:0;color:#d9c7ab}
 .shrine-notice:empty{display:none}
+.finale-panel p,.epilogue-panel p{margin:0;color:#e3c9b0;line-height:1.55}
+#menuContent.finale-panel [data-ending-confirm]{border-color:#b79675;color:#f8dfae}
+.run-summary{display:grid;gap:7px;padding:10px 12px;border:1px solid #596860;background:#172328}
+.run-summary h3{margin:0;color:#e0c49f;font-size:15px}
+.run-summary ul{margin:0;padding-left:17px;display:grid;gap:5px;font-size:12px;color:#d5d9c8}
+.summary-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.summary-gallery .found-print{width:100%}
