@@ -1,5 +1,5 @@
 import { paintItemImage } from "./item-art.js";
-import { drawJournalMap } from "./cartography.js";
+import { drawAreaMap } from "./cartography.js";
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, potions, talents } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
@@ -261,8 +261,7 @@ export class GameInterface {
   }
 
   drawJournal() {
-    this.menuDetail.textContent='Kartierte Wege und entdeckte Spuren';
-    drawJournalMap(this.game,this.menuContent);
+    this.menuDetail.textContent='Entdeckte Spuren und Hinweise';
     let entries=0;
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -343,10 +342,15 @@ export class GameInterface {
     ui.menu.hidden=!type;
     if(!type) return;
     ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',pause:'Einstellungen',journal:'Fundbuch'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',pause:'pause-settings',journal:'journal'}[type];
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
+      pause:'pause-settings',map:'map',journal:'journal'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='journal'){
+    if(type==='map'){
+      ui.menuDetail.textContent='Erkundetes Gelände';
+      drawAreaMap(game,ui.menuContent);
+    }else if(type==='journal'){
       ui.drawJournal();
     } else if(type==='pause'){
       ui.menuDetail.textContent=game.active?'Spiel pausiert':'';

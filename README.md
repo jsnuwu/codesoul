@@ -6,7 +6,7 @@ Spielstände der [bisherigen Adresse](https://nullschrein-demo.onrender.com/) bl
 
 ## Erkundung
 
-Der westliche Pfad der Mooswiese führt in die Nebelklamm. Am Südhang beginnt ein Weg ins optionale Wurzelgewölbe. Mit `E` liest du Wegsteine, entzündest Signale und öffnest Abkürzungen. Das Fundbuch unter `M` zeigt die Karte der aktuellen Region. Beim Gehen werden erkundete Abschnitte eingetragen. Nebel, Basalt, Polarlicht und die Zeichentexturen sind von der [ASCII-Magic-Galerie](https://www.ascii-magic.com/ascii) inspiriert.
+Der westliche Pfad der Mooswiese führt in die Nebelklamm. Am Südhang beginnt ein Weg ins optionale Wurzelgewölbe. Mit `E` liest du Wegsteine, entzündest Signale und öffnest Abkürzungen. Mit `M` öffnest du die Karte der aktuellen Region. Beim Gehen werden erkundete Abschnitte eingetragen. Das Fundbuch mit deinen Hinweisen liegt unter `L`. Nebel, Basalt, Polarlicht und die Zeichentexturen sind von der [ASCII-Magic-Galerie](https://www.ascii-magic.com/ascii) inspiriert.
 
 ## Lokal starten
 

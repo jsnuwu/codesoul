@@ -183,7 +183,7 @@ export class Game {
         return;
       }
       if(ui.menuType==='pause') return;
-      const screens={q:'wheel',i:'bag',k:'skills',m:'journal'};
+      const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
       if(key in screens){
         if(!e.repeat && (ui.menuType || this.active)){
           e.preventDefault();

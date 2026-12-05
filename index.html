@@ -50,13 +50,13 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #closeMenu,.primary{background:#d7be8d;color:#181710;border:1px solid #f1d9a8;padding:8px 12px;white-space:nowrap}
 #closeMenu:hover,.primary:hover{background:#f0d49d}
 #menuContent{display:grid;gap:8px;margin-top:17px}
-.journal-map{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px 14px;align-items:start;padding:12px;background:#111b20;border:1px solid #495a52}
-.journal-map h3{grid-column:1/-1;margin:0;color:#eadabb;font:500 22px Georgia,serif}
-.journal-map canvas{display:block;width:100%;height:auto;border:1px solid #3e4c47}
+.area-map{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px 14px;align-items:start;padding:12px;background:#111b20;border:1px solid #495a52}
+.area-map h3{grid-column:1/-1;margin:0;color:#eadabb;font:500 22px Georgia,serif}
+.area-map canvas{display:block;width:100%;height:auto;border:1px solid #3e4c47}
 .map-key{display:grid;gap:8px;list-style:none;padding:0;margin:0;font-size:12px;color:#d4d7c6}
 .map-key li{display:flex;align-items:baseline;gap:8px}
 .map-key span{width:1.15em;flex:none;text-align:center;font-family:monospace}
-@media(max-width:480px){.journal-map{grid-template-columns:1fr}.journal-map h3{grid-column:auto}.map-key{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.area-map{grid-template-columns:1fr}.area-map h3{grid-column:auto}.map-key{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #menuContent button{width:100%;display:grid;align-content:center;gap:4px;text-align:left;background:#1b292e;color:var(--ink);border:1px solid #475b57;padding:10px 12px;min-height:54px}
 #menuContent button:hover:not(:disabled){background:#2c3c3e;border-color:var(--gold)}
 #menuContent button:disabled{color:#c1cac5;cursor:default;background:#141e22}
@@ -173,7 +173,8 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   <button type="button" data-menu="wheel"><kbd>Q</kbd> Ausrüstung</button>
   <button type="button" data-menu="bag"><kbd>I</kbd> Inventar</button>
   <button type="button" data-menu="skills"><kbd>K</kbd> Talente</button>
-  <button type="button" data-menu="journal"><kbd>M</kbd> Fundbuch</button>
+  <button type="button" data-menu="map"><kbd>M</kbd> Karte</button>
+  <button type="button" data-menu="journal"><kbd>L</kbd> Fundbuch</button>
   <button type="button" data-menu="pause"><kbd>Esc</kbd> Einstellungen</button>
   <button type="button" id="restartRun"><kbd>R</kbd> Neuer Durchlauf</button>
 </footer>
@@ -583,11 +584,11 @@ function loadChart(charted){
   }));
 }
 
-function drawJournalMap(game,container){
+function drawAreaMap(game,container){
   const area=game.area();
   const known=new Set(game.profile.charted[area.id]||[]);
   const chart=document.createElement('section');
-  chart.className='journal-map';
+  chart.className='area-map';
   const heading=document.createElement('h3');
   heading.textContent=area.name;
   const map=document.createElement('canvas');
@@ -597,6 +598,7 @@ function drawJournalMap(game,container){
   map.setAttribute('aria-label','Karte der erkundeten Teile von '+area.name);
   const ctx=map.getContext('2d');
   const offset=27,unit=map.width-2*offset,tile=unit/chartSize;
+  const subtiles=4,subtile=tile/subtiles,step=chartStep/subtiles;
   const pixel=(x,y)=>[offset+(x+mapRadius)*unit/(mapRadius*2),
     offset+(y+mapRadius)*unit/(mapRadius*2)];
   ctx.fillStyle='#141d22';
@@ -609,17 +611,41 @@ function drawJournalMap(game,container){
   ctx.fillText('N',map.width/2,18);
   for(const id of known){
     const c=id%chartSize,r=Math.floor(id/chartSize);
-    const x=(c+.5)*chartStep-mapRadius,y=(r+.5)*chartStep-mapRadius;
-    const elevation=game.world.groundHeight(x,y);
-    ctx.fillStyle=game.sceneRenderer.surface.water(x,y)?'#335668':
-      elevation>.75?'#817a60':elevation>.32?'#676650':'#505c4a';
-    ctx.fillRect(offset+c*tile+.55,offset+r*tile+.55,tile-1.10,tile-1.10);
-    if(game.sceneRenderer.surface.path(x,y)>.30){
-      ctx.beginPath();
-      ctx.fillStyle='#b9aa81';
-      ctx.arc(...pixel(x,y),2.3,0,Math.PI*2);
-      ctx.fill();
+    for(let v=0;v<subtiles;v++){
+      for(let u=0;u<subtiles;u++){
+        const x=c*chartStep+(u+.5)*step-mapRadius,y=r*chartStep+(v+.5)*step-mapRadius;
+        const elevation=game.world.groundHeight(x,y);
+        const moist=game.sceneRenderer.surface.water(x,y);
+        ctx.fillStyle=moist?'#335668':elevation>1.10?'#96906d':elevation>.72?'#817a60':
+          elevation>.29?'#6a6b55':'#505c4a';
+        ctx.fillRect(offset+c*tile+u*subtile,offset+r*tile+v*subtile,subtile+.35,subtile+.35);
+      }
     }
+  }
+
+  ctx.lineWidth=1.65;
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#c9b991';
+  for(const trail of landscapes[area.id].trails){
+    ctx.beginPath();
+    let connected=false;
+    for(let p=1;p<trail.length;p++){
+      const [ax,ay]=trail[p-1], [bx,by]=trail[p];
+      const segments=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.24));
+      for(let i=0;i<=segments;i++){
+        const t=i/segments;
+        const x=ax+(bx-ax)*t,y=ay+(by-ay)*t;
+        if(!known.has(chartIndex(x,y))){
+          connected=false;
+          continue;
+        }
+        const at=pixel(x,y);
+        if(connected) ctx.lineTo(...at);
+        else ctx.moveTo(...at);
+        connected=true;
+      }
+    }
+    ctx.stroke();
   }
 
   const drawMark=(point,label,color)=>{
@@ -649,9 +675,9 @@ function drawJournalMap(game,container){
   sites.forEach((site,i)=>marker(site,String(i+1),site.name,'#d7e4c4'));
   for(const exit of game.world.exits()){
     const crossed=known.has(chartIndex(exit.x,exit.y));
-    if(!crossed || exit.gateEnd) continue;
+    if(!crossed) continue;
     const locked=game.world.isShortcutLocked(exit);
-    marker(exit,locked?'×':'›',locked?game.world.gateName(exit):areas[exit.index].name,
+    marker(exit,locked?'×':'›',locked?game.world.gateName(exit):exit.label??areas[exit.index].name,
       locked?'#dda990':'#b8d7dc');
   }
   marker(game.player,'◆','Dein Standort','#ffe5ae');
@@ -2748,8 +2774,7 @@ class GameInterface {
   }
 
   drawJournal() {
-    this.menuDetail.textContent='Kartierte Wege und entdeckte Spuren';
-    drawJournalMap(this.game,this.menuContent);
+    this.menuDetail.textContent='Entdeckte Spuren und Hinweise';
     let entries=0;
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -2830,10 +2855,15 @@ class GameInterface {
     ui.menu.hidden=!type;
     if(!type) return;
     ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',pause:'Einstellungen',journal:'Fundbuch'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',pause:'pause-settings',journal:'journal'}[type];
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
+      pause:'pause-settings',map:'map',journal:'journal'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='journal'){
+    if(type==='map'){
+      ui.menuDetail.textContent='Erkundetes Gelände';
+      drawAreaMap(game,ui.menuContent);
+    }else if(type==='journal'){
       ui.drawJournal();
     } else if(type==='pause'){
       ui.menuDetail.textContent=game.active?'Spiel pausiert':'';
@@ -6654,7 +6684,7 @@ class Game {
         return;
       }
       if(ui.menuType==='pause') return;
-      const screens={q:'wheel',i:'bag',k:'skills',m:'journal'};
+      const screens={q:'wheel',i:'bag',k:'skills',m:'map',l:'journal'};
       if(key in screens){
         if(!e.repeat && (ui.menuType || this.active)){
           e.preventDefault();

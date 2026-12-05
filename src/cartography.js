@@ -1,5 +1,6 @@
 import { areas, mapRadius } from "./data.js";
 import { clamp } from "./math.js";
+import { landscapes } from "./landscape.js";
 
 const chartStep=2;
 const chartSize=mapRadius*2/chartStep;
@@ -34,11 +35,11 @@ export function loadChart(charted){
   }));
 }
 
-export function drawJournalMap(game,container){
+export function drawAreaMap(game,container){
   const area=game.area();
   const known=new Set(game.profile.charted[area.id]||[]);
   const chart=document.createElement('section');
-  chart.className='journal-map';
+  chart.className='area-map';
   const heading=document.createElement('h3');
   heading.textContent=area.name;
   const map=document.createElement('canvas');
@@ -48,6 +49,7 @@ export function drawJournalMap(game,container){
   map.setAttribute('aria-label','Karte der erkundeten Teile von '+area.name);
   const ctx=map.getContext('2d');
   const offset=27,unit=map.width-2*offset,tile=unit/chartSize;
+  const subtiles=4,subtile=tile/subtiles,step=chartStep/subtiles;
   const pixel=(x,y)=>[offset+(x+mapRadius)*unit/(mapRadius*2),
     offset+(y+mapRadius)*unit/(mapRadius*2)];
   ctx.fillStyle='#141d22';
@@ -60,17 +62,41 @@ export function drawJournalMap(game,container){
   ctx.fillText('N',map.width/2,18);
   for(const id of known){
     const c=id%chartSize,r=Math.floor(id/chartSize);
-    const x=(c+.5)*chartStep-mapRadius,y=(r+.5)*chartStep-mapRadius;
-    const elevation=game.world.groundHeight(x,y);
-    ctx.fillStyle=game.sceneRenderer.surface.water(x,y)?'#335668':
-      elevation>.75?'#817a60':elevation>.32?'#676650':'#505c4a';
-    ctx.fillRect(offset+c*tile+.55,offset+r*tile+.55,tile-1.10,tile-1.10);
-    if(game.sceneRenderer.surface.path(x,y)>.30){
-      ctx.beginPath();
-      ctx.fillStyle='#b9aa81';
-      ctx.arc(...pixel(x,y),2.3,0,Math.PI*2);
-      ctx.fill();
+    for(let v=0;v<subtiles;v++){
+      for(let u=0;u<subtiles;u++){
+        const x=c*chartStep+(u+.5)*step-mapRadius,y=r*chartStep+(v+.5)*step-mapRadius;
+        const elevation=game.world.groundHeight(x,y);
+        const moist=game.sceneRenderer.surface.water(x,y);
+        ctx.fillStyle=moist?'#335668':elevation>1.10?'#96906d':elevation>.72?'#817a60':
+          elevation>.29?'#6a6b55':'#505c4a';
+        ctx.fillRect(offset+c*tile+u*subtile,offset+r*tile+v*subtile,subtile+.35,subtile+.35);
+      }
     }
+  }
+
+  ctx.lineWidth=1.65;
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#c9b991';
+  for(const trail of landscapes[area.id].trails){
+    ctx.beginPath();
+    let connected=false;
+    for(let p=1;p<trail.length;p++){
+      const [ax,ay]=trail[p-1], [bx,by]=trail[p];
+      const segments=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.24));
+      for(let i=0;i<=segments;i++){
+        const t=i/segments;
+        const x=ax+(bx-ax)*t,y=ay+(by-ay)*t;
+        if(!known.has(chartIndex(x,y))){
+          connected=false;
+          continue;
+        }
+        const at=pixel(x,y);
+        if(connected) ctx.lineTo(...at);
+        else ctx.moveTo(...at);
+        connected=true;
+      }
+    }
+    ctx.stroke();
   }
 
   const drawMark=(point,label,color)=>{
@@ -100,9 +126,9 @@ export function drawJournalMap(game,container){
   sites.forEach((site,i)=>marker(site,String(i+1),site.name,'#d7e4c4'));
   for(const exit of game.world.exits()){
     const crossed=known.has(chartIndex(exit.x,exit.y));
-    if(!crossed || exit.gateEnd) continue;
+    if(!crossed) continue;
     const locked=game.world.isShortcutLocked(exit);
-    marker(exit,locked?'×':'›',locked?game.world.gateName(exit):areas[exit.index].name,
+    marker(exit,locked?'×':'›',locked?game.world.gateName(exit):exit.label??areas[exit.index].name,
       locked?'#dda990':'#b8d7dc');
   }
   marker(game.player,'◆','Dein Standort','#ffe5ae');
