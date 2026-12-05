@@ -1,0 +1,549 @@
+import { clamp } from "./math.js";
+import { mapRadius } from "./data.js";
+import { landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
+import { scenicHash } from "./surface.js";
+
+const stillWorld=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const habitats={
+  meadow:[[-8.9,-6.2,'birch'],[-9.5,-5.7,'birch'],[5.7,-3.6,'birch'],[6.4,-3.9,'birch'],
+    [2.4,4.35,'flowers'],[4.4,6.32,'flowers'],[-6.3,3.8,'flowers'],[-3.2,8.35,'birch']],
+  ford:[[-1.4,-1.7,'reeds'],[1.9,-2.02,'reeds'],[5.65,-1.55,'reeds'],[.25,4.2,'reeds'],
+    [5.1,3.43,'reeds'],[2.62,6.74,'reeds'],[-5.65,7.3,'birch']],
+  sanctum:[[-5.0,-3.64,'shale'],[-5.65,-5.31,'shale'],[.35,-3.65,'shale'],
+    [5.1,2.1,'shale'],[8.3,5.8,'shale'],[-4.8,8.35,'shale']],
+  archive:[[-2.25,-3.15,'reeds'],[-3.1,-.28,'reeds'],[-4.05,2.3,'reeds'],[-3.5,4.65,'reeds'],
+    [-1.4,5.7,'reeds'],[1.70,2.65,'reeds'],[4.15,6.41,'reeds'],[8.1,-3.35,'reeds']],
+  gorge:[[-9,-5.8,'basalt'],[-7.98,-6.2,'basalt'],[-5.61,-6.44,'basalt'],
+    [2.84,-7.2,'basalt'],[7.25,-9.6,'basalt'],[6.2,2.55,'basalt'],[-4.8,8.3,'reeds']],
+  aurora:[[-8.3,-4.89,'ice'],[-5.5,-5.93,'ice'],[-3.1,-8.7,'ice'],[-5.9,3.2,'ice'],
+    [1.27,5.6,'ice'],[7.4,-6.27,'ice'],[9.7,-9.4,'ice'],[6.6,7.4,'ice']],
+  roots:[[-3.86,-7.5,'fungi'],[-6.42,-3.43,'fungi'],[-2.55,-4.95,'fungi'],[-3.6,.47,'fungi'],
+    [2.9,1.97,'fungi'],[-2.49,4.67,'fungi'],[3.0,5.58,'fungi'],[6.22,7.95,'fungi'],[8.3,10.05,'fungi']]
+};
+
+export class WorldScenery {
+  constructor(game){
+    this.game=game;
+    this.relief=new Map();
+    this.ranges=new Map();
+    this.plants=new Map();
+    this.footsteps=[];
+    this.footOrigin=null;
+    this.footIndex=0;
+  }
+
+  drawSky(){
+    const {game}=this;
+    const r=game.sceneRenderer;
+    const {ctx,width,height}=r;
+    const area=game.area().id,style=landscapes[area];
+    const sky=ctx.createLinearGradient(0,0,0,height);
+    sky.addColorStop(0,style.sky[2]);
+    sky.addColorStop(.39,style.sky[1]);
+    sky.addColorStop(.50,style.sky[0]);
+    sky.addColorStop(1,style.sky[2]);
+    ctx.fillStyle=sky;
+    ctx.fillRect(0,0,width,height);
+
+    const below=game.area().underground;
+    let ranges=this.ranges.get(area);
+    if(!ranges){
+      ranges=Array.from({length:3},(_,layer)=>Array.from({length:68},(_,i)=>{
+        return Math.sin(i*.27+layer*2)*.028+Math.sin(i*.093+layer)*.069+
+          Math.sin(i*.58+layer)*.019+scenicHash(i,layer+100)*.022;
+      }));
+      this.ranges.set(area,ranges);
+    }
+    const horizon=height*(below?.25:.41);
+    ctx.save();
+    const [lightX,lightY]=[width*(area==='aurora'?.70:.33),height*(below?.23:.41)];
+    const spread=Math.max(2,width*.57);
+    const bloom=ctx.createRadialGradient(lightX,lightY,0,lightX,lightY,spread);
+    bloom.addColorStop(0,style.haze+(below?'39':'68'));
+    bloom.addColorStop(.43,style.haze+'23');
+    bloom.addColorStop(1,style.haze+'00');
+    ctx.fillStyle=bloom;
+    ctx.fillRect(0,0,width,height);
+    for(let layer=0;layer<ranges.length;layer++){
+      const points=ranges[layer],shift=clamp((r.camera[0]-r.camera[1])*.008,-.15,.15);
+      const edge=points.map((rise,i)=>[
+        width*(i/(points.length-1)*1.5-.25-shift*(.5+layer*.22)),
+        horizon+height*(layer*.042+(below?-rise:rise)*(1+layer*.36))]);
+      ctx.fillStyle=layer===0?style.sky[0]:layer===1?style.sky[1]:style.sky[2];
+      ctx.globalAlpha=below?.36:.52+layer*.10;
+      ctx.beginPath();
+      edge.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      const end=below?0:height;
+      ctx.lineTo(width*1.35,end);
+      ctx.lineTo(-width*.35,end);
+      ctx.closePath();
+      ctx.fill();
+      if(layer<2){
+        ctx.font=Math.max(8,Math.min(15,width/110))+'px monospace';
+        ctx.fillStyle=style.ink;
+        for(let i=1;i<edge.length;i++){
+          const [x,y]=edge[i];
+          if(x<0 || x>width) continue;
+          const seed=scenicHash(i,layer+8);
+          ctx.globalAlpha=.12+seed*.16;
+          ctx.fillText(terrainMarks[area][i%terrainMarks[area].length],x,y+(below?-1:1)*seed*18);
+          if(seed>.58) ctx.fillText('.',x+3,y+(below?-1:1)*(9+seed*28));
+        }
+      }
+    }
+    if(below){
+      for(let i=0;i<11;i++){
+        const seed=scenicHash(i,626);
+        const x=width*(i*.105-.065-(r.camera[0]-r.camera[1])*.006);
+        const endX=x+width*(seed-.5)*.11;
+        const endY=height*(.13+seed*.25);
+        for(let branch=0;branch<2;branch++){
+          ctx.globalAlpha=branch?.57:.72;
+          ctx.strokeStyle=branch?'#423e2e':'#222623';
+          ctx.lineWidth=Math.max(.85,width*(.009+seed*.01)*(branch?.33:1));
+          ctx.beginPath();
+          ctx.moveTo(x,-3);
+          ctx.bezierCurveTo(x-width*.049,height*.13,endX+width*.029,height*.19,endX,endY);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  terrainPanels(area){
+    if(this.relief.has(area)) return this.relief.get(area);
+    const panels=[];
+    const step=.57;
+    const {rock,relief}=landscapes[area];
+    for(const [x,y,rx,ry] of relief){
+      for(let u=x-rx-.57;u<x+rx+.57;u+=step){
+        for(let v=y-ry-.57;v<y+ry+.57;v+=step){
+          const pts=[[u,v],[u+step,v],[u+step,v+step],[u,v+step]];
+          const z=pts.map(([a,b])=>reliefHeight(area,a,b));
+          const peak=Math.max(...z);
+          if(peak<.025) continue;
+          const gradient=(z[0]+z[3]-z[1]-z[2])*.23+(z[0]+z[1]-z[2]-z[3])*.48;
+          const seed=scenicHash(Math.round(u*11),Math.round(v*13));
+          const light=clamp(gradient+seed*.07,-.32,.42);
+          const color=rock[light>.15?2:light>-.05?1:0];
+          const trail=trailCoverage(area,u+step*.5,v+step*.5);
+          panels.push({x:u+step*.5,y:v+step*.5,peak,step,
+            points:pts.map(([a,b],i)=>[a,b,z[i]+.011]),color,light,seed,trail});
+        }
+      }
+    }
+    panels.sort((a,b)=>a.x+a.y-b.x-b.y);
+    this.relief.set(area,panels);
+    return panels;
+  }
+
+  drawRelief(){
+    const {game}=this;
+    const r=game.sceneRenderer,area=game.area().id;
+    const {ctx,scale}=r;
+    const atlas=r.surface.atlases.get(area);
+    ctx.save();
+    for(const tile of this.terrainPanels(area)){
+      const visibility=r.worldReveal.visibility(tile.x,tile.y);
+      if(visibility<.025) continue;
+      const [x,y]=r.project(tile.x,tile.y,tile.peak);
+      if(x<-scale || x>r.width+scale || y<-scale || y>r.height+scale) continue;
+      const points=tile.points.map(point=>r.project(...point));
+      const opacity=visibility*clamp(tile.peak*6.2,.15,1);
+      if(atlas){
+        const [a,b,c,d]=points,side=tile.step;
+        const sx=atlas.width/(2*mapRadius),margin=.047;
+        const x0=tile.points[0][0]+mapRadius,y0=tile.points[0][1]+mapRadius;
+        ctx.save();
+        ctx.globalAlpha=opacity;
+        ctx.beginPath();
+        const cx=(a[0]+c[0])*.5,cy=(a[1]+c[1])*.5;
+        points.forEach(([px,py],i)=>{
+          const length=Math.hypot(px-cx,py-cy)||1;
+          const u=px+(px-cx)*.41/length,v=py+(py-cy)*.41/length;
+          if(i) ctx.lineTo(u,v);
+          else ctx.moveTo(u,v);
+        });
+        ctx.closePath();
+        ctx.clip();
+        const east=[(b[0]+c[0]-a[0]-d[0])/(2*side),(b[1]+c[1]-a[1]-d[1])/(2*side)];
+        const south=[(c[0]+d[0]-a[0]-b[0])/(2*side),(c[1]+d[1]-a[1]-b[1])/(2*side)];
+        ctx.transform(...east,...south,a[0],a[1]);
+        ctx.drawImage(atlas,(x0-margin)*sx,(y0-margin)*sx,(side+margin*2)*sx,(side+margin*2)*sx,
+          -margin,-margin,side+margin*2,side+margin*2);
+        ctx.restore();
+      }
+      ctx.globalAlpha=opacity*(.12+Math.abs(tile.light)*.53);
+      r.polygon(points,tile.color);
+      if(tile.seed<.71 || tile.trail>.7 || scale<16) continue;
+      ctx.globalAlpha=visibility*(tile.seed-.58)*.79;
+      ctx.font=Math.max(7,scale*.16)+'px monospace';
+      ctx.fillStyle=landscapes[area].ink;
+      ctx.fillText(terrainMarks[area][Math.floor(tile.seed*100)%terrainMarks[area].length],x,y+scale*.08);
+    }
+    ctx.restore();
+  }
+
+  landmark(){
+    const region=landscapes[this.game.area().id];
+    return {...region.landmark,shadowRadius:1.55,
+      draw:()=>this[region.landmark.kind](region.landmark.x,region.landmark.y)};
+  }
+
+  habitat(){
+    const area=this.game.area().id;
+    if(!this.plants.has(area)){
+      this.plants.set(area,habitats[area].map(([x,y,kind],seed)=>({
+        x,y,shadowRadius:kind==='birch'?.45:.24,draw:()=>this.plant(x,y,kind,seed)
+      })));
+    }
+    return this.plants.get(area);
+  }
+
+  plant(x,y,kind,seed){
+    const {game}=this;
+    const {sceneRenderer:r,world,terrain}=game,{ctx,scale}=r;
+    const z=world.groundHeight(x,y);
+    const wind=stillWorld?.matches?0:Math.sin(game.time*2+x*.7+y)*.11;
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const opacity=ctx.globalAlpha;
+    ctx.save();
+    ctx.lineCap='round';
+    if(kind==='birch'){
+      const tall=1.65+scenicHash(seed,42)*.75;
+      const trunk=[at(-.048,0,.01),at(.067,0,.01),at(.18+wind*.18,.04,tall),at(.12+wind*.18,.04,tall)];
+      r.polygon(trunk,'#d0cbbb');
+      for(let i=0;i<6;i++){
+        const height=tall*(.12+i*.135);
+        const [px,py]=at(.16*height/tall,.013,height);
+        ctx.fillStyle=i%2?'#61594d':'#827869';
+        ctx.fillRect(px-scale*.027,py,scale*.077,Math.max(1,scale*.023));
+      }
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI*.71,rad=.24+.39*scenicHash(i,seed+70);
+        const u=Math.cos(a)*rad+wind*(rad+.54),v=Math.sin(a)*rad*.69;
+        const h=tall+.42+Math.sin(i*1.72)*.43;
+        const shade=['#5d6e48','#859265','#a0a06e'][i%3];
+        r.polygon([at(u-.32,v,h),at(u-.07,v-.17,h+.24),at(u+.29,v-.13,h+.06),
+          at(u+.23,v+.13,h-.18),at(u-.12,v+.13,h-.19)],shade);
+        if(i%2===0) r.glyph(x+u,y+v,z+h+.027,i,'#bbbc84',Math.max(7,scale*.12));
+      }
+    }else if(kind==='reeds'||kind==='flowers'){
+      for(let i=0;i<10;i++){
+        const seedX=scenicHash(seed*17+i,43);
+        const u=(seedX-.5)*1.48,v=(scenicHash(seed*37+i,57)-.5)*.81;
+        const h=kind==='reeds'?.46+seedX*.54:.19+seedX*.24;
+        const foot=at(u,v,.01),tip=at(u+wind*h*1.6,v+.083,h);
+        ctx.beginPath();
+        ctx.moveTo(...foot);
+        ctx.quadraticCurveTo(...at(u-.08,v,h*.54),...tip);
+        ctx.lineWidth=Math.max(.65,scale*(kind==='reeds'?.020:.013));
+        ctx.strokeStyle=i%3?'#84916a':'#68775a';
+        ctx.stroke();
+        ctx.fillStyle=kind==='reeds'?'#ad936b':i%3===0?'#ead79a':'#bbc4ab';
+        ctx.beginPath();
+        ctx.ellipse(...tip,Math.max(1,scale*.027),Math.max(1,scale*(kind==='reeds'?.065:.028)),-.24,0,Math.PI*2);
+        ctx.fill();
+      }
+    }else if(kind==='fungi'){
+      const haze=.43+Math.sin(game.time*.86+seed)*.10;
+      r.lighting.groundGlow(x,y,z+.03,.61,'#bfdb8d',stillWorld?.matches?.30:haze);
+      for(let i=0;i<7;i++){
+        const a=i*2.39,dist=i*.068;
+        const u=Math.cos(a)*dist,v=Math.sin(a)*dist;
+        const h=.14+scenicHash(i,seed+8)*.21;
+        const w=.08+h*.31;
+        r.polygon([at(u-.023,v,.006),at(u+.025,v,.006),at(u+.021,v,h),at(u-.03,v,h)],'#868d64');
+        r.polygon([at(u-w,v,h),at(u-w*.62,v-.071,h+.073),at(u+w*.64,v-.072,h+.068),at(u+w,v,h),
+          at(u+.054,v+.04,h-.011),at(u-.091,v+.036,h-.015)],i%2?'#d3d5a3':'#b0c198');
+      }
+    }else{
+      for(let i=0;i<3;i++){
+        const u=(i-1)*.32,v=(i%2-.5)*.39;
+        if(kind==='ice'){
+          const h=.38+scenicHash(i,seed+29)*.57;
+          r.polygon([at(u-.13,v+.02,.02),at(u+.09,v-.043,h),at(u+.11,v+.14,h*.56),at(u+.16,v+.08,.02)],'#78a5aa');
+          r.polygon([at(u-.13,v+.02,.02),at(u-.01,v-.033,h*.63),at(u+.09,v-.043,h),at(u+.024,v+.044,.055)],'#b2cfcb');
+        }else{
+          terrain.outcrop(x+u,y+v,z,.26+(i%2)*.10,.23,kind==='basalt'?.66+i*.28:.28+i*.23,seed*4+i);
+        }
+      }
+    }
+    ctx.globalAlpha=opacity;
+    ctx.restore();
+  }
+
+  drawFootsteps(dt){
+    const {game}=this;
+    const {player,world,sceneRenderer:r}=game,{ctx,scale}=r;
+    const area=game.area().id;
+    const previous=this.footOrigin;
+    if(!previous || previous.area!==area || Math.hypot(player.x-previous.x,player.y-previous.y)>2.7){
+      this.footOrigin={x:player.x,y:player.y,area};
+      this.footsteps=[];
+    }else if(game.active && !game.ui.menuType && !game.roll &&
+      Math.hypot(player.x-previous.x,player.y-previous.y)>(game.combat.sprinting?.56:.41)){
+      const side=this.footIndex++%2?.13:-.13;
+      const x=player.x-Math.sin(game.aim)*side,y=player.y+Math.cos(game.aim)*side;
+      this.footsteps.push({x,y,age:0,angle:game.aim,wet:world.floodwater(x,y)});
+      this.footOrigin={x:player.x,y:player.y,area};
+    }
+    for(const foot of this.footsteps) foot.age+=dt;
+    this.footsteps=this.footsteps.filter(foot=>foot.age<(foot.wet?.65:3.75)).slice(-20);
+    ctx.save();
+    for(const {x,y,age,angle,wet} of this.footsteps){
+      if(!wet && area!=='aurora' && area!=='roots' && r.surface.path(x,y)<.22) continue;
+      const [px,py]=r.project(x,y,world.groundHeight(x,y)+.027);
+      ctx.globalAlpha=wet?(1-age/.65)*.66:(1-age/3.75)*.26;
+      ctx.beginPath();
+      if(wet){
+        const radius=Math.max(2,scale*(.093+(stillWorld?.matches?0:age*.57)));
+        ctx.ellipse(px,py,radius,radius*.46,0,.1,Math.PI*1.82);
+        ctx.strokeStyle='#accbca';
+        ctx.lineWidth=Math.max(.7,scale*.017);
+        ctx.stroke();
+      }else{
+        const c=Math.cos(angle),s=Math.sin(angle);
+        ctx.ellipse(px,py,Math.max(1,scale*.097),Math.max(1,scale*.044),
+          Math.atan2((c+s)*.46,(c-s)*.866),0,Math.PI*2);
+        ctx.fillStyle='#252b28';
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  watch(x,y){
+    const {terrain,world,sceneRenderer:r,time}=this.game;
+    const z=world.groundHeight(x,y)-.12;
+    const rough=['#94886c','#655c4f','#4d473e'];
+    const point=(u,v,h)=>r.project(x+u,y+v,z+h);
+    for(let i=0;i<4;i++){
+      const q=1.48-i*.13;
+      terrain.block(x-q*.49,y-q*.49,z+i*.18,q,q,.18,rough);
+    }
+    for(const [u,v,h] of [[-.48,-.42,2.4],[.52,-.41,2.52],[-.47,.45,1.07],[.46,.45,.58]]){
+      for(let i=0;i<h/.32;i++){
+        const w=.41-(i%2)*.065;
+        terrain.block(x+u-w*.5,y+v-.22,z+.68+i*.31,w,.44,.30,rough);
+      }
+    }
+    terrain.block(x-.65,y-.60,z+3.07,1.35,.42,.18,rough);
+    const ctx=r.ctx;
+    const opacity=ctx.globalAlpha;
+    for(let i=0;i<8;i++){
+      const a=i/8,b=(i+1)/8;
+      const flag=t=>point(.12+t*.93,-.33+(stillWorld?.matches?0:Math.sin(time*2.7-t*7)*t*.16),3.0-t*.28);
+      ctx.globalAlpha=opacity*(.86+i%2*.10);
+      const f=flag(a),g=flag(b);
+      r.polygon([f,g,[g[0],g[1]+r.scale*.65*(1-b*.18)],[f[0],f[1]+r.scale*.65*(1-a*.18)]],
+        i%2?'#9b7952':'#a98b63');
+    }
+    ctx.globalAlpha=opacity*.75;
+    r.glyph(x+.55,y-.32,z+2.67,4,'#ecd39c',Math.max(8,r.scale*.25));
+    ctx.globalAlpha=opacity;
+    for(const u of [-.88,.89]) terrain.outcrop(x+u,y+.47,z+.05,.42,.33,.31,Math.round((u+2)*7));
+  }
+
+  mill(x,y){
+    const {terrain,world,sceneRenderer:r,time}=this.game;
+    const z=world.groundHeight(x,y)-.21;
+    const wall=['#8c8974','#5b5e56','#404847'];
+    terrain.block(x-1.42,y-.72,z,2.85,1.46,.34,wall);
+    terrain.block(x-1.16,y-.64,z+.34,1.66,1.34,1.48,wall);
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const back=[p(-1.28,-.73,1.72),p(.60,-.73,1.72),p(.57,-.03,2.27),p(-1.25,-.03,2.27)];
+    const front=[back[3],back[2],p(.64,.83,1.74),p(-1.29,.83,1.74)];
+    r.polygon(back,'#656960');
+    r.polygon(front,'#52483e');
+    r.polygon([p(-.89,.71,.37),p(-.52,.71,.37),p(-.52,.71,1.08),p(-.89,.71,1.08)],'#211f20');
+    const {ctx,scale}=r;
+    const alpha=ctx.globalAlpha;
+    for(let i=0;i<8;i++){
+      ctx.strokeStyle=i%2?'#877764':'#372f2e';
+      ctx.lineWidth=Math.max(.6,scale*.019);
+      const u=-1.24+i*.24;
+      ctx.beginPath();
+      ctx.moveTo(...p(u,-.04,2.27));
+      ctx.lineTo(...p(u,.82,1.74));
+      ctx.stroke();
+    }
+    const spin=stillWorld?.matches?.12:time*.39;
+    const rim=(angle,radius,depth=.84)=>p(1.13+Math.cos(angle)*radius,depth,1.03+Math.sin(angle)*radius);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6+spin,b=a+Math.PI/6;
+      r.polygon([rim(a,.83),rim(b,.83),rim(b,.70),rim(a,.70)],i%2?'#7e674e':'#564b3e');
+      r.polygon([rim(a-.023,.02),rim(a-.031,.75),rim(a+.041,.75),rim(a+.12,.02)],'#685447');
+      r.polygon([rim(a-.04,.83),rim(a+.05+Math.PI/12,.83),rim(a+.05+Math.PI/12,.83,.68),rim(a-.04,.83,.68)],'#a08b65');
+    }
+    ctx.globalAlpha=alpha*.79;
+    r.polygon([rim(0,.15),rim(Math.PI/2,.22),rim(Math.PI,.15),rim(3*Math.PI/2,.22)],'#9b9880');
+    if(!stillWorld?.matches){
+      ctx.fillStyle='#bad6c7';
+      for(let i=0;i<8;i++){
+        const t=(time*.9+i*.13)%1;
+        const [px,py]=p(1.33+i%3*.15+t*.44,.90+t*.18,.49*(1-t*t));
+        ctx.globalAlpha=alpha*.45*Math.sin(t*Math.PI);
+        ctx.fillRect(px,py,1+scale*(1-t)*.028,1+scale*.018);
+      }
+    }
+    ctx.globalAlpha=alpha;
+  }
+
+  dial(x,y){
+    const {sceneRenderer:r,world,terrain,time}=this.game;
+    const z=world.groundHeight(x,y)-.23;
+    const pale=['#a69b90','#756963','#504752'];
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    for(let i=0;i<3;i++){
+      const width=3.12-i*.48;
+      terrain.block(x-width/2,y-width*.37,z+i*.125,width,width*.74,.125,pale);
+    }
+    const hoop=(a,rad=.96,depth=0)=>at(Math.cos(a)*rad,depth,.81+Math.sin(a)*rad);
+    for(let i=0;i<14;i++){
+      if(i===4 || i===5 || i===6) continue;
+      const a=i*Math.PI/14,b=(i+1)*Math.PI/14;
+      r.polygon([hoop(a),hoop(b),hoop(b,1.32),hoop(a,1.32)],i%2?'#778184':'#9a9d8e');
+      r.polygon([hoop(a,1.32),hoop(b,1.32),hoop(b,1.32,-.18),hoop(a,1.32,-.18)],'#565860');
+      if(i%2===0) r.glyph(x+Math.cos(a)*1.16,y-.02,z+.81+Math.sin(a)*1.16,i,'#d4c195',Math.max(7,r.scale*.16));
+    }
+    const lean=stillWorld?.matches?0:Math.sin(time*.49)*.10;
+    r.polygon([at(-.68,.04,.45),at(.41,.19,.41),at(.18+lean,.08,1.80)],'#775950');
+    r.polygon([at(.22,-.03,.47),at(.41,.19,.41),at(.18+lean,.08,1.80)],'#b5a284');
+    for(let i=0;i<4;i++){
+      terrain.outcrop(x-.92+i*.49,y+.93,z+.32,.26,.23,.26,i+8);
+    }
+  }
+
+  cloister(x,y){
+    const {sceneRenderer:r,world,terrain}=this.game;
+    const z=world.groundHeight(x,y)-.12;
+    const stone=['#8d9480','#5b7066','#3b514c'];
+    terrain.block(x-1.60,y-.98,z,3.15,1.98,.17,stone);
+    for(const u of [-1.22,-.37,.48,1.31]){
+      for(let i=0;i<5;i++){
+        const offset=(i%2)*.034;
+        terrain.block(x+u-.16+offset,y-.50,z+.17+i*.30,.32-offset,.35,.29,stone);
+      }
+    }
+    for(const u of [-.80,.05,.90]){
+      for(let i=0;i<7;i++){
+        const a=i*Math.PI/7,b=(i+1)*Math.PI/7;
+        const p=(angle,q)=>r.project(x+u+Math.cos(angle)*q,y-.31,z+1.39+Math.sin(angle)*q);
+        r.polygon([p(a,.31),p(b,.31),p(b,.47),p(a,.47)],i%2?'#7d8b7b':'#9aa08c');
+      }
+    }
+    for(let i=0;i<11;i++){
+      const u=x-1.31+i*.25;
+      const v=y+.78+(scenicHash(i,81)-.5)*.49;
+      r.glyph(u,v,z+.19+(i%3)*.10,i,'#a8b394',Math.max(7,r.scale*.16));
+    }
+  }
+
+  organ(x,y){
+    const {sceneRenderer:r,world,terrain,time}=this.game;
+    const z=world.groundHeight(x,y)-.18;
+    const columns=[[-1.42,.51,1.3],[-1.05,.17,2.01],[-.65,-.13,2.87],[-.03,-.21,3.42],
+      [.53,-.01,2.74],[1.10,.28,2.16],[1.53,.61,1.48]];
+    for(const [i,[u,v,h]] of columns.entries()){
+      terrain.outcrop(x+u,y+v,z,.36+i%3*.035,.35,h,4+i);
+      if(i%2===0) r.glyph(x+u+.1,y+v+.22,z+h*.56,i,'#afbbbf',Math.max(7,r.scale*.18));
+    }
+    if(!stillWorld?.matches){
+      const ctx=r.ctx,alpha=ctx.globalAlpha;
+      for(let i=0;i<8;i++){
+        const drift=(time*.25+i*.133)%1;
+        ctx.globalAlpha=alpha*Math.sin(drift*Math.PI)*.52;
+        r.glyph(x-.96+drift*2.5,y+.35+(i%3)*.08,z+1.31+drift*.51+i*.087,i,'#b4bdc2',Math.max(7,r.scale*.19));
+      }
+      ctx.globalAlpha=alpha;
+    }
+  }
+
+  cairn(x,y){
+    const {sceneRenderer:r,world,terrain,time}=this.game;
+    const z=world.groundHeight(x,y)-.13;
+    for(let i=0;i<6;i++){
+      const w=1.33-i*.156;
+      terrain.outcrop(x+Math.sin(i*2.1)*.15,y+Math.cos(i*1.3)*.13,z+i*.29,w*.57,w*.44,.36,i+37);
+    }
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    r.polygon([at(.39,-.08,.24),at(.72,.15,.39),at(.91,.02,1.12),at(.43,.11,.52)],'#8dcecc');
+    r.polygon([at(.72,.15,.39),at(.94,.39,.36),at(.91,.02,1.12)],'#4c8b9b');
+    for(let i=0;i<5;i++){
+      const pulse=stillWorld?.matches?0:Math.sin(time*2.1+i)*.13;
+      r.glyph(x+.80+i*.15,y+.18+i*.06,z+1.14+i*.12+pulse,i,'#bbe7d6',Math.max(7,r.scale*.17));
+    }
+  }
+
+  roots(x,y){
+    const {sceneRenderer:r,world,terrain,time}=this.game;
+    const z=world.groundHeight(x,y)-.16;
+    const {ctx}=r,alpha=ctx.globalAlpha;
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    for(const side of [-1,1]){
+      terrain.outcrop(x+side*1.34,y-.32,z,.55,.47,1.08,side+20);
+      for(let j=0;j<4;j++){
+        const path=[p(side*(1.72+j*.16),.55+j*.24,.12),
+          p(side*(1.24-j*.09),.19,.47+j*.27),
+          p(side*(.76+j*.072),-.16,1.35+j*.21),p(side*.32,-.27,2.92-j*.21)];
+        ctx.beginPath();
+        ctx.moveTo(...path[0]);
+        ctx.bezierCurveTo(...path[1],...path[2],...path[3]);
+        ctx.strokeStyle=j%2?'#625d39':'#79704a';
+        ctx.lineWidth=Math.max(2,r.scale*(.125-j*.022));
+        ctx.lineCap='round';
+        ctx.stroke();
+        ctx.lineWidth=Math.max(.7,r.scale*.019);
+        ctx.strokeStyle='#a69d6e';
+        ctx.stroke();
+      }
+    }
+    terrain.outcrop(x,y,z,.56,.47,.62,8);
+    for(let i=0;i<11;i++){
+      const drift=stillWorld?.matches?i/11:(time*.32+i*.118)%1;
+      ctx.globalAlpha=alpha*(.22+.58*Math.sin(drift*Math.PI));
+      r.glyph(x+Math.cos(i*2.6)*(.35+drift),y+Math.sin(i*2.4)*.60,z+.61+drift*.86,i,'#c7e4a6',
+        Math.max(8,r.scale*.18));
+    }
+    ctx.globalAlpha=alpha;
+  }
+
+  drawAir(){
+    const {game}=this;
+    const r=game.sceneRenderer,{ctx,width,height}=r;
+    const style=landscapes[game.area().id];
+    const still=stillWorld?.matches;
+    const time=still?0:game.time;
+    const weather=style.weather;
+    const speed=weather==='snow'?.021:weather==='ash'?.014:.032;
+    ctx.save();
+    for(let i=0;i<4;i++){
+      const x=width*((i*.31+time*speed*.37)%1.3-.16);
+      const y=height*(.45+i*.13);
+      const size=Math.max(4,width*(.27+i*.015));
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(1,weather==='mist'?.19:.25);
+      const mist=ctx.createRadialGradient(0,0,0,0,0,size);
+      mist.addColorStop(0,style.haze+(weather==='mist'?'40':weather==='spores'?'26':'23'));
+      mist.addColorStop(1,style.haze+'00');
+      ctx.fillStyle=mist;
+      ctx.fillRect(-size,-size,size*2,size*2);
+      ctx.restore();
+    }
+    const marks=weather==='snow'?'..+*':weather==='ash'?'..,:':weather==='water'?'.~':weather==='spores'?'.o+':'.:;';
+    ctx.fillStyle=style.ink;
+    ctx.font=Math.max(7,Math.min(13,width/105))+'px monospace';
+    for(let i=0;i<(still?13:32);i++){
+      const seed=scenicHash(i,71);
+      const drift=(time*speed*(.5+seed)+i*.137)%1;
+      const x=width*((seed+drift*.28)%1);
+      const row=(i*.382+(weather==='snow'?drift:1-drift)*.16)%1;
+      ctx.globalAlpha=(.2+.65*Math.sin(drift*Math.PI))*(.23+seed*.28);
+      ctx.fillText(marks[i%marks.length],x,height*(.18+row*.68));
+    }
+    ctx.restore();
+  }
+}

@@ -17,6 +17,12 @@ export class CharacterRenderer {
     const direction=game.aim;
     const cast=combat.riftCast;
     const moving=game.active && (game.keys.has('w')||game.keys.has('a')||game.keys.has('s')||game.keys.has('d')) && !game.attack && !game.roll && !combat.riftCast;
+    const usingGleve=game.attack>0 && combat.swingWeapon==='mistblade';
+    const gleveThrust=usingGleve?Math.sin(clamp((.36-game.attack)/.29,0,1)*Math.PI):0;
+    const gleveSwing=usingGleve?clamp((.70-game.attack)/.29,0,1):0;
+    const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
+    const twist=(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
+    const weight=usingGleve?.18*gleveThrust-.045*gleveRecover:0;
     const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const turn=rollPhase*Math.PI*2;
@@ -30,6 +36,13 @@ export class CharacterRenderer {
     if(!a.flash) palette.steel=armorItems[game.profile.armor.body]?.colors||palette.cloth;
     const breath=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
     function point(side,front,height){
+      if(usingGleve){
+        const upper=clamp(height/.84,0,1);
+        const lean=twist*upper;
+        const c=Math.cos(lean),s=Math.sin(lean);
+        [side,front]=[side*c+front*s,front*c-side*s+weight*(.28+upper*.72)];
+        height-=gleveThrust*.066*upper;
+      }
       const vertical=height+breath*Math.max(0,height-.41)-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
       const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
@@ -61,7 +74,8 @@ export class CharacterRenderer {
     }
     sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
-      const foot=leg*stride;
+      const step=usingGleve?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
+      const foot=leg*stride+step;
       armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
       armor(leg*.155,foot*.65,.12,.125,.14,.164,.155,.20,palette.cloth);
       armor(leg*.148,foot*.38,.302,.155,.16,.173,.181,.18,palette.cloth);
@@ -142,6 +156,15 @@ export class CharacterRenderer {
         armor(handSide,handFront,handHeight-.042,.113,.113,.106,.106,.091,palette.cloth);
         continue;
       }
+      if(usingGleve && side===combat.swingSide){
+        const handSide=side*(.335-gleveThrust*.19);
+        const handFront=.22+gleveThrust*.56;
+        const handHeight=.61+gleveThrust*.13;
+        face([point(shoulder-.071,.05,.80),point(shoulder+.071,.05,.80),
+          point(handSide+.061,handFront,handHeight),point(handSide-.061,handFront,handHeight)],palette.cloth[1]);
+        armor(handSide,handFront,handHeight-.04,.119,.122,.11,.115,.092,palette.steel);
+        continue;
+      }
       armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
       armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
       armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
@@ -183,11 +206,18 @@ export class CharacterRenderer {
     }
     function drawWeapon(weapon,side){
       const swinging=game.attack && combat.swingSide===side;
-      const swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):cast?side*(-.73+cast.age*.46):side*(-.28);
-      const grip=point(side*.335,.22,.61);
+      const glaive=weapon===weapons.mistblade;
+      let swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):cast?side*(-.73+cast.age*.46):side*(-.28);
+      if(glaive && swinging){
+        const sweep=clamp((.67-game.attack)/.27,0,1);
+        const align=clamp((.4-game.attack)/.11,0,1);
+        swing=side*(-1.43+2.86*sweep*sweep*(3-2*sweep))*(1-align);
+      }
+      const thrust=glaive && swinging?gleveThrust:0;
+      const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const metal=weapon.tier===2?['#e3bc88','#8f5746','#fff0bf']:
+      const metal=glaive?['#9bc7ba','#416861','#daf8e8']:weapon.tier===2?['#e3bc88','#8f5746','#fff0bf']:
         weapon.tier===1?['#baceda','#758d9f',weapon.color]:['#b5c3c6','#707e86','#d7d8ca'];
       const wood=['#746052','#4b3b37'];
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
@@ -196,7 +226,7 @@ export class CharacterRenderer {
         face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
       }
       function blade(sections){
-        if(weapon.tier===2){
+        if(weapon===weapons.ember){
           for(let i=1;i<sections.length;i++){
             const [u0,w0,c0,z0]=sections[i-1];
             const [u1,w1,c1,z1]=sections[i];
@@ -245,6 +275,13 @@ export class CharacterRenderer {
         strip(-.18,weapon.length*.76,.025,.014,wood);
         strip(weapon.length*.65,weapon.length*.79,.025,.021,metal);
         blade([[.89,.018,0,.011],[1.015,.057,0,.028],[1.12,.041,0,.04],[weapon.length,0,0,.047]]);
+      } else if(glaive){
+        strip(-.34,.69,.032,.029,['#665d61','#303037']);
+        strip(-.34,-.23,.035,.027,metal);
+        strip(.50,.75,.040,.030,metal);
+        blade([[.68,.041,0,.028],[.83,.092,-.041,.051],[1.01,.102,-.087,.078],
+          [1.22,.065,-.151,.095],[weapon.length,0,-.17,.102]]);
+        face([pos(.75,-.022,.052),pos(.87,-.102,.089),pos(1.14,-.207,.11),pos(.88,-.08,.105)],'#c0f1d8');
       } else {
         strip(-.10,.17,.028,.024,wood);
         face([pos(.12,-.155,.018),pos(.17,-.105,.043),pos(.18,.107,.041),
@@ -310,15 +347,24 @@ export class CharacterRenderer {
     const sceneRenderer = game.sceneRenderer;
     const small=foe.small;
     const scaleFactor=small?[.54,.48,.52][foe.variant]:1.21;
-    const facingAngle=facing(foe,game.player);
+    const encounter=foe.bossId==='eye-keeper'?game.combat.eyeEncounter:null;
+    const gaze=encounter?.tell;
+    const aftershock=encounter?.sealBurst??encounter?.fissures.at(-1);
+    const focus=gaze?clamp(gaze.age/gaze.charge,0,1):0;
+    const recoil=aftershock?.age<.34?1-aftershock.age/.34:0;
+    const brace=gaze?Math.sin(focus*Math.PI)*.17+focus*.13:.13*recoil+.095*Math.sin(recoil*Math.PI);
+    const facingAngle=facing(foe,gaze?.target??game.player);
     const c=Math.cos(facingAngle),s=Math.sin(facingAngle);
     const launchHeight=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
-    const step=foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
+    const step=gaze||foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
     const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
     const slam=foe.impact>0?foe.impact/.27:0;
     const pose=charge*(small?.18:.47)-(foe.stagger>0?.23:0);
     const rock=foe.flash?['#ded7be','#938277','#716365']:
-      small?['#929a85','#66776a','#43534f']:foe.phaseTwo?['#ad8790','#7e4f62','#4c3445']:['#9b9b99','#627179','#3d4a54'];
+      small?['#929a85','#66776a','#43534f']:foe.phaseThree?['#ad8675','#625056','#352e3d']:
+      gaze?['#a28b83','#6e5960','#443b45']:
+      foe.phaseTwo?(foe.bossId==='eye-keeper'?['#91817e','#635460','#423843']:['#ad8790','#7e4f62','#4c3445']):
+      ['#9b9b99','#627179','#3d4a54'];
     const moss=['#9aaa78','#668050','#435d3d'];
     const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
     const pieces=[];
@@ -348,12 +394,12 @@ export class CharacterRenderer {
     }
     sceneRenderer.ring(foe,(small?.29:.48),'#090f1460');
     for(const side of [-1,1]){
-      boulder(side*.23,side*step,.018,.39,.45,.28,rock);
-      boulder(side*.48,.02-pose*.38+slam*.68,.35+pose-slam*.22,.36,.33,.32,rock);
-      if(!small) boulder(side*.45,-.04+slam*.21,.61+pose*.67-slam*.10,.48,.44,.38,rock);
+      boulder(side*(.23+brace*.19),side*step,.018,.39,.45,.28,rock);
+      boulder(side*(.48-brace*.29),.02-pose*.38+slam*.68+brace,.35+pose-slam*.22+brace*.46,.36,.33,.32,rock);
+      if(!small) boulder(side*.45,-.04+slam*.21+brace*.36,.61+pose*.67-slam*.10-brace*.19,.48,.44,.38,rock);
     }
-    boulder(0,slam*.13,.24+pose*.12,.89,.58,.61,rock);
-    boulder(0,.11,.73,.60,.44,small?.39:.49,rock);
+    boulder(0,slam*.13+brace*.21,.24+pose*.12-brace*.28,.89,.58,.61,rock);
+    boulder(0,.11+brace*.54,.73-brace*.55,.60,.44,small?.39:.49,rock);
     if(foe.bossId==='archive-keeper'){
       boulder(-.28,-.05,1.09,.61,.41,.19,moss);
       boulder(.38,-.11,.91,.39,.34,.19,moss);
@@ -364,11 +410,24 @@ export class CharacterRenderer {
       boulder(-.34,-.03,.857,.28,.26,.12,['#a88a70','#866452','#624d48']);
     }
     for(const piece of pieces.sort((a,b)=>a.depth-b.depth)) sceneRenderer.polygon(piece.points,piece.color);
+    if(foe.phaseThree){
+      const ctx=sceneRenderer.ctx,opacity=ctx.globalAlpha;
+      const flicker=.65+.23*Math.sin(game.time*11+focus*3);
+      for(let i=0;i<8;i++){
+        const h=.24+i*.088;
+        const side=Math.sin(i*1.82)*.17;
+        const u=(.34+c*.01)*scaleFactor;
+        ctx.globalAlpha=opacity*flicker*(.64+.35*Math.cos(i));
+        sceneRenderer.glyph(foe.x+c*u-s*side,foe.y+s*u+c*side,
+          foe.elevation+launchHeight+(h-brace*.33)*scaleFactor,i,'#f8af7c',Math.max(7,sceneRenderer.scale*.16));
+      }
+      ctx.globalAlpha=opacity;
+    }
     if(c+s>-.24){
       for(const eye of [-1,1]){
-        const x=foe.x+(c*.315-s*eye*.125)*scaleFactor;
-        const y=foe.y+(s*.315+c*eye*.125)*scaleFactor;
-        const [px,py]=sceneRenderer.project(x,y,foe.elevation+launchHeight+(small?.91:.94)*scaleFactor);
+        const x=foe.x+(c*(.315+brace*.54)-s*eye*.125)*scaleFactor;
+        const y=foe.y+(s*(.315+brace*.54)+c*eye*.125)*scaleFactor;
+        const [px,py]=sceneRenderer.project(x,y,foe.elevation+launchHeight+((small?.91:.94)-brace*.55)*scaleFactor);
         sceneRenderer.ctx.fillStyle=glow;
         sceneRenderer.ctx.fillRect(px-sceneRenderer.scale*.04,py,sceneRenderer.scale*(small?.07:.105),Math.max(1,sceneRenderer.scale*.039));
       }

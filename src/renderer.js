@@ -1,7 +1,8 @@
-import { drawPulse, drawWard } from "./ability-art.js";
-import { drawRiftArt, RiftSplitRenderer } from "./rift-art.js";
+import { drawMistbladeSwing, drawPulse, drawWard } from "./ability-art.js";
+import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
+import { drawRiftArt, drawRiftPath, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
-import { frontierStyles } from "./frontier.js";
+import { WorldScenery } from "./world-art.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { enemyMoves, weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
@@ -22,6 +23,7 @@ export class SceneRenderer {
     this.lighting = new SceneLighting(this);
     this.riftSplit = new RiftSplitRenderer(this);
     this.surface = new TerrainSurface(game);
+    this.landscapes=new WorldScenery(game);
     this.lastDraw = -Infinity;
   }
 
@@ -150,14 +152,9 @@ export class SceneRenderer {
       sceneRenderer.scene.height=sceneRenderer.canvas.height;
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
-    const background=sceneRenderer.ctx.createRadialGradient(sceneRenderer.width*.5,sceneRenderer.height*.48,30,sceneRenderer.width*.5,sceneRenderer.height*.5,Math.max(sceneRenderer.width,sceneRenderer.height)*.65);
-    const style=frontierStyles[game.area().id];
-    background.addColorStop(0,style?.sky??(game.profile.area===2?'#2b2735':'#202f37'));
-    background.addColorStop(.56,'#131d27');
-    background.addColorStop(1,'#070d17');
-    sceneRenderer.ctx.fillStyle=background;sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     sceneRenderer.scale=Math.min(sceneRenderer.width/27,sceneRenderer.height/17)*sceneRenderer.zoom;
     this.worldReveal.update(game.player,dt);
+    this.landscapes.drawSky();
     backgroundEye.updateGaze(dt);
     backgroundEye.drawEye();
     const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
@@ -165,6 +162,7 @@ export class SceneRenderer {
     const minY=Math.max(-mapRadius,Math.floor(game.player.y-revealRadius));
     const maxY=Math.min(mapRadius,Math.ceil(game.player.y+revealRadius));
     this.surface.draw();
+    this.landscapes.drawRelief();
     for(let x=minX;x<maxX;x++){
       for(let y=minY;y<maxY;y++){
         const alpha=this.worldReveal.visibility(x+.5,y+.5);
@@ -175,7 +173,11 @@ export class SceneRenderer {
       }
     }
     this.ctx.globalAlpha=1;
-    if(style) terrain.frontier.atmosphere();
+    this.landscapes.drawAir();
+    if(game.area().frontier) terrain.frontier.atmosphere();
+    this.landscapes.drawFootsteps(dt);
+    drawMistBridge(game);
+    combat.eyeEncounter.drawGround();
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
@@ -183,7 +185,7 @@ export class SceneRenderer {
       if(this.worldReveal.visibility(foe.x,foe.y)>.12) models.drawFoeTell(foe);
     }
     const swing=weapons[combat.swingWeapon];
-    if(game.attack>0 && combat.swingWeapon!=='fists' && Math.abs(game.attack-swing.impact)<.095){
+    if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const a=game.aim+(i-6)*.15;
         sceneRenderer.glyph(game.player.x+swing.reach*.8*Math.cos(a),game.player.y+swing.reach*.8*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
@@ -193,24 +195,23 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).map(site=>({...site,draw:()=>terrain.frontier.site(site)})),
+      ...(game.area().sites||[]).filter(site=>world.siteVisible(site)).map(site=>({...site,draw:()=>terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
-      ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,draw:()=>terrain.sluice(exit,world.isShortcutLocked(exit))})),
+      ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
+        draw:()=>exit.gateEnd?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...terrain.regionalScenery(),
-      {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
-      {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
-      {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
-      ...(!style && game.profile.area!==2?[{x:-7.9,y:-6.83,draw:()=>terrain.tree(-7.9,-6.83)}]:[]),
-      ...(!style && game.profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>terrain.tree(-4.56,-1.31)}]:[]),
-      ...world.chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>terrain.crate(chest)})),
-      ...(!style && game.profile.area>0?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
-      ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[]),
-      {x:.15,y:-6.25,draw:()=>terrain.outcrop(.15,-6.25,0,.66,.42,1.36,4)},
-      {x:-6.42,y:4.6,draw:()=>terrain.outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
+      this.landscapes.landmark(),
+      ...this.landscapes.habitat(),
+      ...(game.profile.area===0?[{x:-7.9,y:-6.83,draw:()=>terrain.tree(-7.9,-6.83)}]:[]),
+      ...(!game.area().frontier && !game.area().underground && game.profile.area!==2?
+        [{x:-4.56,y:-1.31,draw:()=>terrain.tree(-4.56,-1.31)}]:[]),
+      ...world.chests.filter(chest=>world.chestVisible(chest)).map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>terrain.crate(chest)})),
+      ...(game.profile.area===1 || game.profile.area===2?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
+      ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[])
     ];
     for(const item of [...scenery,game.player,...game.foes]){
       const alpha=this.worldReveal.visibility(item.x,item.y);
@@ -222,7 +223,9 @@ export class SceneRenderer {
         isPlayer?.49:radius,item.draw?1.38:1.04);
     }
     this.ctx.globalAlpha=1;
-    drawPulse(game);
+    drawPulse(game,false);
+    drawRiftPath(game);
+    typography.prepareScene();
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
@@ -238,7 +241,11 @@ export class SceneRenderer {
       else models.golem(item);
     }
     this.ctx.globalAlpha=1;
+    drawPulse(game,true);
+    drawMistbladeSwing(game);
     drawRiftArt(game);
+    combat.eyeEncounter.drawGaze();
+    combat.eyeEncounter.drawDebris();
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
@@ -266,7 +273,7 @@ export class SceneRenderer {
       const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
       if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
       if(this.worldReveal.visibility(exit.x,exit.y)<.2) continue;
-      const label=world.isShortcutLocked(exit)?world.gateName(exit):areas[exit.index].name;
+      const label=world.isShortcutLocked(exit)?world.gateName(exit):exit.label??areas[exit.index].name;
       const labelWidth=sceneRenderer.display.measureText(label).width+18;
       sceneRenderer.display.fillStyle='#14191de8';
       sceneRenderer.display.fillRect(x-labelWidth/2,y-14,labelWidth,23);
@@ -275,6 +282,7 @@ export class SceneRenderer {
     }
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawPlayerName();
+    drawPassageVeil(game);
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);

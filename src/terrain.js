@@ -34,6 +34,7 @@ export class TerrainRenderer {
   surfaceDetails(x,y){
     const {game}=this;
     const {sceneRenderer:r}=game;
+    if(game.world.groundHeight(x+.5,y+.5)>.15) return;
     const [sx,sy]=r.project(x+.5,y+.5);
     if(sx<-r.scale || sx>r.width+r.scale || sy<-r.scale || sy>r.height+r.scale) return;
     const surface=r.surface;
@@ -42,7 +43,7 @@ export class TerrainRenderer {
       if(seed>.24) this.ripples(x,y,Math.floor(seed*8));
       return;
     }
-    const path=surface.path(x+.5,y+.5);
+    const path=surface.path(x+.5,y+.5)>.21;
     if(seed>.45 && !path && game.area().id!=='gorge' && game.area().id!=='sanctum'){
       this.grass(x,y,Math.floor(seed*4));
     }
@@ -297,8 +298,11 @@ export class TerrainRenderer {
     const terrain = this;
     const sceneRenderer = game.sceneRenderer;
     const {x,y,z,state}=chest;
-    const oak=['#9d8159','#635045','#7a624b'];
-    const trim=['#b8a790','#4b4846','#595955'];
+    const area=game.area().id;
+    const oak=area==='aurora'?['#959d93','#52676c','#66797a']:
+      area==='roots'||area==='archive'?['#858067','#4e5143','#616653']:
+      area==='sanctum'?['#938276','#5f4f4d','#705e5b']:['#9d8159','#635045','#7a624b'];
+    const trim=area==='aurora'?['#bacaaf','#505d64','#697977']:['#b8a790','#4b4846','#595955'];
     terrain.block(x,y,z,1.05,.74,.46,oak);
     if(state==='closed'){
       terrain.block(x,y,z+.45,1.05,.74,.23,oak);
@@ -331,7 +335,8 @@ export class TerrainRenderer {
       sanctum:[[-5,1.61],[2.65,.71],[-1.95,9.42]],
       gorge:[[-9,-2.1],[-2.8,-4.49],[2.8,-4.49],[7.2,-4.6],[-5.5,5.3]],
       aurora:[[-8.75,-4.6],[1.4,-3.9],[4.5,6.7],[5.5,-8.2]],
-      archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]]
+      archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]],
+      roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]]
     };
     return lights[area].map(([x,y])=>({x,y}));
   }
@@ -348,8 +353,9 @@ export class TerrainRenderer {
         {x:8.83,y:6.25,draw:()=>this.outcrop(8.83,6.25,0,1.37,.96,1.64,4)}
       ];
     }
-    if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[1,-10.67],[9.8,-5.7]]
+    if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
+    if(area==='roots') return [];
     return [{x:-2.1,y:11.35,draw:()=>this.archivePillar(-2.1,11.35,2)}];
   }
 
@@ -364,8 +370,8 @@ export class TerrainRenderer {
   }
 
   lampPool(x, y, reach) {
-    const {sceneRenderer}=this.game;
-    const [px,py]=sceneRenderer.project(x,y,.035);
+    const {sceneRenderer,world}=this.game;
+    const [px,py]=sceneRenderer.project(x,y,world.groundHeight(x,y)+.035);
     const r=reach*sceneRenderer.scale;
     const ctx=sceneRenderer.ctx;
     ctx.save();
@@ -435,9 +441,10 @@ export class TerrainRenderer {
   }
 
   lantern(x, y) {
-    const {sceneRenderer,time}=this.game;
-    this.block(x-.09,y-.09,0,.18,.18,.66,['#62574a','#43392f','#3b372f']);
-    const [px,py]=sceneRenderer.project(x,y,.74);
+    const {sceneRenderer,time,world}=this.game;
+    const z=world.groundHeight(x,y);
+    this.block(x-.09,y-.09,z,.18,.18,.66,['#62574a','#43392f','#3b372f']);
+    const [px,py]=sceneRenderer.project(x,y,z+.74);
     const ctx=sceneRenderer.ctx;
     const r=Math.max(2,sceneRenderer.scale*(.16+Math.sin(time*7+x)*.02));
     const glow=ctx.createRadialGradient(px,py,0,px,py,r);

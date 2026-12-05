@@ -1,0 +1,339 @@
+import { mapLimit } from "./data.js";
+import { clamp, distance, facing } from "./math.js";
+import { drawStoneShard, shardHeight } from "./debris-art.js";
+
+const gazeCharge=1.08;
+const gazeWidth=.60;
+const sealCharge=.86;
+const sealRadius=.91;
+const fissureLimit=4;
+const eyeMarks='01<>/+=';
+const faultStone=['#a38b7d','#726063','#40343e'];
+const gentleEyeMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+export const sanctumEyeAnchor={x:-9.85,y:-.18,z:1.26,radius:4.35};
+
+export class EyeEncounter {
+  constructor(game){
+    this.game=game;
+    this.reset();
+  }
+
+  reset(){
+    this.fissures=[];
+    this.cancel();
+  }
+
+  cancel(){
+    this.tell=null;
+    this.sealBurst=null;
+    this.lastKind=null;
+    this.delay=.65;
+  }
+
+  crossesFissure(x,y){
+    return this.fissures.some(fault=>this.nearFault(fault,x,y,.39));
+  }
+
+  nearFault(fault,x,y,width){
+    const {points}=fault;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+      if(Math.hypot(x-a.x-t*dx,y-a.y-t*dy)<=width) return true;
+    }
+    return false;
+  }
+
+  update(dt){
+    const {game}=this;
+    if(game.area().id!=='sanctum') return;
+    for(const fault of this.fissures) fault.age=Math.min(fault.age+dt,12);
+    if(this.sealBurst){
+      this.sealBurst.age+=dt;
+      if(this.sealBurst.age>.59) this.sealBurst=null;
+    }
+    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper');
+    if(!keeper?.phaseTwo || !keeper.hp){
+      if(this.tell) this.cancel();
+      return;
+    }
+    if(this.tell){
+      const fault=this.tell;
+      fault.age+=dt;
+      if(fault.age<fault.charge) return;
+      this.tell=null;
+      fault.age=0;
+      const sealed=fault.kind==='seal';
+      if(sealed) this.sealBurst=fault;
+      else this.fissures.push(fault);
+      this.delay=keeper.phaseThree?2.45:3.85;
+      game.audio.play(sealed?'eyeSeal':'eyeFracture');
+      const {player,combat}=game;
+      const struck=sealed?fault.centers.some(center=>distance(player,center)<=sealRadius):
+        this.nearFault(fault,player.x,player.y,gazeWidth);
+      if(struck && combat.playerCanBeHit()){
+        combat.hurt(player,sealed?28:31,'#ffb399',facing(player,keeper));
+      }
+      return;
+    }
+    const full=this.fissures.length>=fissureLimit;
+    if((full && !keeper.phaseThree) || distance(keeper,game.player)>7.1) return;
+    this.delay-=dt;
+    if(this.delay>0 || keeper.stagger>0 || keeper.windup>0) return;
+    const target={x:game.player.x,y:game.player.y};
+    const index=this.fissures.length;
+    const direction=facing(sanctumEyeAnchor,target)+(index%2?.61:-.58);
+    const c=Math.cos(direction),s=Math.sin(direction);
+    if(keeper.phaseThree && (this.lastKind!=='seal' || full)){
+      const centers=[target];
+      for(const side of [-1,1]){
+        const x=target.x-c*.54-s*side*1.52;
+        const y=target.y-s*.54+c*side*1.52;
+        if(Math.abs(x)<mapLimit && Math.abs(y)<mapLimit && !game.world.blocked(x,y)) centers.push({x,y});
+      }
+      this.tell={kind:'seal',target,centers,charge:sealCharge,age:0};
+      this.lastKind='seal';
+      keeper.recovery=Math.max(keeper.recovery,.38);
+      game.audio.play('eyeSealLock');
+      return;
+    }
+    const points=Array.from({length:13},(_,i)=>{
+      const along=(i-6)*.69;
+      const bend=Math.sin(i*2.15+index)*Math.sin(i*Math.PI/12)*.19;
+      return {
+        x:clamp(target.x+c*along-s*bend,-mapLimit,mapLimit),
+        y:clamp(target.y+s*along+c*bend,-mapLimit,mapLimit)
+      };
+    });
+    this.tell={kind:'fault',target,points,c,s,index,charge:keeper.phaseThree?.91:gazeCharge,age:0};
+    this.lastKind='fault';
+    keeper.recovery=Math.max(keeper.recovery,.5);
+    game.audio.play('eyeLock');
+  }
+
+  drawGround(){
+    const {game}=this;
+    if(game.area().id!=='sanctum') return;
+    const r=game.sceneRenderer;
+    const {ctx,scale}=r;
+    const project=(fault,p,offset=0,height=.035)=>{
+      const x=p.x-offset*fault.s,y=p.y+offset*fault.c;
+      return r.project(x,y,game.world.groundHeight(x,y)+height);
+    };
+    const stroke=(points,color,width,alpha)=>{
+      ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.strokeStyle=color;
+      ctx.lineWidth=width;
+      ctx.globalAlpha=alpha;
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    for(const fault of this.fissures){
+      const fresh=1-clamp(fault.age/.72,0,1);
+      const gap=i=>{
+        const fromCenter=Math.abs(i-6);
+        const open=clamp((fault.age-fromCenter*.016)/.19,0,1);
+        const taper=1-fromCenter*.13;
+        return (.24+.24*Math.abs(Math.sin(i*2.4+fault.index)))*taper*(.12+.88*open);
+      };
+      const north=fault.points.map((p,i)=>project(fault,p,gap(i),.04+gap(i)*.08));
+      const south=fault.points.map((p,i)=>project(fault,p,-gap(i)*(.80+.19*Math.sin(i*4.31)),.035+gap(i)*.13));
+      const depth=fault.points.map((p,i)=>project(fault,p,0,-gap(i)*.53));
+      for(let start=0;start<12;start+=3){
+        const middle=fault.points[start+1];
+        const seen=r.worldReveal.visibility(middle.x,middle.y);
+        if(seen<.025) continue;
+        const a=north.slice(start,start+4),b=south.slice(start,start+4);
+        const inside=depth.slice(start,start+4);
+        const ember=fresh*clamp((fault.age-Math.abs(start+1-6)*.016)/.11,0,1);
+        if(ember>.03){
+          const across=Math.atan2(a[3][1]-a[0][1],a[3][0]-a[0][0]);
+          ctx.globalAlpha=seen;
+          const ground=game.world.groundHeight(middle.x,middle.y);
+          r.lighting.groundGlow(middle.x,middle.y,ground+.024,1.22,'#dd7650',ember*.22,across,.60);
+        }
+        ctx.globalAlpha=seen;
+        r.polygon([...a,...b.slice().reverse()],'#251b21');
+        ctx.save();
+        ctx.clip();
+        for(let i=0;i<3;i++){
+          r.polygon([a[i],a[i+1],inside[i+1],inside[i]],i%2?'#604243':'#583b39');
+          r.polygon([inside[i],inside[i+1],b[i+1],b[i]],i%2?'#493035':'#38272e');
+        }
+        stroke(inside,ember>.10?'#dd7952':'#583236',Math.max(1.25,scale*.056),seen*(.59+.40*ember));
+        stroke(inside,'#ffb284',.9,seen*ember*.92);
+        ctx.restore();
+        stroke(a,'#a18c81',1.25,seen*(.56+.21*ember));
+        stroke(b,'#574146',1.45,seen*.78);
+      }
+      for(let i=1;i<fault.points.length-1;i+=2){
+        const p=fault.points[i];
+        const seen=r.worldReveal.visibility(p.x,p.y);
+        if(seen<.025) continue;
+        const sign=i%4===1?1:-1;
+        const tip={x:p.x-fault.s*sign*.53+fault.c*.26,y:p.y+fault.c*sign*.53+fault.s*.26};
+        const split=[project(fault,p),project(fault,p,sign*.29),project(fault,tip)];
+        stroke(split,'#332831',Math.max(1,scale*.037),seen*.88);
+        const [tx,ty]=project(fault,tip,0,.03);
+        ctx.globalAlpha=seen*.7;
+        r.polygon([[tx-2,ty],[tx+2,ty-1],[tx+4,ty+1],[tx+1,ty+2]],'#74635f');
+      }
+    }
+    const fault=this.tell;
+    if(fault?.kind==='fault'){
+      const progress=clamp(fault.age/fault.charge,0,1);
+      const left=fault.points.map(p=>project(fault,p,gazeWidth));
+      const right=fault.points.map(p=>project(fault,p,-gazeWidth));
+      ctx.globalAlpha=.12+progress*.22;
+      r.polygon([...left,...right.slice().reverse()],'#bd6551');
+      stroke(left,'#db9478',1.2,.37+progress*.48);
+      stroke(right,'#db9478',1.2,.37+progress*.48);
+      const center=fault.points.map(p=>project(fault,p));
+      stroke(center,'#d46649',Math.max(2,scale*.12),.20+progress*.4);
+      stroke(center,'#ffe0b9',1,.35+progress*.50);
+      for(let i=1;i<fault.points.length-1;i+=2){
+        const p=fault.points[i];
+        const a=project(fault,p,-.40),b=project(fault,p,.40);
+        stroke([a,b],'#e7b190',1,.21+progress*.36);
+      }
+      const [x,y]=project(fault,fault.target,0,.06);
+      ctx.globalAlpha=.68+progress*.29;
+      ctx.strokeStyle='#ffdfb6';
+      ctx.lineWidth=1.2;
+      ctx.beginPath();
+      ctx.ellipse(x,y,scale*(.52-progress*.18),scale*(.29-progress*.10),0,0,Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if(this.sealBurst) this.drawSeals(this.sealBurst,true);
+    if(fault?.kind==='seal') this.drawSeals(fault,false);
+  }
+
+  drawSeals(seal,released){
+    const {game}=this;
+    const r=game.sceneRenderer,{ctx,scale}=r;
+    const ramp=clamp(released?1-seal.age/.59:seal.age/seal.charge,0,1);
+    const still=gentleEyeMotion?.matches;
+    ctx.save();
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.font=Math.max(6,scale*.19)+'px monospace';
+    for(const [index,center] of seal.centers.entries()){
+      const ground=game.world.groundHeight(center.x,center.y);
+      const at=(angle,reach,z=.035)=>{
+        const x=center.x+Math.cos(angle)*reach,y=center.y+Math.sin(angle)*reach;
+        return r.project(x,y,game.world.groundHeight(x,y)+z);
+      };
+      const rim=Array.from({length:28},(_,i)=>at(i*Math.PI/14,sealRadius));
+      ctx.globalAlpha=released?ramp*.44:.17+ramp*.19;
+      r.polygon(rim,released?'#b86a3d':'#ac724b');
+      ctx.globalAlpha=released?ramp*.86:.50+.40*ramp;
+      ctx.strokeStyle=released?'#ffcd9b':'#eec18f';
+      ctx.lineWidth=Math.max(.85,scale*.031);
+      ctx.stroke();
+      ctx.globalAlpha=1;
+      r.lighting.groundGlow(center.x,center.y,ground+.036,1.12,'#dc7a43',released?.56*ramp:.13+ramp*.19);
+      ctx.fillStyle=released?'#ffe3bd':'#e8c595';
+      for(let i=0;i<12;i++){
+        const a=i/12*Math.PI*2;
+        const rise=released&&!still?.06+(1-ramp)*.46:.06;
+        ctx.globalAlpha=(released?ramp:.32+ramp*.52)*(i%3===0?1:.70);
+        ctx.fillText(eyeMarks[(i+index*2)%eyeMarks.length],...at(a,sealRadius*.91,rise));
+      }
+      ctx.fillStyle='#ffdfb4';
+      ctx.font='600 '+Math.max(7,scale*.26)+'px monospace';
+      ctx.globalAlpha=released?ramp*.93:.64+.33*ramp;
+      ctx.fillText(index===0?'<0>':'+',...r.project(center.x,center.y,ground+.064));
+      ctx.font=Math.max(6,scale*.19)+'px monospace';
+    }
+    ctx.restore();
+  }
+
+  drawDebris(){
+    const {game}=this;
+    if(game.area().id!=='sanctum' || gentleEyeMotion?.matches) return;
+    const r=game.sceneRenderer;
+    const {ctx,scale}=r;
+    ctx.save();
+    for(const fault of this.fissures){
+      if(fault.age>1.2) continue;
+      for(let i=1;i<12;i++){
+        const t=fault.age-Math.abs(i-6)*.014;
+        if(t<=0) continue;
+        const p=fault.points[i];
+        const side=i%2?1:-1;
+        const seen=r.worldReveal.visibility(p.x,p.y);
+        if(seen<.02) continue;
+        const drift=t*(.63+i%4*.18)*side;
+        const x=p.x-fault.s*drift+fault.c*t*.23,y=p.y+fault.c*drift+fault.s*t*.23;
+        const dustAlpha=clamp(t/.13,0,1)*(1-clamp(t/1.2,0,1))**2;
+        const ground=game.world.groundHeight(x,y);
+        const [px,py]=r.project(x,y,ground+.10+t*(.49+i%3*.07));
+        const radius=Math.max(2,scale*(.15+t*.31));
+        const dust=ctx.createRadialGradient(px,py,0,px,py,radius);
+        dust.addColorStop(0,i%3?'#b59a83aa':'#d0a68d98');
+        dust.addColorStop(1,'#b59a8300');
+        ctx.globalAlpha=seen*dustAlpha*.54;
+        ctx.fillStyle=dust;
+        ctx.fillRect(px-radius,py-radius,radius*2,radius*2);
+        if(t<.78){
+          const height=shardHeight(t,.07,2.4+i%4*.58,12,1.15);
+          const size=.092+i%3*.036;
+          ctx.globalAlpha=seen*clamp((.78-t)/.21,0,1);
+          drawStoneShard(r,x,y,ground+size*.5+height,size,i+t*9,t*(i%2?10:-8),faultStone);
+          ctx.globalAlpha*=.82;
+          if(i%3===0 && t<.51){
+            ctx.fillStyle='#ffae7a';
+            ctx.font=Math.max(7,scale*.17)+'px monospace';
+            ctx.fillText(eyeMarks[i%eyeMarks.length],px,py);
+          }
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  drawGaze(){
+    const {game}=this;
+    if(game.area().id!=='sanctum') return;
+    const fault=this.tell||this.sealBurst||this.fissures.at(-1);
+    if(!fault || !this.tell && fault.age>.21) return;
+    const r=game.sceneRenderer;
+    const {ctx}=r;
+    const eye=game.backgroundEye.eyeGeometry();
+    const target=fault.target;
+    const [x,y]=r.project(target.x,target.y,game.world.groundHeight(target.x,target.y)+.12);
+    const progress=this.tell?clamp(fault.age/fault.charge,0,1):1-fault.age/.21;
+    const sourceX=eye.x+game.backgroundEye.gaze.x*eye.r*.43;
+    const sourceY=eye.y+game.backgroundEye.gaze.y*eye.r*.12;
+    ctx.save();
+    const ray=ctx.createLinearGradient(sourceX,sourceY,x,y);
+    ray.addColorStop(0,'#ff916a18');
+    ray.addColorStop(1,'#ffd3b3');
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=this.tell?.19+progress*.17:progress*.61;
+    if(!gentleEyeMotion?.matches){
+      const span=Math.hypot(x-sourceX,y-sourceY)||1;
+      const nx=(sourceY-y)/span,ny=(x-sourceX)/span;
+      const width=1+progress*r.scale*.11;
+      ctx.fillStyle=ray;
+      ctx.beginPath();
+      ctx.moveTo(sourceX+nx,sourceY+ny);
+      ctx.lineTo(x+nx*width,y+ny*width);
+      ctx.lineTo(x-nx*width,y-ny*width);
+      ctx.lineTo(sourceX-nx,sourceY-ny);
+      ctx.fill();
+    }
+    ctx.strokeStyle=ray;
+    ctx.lineWidth=this.tell?1:1.75;
+    ctx.beginPath();
+    ctx.moveTo(sourceX,sourceY);
+    ctx.lineTo(x,y);
+    ctx.stroke();
+    ctx.restore();
+  }
+}

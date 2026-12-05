@@ -1,4 +1,5 @@
 import { areas, weapons, normalizeWeaponLoadout } from "./data.js";
+import { loadChart } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
 
@@ -8,7 +9,7 @@ const defaultProfile = ()=>({
   unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
-  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[]
+  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{}
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -44,6 +45,7 @@ export class SaveStore {
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
         discoveries:Array.isArray(saved.discoveries)?
           saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[],
+        charted:loadChart(saved.charted),
         shortcuts:Array.isArray(saved.shortcuts)?saved.shortcuts:[],
         defeatedBosses:Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
           clears.includes('sanctum')?['eye-keeper']:[],

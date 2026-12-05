@@ -3,7 +3,12 @@ export const weapons = {
   blade:{name:'Wanderklinge',tier:0,damage:24,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
   axe:{name:'Axt',tier:1,damage:46,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#cdd3d0'},
   spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
-  ember:{name:'Glutklinge',tier:2,damage:40,reach:2.38,cost:25,duration:.49,impact:.29,length:1.04,width:.12,color:'#ffc581'}
+  ember:{name:'Glutklinge',tier:2,damage:40,reach:2.38,cost:25,duration:.49,impact:.29,length:1.04,width:.12,color:'#ffc581'},
+  mistblade:{name:'Nebelgleve',tier:2,reach:3.15,cost:28,duration:.83,length:1.36,color:'#b3f4dd',hiddenUntilFound:true,
+    strikes:[
+      {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
+      {impact:.24,damage:26,reach:3.15,arc:.32,sound:'mistThrust'}
+    ]}
 };
 
 export function normalizeWeaponLoadout(profile) {
@@ -28,7 +33,8 @@ export const armorItems = {
   hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
   helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
   auroraMask:{name:'Polarlichtmaske',slot:'head',guard:.15,colors:['#a4d5c9','#507d82','#33475d']},
-  reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
+  reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']},
+  rootcoat:{name:'Wurzelharnisch',slot:'body',guard:.24,colors:['#9a9677','#626b52','#3a4840']}
 };
 
 export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
@@ -38,8 +44,8 @@ export const armorSlots = {head:'Kopf',body:'Körper'};
 export const rollDuration = .46;
 
 export const abilitySpecs = {
-  pulse:{name:'Runenstoß',cost:30,recharge:7},
-  ward:{name:'Steinhaut',cost:22,recharge:12},
+  pulse:{name:'Runenstoß',cost:30,recharge:7,radius:2.8,damage:36,waveDuration:.78,counterRadius:3.65,counterDamage:56},
+  ward:{name:'Steinhaut',cost:22,recharge:12,duration:4,counterWindow:1.65},
   rift:{name:'Glutriss',cost:36,recharge:9,charge:.54,reach:7.8,width:.76,damage:52}
 };
 
@@ -52,9 +58,9 @@ export const talents = {
   renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
   tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
-  pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · 30 AP',requires:'dual'},
-  rift:{name:'Glutriss',effect:'[3] Richtungsstoß · 36 AP',requires:'edge'},
-  ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · 22 AP',requires:'tonic'},
+  pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · schleudert geladene Steinplatten · 30 AP',requires:'dual'},
+  rift:{name:'Glutriss',effect:'[3] Richtungsstoß · beim Aufladen mit WASD zielen · 36 AP',requires:'edge'},
+  ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · Treffer lädt kurz den Runenstoß · 22 AP',requires:'tonic'},
   tumble:{name:'Federtritt',effect:'Ausweichrolle kostet 7 AP weniger',requires:'momentum'},
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
 };
@@ -63,10 +69,21 @@ export const mapRadius = 13;
 
 export const mapLimit = mapRadius-.65;
 
+export const mistBridge = {
+  start:-3.45,end:-.75,y:6.4,halfWidth:.54,duration:3.6,
+  island:{x:.23,y:6.55,rx:1.55,ry:1.38},
+  moat:{x:.23,y:6.55,rx:2.26,ry:2.08},
+  discovery:'gorge-mistbridge'
+};
+
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
-      text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'}
+      text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
+    {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
+      text:'Die Wachleute schlugen hier Alarm, wenn die Furt stieg. Unter den Wurzeln am Südhang liegt noch ihr trockener Fluchtweg.'},
+    {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
+      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
@@ -82,7 +99,12 @@ export const areas = [
     {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'},
     {x:2.2,y:7.1,hp:58,damage:12,speed:1.65,kind:'spider'}
   ]},
-  {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},treasure:[
+  {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
+    {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
+      text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
+    {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
+      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'}
+  ],treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
     {x:-4.6,y:1.55,loot:{heal:2}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
@@ -94,7 +116,10 @@ export const areas = [
     {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
     {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle'}
   ]},
-  {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},treasure:[
+  {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
+    {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
+      text:'Der steinerne Ring markierte einst den Stand des Himmels. Als er zerbrach, fiel sein Schatten zum ersten Mal nach beiden Seiten.'}
+  ],treasure:[
     {x:-4.6,y:1.55,loot:{heal:2,focus:2}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
@@ -108,7 +133,10 @@ export const areas = [
     {x:5.65,y:6.4,hp:91,damage:21,speed:2.03,kind:'wisp'}
   ]},
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
-    shrine:{x:1.62,y:-8.5},treasure:[
+    shrine:{x:1.62,y:-8.5},sites:[
+      {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
+        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'}
+    ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{heal:2,focus:2}}
     ],encounter:[
@@ -123,10 +151,17 @@ export const areas = [
       {id:'gorge-low',name:'Signalstein am Ufer',x:-5.5,y:5.7,signal:true,
         text:'Der erste Signalstein leuchtet. Über dem Wasser antwortet ein ferner Ton.'},
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
-        text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'}
+        text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'},
+      {id:'gorge-bridge-hint',name:'Geritzter Wegstein',x:-4.8,y:6.4,
+        text:'Zwischen den zwei Pfosten am Ufer schweigt ein Steg. Ein Runenstoß lässt seine Bohlen aus dem Nebel treten.'},
+      {id:'gorge-mistbridge',name:'Insel der Kartografin',x:.57,y:5.86,
+        text:'Der Nebelsteg führt vom westlichen Ufer zu dieser Insel. Nach dem ersten Runenstoß trägt er auch im Nebel.'},
+      {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,
+        text:'Bei Wind ziehen die Basaltsäulen einen tiefen Ton aus der Klamm. Auf der gegenüberliegenden Seite steigt ein schmaler Pfad zur Furt hinauf.'}
     ],treasure:[
       {id:'bank',x:-8.1,y:8.1,loot:{heal:2,sigil:1}},
-      {id:'basalt',x:8.65,y:6.9,loot:{focus:2,heal:1}}
+      {id:'basalt',x:8.65,y:6.9,loot:{focus:2,heal:1}},
+      {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}}
     ],encounter:[
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp'},
@@ -138,7 +173,9 @@ export const areas = [
       {id:'mirror',name:'Spiegelobservatorium',x:2.3,y:-5.65,
         text:'Die letzte Kartografin versteckte ihre Maske auf der kleinen Insel im Nordosten.'},
       {id:'aurora-trace',name:'Spur der Kartografin',x:4.5,y:8.6,
-        text:'Die Stufen im Süden führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'}
+        text:'Die Stufen im Süden führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'},
+      {id:'aurora-cairn',name:'Steine über dem Eis',x:-.90,y:-8.35,
+        text:'Die Kartografin stapelte diese Steine auf der trockenen Kante. Von hier sieht man, wie der alte Damm und die helle Insel am See liegen.'}
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
       {id:'observatory',x:1.8,y:4.1,loot:{heal:2,focus:2}}
@@ -147,22 +184,48 @@ export const areas = [
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
       {x:6.4,y:-6.7,hp:98,damage:19,speed:2.14,small:true,variant:1},
       {x:8.25,y:5.55,hp:91,damage:18,speed:1.87,kind:'spider'}
+    ]},
+  {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
+    shrine:{x:-6.10,y:-6.85},sites:[
+      {id:'roots-column',name:'Halle der Wurzeln',x:-1.15,y:1.05,
+        text:'Die Stützbögen bogen sich um die lebenden Wurzeln. Am südlichen Auslass ist der Riegel des Schilfarchivs noch erreichbar.'},
+      {id:'roots-cache',name:'Verlassene Werkbank',x:2.55,y:7.85,
+        text:'Das Holz ist verfault. Zwischen seinen Eisenbändern liegt der Harnisch eines Wachpostens, dessen Spuren am Wasser enden.'}
+    ],treasure:[
+      {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
+      {id:'cistern',x:-7.65,y:.85,loot:{heal:2,focus:2}}
+    ],encounter:[
+      {x:-3.0,y:-4.2,hp:53,damage:12,speed:2.03,kind:'wisp'},
+      {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
+      {x:3.65,y:4.55,hp:106,damage:20,speed:1.61,kind:'beetle'},
+      {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'}
     ]}
 ];
 
 const east=mapLimit-.25;
 const west=-east;
 export const routes=[
-  [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0}],
+  [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0},
+    {index:6,x:-4.25,y:east,dx:0,dy:1,gate:'Wurzeltür',requires:['root-entrance'],
+      requiredText:'Lies die Kerben am Wegstein vor der Wurzeltür.'}],
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
-    {index:3,x:1.55,y:east,dx:0,dy:1}],
-  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:3,x:-.8,y:east,dx:0,dy:1,shortcut:'sluice'}],
+    {index:3,x:1.55,y:east,dx:0,dy:1},
+    {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'}],
+  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:3,x:-.8,y:east,dx:0,dy:1,shortcut:'sluice'},
+    {index:2,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',gateEnd:'arena',
+      boss:'eye-keeper',canUnlock:true,label:'Zum Rastschrein'},
+    {index:2,x:-6.45,y:3.95,dx:0,dy:1,shortcut:'eye-gate',gate:'Augentor',gateEnd:'shrine',
+      boss:'eye-keeper',opensFrom:'Arena',label:'Zur Arena'}],
   [{index:1,x:1.55,y:west,dx:0,dy:-1},{index:2,x:east,y:.55,dx:1,dy:0,shortcut:'sluice',canUnlock:true},
-    {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'}],
+    {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'},
+    {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',opensFrom:'Wurzelgewölbe'}],
   [{index:0,x:west,y:-3.4,dx:-1,dy:0},
-    {index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']}],
+    {index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']},
+    {index:1,x:3.85,y:west,dx:0,dy:-1,shortcut:'cliff-stair',gate:'Klammtreppe',canUnlock:true}],
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
-    {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}]
+    {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
+  [{index:0,x:-4.25,y:west,dx:0,dy:-1},
+    {index:3,x:7.1,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}]
 ];
 
 export const enemyMoves = {

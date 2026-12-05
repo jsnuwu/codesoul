@@ -1,13 +1,15 @@
 import { mapRadius } from "./data.js";
 import { clamp } from "./math.js";
+import { trailCoverage } from "./landscape.js";
 
 const surfacePalettes={
-  meadow:[[43,49,39],[74,87,56],[96,81,62],[31,55,61]],
-  ford:[[42,51,48],[58,75,60],[88,79,63],[19,48,60]],
-  sanctum:[[48,43,51],[64,59,61],[90,75,78],[27,38,53]],
-  archive:[[40,49,47],[60,74,60],[85,83,67],[22,49,60]],
-  gorge:[[43,40,47],[63,62,54],[100,77,66],[21,40,53]],
-  aurora:[[40,55,64],[70,92,91],[93,105,104],[21,58,66]]
+  meadow:[[46,55,42],[89,101,64],[118,98,72],[31,61,65]],
+  ford:[[47,56,52],[72,89,70],[115,101,77],[19,54,67]],
+  sanctum:[[58,47,51],[83,73,71],[115,93,78],[27,45,62]],
+  archive:[[42,54,49],[76,93,70],[104,96,72],[22,55,62]],
+  gorge:[[48,45,52],[76,71,68],[112,92,78],[24,49,65]],
+  aurora:[[48,64,76],[94,119,119],[127,142,134],[22,65,79]],
+  roots:[[40,43,35],[74,80,54],[99,92,66],[20,44,46]]
 };
 const pixelsPerUnit=34;
 const fieldResolution=5;
@@ -45,17 +47,14 @@ export class TerrainSurface {
   water(x,y){
     const {game}=this;
     return game.world.floodwater(x,y) ||
-      (!game.area().frontier && game.profile.area!==0 &&
+      ((game.profile.area===1 || game.profile.area===2) &&
        Math.hypot((x-4.1)/2.5,(y+5.25)/1.52)<1 && !game.world.causeway(x,y));
   }
 
   path(x,y){
     const {game}=this;
-    if(game.world.causeway(x,y)) return true;
-    if(game.area().frontier) return false;
-    return (Math.abs(x)>4 && Math.abs(y+.45+Math.sin(x*.72)*.32)<.94) ||
-      (game.profile.area===0 && x<-6 && Math.abs(y+3.4+Math.sin(x*.45)*.38)<.87) ||
-      (game.profile.area===2 && y>3 && Math.abs(x+.8+Math.sin(y*.66)*.37)<1.02);
+    const trail=trailCoverage(game.area().id,x,y);
+    return game.world.causeway(x,y)?Math.max(.69,trail):trail;
   }
 
   build(){
@@ -73,7 +72,7 @@ export class TerrainSurface {
       for(let i=0;i<fieldSize;i++){
         const x=i/fieldResolution-mapRadius,y=j/fieldResolution-mapRadius;
         water[j*fieldSize+i]=this.water(x,y)?1:0;
-        paths[j*fieldSize+i]=this.path(x,y)?1:0;
+        paths[j*fieldSize+i]=this.path(x,y);
       }
     }
     for(let j=0;j<resolution;j++){
@@ -90,11 +89,13 @@ export class TerrainSurface {
         const patches=surfaceNoise(x*.48+17,y*.48-24);
         const grains=surfaceNoise(x*3.1,y*3.1);
         const speck=scenicHash(i,j);
-        const moss=clamp(patches*.83+grains*.29-.12,0,1);
-        const vein=Math.sin((x+y*.52)*8.5+grains*3.8)*1.8;
-        const grit=(speck-.5)*(moist>.6?5:12)+(grains-.5)*16+vein;
-        const shore=Math.sin(moist*Math.PI)*9;
-        const shimmer=moist*(Math.sin(y*13+x*4+grains*4)*2+patches*10);
+        const moss=clamp(patches*.99+grains*.29-.13,0,1);
+        const grainLine=area==='sanctum'||area==='gorge'||area==='roots'?
+          Math.sin((x*.55+y)*11+patches*3):Math.sin((x+y*.52)*8.5+grains*3.8);
+        const vein=grainLine*(1.9+grains*2.7);
+        const grit=(speck-.5)*(moist>.6?5:13)+(grains-.5)*18+vein;
+        const shore=Math.sin(moist*Math.PI)*(5+grains*8);
+        const shimmer=moist*(Math.sin(y*13+x*4+grains*4)*3+patches*13);
         const offset=(j*resolution+i)*4;
         for(let channel=0;channel<3;channel++){
           const earth=mix(palette[0][channel],palette[1][channel],moss);

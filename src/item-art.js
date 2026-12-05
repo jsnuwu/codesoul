@@ -36,7 +36,7 @@ function drawItemImage(id){
     return gradient;
   };
   const equipment=armorItems[id];
-  const glow=id==='ember'?'#d27846':equipment?.colors[1]||'#69928c';
+  const glow=id==='ember'?'#d27846':id==='mistblade'?'#6ebaab':equipment?.colors[1]||'#69928c';
   const base=ctx.createRadialGradient(31,28,2,31,34,32);
   base.addColorStop(0,glow+'9c');
   base.addColorStop(1,'#0c171800');
@@ -75,7 +75,15 @@ function drawItemImage(id){
   } else if(weapons[id]){
     ctx.translate(16,53);
     ctx.rotate(.75);
-    if(id==='spear'){
+    if(id==='mistblade'){
+      rect(-2,-42,4,50,metal('#9ca99e','#3c4248'));
+      rect(-3,-38,6,9,metal('#c9dfd4','#56746e'));
+      shape([[-3,-37],[-8,-43],[-13,-51],[-10,-57],[-2,-59],[7,-58],[13,-62],
+        [12,-52],[6,-43],[1,-37]],metal('#dcf4e3','#4d8078'));
+      shape([[13,-61],[12,-53],[6,-44],[1,-38],[-3,-38],[3,-46],[9,-53]],'#cbffe6');
+      shape([[-7,-51],[-2,-56],[3,-57],[-2,-49]],'#3f6564');
+      rect(-3,4,6,4,'#a4b8aa');
+    }else if(id==='spear'){
       rect(-1.5,-50,3,52,metal('#c39b73','#685039'));
       shape([[0,-64],[6,-53],[0,-43],[-6,-53]],metal('#dfebdf','#72919f'));
       shape([[0,-63],[0,-43],[-5,-53]],'#cbddd6');

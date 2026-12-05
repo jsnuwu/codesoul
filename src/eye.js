@@ -1,4 +1,5 @@
-import { clamp, distance } from "./math.js";
+import { clamp } from "./math.js";
+import { sanctumEyeAnchor } from "./eye-encounter.js";
 
 const eyeAnchor = {x:-12.55,y:-.85,z:1.18,radius:4.35};
 
@@ -79,8 +80,9 @@ export class BackgroundEye {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
     const drift = Math.sin(game.time * 2 * Math.PI / 5.8) * .10;
-    const [x,y]=sceneRenderer.project(eyeAnchor.x,eyeAnchor.y,eyeAnchor.z+drift);
-    return {x,y,r:eyeAnchor.radius*sceneRenderer.scale};
+    const anchor=game.area().id==='sanctum'?sanctumEyeAnchor:eyeAnchor;
+    const [x,y]=sceneRenderer.project(anchor.x,anchor.y,anchor.z+drift);
+    return {x,y,r:anchor.radius*sceneRenderer.scale};
   }
 
   updateGaze(dt) {
@@ -88,10 +90,12 @@ export class BackgroundEye {
     const backgroundEye = this;
     const sceneRenderer = game.sceneRenderer;
     const eye=backgroundEye.eyeGeometry();
-    const [x,y]=sceneRenderer.project(game.player.x,game.player.y,game.player.elevation+.85);
+    const target=game.combat.eyeEncounter.tell?.target;
+    const [x,y]=target?sceneRenderer.project(target.x,target.y,game.world.groundHeight(target.x,target.y)+.12):
+      sceneRenderer.project(game.player.x,game.player.y,game.player.elevation+.85);
     const targetX=clamp((x-eye.x)/Math.max(1,eye.r*3.25),-.95,.95);
     const targetY=clamp((y-eye.y)/Math.max(1,eye.r*2.35),-.8,.8);
-    const follow=1-Math.exp(-dt*5.2);
+    const follow=1-Math.exp(-dt*(target?10:5.2));
     backgroundEye.gaze.x+=(targetX-backgroundEye.gaze.x)*follow;
     backgroundEye.gaze.y+=(targetY-backgroundEye.gaze.y)*follow;
   }
@@ -104,7 +108,9 @@ export class BackgroundEye {
     if(r<1 || x+r<0 || x-r>sceneRenderer.width || y+r*.59<0 || y-r*.59>sceneRenderer.height) return;
     const irisX=backgroundEye.gaze.x*r*.43;
     const irisY=backgroundEye.gaze.y*r*.12;
-    const irisRadius=r*.36;
+    const tell=game.combat.eyeEncounter.tell;
+    const focus=tell?clamp(tell.age/tell.charge,0,1):0;
+    const irisRadius=r*(.36-focus*.045);
     const openingHeight=r*.565;
     sceneRenderer.ctx.save();
     sceneRenderer.ctx.translate(x,y);
@@ -131,6 +137,21 @@ export class BackgroundEye {
     sceneRenderer.ctx.fillStyle='#160f10';
     sceneRenderer.ctx.fill();
     sceneRenderer.ctx.drawImage(eyeArt.iris,irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
+    if(tell){
+      const {ctx}=sceneRenderer;
+      ctx.globalCompositeOperation='lighter';
+      ctx.lineWidth=Math.max(.85,r*.012);
+      ctx.strokeStyle='#ffae82';
+      ctx.globalAlpha=.25+focus*.6;
+      ctx.beginPath();
+      ctx.ellipse(irisX,irisY,irisRadius*.76,irisRadius*.72,0,0,Math.PI*2);
+      ctx.stroke();
+      const shine=ctx.createRadialGradient(irisX,irisY,0,irisX,irisY,irisRadius*.58);
+      shine.addColorStop(0,'#ffb19aab');
+      shine.addColorStop(1,'#ff907000');
+      ctx.fillStyle=shine;
+      ctx.fillRect(irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
+    }
     sceneRenderer.ctx.restore();
   }
 }

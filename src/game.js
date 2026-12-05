@@ -71,6 +71,8 @@ export class Game {
     const ui = this.ui;
     normalizeWeaponLoadout(this.profile);
     this.saveStore.write(this.profile);
+    this.world.chartDirty=false;
+    this.world.chartSinceSave=0;
     ui.refreshStatus();
   }
 
@@ -96,6 +98,8 @@ export class Game {
     }
     sceneRenderer.camera=[this.player.x*.76,this.player.y*.76];
     world.prepareArea();
+    world.resetPassages();
+    combat.eyeEncounter.reset();
     this.stamina=this.maxEnergy();
     ui.refreshStatus();
     this.particles=[];
@@ -122,6 +126,7 @@ export class Game {
     const sceneRenderer = this.sceneRenderer;
     const ui = this.ui;
     world.visited.clear();
+    world.chartCell=null;
     this.profile.area=0;
     this.profile.runCleared=[];
     this.profile.collected=[];
@@ -134,6 +139,7 @@ export class Game {
     this.profile.echo=null;
     this.profile.shortcuts=[];
     this.profile.discoveries=[];
+    this.profile.charted={};
     this.profile.defeatedBosses=[];
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
@@ -147,6 +153,7 @@ export class Game {
     this.previous = now;
     this.time += dt;
     this.combat.update(dt);
+    if(this.active && !this.ui.menuType) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
     if(this.ui.menuType==='machine') this.ui.updateMachine();
@@ -200,6 +207,9 @@ export class Game {
     });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('pagehide',()=>{
+      if(this.world.chartDirty) this.saveStore.write(this.profile);
+    });
     sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
     sceneRenderer.canvas.addEventListener('wheel', e => {
       e.preventDefault();

@@ -1,6 +1,50 @@
 import { abilitySpecs } from "./data.js";
 import { clamp } from "./math.js";
 
+export function drawRiftPath(game){
+  const {riftCast,riftWake}=game.combat;
+  const effect=riftCast??riftWake;
+  if(!effect || effect.reach<.12) return;
+  const r=game.sceneRenderer;
+  const {ctx,scale}=r;
+  const {x,y}=riftCast?game.player:effect;
+  const {angle,age,reach}=effect;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const fade=riftCast?clamp(age/.25,0,1):clamp((.59-age)/.43,0,1);
+  const end=riftCast?reach:reach*clamp(age/.15,0,1);
+  if(fade<=0 || end<.12) return;
+  const at=(d,w)=>{
+    const u=x+c*d-s*w,v=y+s*d+c*w;
+    return r.project(u,v,game.world.groundHeight(u,v)+.042);
+  };
+  const chain=(width)=>Array.from({length:15},(_,i)=>at(i/14*end,width));
+  const stroke=(points,color,width,alpha)=>{
+    ctx.beginPath();
+    points.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.globalAlpha=fade*alpha;
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  const width=abilitySpecs.rift.width;
+  if(riftCast){
+    const left=chain(-width),right=chain(width);
+    ctx.globalAlpha=fade*.13;
+    r.polygon([...left,...right.reverse()],'#c08762');
+    ctx.setLineDash([Math.max(3,scale*.10),Math.max(2,scale*.06)]);
+    for(const side of [-1,1]) stroke(chain(side*width),'#ddad8f',.95,.49);
+    ctx.setLineDash([]);
+    stroke([at(end,-width*.88),at(end-.14,0),at(end,width*.88)],'#ffd0ad',1.25,.78);
+  }
+  const center=chain(0);
+  stroke(center,'#b74536',Math.max(2,scale*.09),riftCast?.38:.62);
+  stroke(center,riftCast?'#dab192':'#fff0c8',riftCast?1:1.55,riftCast?.59:.88);
+  ctx.restore();
+}
+
 export function drawRiftArt(game){
   const {riftCast}=game.combat;
   if(!riftCast) return;

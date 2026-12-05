@@ -1,12 +1,3 @@
-export const frontierStyles = {
-  gorge:{
-    sky:'#373545', marks:'._-:='
-  },
-  aurora:{
-    sky:'#193d48', marks:'.*+01'
-  }
-};
-
 export class FrontierScenery {
   constructor(game,terrain){
     this.game=game;

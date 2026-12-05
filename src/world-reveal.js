@@ -1,4 +1,5 @@
 import { clamp } from './math.js';
+import { mapRadius } from './data.js';
 
 const fragments = '01<>[]{}#/+=.';
 const edgeWidth = 2.45;
@@ -39,7 +40,8 @@ export class WorldReveal {
     const rim = 10.4 + ahead * 2.65;
     const irregularity = Math.sin(x * 1.71 + y * .44) * .32 +
       Math.sin(y * 2.31 - x * 1.16) * .26;
-    const fade = clamp((rim - distance + irregularity) / edgeWidth, 0, 1);
+    const edge=clamp((mapRadius-Math.max(Math.abs(x),Math.abs(y)))/1.17,0,1);
+    const fade = clamp((rim - distance + irregularity) / edgeWidth, 0, 1)*edge;
     return fade * fade * (3 - 2 * fade);
   }
 

@@ -14,7 +14,23 @@ const soundVoices={
   can:[['sine',1030,814,.13,.20],['triangle',1420,1040,.11,.08,.08]],
   loot:[['sine',440,660,.19,.24],['sine',660,880,.33,.13,.12]],
   shrine:[['sine',196,196,.65,.25],['triangle',294,294,.8,.092,.13]],
-  ability:[['triangle',288,92,.42,.26],['sine',104,52,.6,.21]],
+  pulse:[['sine',740,160,.28,.18],['triangle',145,44,.39,.24],['sine',1160,630,.33,.10,.045]],
+  wardForm:[['triangle',134,58,.28,.19],['triangle',216,97,.23,.15,.08],['sine',475,310,.36,.13,.16]],
+  wardHit:[['triangle',204,57,.15,.16],['noise',1800,390,.17,.13],['sine',710,289,.15,.07]],
+  wardReady:[['sine',470,605,.19,.12],['sine',735,890,.18,.09,.07]],
+  wardCounter:[['triangle',190,47,.39,.24],['noise',1190,372,.33,.26],['noise',2400,860,.20,.16,.41]],
+  eyeLock:[['sine',98,196,1.08,.23],['triangle',157,259,.91,.12,.16],['sine',510,726,.39,.1,.61]],
+  eyeFracture:[['triangle',185,32,.48,.30],['sine',67,28,.58,.25],
+    ['noise',1820,240,.54,.31],['noise',570,180,.42,.15,.20]],
+  eyeSealLock:[['sine',112,315,.81,.19],['triangle',182,371,.63,.11,.14]],
+  eyeSeal:[['triangle',204,85,.27,.25],['noise',1220,267,.36,.25],['sine',302,112,.25,.13,.06]],
+  eyeGate:[['triangle',105,42,.61,.12],['noise',840,280,.82,.22,.11],
+    ['noise',2830,740,.25,.13,.43],['triangle',144,48,.23,.21,.89]],
+  gatePass:[['triangle',218,492,.25,.13],['sine',660,186,.43,.12,.18]],
+  mistBridge:[['noise',383,180,.29,.12],['sine',349,523,.38,.12],
+    ['noise',450,151,.21,.12,.21],['sine',523,659,.41,.09,.16]],
+  mistSweep:[['noise',850,290,.24,.25],['sine',410,146,.24,.11]],
+  mistThrust:[['noise',1470,475,.15,.24],['sine',720,259,.18,.13]],
   death:[['triangle',145,43,.75,.22],['sine',106,43,1.1,.23]],
   reel:[['triangle',420,120,.12,.13],['triangle',500,160,.12,.14,.19],
     ['triangle',630,179,.12,.15,.42],['triangle',740,340,.12,.16,.71]],
@@ -23,7 +39,8 @@ const soundVoices={
   win:[['sine',392,523,.3,.23],['triangle',523,784,.45,.16,.15]]
 };
 
-const areaNotes=[[55,65.41,49],[49,58.27,43.65],[41.2,46.25,36.71],[46.25,55,41.2],[41.2,49,36.71],[55,73.42,61.74]];
+const areaNotes=[[55,65.41,49],[49,58.27,43.65],[41.2,46.25,36.71],[46.25,55,41.2],[41.2,49,36.71],
+  [55,73.42,61.74],[32.70,38.89,43.65]];
 
 export class GameAudio {
   constructor(game){
@@ -68,22 +85,41 @@ export class GameAudio {
 
   voice(bus,type,from,to,length,volume,start,fadeIn=.012){
     const context=this.context;
-    const oscillator=context.createOscillator();
     const envelope=context.createGain();
-    oscillator.type=type;
-    oscillator.frequency.setValueAtTime(from,start);
-    oscillator.frequency.exponentialRampToValueAtTime(to,start+length);
+    const source=type==='noise'?context.createBufferSource():context.createOscillator();
+    let filter=null;
+    if(type==='noise'){
+      if(!this.noise){
+        this.noise=context.createBuffer(1,context.sampleRate*2,context.sampleRate);
+        const samples=this.noise.getChannelData(0);
+        for(let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
+      }
+      source.buffer=this.noise;
+      filter=context.createBiquadFilter();
+      filter.type='bandpass';
+      filter.Q.value=.7;
+      filter.frequency.setValueAtTime(from,start);
+      filter.frequency.exponentialRampToValueAtTime(to,start+length);
+      source.connect(filter);
+      filter.connect(envelope);
+    }else{
+      source.type=type;
+      source.frequency.setValueAtTime(from,start);
+      source.frequency.exponentialRampToValueAtTime(to,start+length);
+      source.connect(envelope);
+    }
     envelope.gain.setValueAtTime(.0001,start);
     envelope.gain.exponentialRampToValueAtTime(volume,start+fadeIn);
     envelope.gain.exponentialRampToValueAtTime(.0001,start+length);
-    oscillator.connect(envelope);
     envelope.connect(bus);
-    oscillator.onended=()=>{
-      oscillator.disconnect();
+    source.onended=()=>{
+      source.disconnect();
+      filter?.disconnect();
       envelope.disconnect();
     };
-    oscillator.start(start);
-    oscillator.stop(start+length+.015);
+    if(filter) source.start(start,Math.random()*.8);
+    else source.start(start);
+    source.stop(start+length+.015);
   }
 
   play(name,offset=0){

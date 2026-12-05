@@ -20,6 +20,24 @@ export class SceneLighting {
     ctx.restore();
   }
 
+  groundGlow(x,y,z,radius,color,opacity,angle=0,flatten=.5) {
+    const {ctx,scale}=this.renderer;
+    const [px,py]=this.renderer.project(x,y,z);
+    const size=Math.max(1,radius*scale);
+    ctx.save();
+    ctx.globalAlpha*=opacity;
+    ctx.translate(px,py);
+    ctx.rotate(angle);
+    ctx.scale(1,flatten);
+    const light=ctx.createRadialGradient(0,0,0,0,0,size);
+    light.addColorStop(0,color);
+    light.addColorStop(.38,color+'72');
+    light.addColorStop(1,color+'00');
+    ctx.fillStyle=light;
+    ctx.fillRect(-size,-size,size*2,size*2);
+    ctx.restore();
+  }
+
   finish(area,time) {
     const {ctx,width,height}=this.renderer;
     const radius=Math.max(width,height)*.78;

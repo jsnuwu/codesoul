@@ -1,6 +1,7 @@
-import { areas, weapons, armorItems, potions, armorMachine, mapLimit, routes } from "./data.js";
+import { areas, weapons, armorItems, potions, armorMachine, mapLimit, routes, mistBridge } from "./data.js";
 import { clamp, distance } from "./math.js";
-import { hillside, hillRadius } from "./landscape.js";
+import { hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
+import { surveyTerrain } from "./cartography.js";
 
 export class World {
   constructor(game) {
@@ -8,6 +9,17 @@ export class World {
     this.chests = [];
     this.visited = new Map();
     this.machineUntil = 0;
+    this.chartCell=null;
+    this.chartSinceSave=0;
+    this.chartDirty=false;
+    this.resetPassages();
+  }
+
+  resetPassages() {
+    this.bridgeAge=null;
+    this.bridgeFromEast=false;
+    this.gateOpening=null;
+    this.passage=null;
   }
 
   exits() {
@@ -16,7 +28,7 @@ export class World {
 
   exitAlong(angle) {
     const exit=this.nearbyExit();
-    if(!exit || this.isShortcutLocked(exit)) return null;
+    if(!exit || exit.gateEnd || this.isShortcutLocked(exit)) return null;
     const player=this.game.player;
     const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
     const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
@@ -40,19 +52,31 @@ export class World {
   }
 
   exitPrompt(exit) {
+    if(exit.gateEnd){
+      const {profile}=this.game;
+      if(this.gateOpening!==null) return 'Das Augentor öffnet sich';
+      if(!profile.defeatedBosses.includes(exit.boss)) return '[E] Versiegeltes Augentor prüfen';
+      if(this.isShortcutLocked(exit)) return exit.canUnlock?'[E] Augentor öffnen':'[E] Augentor prüfen';
+      return '[E] '+exit.label;
+    }
     if(!this.isShortcutLocked(exit)) return '';
     return '[E] '+this.gateName(exit)+(exit.canUnlock?' öffnen':' prüfen');
   }
 
   useExit(exit) {
+    if(exit.gateEnd && (this.gateOpening!==null || this.passage)) return;
     if(!this.isShortcutLocked(exit)){
       this.travel(exit);
       return;
     }
     const {game}=this;
+    if(exit.boss && !game.profile.defeatedBosses.includes(exit.boss)){
+      game.ui.notify('Das Augentor ist an den Hüter gebunden');
+      return;
+    }
     if(exit.requires){
       const lit=exit.requires.filter(id=>game.profile.discoveries.includes(id)).length;
-      game.ui.notify('Signaltor · '+lit+' / '+exit.requires.length+' Signalsteine leuchten');
+      game.ui.notify(exit.requiredText??'Signaltor · '+lit+' / '+exit.requires.length+' Signalsteine leuchten');
       return;
     }
     if(!exit.canUnlock){
@@ -62,13 +86,70 @@ export class World {
     }
     game.profile.shortcuts.push(exit.shortcut);
     game.saveProfile();
-    game.audio.play('shrine');
-    game.ui.notify(this.gateName(exit)+' geöffnet · Weg nach '+areas[exit.index].name);
+    if(exit.gateEnd) this.gateOpening=0;
+    game.audio.play(exit.gateEnd?'eyeGate':'shrine');
+    game.ui.notify(exit.gateEnd?'Das Augentor gibt nach':
+      this.gateName(exit)+' geöffnet · Weg nach '+areas[exit.index].name);
+  }
+
+  updatePassages(dt) {
+    if(this.bridgeAge!==null){
+      this.bridgeAge+=dt;
+      if(this.bridgeAge>=mistBridge.duration) this.bridgeAge=null;
+    }
+    if(this.gateOpening!==null){
+      this.gateOpening+=dt;
+      if(this.gateOpening>=1.15){
+        this.gateOpening=null;
+        this.game.ui.notify('Augentor geöffnet · Abkürzung zum Rastschrein');
+      }
+    }
+    if(!this.passage) return false;
+    const {game}=this;
+    const passage=this.passage;
+    const before=passage.age;
+    passage.age+=dt;
+    if(before<.25 && passage.age>=.25){
+      const {destination:exit}=passage;
+      game.player.x=exit.x-exit.dx*1.35;
+      game.player.y=exit.y-exit.dy*1.35;
+      game.player.elevation=this.groundHeight(game.player.x,game.player.y);
+      game.aim=Math.atan2(-exit.dy,-exit.dx);
+      const r=game.sceneRenderer;
+      r.camera=[game.player.x*.76,game.player.y*.76];
+      r.worldReveal.reset(game.player,game.aim);
+      game.ui.notify(exit.gateEnd==='shrine'?'Zurück am Rastschrein':'Zurück in der Arena');
+    }
+    if(passage.age>=.56) this.passage=null;
+    return true;
   }
 
   nearbySite() {
     const {player}=this.game;
-    return this.game.area().sites?.find(site=>distance(site,player)<1.42);
+    return this.game.area().sites?.find(site=>this.siteVisible(site) && distance(site,player)<1.42);
+  }
+
+  chart(dt) {
+    const {game}=this;
+    const area=game.area().id;
+    const cells=game.profile.charted[area]??(game.profile.charted[area]=[]);
+    const cell=surveyTerrain(game.player,cells,this.chartCell?.area===area?this.chartCell.cell:null);
+    if(cell!==null){
+      this.chartCell={area,cell};
+      this.chartDirty=true;
+    }
+    if(this.chartDirty){
+      this.chartSinceSave+=dt;
+      if(this.chartSinceSave>=2.2){
+        game.saveStore.write(game.profile);
+        this.chartDirty=false;
+        this.chartSinceSave=0;
+      }
+    }
+  }
+
+  siteVisible(site) {
+    return site.id!==mistBridge.discovery || this.game.profile.discoveries.includes(site.id);
   }
 
   inspectSite(site) {
@@ -119,6 +200,13 @@ export class World {
     const sceneRenderer = game.sceneRenderer;
     const combat = game.combat;
     const ui = game.ui;
+    if(exit.gateEnd){
+      const destination=this.exits().find(route=>route.gateEnd && route.gateEnd!==exit.gateEnd);
+      this.passage={age:0,destination};
+      game.attack=game.roll=0;
+      game.audio.play('gatePass');
+      return;
+    }
     const from=game.profile.area;
     const arrival=routes[exit.index].find(route=>route.index===from);
     world.visited.set(game.area().id,game.foes);
@@ -132,6 +220,10 @@ export class World {
     combat.projectiles=[];
     combat.emptyCans=[];
     combat.pulseWave=combat.riftCast=combat.riftWake=null;
+    combat.wardImpact=null;
+    combat.wardCharge=0;
+    combat.eyeEncounter.cancel();
+    this.resetPassages();
     game.attack=game.roll=0;
     game.aim=Math.atan2(-arrival.dy,-arrival.dx);
     game.sceneRenderer.worldReveal.reset(game.player,game.aim);
@@ -166,7 +258,7 @@ export class World {
     const {unlocked,armorOwned}=this.game.profile;
     const pools=[
       Object.keys(potions),
-      Object.keys(weapons).filter(id=>id!=='fists' && !unlocked.includes(id)),
+      Object.keys(weapons).filter(id=>id!=='fists' && !weapons[id].hiddenUntilFound && !unlocked.includes(id)),
       Object.keys(armorItems).filter(id=>id!=='starter' && !armorOwned.includes(id))
     ].filter(pool=>pool.length);
     const pool=pools[Math.floor(Math.random()*pools.length)];
@@ -209,9 +301,13 @@ export class World {
   nearbyChest() {
     const game = this.game;
     const world = this;
-    return world.chests.find(chest=>chest.state!=='empty' &&
+    return world.chests.find(chest=>chest.state!=='empty' && this.chestVisible(chest) &&
       Math.hypot(game.player.x-chest.x-.52,game.player.y-chest.y-.37)<1.64 &&
       Math.abs(game.player.elevation-chest.z)<.65);
+  }
+
+  chestVisible(chest) {
+    return !chest.requiresDiscovery || this.game.profile.discoveries.includes(chest.requiresDiscovery);
   }
 
   nearbyShrine() {
@@ -243,7 +339,7 @@ export class World {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType || game.combat.usingItem || game.combat.riftCast) return;
+    if(!game.active || ui.menuType || world.passage || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&
@@ -299,12 +395,43 @@ export class World {
 
   blocked(x, y) {
     const game = this.game;
-    const treePresent=!game.area().frontier && game.profile.area!==2;
-    const waterfallPresent=!game.area().frontier && game.profile.area!==0;
+    const area=game.area();
+    const treePresent=!area.frontier && !area.underground && game.profile.area!==2;
+    const waterfallPresent=game.profile.area===1 || game.profile.area===2;
+    const landmark=landscapes[area.id].landmark;
+    if(Math.hypot(x-landmark.x,y-landmark.y)<landmark.solid) return true;
     if(game.profile.area===0 && Math.hypot(x-armorMachine.x,y-armorMachine.y)<.52) return true;
     if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
     if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
+    if(game.area().id==='gorge' && this.inEllipse(x,y,mistBridge.moat) && !this.onMistIsland(x,y)){
+      const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
+      if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
+    }
     return game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+  }
+
+  inEllipse(x,y,ellipse) {
+    return ((x-ellipse.x)/ellipse.rx)**2+((y-ellipse.y)/ellipse.ry)**2<1;
+  }
+
+  onMistIsland(x,y) {
+    return this.inEllipse(x,y,mistBridge.island);
+  }
+
+  revealMistBridge(wave) {
+    if(this.game.area().id!=='gorge') return;
+    const at=clamp(wave.x,mistBridge.start,mistBridge.end);
+    if(Math.hypot(wave.x-at,wave.y-mistBridge.y)>wave.radius) return;
+    const {game}=this;
+    const first=!game.profile.discoveries.includes(mistBridge.discovery);
+    this.bridgeAge=-.12;
+    this.bridgeFromEast=wave.x>(mistBridge.start+mistBridge.end)/2;
+    if(first){
+      game.profile.discoveries.push(mistBridge.discovery);
+      game.saveProfile();
+    }
+    game.audio.play('mistBridge',.12);
+    game.ui.notify(first?'Nebelsteg entdeckt · Die Bohlen tragen auch im Nebel':'Nebelsteg sichtbar');
   }
 
   move(actor, angle, amount) {
@@ -331,13 +458,18 @@ export class World {
       return y<.65 && Math.abs(x-1.55-Math.sin(y*.51)*.65)<1.15 ||
         x>1.3 && Math.abs(y-.55-Math.sin(x*.41)*.38)<1.11;
     }
+    if(this.game.area().underground) return trailCoverage('roots',x,y)>.5;
     return false;
   }
 
   floodwater(x, y) {
     const area=this.game.profile.area;
     if(this.causeway(x,y)) return false;
-    if(this.game.area().id==='gorge') return Math.abs(x-Math.sin(y*.35)*.72)<2.64;
+    if(this.groundHeight(x,y)>.24) return false;
+    if(this.game.area().id==='gorge'){
+      if(this.onMistIsland(x,y)) return false;
+      return this.inEllipse(x,y,mistBridge.moat) || Math.abs(x-Math.sin(y*.35)*.72)<2.64;
+    }
     if(this.game.area().id==='aurora'){
       const island=Math.hypot((x-8.8)/2.05,(y+8.4)/1.7)<1;
       return !island && Math.hypot((x-5.8)/5.7,(y+5.7)/5.85)<1;
@@ -345,6 +477,10 @@ export class World {
     if(area===3){
       return Math.hypot((x+3.1)/5.5,(y+4.3)/5.5)<1 ||
         Math.hypot((x-3.1)/4.3,(y-4.8)/3.7)<1;
+    }
+    if(this.game.area().underground){
+      return this.inEllipse(x,y,{x:2.9,y:-.88,rx:4.7,ry:3.9}) ||
+        this.inEllipse(x,y,{x:-5.5,y:5.8,rx:3.9,ry:4.4});
     }
     if(area!==1) return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
@@ -354,9 +490,11 @@ export class World {
 
   groundHeight(x, y) {
     const game = this.game;
-    if(game.profile.area!==0) return 0;
+    const height=reliefHeight(game.area().id,x,y);
+    if(game.profile.area!==0) return height;
     const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
+    if(u*u+v*v>1.32) return height;
     const r=Math.hypot(u,v)/hillRadius(Math.atan2(v,u));
-    return hillside.height*Math.pow(Math.max(0,1-r*r),1.6);
+    return Math.max(height,hillside.height*Math.pow(Math.max(0,1-r*r),1.6));
   }
 }

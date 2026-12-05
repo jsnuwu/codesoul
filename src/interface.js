@@ -1,4 +1,5 @@
 import { paintItemImage } from "./item-art.js";
+import { drawJournalMap } from "./cartography.js";
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, potions, talents } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
@@ -83,7 +84,7 @@ export class GameInterface {
     if(!foe) return;
     if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
     if(this.boss.value!==foe.hp) this.boss.value=foe.hp;
-    const title=foe.name+(foe.phaseTwo?' · Erwacht':'');
+    const title=foe.name+(foe.phaseThree?' · Zerfall':foe.phaseTwo?' · Erwacht':'');
     if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 
@@ -124,6 +125,10 @@ export class GameInterface {
   }
 
   weaponStats(item) {
+    if(item.strikes){
+      return 'Sichelhieb + Stoß · '+item.strikes.map(strike=>strike.damage).join(' + ')+
+        ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m';
+    }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m';
@@ -256,7 +261,8 @@ export class GameInterface {
   }
 
   drawJournal() {
-    this.menuDetail.textContent='Wegsteine, Signale und Spuren aus diesem Durchlauf';
+    this.menuDetail.textContent='Kartierte Wege und entdeckte Spuren';
+    drawJournalMap(this.game,this.menuContent);
     let entries=0;
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -369,7 +375,9 @@ export class GameInterface {
     } else {
       ui.menuDetail.textContent='Wähle deine Waffe und dein Schnellitem.';
       const entries=[
-        ...Object.entries(weapons).filter(([id])=>id!=='fists' || game.profile.weapon==='fists').map(([id,item])=>{
+        ...Object.entries(weapons).filter(([id,item])=>
+          (id!=='fists' || game.profile.weapon==='fists') &&
+          (!item.hiddenUntilFound || game.profile.unlocked.includes(id))).map(([id,item])=>{
           const available=id==='fists'||game.profile.unlocked.includes(id);
           return ['weapon',id,item.name,available?ui.weaponStats(item):
             weaponTiers[item.tier].name+' · Nicht im Inventar',!available];
@@ -419,10 +427,12 @@ export class GameInterface {
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
     }
+    const counterReady=combat.wardCharge>0 && combat.cooldowns.pulse===0;
     const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
       .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
-      '['+key+'] '+abilitySpecs[id].name+
+      '['+key+'] '+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':'')).join(' / ');
+    ui.abilityStatus.toggleAttribute('data-counter',counterReady);
     if(ui.abilityStatus.textContent!==powers) ui.abilityStatus.textContent=powers;
     if(ui.hintUntil && game.time>ui.hintUntil){
       ui.notice.textContent='';
