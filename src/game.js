@@ -44,7 +44,7 @@ export class Game {
   }
 
   maxEnergy() {
-    return 100+(this.profile.talents.includes('breath')?20:0);
+    return 100+(this.profile.talents.includes('breath')?20:0)+(this.profile.talents.includes('endurance')?30:0);
   }
 
   equipped() {
@@ -61,6 +61,7 @@ export class Game {
     while(this.profile.xp>=this.xpNeeded()){
       this.profile.xp-=this.xpNeeded();
       this.profile.level++;
+      if(this.profile.level%2===0) this.profile.points++;
       advanced=true;
     }
     this.saveProfile();
@@ -109,13 +110,21 @@ export class Game {
     combat.smokeTime=0;
     combat.emptyCans=[];
     combat.sprintDelay=0;
+    combat.lifeDelay=0;
+    combat.playerDeath=null;
+    combat.resultDelay=0;
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
+    combat.companion.rejoin();
     sceneRenderer.worldReveal.reset(this.player,this.aim);
     this.attack=this.roll=combat.wardTime=0;
     combat.resetAbilities();
     combat.nextSide=1;
     this.active=true;
     ui.result.hidden=true;
+    ui.result.removeAttribute('data-death');
+    ui.resultButton.dataset.wake='no';
+    ui.findPreview.hidden=true;
+    ui.findUntil=0;
     ui.exploreButton.hidden=true;
     ui.resultButton.dataset.newRun='no';
     if(wake) this.saveProfile();
@@ -213,7 +222,7 @@ export class Game {
     sceneRenderer.canvas.addEventListener('pointerdown', e => { if(e.button===0) combat.strike(); });
     sceneRenderer.canvas.addEventListener('wheel', e => {
       e.preventDefault();
-      sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.75,3.8);
+      sceneRenderer.targetZoom = clamp(sceneRenderer.targetZoom*Math.exp(-e.deltaY*.0015),.66,3.8);
     },{passive:false});
   }
 

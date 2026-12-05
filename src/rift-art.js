@@ -1,67 +1,126 @@
 import { abilitySpecs } from "./data.js";
 import { clamp } from "./math.js";
 
+const riftMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const riftMarks='01[]<>#=/:';
+
+function traceRift(ctx,points,color,width,alpha){
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  ctx.globalAlpha=alpha;
+  ctx.stroke();
+}
+
 export function drawRiftPath(game){
   const {riftCast,riftWake}=game.combat;
   const effect=riftCast??riftWake;
-  if(!effect || effect.reach<.12) return;
-  const r=game.sceneRenderer;
-  const {ctx,scale}=r;
+  if(!effect) return;
+  const {sceneRenderer:r,world}=game,{ctx,scale}=r;
   const {x,y}=riftCast?game.player:effect;
-  const {angle,age,reach}=effect;
-  const c=Math.cos(angle),s=Math.sin(angle);
-  const fade=riftCast?clamp(age/.25,0,1):clamp((.59-age)/.43,0,1);
-  const end=riftCast?reach:reach*clamp(age/.15,0,1);
-  if(fade<=0 || end<.12) return;
-  const at=(d,w)=>{
-    const u=x+c*d-s*w,v=y+s*d+c*w;
-    return r.project(u,v,game.world.groundHeight(u,v)+.042);
-  };
-  const chain=(width)=>Array.from({length:15},(_,i)=>at(i/14*end,width));
-  const stroke=(points,color,width,alpha)=>{
-    ctx.beginPath();
-    points.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
-    ctx.strokeStyle=color;
-    ctx.lineWidth=width;
-    ctx.globalAlpha=fade*alpha;
-    ctx.stroke();
+  const {angle,age}=effect;
+  const spec=abilitySpecs.rift;
+  const still=riftMotion?.matches;
+  const q=riftCast?clamp(age/spec.charge,0,1):clamp(age/spec.sweep,0,1);
+  const energy=riftCast?Math.sin(q*Math.PI*.72):clamp(1-age/spec.linger,0,1);
+  const at=(a,dist,z=0)=>{
+    const u=x+Math.cos(a)*dist,v=y+Math.sin(a)*dist;
+    return r.project(u,v,world.groundHeight(u,v)+z);
   };
   ctx.save();
-  ctx.lineJoin='round';
   ctx.lineCap='round';
-  const width=abilitySpecs.rift.width;
+  ctx.lineJoin='round';
+  ctx.globalCompositeOperation='lighter';
   if(riftCast){
-    const left=chain(-width),right=chain(width);
-    ctx.globalAlpha=fade*.13;
-    r.polygon([...left,...right.reverse()],'#c08762');
-    ctx.setLineDash([Math.max(3,scale*.10),Math.max(2,scale*.06)]);
-    for(const side of [-1,1]) stroke(chain(side*width),'#ddad8f',.95,.49);
-    ctx.setLineDash([]);
-    stroke([at(end,-width*.88),at(end-.14,0),at(end,width*.88)],'#ffd0ad',1.25,.78);
+    const dist=.55+q*.5;
+    for(let i=0;i<8;i++){
+      const a=angle+i*Math.PI/4+(still?0:q*.26);
+      traceRift(ctx,[at(a-.13,dist-.11,.042),at(a,dist+.13,.049),at(a+.13,dist-.11,.042)],
+        '#ed905b',Math.max(1,scale*.039),energy*(.44+i%3*.15));
+    }
+  }else{
+    for(let lane=0;lane<3;lane++){
+      const travel=clamp((age-lane*.09)/spec.sweep,0,1);
+      const dist=effect.radius*travel;
+      if(dist<.09 || (dist>14 && travel>.95)) continue;
+      const points=Array.from({length:73},(_,i)=>{
+        const a=angle+i/72*Math.PI*2;
+        const kink=still?0:Math.sin(i*1.52+lane*2)*.074*dist;
+        return at(a,dist+kink,.047);
+      });
+      const strength=energy*(1-lane*.23)*(still?.52:.83);
+      traceRift(ctx,points,'#aa4129',Math.max(4,scale*.24),strength*.42);
+      traceRift(ctx,points,'#f87845',Math.max(1.6,scale*.073),strength*.69);
+      traceRift(ctx,points,'#ffdea7',1.25,strength*.97);
+    }
+    const tail=clamp(1-age/.78,0,1);
+    const corona=.76+5.25*(1-tail**2);
+    for(let spoke=0;spoke<8;spoke++){
+      const a=angle+spoke*Math.PI/4;
+      const stem=at(a,corona*.31,.07);
+      const bend=at(a+.037,corona*.68,.055);
+      const edge=at(a-.023,corona,.047);
+      traceRift(ctx,[stem,bend,edge],'#fa8750',Math.max(1.1,scale*.042),tail*.74);
+      traceRift(ctx,[bend,at(a+.093,corona*.86,.06)],'#ffbf81',.9,tail*.65);
+      const arc=Array.from({length:7},(_,i)=>at(a+.16+i*.064,corona*.82,.047));
+      traceRift(ctx,arc,'#ffa56f',1.3,tail*.73);
+    }
+    const hot=clamp(1-age/.78,0,1);
+    ctx.globalAlpha=1;
+    r.lighting.groundGlow(x,y,world.groundHeight(x,y)+.036,1+q*3.1,'#e76536',hot*.48);
   }
-  const center=chain(0);
-  stroke(center,'#b74536',Math.max(2,scale*.09),riftCast?.38:.62);
-  stroke(center,riftCast?'#dab192':'#fff0c8',riftCast?1:1.55,riftCast?.59:.88);
   ctx.restore();
 }
 
 export function drawRiftArt(game){
-  const {riftCast}=game.combat;
-  if(!riftCast) return;
-  const r=game.sceneRenderer;
-  const {ctx}=r;
-  const q=riftCast.age/abilitySpecs.rift.charge;
-  const {x,y,elevation}=game.player;
-  const cx=x+.37*Math.cos(riftCast.angle),cy=y+.37*Math.sin(riftCast.angle);
-  const radius=.38+(1-q)*.42;
-
+  const {riftCast,riftWake}=game.combat;
+  if(!riftCast&&!riftWake) return;
+  const {sceneRenderer:r,time,world}=game;
+  const {ctx,scale}=r;
+  const still=riftMotion?.matches;
   ctx.save();
   ctx.globalCompositeOperation='lighter';
-  ctx.globalAlpha=.35+q*.4;
-  for(let i=0;i<8;i++){
-    const angle=game.time*(3+q*7)+i*Math.PI/4;
-    r.glyph(cx+Math.cos(angle)*radius,cy+Math.sin(angle)*radius,
-      elevation+.35+Math.sin(i+q)*.22,i,i%2?'#ff8b67':'#eec7a0',Math.max(6,r.scale*.16));
+  if(riftCast){
+    const q=riftCast.age/abilitySpecs.rift.charge;
+    const {x,y,elevation}=game.player;
+    const angle=riftCast.angle;
+    for(let i=0;i<14;i++){
+      const a=angle+i*Math.PI/7+(still?0:time*(2+q*5));
+      const radius=.20+(1-q)*(.47+i%3*.09);
+      const base=elevation+.24+q*.56+i%3*.12;
+      ctx.globalAlpha=.25+q*.42;
+      r.glyph(x+Math.cos(a)*radius,y+Math.sin(a)*radius,base,i,'#ff8b67',Math.max(7,scale*.23));
+      if(i%2===0 && !still){
+        const edge=r.project(x+Math.cos(a)*radius,y+Math.sin(a)*radius,base);
+        const tail=r.project(x+Math.cos(a-.14)*(radius+.19),y+Math.sin(a-.14)*(radius+.19),base-.26);
+        traceRift(ctx,[tail,edge],'#fa9061',1.1,q*.72);
+      }
+    }
+  }else{
+    const energy=clamp(1-riftWake.age/abilitySpecs.rift.linger,0,1);
+    for(const foe of riftWake.hit){
+      if(r.worldReveal.visibility(foe.x,foe.y)<.10) continue;
+      const z=world.groundHeight(foe.x,foe.y);
+      const h=still?.75:.67+.97*(1-energy);
+      const lower=r.project(foe.x,foe.y,z+.055);
+      const mid=r.project(foe.x-.06,foe.y,z+h*.63);
+      const tip=r.project(foe.x+.08,foe.y,z+h);
+      traceRift(ctx,[lower,mid,tip],'#f76d44',Math.max(2,scale*.086),energy*.56);
+      traceRift(ctx,[lower,mid,tip],'#ffe0a2',1,energy*.91);
+      ctx.globalAlpha=energy*.8;
+      r.glyph(foe.x+.08,foe.y,z+h+.045,3,'#ffd880',Math.max(7,scale*.19));
+    }
+    ctx.font=Math.max(7,scale*.18)+'px monospace';
+    for(let i=0;i<(still?0:22);i++){
+      const phase=(1-energy)*(1+i%4*.17);
+      const a=riftWake.angle+i*2.399;
+      const d=(.35+phase*(2.5+i%5*.42));
+      const x=riftWake.x+Math.cos(a)*d,y=riftWake.y+Math.sin(a)*d;
+      ctx.globalAlpha=energy*(.38+i%3*.15);
+      ctx.fillStyle=i%3?'#e98461':'#ffe3bd';
+      ctx.fillText(riftMarks[i%riftMarks.length],...r.project(x,y,world.groundHeight(x,y)+.10+phase*.87));
+    }
   }
   ctx.restore();
 }

@@ -131,7 +131,24 @@ export function drawAreaMap(game,container){
     marker(exit,locked?'×':'›',locked?game.world.gateName(exit):exit.label??areas[exit.index].name,
       locked?'#dda990':'#b8d7dc');
   }
-  marker(game.player,'◆','Dein Standort','#ffe5ae');
+  const [px,py]=pixel(game.player.x,game.player.y);
+  ctx.beginPath();
+  ctx.arc(px,py,8.2,0,Math.PI*2);
+  ctx.fillStyle='#101c25';
+  ctx.fill();
+  ctx.strokeStyle='#fff0bb';
+  ctx.lineWidth=2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(px,py,3.6,0,Math.PI*2);
+  ctx.fillStyle='#ffd675';
+  ctx.fill();
+  const you=document.createElement('li');
+  you.className='map-position';
+  const point=document.createElement('span');
+  point.textContent='●';
+  you.append(point,document.createTextNode('Dein Standort'));
+  named.prepend(you);
   chart.append(heading,map,named);
   container.append(chart);
 }

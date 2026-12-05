@@ -2,8 +2,8 @@ import { clamp } from './math.js';
 import { mapRadius } from './data.js';
 
 const fragments = '01<>[]{}#/+=.';
-const edgeWidth = 2.45;
-export const revealRadius = 14;
+const edgeWidth = 2.34;
+export const revealRadius = 16;
 
 export class WorldReveal {
   constructor() {
@@ -37,7 +37,7 @@ export class WorldReveal {
     const vy = y - this.y;
     const distance = Math.hypot(vx, vy);
     const ahead = distance > 0 ? (vx * this.dx + vy * this.dy) / distance : 0;
-    const rim = 10.4 + ahead * 2.65;
+    const rim = 12.65 + ahead * 1.72;
     const irregularity = Math.sin(x * 1.71 + y * .44) * .32 +
       Math.sin(y * 2.31 - x * 1.16) * .26;
     const edge=clamp((mapRadius-Math.max(Math.abs(x),Math.abs(y)))/1.17,0,1);

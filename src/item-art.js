@@ -1,4 +1,4 @@
-import { armorItems, weapons } from "./data.js";
+import { armorItems, keepsakes, weapons } from "./data.js";
 
 const itemImages=new Map();
 
@@ -11,6 +11,7 @@ export function paintItemImage(image,id) {
 }
 
 function drawItemImage(id){
+  if(keepsakes[id]) return drawRootPrint();
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d');
@@ -75,7 +76,24 @@ function drawItemImage(id){
   } else if(weapons[id]){
     ctx.translate(16,53);
     ctx.rotate(.75);
-    if(id==='mistblade'){
+    const style=weapons[id].style;
+    if(style==='maul'){
+      rect(-2,-44,5,50,metal('#bd9c74','#645345'));
+      shape([[-15,-47],[-12,-59],[7,-62],[17,-55],[17,-44],[8,-35],[-13,-37]],
+        metal('#c9a783','#65514f'));
+      shape([[-15,-47],[-12,-59],[-8,-53],[-8,-40],[-13,-37]],'#81706a');
+      rect(4,-57,2,18,'#e1bd89');
+    }else if(style==='pike'){
+      rect(-1.6,-53,3.8,58,metal('#d4c8ae','#527783'));
+      shape([[1,-65],[8,-53],[5,-42],[0,-39],[-5,-46],[-6,-55]],metal('#dcf4f4','#4d7999'));
+      shape([[1,-65],[1,-40],[-5,-49]],'#a9ecf4');
+      rect(-5,-41,10,3,'#c7e9e9');
+    }else if(style==='sabre'){
+      shape([[-4,-13],[-6,-40],[-5,-56],[3,-62],[2,-47],[5,-16],[2,-11]],metal('#e6f4db','#568477'));
+      shape([[3,-62],[2,-47],[4,-23],[2,-15],[-1,-28],[-2,-49]],'#adcfc2');
+      rect(-2,-11,5,14,'#555d4a');
+      shape([[-8,-16],[9,-14],[8,-9],[-8,-11]],'#a4a477');
+    }else if(id==='mistblade'){
       rect(-2,-42,4,50,metal('#9ca99e','#3c4248'));
       rect(-3,-38,6,9,metal('#c9dfd4','#56746e'));
       shape([[-3,-37],[-8,-43],[-13,-51],[-10,-57],[-2,-59],[7,-58],[13,-62],
@@ -129,4 +147,46 @@ function drawItemImage(id){
     }
   }
   return canvas.toDataURL('image/png');
+}
+
+function drawRootPrint(){
+  const image=document.createElement('canvas');
+  image.width=260;
+  image.height=158;
+  const pen=image.getContext('2d');
+  const path=(points,color)=>{
+    pen.beginPath();
+    points.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));
+    pen.closePath();pen.fillStyle=color;pen.fill();
+  };
+  pen.fillStyle='#beab7d';
+  pen.fillRect(0,0,260,158);
+  pen.fillStyle='#172422';
+  pen.fillRect(8,8,244,142);
+  const glow=pen.createRadialGradient(159,47,5,159,47,73);
+  glow.addColorStop(0,'#8e9770');glow.addColorStop(1,'#172422');
+  pen.fillStyle=glow;
+  pen.fillRect(10,11,240,136);
+  pen.fillStyle='#ebd59d';
+  pen.beginPath();pen.arc(161,48,18,0,Math.PI*2);pen.fill();
+  path([[10,102],[46,89],[74,94],[97,78],[128,93],[160,76],[197,91],[250,67],[250,147],[10,147]],'#31473c');
+  path([[10,125],[46,108],[79,117],[115,99],[158,112],[205,91],[250,98],[250,147],[10,147]],'#203834');
+  pen.font='10px monospace';
+  for(let i=0;i<91;i++){
+    const x=13+(i*61)%232,y=15+(i*43+i%7*9)%128;
+    pen.fillStyle=i%4===0?'#abac7c':'#5d786a';
+    pen.fillText(' .,:~+'.charAt(i%6),x,y);
+  }
+  for(const [x,y,side] of [[15,18,1],[52,10,1],[244,12,-1],[249,40,-1]]){
+    pen.strokeStyle='#20281e';
+    pen.lineWidth=7;
+    pen.lineCap='round';
+    pen.beginPath();pen.moveTo(x,y);
+    pen.bezierCurveTo(x+side*35,y+9,x+side*41,y+45,x+side*70,y+58);
+    pen.stroke();
+    pen.strokeStyle='#766c4e';pen.lineWidth=1.5;pen.stroke();
+  }
+  pen.strokeStyle='#85744b';pen.lineWidth=1;
+  pen.strokeRect(4.5,4.5,251,149);
+  return image.toDataURL('image/png');
 }

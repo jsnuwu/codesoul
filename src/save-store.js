@@ -1,4 +1,4 @@
-import { areas, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, keepsakes, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -9,7 +9,7 @@ const defaultProfile = ()=>({
   unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
-  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{}
+  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,prints:[]
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -46,7 +46,9 @@ export class SaveStore {
         discoveries:Array.isArray(saved.discoveries)?
           saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[],
         charted:loadChart(saved.charted),
-        shortcuts:Array.isArray(saved.shortcuts)?saved.shortcuts:[],
+        shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
+        companion:saved.companion===true,
+        prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses:Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
           clears.includes('sanctum')?['eye-keeper']:[],
         area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,

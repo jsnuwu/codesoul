@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = file => readFile(new URL(file, root), 'utf8');
 const modules = [
-  'data', 'math', 'landscape', 'cartography', 'save-store', 'audio', 'world', 'debris-art', 'eye-encounter', 'combat', 'item-art', 'interface',
+  'data', 'math', 'landscape', 'cartography', 'save-store', 'audio', 'world', 'debris-art', 'eye-encounter', 'companion', 'bestiary', 'combat', 'item-art', 'interface',
   'world-reveal', 'frontier', 'lighting', 'surface', 'ability-art', 'passage-art', 'rift-art', 'world-art', 'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'main'
 ];
 

@@ -105,6 +105,9 @@ export class BackgroundEye {
     const backgroundEye = this;
     const sceneRenderer = game.sceneRenderer;
     const {x,y,r}=backgroundEye.eyeGeometry();
+    const death=game.area().id==='sanctum'?game.combat.eyeEncounter.death:null;
+    if(game.area().id==='sanctum' && game.profile.defeatedBosses.includes('eye-keeper') && (!death || death.age>=1.55)) return;
+    const shutter=death?clamp(death.age/1.29,0,1):0;
     if(r<1 || x+r<0 || x-r>sceneRenderer.width || y+r*.59<0 || y-r*.59>sceneRenderer.height) return;
     const irisX=backgroundEye.gaze.x*r*.43;
     const irisY=backgroundEye.gaze.y*r*.12;
@@ -114,6 +117,10 @@ export class BackgroundEye {
     const openingHeight=r*.565;
     sceneRenderer.ctx.save();
     sceneRenderer.ctx.translate(x,y);
+    if(death){
+      sceneRenderer.ctx.globalAlpha=1-clamp((death.age-.78)/.76,0,1);
+      sceneRenderer.ctx.scale(1,Math.max(.038,1-shutter**1.53));
+    }
     sceneRenderer.ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
     sceneRenderer.ctx.beginPath();
     const rimWidth=r*.91;

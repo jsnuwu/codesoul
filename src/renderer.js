@@ -3,6 +3,7 @@ import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
 import { drawRiftArt, drawRiftPath, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { WorldScenery } from "./world-art.js";
+import { drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { enemyMoves, weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
@@ -152,7 +153,7 @@ export class SceneRenderer {
       sceneRenderer.scene.height=sceneRenderer.canvas.height;
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
-    sceneRenderer.scale=Math.min(sceneRenderer.width/27,sceneRenderer.height/17)*sceneRenderer.zoom;
+    sceneRenderer.scale=Math.min(sceneRenderer.width/28.1,sceneRenderer.height/17.8)*sceneRenderer.zoom;
     this.worldReveal.update(game.player,dt);
     this.landscapes.drawSky();
     backgroundEye.updateGaze(dt);
@@ -182,7 +183,10 @@ export class SceneRenderer {
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
-      if(this.worldReveal.visibility(foe.x,foe.y)>.12) models.drawFoeTell(foe);
+      if(this.worldReveal.visibility(foe.x,foe.y)>.12){
+        if(isHuntBoss(foe)) drawHuntTell(game,foe);
+        else models.drawFoeTell(foe);
+      }
     }
     const swing=weapons[combat.swingWeapon];
     if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
@@ -195,14 +199,17 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
-      ...(game.area().sites||[]).filter(site=>world.siteVisible(site)).map(site=>({...site,draw:()=>terrain.frontier.site(site)})),
+      ...(game.area().sites||[]).filter(site=>!site.companion&&world.siteVisible(site)).map(site=>({...site,draw:()=>terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,
-        draw:()=>exit.gateEnd?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
+        draw:()=>exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
+      ...(combat.companion.actor?[combat.companion.actor]:
+        (game.area().sites||[]).filter(site=>site.companion).map(site=>({...site,shadowRadius:.29,
+          draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
       ...terrain.regionalScenery(),
       this.landscapes.landmark(),
       ...this.landscapes.habitat(),
@@ -236,6 +243,8 @@ export class SceneRenderer {
         drawWard(game,true);
       }
       else if(item.draw) item.draw();
+      else if(isHuntBoss(item)) drawHuntBoss(game,item);
+      else if(isLesser(item)) drawLesserFoe(game,item);
       else if(item.kind==='wisp') models.drawWisp(item);
       else if(item.kind) models.drawCrawler(item);
       else models.golem(item);
@@ -246,6 +255,7 @@ export class SceneRenderer {
     drawRiftArt(game);
     combat.eyeEncounter.drawGaze();
     combat.eyeEncounter.drawDebris();
+    combat.eyeEncounter.drawDeath();
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);

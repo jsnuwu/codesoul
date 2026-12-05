@@ -294,8 +294,7 @@ export function drawPassageVeil(game){
     ctx.fillStyle='#100c19';
     ctx.fillRect(0,0,width,height);
   }else{
-    const gate=passage.age>=.25?passage.destination:
-      game.world.exits().find(exit=>exit.gateEnd && exit.gateEnd!==passage.destination.gateEnd);
+    const gate=passage.age>=.25?passage.destination:passage.origin;
     const [x,y]=renderer.project(gate.x,gate.y,.93);
     const size=Math.max(14,scale*(.44+(1-darkness)*3.2));
     const veil=ctx.createRadialGradient(x,y,0,x,y,size*2.2);

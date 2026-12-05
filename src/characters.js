@@ -25,8 +25,9 @@ export class CharacterRenderer {
     const weight=usingGleve?.18*gleveThrust-.045*gleveRecover:0;
     const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
-    const turn=rollPhase*Math.PI*2;
-    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:0;
+    const fall=combat.playerDeath?clamp(combat.playerDeath.age/.65,0,1)**1.65:0;
+    const turn=game.roll?rollPhase*Math.PI*2:-fall*1.35;
+    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:fall*.25;
     const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
     const faces=[];
     const bladeSparks=[];
@@ -76,9 +77,9 @@ export class CharacterRenderer {
     for(const leg of [-1,1]){
       const step=usingGleve?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
-      armor(leg*.148,foot+.09,.02,.16,.29,.145,.22,.115,palette.steel);
-      armor(leg*.155,foot*.65,.12,.125,.14,.164,.155,.20,palette.cloth);
-      armor(leg*.148,foot*.38,.302,.155,.16,.173,.181,.18,palette.cloth);
+      armor(leg*.139,foot+.09,.02,.127,.29,.132,.21,.093,palette.steel);
+      armor(leg*.145,foot*.65,.104,.099,.13,.151,.145,.208,palette.cloth);
+      armor(leg*.143,foot*.38,.302,.138,.165,.164,.178,.18,palette.cloth);
       armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
     }
     {
@@ -103,11 +104,31 @@ export class CharacterRenderer {
           palette.cloth[0]);
       }
       armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
+      const falloff=.06+Math.abs(stride)*.36;
+      for(const wing of [-1,1]){
+        const tail=.15+Math.sin(game.time*4.2+wing)*.043+falloff;
+        face([point(wing*.07,-.15,.82),point(wing*.22,-.12,.72),point(wing*.24,-tail-.15,.37),
+          point(wing*.18,-tail-.21,.24),point(wing*.08,-tail-.22,.35)],palette.cloth[1]);
+        face([point(wing*.19,-.13,.77),point(wing*.224,-.15,.71),point(wing*.26,-tail-.15,.37),
+          point(wing*.23,-tail-.17,.35)],palette.trim[1]);
+      }
     }
     armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
-    armor(0,.01,.635,.36,.25,.47,.29,.19,palette.steel);
-    armor(0,0,.81,.47,.28,.30,.21,.076,palette.steel);
-    armor(0,.01,.49,.43,.31,.43,.31,.075,palette.trim);
+    armor(0,.01,.620,.31,.225,.423,.273,.197,palette.steel);
+    armor(0,0,.806,.425,.26,.29,.204,.106,palette.steel);
+    armor(0,.01,.49,.36,.28,.39,.278,.061,palette.trim);
+    if(['frostscale','basaltmail','rootcoat'].includes(game.profile.armor.body)){
+      for(let row=0;row<3;row++){
+        for(let i=0;i<4;i++){
+          const side=(i-1.6)*.080+(row%2)*.016;
+          const height=.65+row*.069;
+          const front=.151+row*.005;
+          face([point(side-.031,front,height+.039),point(side+.039,front,height+.034),
+            point(side+.036,front+.011,height+.004),point(side-.002,front+.012,height-.019),
+            point(side-.032,front+.008,height+.008)],palette.steel[(i+row)%3]);
+        }
+      }
+    }
     {
       face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
         point(.06,.158,.616)],palette.cloth[0]);
@@ -121,8 +142,8 @@ export class CharacterRenderer {
     for(const side of [-1,1]){
       const shoulder=side*.27;
       if(side<0){
-        armor(shoulder,0,.76,.24,.29,.16,.22,.21,palette.steel);
-        armor(shoulder,.05,.934,.18,.19,.076,.12,.038,palette.trim);
+        armor(shoulder,0,.773,.218,.257,.117,.17,.171,palette.steel);
+        armor(shoulder,.036,.915,.156,.17,.064,.11,.056,palette.trim);
       } else {
         armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
       }
@@ -177,16 +198,22 @@ export class CharacterRenderer {
     armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
     {
       const veil=armorItems[game.profile.armor.head]?.colors||['#525660','#30333b','#23282f'];
-      armor(0,0,.95,.195,.19,.19,.19,.23,veil);
+      armor(0,0,.944,.171,.187,.178,.171,.255,veil);
       armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
+      face([point(-.10,.106,1.083),point(.10,.106,1.081),point(.074,.130,1.019),
+        point(-.065,.128,1.027)],'#282b32');
+      face([point(-.071,.133,1.060),point(-.013,.138,1.058),point(-.019,.136,1.042),
+        point(-.072,.133,1.044)],'#b6a58c');
+      face([point(.016,.139,1.059),point(.074,.133,1.060),point(.068,.135,1.043),
+        point(.022,.137,1.041)],'#b6a58c');
       const brim=[];
       const seam=[];
       const crown=[];
-      for(let i=0;i<16;i++){
-        const angle=i*Math.PI/8;
+      for(let i=0;i<20;i++){
+        const angle=i*Math.PI/10;
         const jitter=1+(i*7%5-2)*.023;
-        const side=Math.cos(angle)*.452*jitter;
-        const front=Math.sin(angle)*.315*jitter;
+        const side=Math.cos(angle)*.35*jitter;
+        const front=Math.sin(angle)*.266*jitter;
         const height=1.185+side*.24-front*.18;
         brim.push(point(side,front,height));
         seam.push(point(side*.94,front*.94,height+.022));
@@ -202,7 +229,12 @@ export class CharacterRenderer {
         const j=(i+1)%brim.length;
         face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
       }
-      if(game.profile.armor.head) armor(0,.12,1.008,.20,.09,.16,.08,.14,veil);
+      if(game.profile.armor.head){
+        face([point(-.115,.13,1.112),point(.106,.13,1.112),point(.092,.166,.997),
+          point(.017,.168,.961),point(-.084,.154,.987)],veil[1]);
+        face([point(-.109,.134,1.084),point(.106,.134,1.087),point(.077,.16,1.068),
+          point(-.083,.16,1.066)],veil[0]);
+      }
     }
     function drawWeapon(weapon,side){
       const swinging=game.attack && combat.swingSide===side;
@@ -217,7 +249,8 @@ export class CharacterRenderer {
       const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const metal=glaive?['#9bc7ba','#416861','#daf8e8']:weapon.tier===2?['#e3bc88','#8f5746','#fff0bf']:
+      const metal=weapon.style==='pike'?['#bde9ef','#5e829f','#d4f7ff']:
+        glaive?['#9bc7ba','#416861','#daf8e8']:weapon.tier===2?['#e3bc88','#8f5746','#fff0bf']:
         weapon.tier===1?['#baceda','#758d9f',weapon.color]:['#b5c3c6','#707e86','#d7d8ca'];
       const wood=['#746052','#4b3b37'];
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
@@ -271,6 +304,23 @@ export class CharacterRenderer {
           face([near,edgeNear,edgeFar,far],'#cdd3d0');
           face([edgeNear,pos(u0,v0+.012,0),pos(u1,v1+.012,0),edgeFar],'#485455');
         }
+      } else if(weapon.style==='maul'){
+        strip(-.25,.98,.037,.048,wood);
+        strip(.89,1.19,.051,.056,metal);
+        const top=[pos(.78,-.20,.06),pos(1.11,-.20,.06),pos(1.27,.14,.04),pos(.90,.20,.04)];
+        face(top,'#a7826e');
+        face([top[0],top[1],pos(1.09,-.22,-.13),pos(.78,-.20,-.11)],'#563f43');
+        face([top[1],top[2],pos(1.26,.14,-.12),pos(1.09,-.22,-.13)],'#755451');
+        face([pos(.93,-.175,.07),pos(.98,-.10,.074),pos(1.14,.11,.056),pos(1.09,.12,.057)],'#edbd88');
+      } else if(weapon.style==='pike'){
+        strip(-.26,1.06,.029,.019,wood);
+        strip(.96,1.18,.032,.019,['#bfd9de','#5a8797']);
+        blade([[1.11,.025,0,.011],[1.24,.081,-.009,.030],[1.39,.058,-.017,.041],[weapon.length,0,-.022,.085]]);
+      } else if(weapon.style==='sabre'){
+        strip(-.13,.19,.029,.023,wood);
+        face([pos(.13,-.11,.017),pos(.17,-.16,.038),pos(.24,-.078,.04),pos(.18,.115,.028)],'#9b8661');
+        blade([[.16,.028,0,.013],[.37,.038,-.012,.025],[.62,.043,-.050,.047],
+          [.85,.033,-.124,.068],[weapon.length,0,-.232,.101]]);
       } else if(weapon===weapons.spear){
         strip(-.18,weapon.length*.76,.025,.014,wood);
         strip(weapon.length*.65,weapon.length*.79,.025,.021,metal);

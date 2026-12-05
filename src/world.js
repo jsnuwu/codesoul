@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, potions, armorMachine, mapLimit, routes, mistBridge } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, armorMachine, mapLimit, routes, mistBridge } from "./data.js";
 import { clamp, distance } from "./math.js";
 import { hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -28,7 +28,7 @@ export class World {
 
   exitAlong(angle) {
     const exit=this.nearbyExit();
-    if(!exit || exit.gateEnd || this.isShortcutLocked(exit)) return null;
+    if(!exit || exit.eyeGate || this.isShortcutLocked(exit)) return null;
     const player=this.game.player;
     const edge=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
     const direction=Math.cos(angle)*exit.dx+Math.sin(angle)*exit.dy;
@@ -36,9 +36,15 @@ export class World {
   }
 
   nearbyExit() {
-    const game = this.game;
-    const world = this;
-    return world.exits().find(exit=>Math.abs(game.player.x-exit.x)<1.02 && Math.abs(game.player.y-exit.y)<1.15);
+    const {player}=this.game;
+    let closest=null,best=Infinity;
+    for(const exit of this.exits()){
+      const dx=Math.abs(player.x-exit.x),dy=Math.abs(player.y-exit.y);
+      if(dx>=1.02 || dy>=1.15) continue;
+      const gap=dx*dx+dy*dy;
+      if(gap<best){closest=exit;best=gap;}
+    }
+    return closest;
   }
 
   isShortcutLocked(exit) {
@@ -52,19 +58,19 @@ export class World {
   }
 
   exitPrompt(exit) {
-    if(exit.gateEnd){
+    if(exit.eyeGate){
       const {profile}=this.game;
       if(this.gateOpening!==null) return 'Das Augentor öffnet sich';
+      if(!this.isShortcutLocked(exit)) return '[E] Nach '+areas[exit.index].name;
       if(!profile.defeatedBosses.includes(exit.boss)) return '[E] Versiegeltes Augentor prüfen';
-      if(this.isShortcutLocked(exit)) return exit.canUnlock?'[E] Augentor öffnen':'[E] Augentor prüfen';
-      return '[E] '+exit.label;
+      return exit.canUnlock?'[E] Augentor öffnen':'[E] Augentor prüfen';
     }
     if(!this.isShortcutLocked(exit)) return '';
     return '[E] '+this.gateName(exit)+(exit.canUnlock?' öffnen':' prüfen');
   }
 
   useExit(exit) {
-    if(exit.gateEnd && (this.gateOpening!==null || this.passage)) return;
+    if(exit.eyeGate && (this.gateOpening!==null || this.passage)) return;
     if(!this.isShortcutLocked(exit)){
       this.travel(exit);
       return;
@@ -86,9 +92,9 @@ export class World {
     }
     game.profile.shortcuts.push(exit.shortcut);
     game.saveProfile();
-    if(exit.gateEnd) this.gateOpening=0;
-    game.audio.play(exit.gateEnd?'eyeGate':'shrine');
-    game.ui.notify(exit.gateEnd?'Das Augentor gibt nach':
+    if(exit.eyeGate) this.gateOpening=0;
+    game.audio.play(exit.eyeGate?'eyeGate':'shrine');
+    game.ui.notify(exit.eyeGate?'Das Augentor gibt nach':
       this.gateName(exit)+' geöffnet · Weg nach '+areas[exit.index].name);
   }
 
@@ -101,24 +107,15 @@ export class World {
       this.gateOpening+=dt;
       if(this.gateOpening>=1.15){
         this.gateOpening=null;
-        this.game.ui.notify('Augentor geöffnet · Abkürzung zum Rastschrein');
+        this.game.ui.notify('Augentor geöffnet · Das Schilfarchiv liegt dahinter');
       }
     }
     if(!this.passage) return false;
-    const {game}=this;
     const passage=this.passage;
     const before=passage.age;
     passage.age+=dt;
     if(before<.25 && passage.age>=.25){
-      const {destination:exit}=passage;
-      game.player.x=exit.x-exit.dx*1.35;
-      game.player.y=exit.y-exit.dy*1.35;
-      game.player.elevation=this.groundHeight(game.player.x,game.player.y);
-      game.aim=Math.atan2(-exit.dy,-exit.dx);
-      const r=game.sceneRenderer;
-      r.camera=[game.player.x*.76,game.player.y*.76];
-      r.worldReveal.reset(game.player,game.aim);
-      game.ui.notify(exit.gateEnd==='shrine'?'Zurück am Rastschrein':'Zurück in der Arena');
+      this.travel(passage.origin,true);
     }
     if(passage.age>=.56) this.passage=null;
     return true;
@@ -154,6 +151,10 @@ export class World {
 
   inspectSite(site) {
     const {game}=this;
+    if(site.companion&&!game.profile.companion){
+      game.profile.companion=true;
+      game.combat.companion.join(site);
+    }
     if(!game.profile.discoveries.includes(site.id)){
       game.profile.discoveries.push(site.id);
       game.saveProfile();
@@ -186,29 +187,29 @@ export class World {
         state:game.profile.collected.includes(id)?'empty':'closed'};
     });
     const encounter=game.area().encounter;
-    game.foes=game.profile.runCleared.includes(game.area().id)?[]:(world.visited.get(game.area().id)||
-      encounter.filter(foe=>!foe.bossId || !game.profile.defeatedBosses.includes(foe.bossId)).map((foe,i)=>({
+    const cleared=game.profile.runCleared.includes(game.area().id);
+    game.foes=world.visited.get(game.area().id)||
+      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared).map((foe,i)=>({
         ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
-      })));
+      }));
     ui.updateEncounterBar();
   }
 
-  travel(exit) {
+  travel(exit,throughGate=false) {
     if(this.isShortcutLocked(exit)) return;
     const game = this.game;
     const world = this;
     const sceneRenderer = game.sceneRenderer;
     const combat = game.combat;
     const ui = game.ui;
-    if(exit.gateEnd){
-      const destination=this.exits().find(route=>route.gateEnd && route.gateEnd!==exit.gateEnd);
-      this.passage={age:0,destination};
+    const from=game.profile.area;
+    const arrival=routes[exit.index].find(route=>route.index===from);
+    if(exit.eyeGate && !throughGate){
+      this.passage={age:0,origin:exit,destination:arrival};
       game.attack=game.roll=0;
       game.audio.play('gatePass');
       return;
     }
-    const from=game.profile.area;
-    const arrival=routes[exit.index].find(route=>route.index===from);
     world.visited.set(game.area().id,game.foes);
     game.profile.area=exit.index;
     game.player.x=arrival.x-arrival.dx*.84;
@@ -223,7 +224,10 @@ export class World {
     combat.wardImpact=null;
     combat.wardCharge=0;
     combat.eyeEncounter.cancel();
+    const passage=this.passage;
     this.resetPassages();
+    if(throughGate) this.passage=passage;
+    combat.companion.rejoin();
     game.attack=game.roll=0;
     game.aim=Math.atan2(-arrival.dy,-arrival.dx);
     game.sceneRenderer.worldReveal.reset(game.player,game.aim);
@@ -259,7 +263,7 @@ export class World {
     const pools=[
       Object.keys(potions),
       Object.keys(weapons).filter(id=>id!=='fists' && !weapons[id].hiddenUntilFound && !unlocked.includes(id)),
-      Object.keys(armorItems).filter(id=>id!=='starter' && !armorOwned.includes(id))
+      Object.keys(armorItems).filter(id=>id!=='starter' && !armorItems[id].hiddenUntilFound && !armorOwned.includes(id))
     ].filter(pool=>pool.length);
     const pool=pools[Math.floor(Math.random()*pools.length)];
     const id=pool[Math.floor(Math.random()*pool.length)];
@@ -359,8 +363,8 @@ export class World {
       return;
     }
     if(chest.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss)){
-      ui.notify(chest.requiresBoss==='archive-keeper'?
-        'Die Schilfwache hält diese Kiste versiegelt':'Der Hüter des Auges hält diese Kiste versiegelt');
+      const guardian=game.area().encounter.find(foe=>foe.bossId===chest.requiresBoss);
+      ui.notify(guardian?guardian.name+' hält diese Kiste versiegelt':'Diese Kiste ist versiegelt');
       return;
     }
     if(chest.state==='closed'){
@@ -371,7 +375,8 @@ export class World {
     const freshReward=!game.profile.claimedLoot.includes(chest.id);
     const collectedNow=Object.entries(chest.loot).filter(([id])=>
       id==='sigil'?freshReward:id in weapons?!game.profile.unlocked.includes(id):
-      id in armorItems?!game.profile.armorOwned.includes(id):true);
+      id in armorItems?!game.profile.armorOwned.includes(id):
+      id in keepsakes?!game.profile.prints.includes(id):true);
     for(const [id,count] of collectedNow){
       if(id in weapons){
         if(!game.profile.unlocked.includes(id)) game.profile.unlocked.push(id);
@@ -379,6 +384,9 @@ export class World {
         if(!game.profile.armorOwned.includes(id)) game.profile.armorOwned.push(id);
       } else if(id==='sigil'){
         game.profile.points+=count;
+      } else if(id in keepsakes){
+        game.profile.prints.push(id);
+        ui.revealPrint(id);
       } else {
         game.profile.stock[id]+=count;
       }
@@ -388,7 +396,7 @@ export class World {
     if(freshReward) game.profile.claimedLoot.push(chest.id);
     if(collectedNow.length) game.audio.play('loot');
     ui.notify(collectedNow.length?collectedNow.map(([id,count])=>
-      (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||{name:'Talentpunkt'}).name).join(' · '):
+      (count>1?count+'× ':'')+(weapons[id]||potions[id]||armorItems[id]||keepsakes[id]||{name:'Talentpunkt'}).name).join(' · '):
       'Diese Ausrüstung hast du bereits');
     game.saveProfile();
   }
@@ -439,7 +447,7 @@ export class World {
     const world = this;
     const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
     const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
-    const solid=actor===game.player || game.foes.includes(actor);
+    const solid=actor===game.player || actor===game.combat.companion.actor || game.foes.includes(actor);
     if(!solid || !world.blocked(nextX,actor.y)) actor.x=nextX;
     if(!solid || !world.blocked(actor.x,nextY)) actor.y=nextY;
   }

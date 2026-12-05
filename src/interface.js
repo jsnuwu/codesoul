@@ -1,6 +1,6 @@
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, potions, talents } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, potions, talents } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -32,6 +32,9 @@ export class GameInterface {
     this.weaponImage = document.querySelector('#weaponImage');
     this.potionImage = document.querySelector('#potionImage');
     this.resultNote = this.result.querySelector('p');
+    this.deathPlace=this.result.querySelector('.death-place');
+    this.findPreview=document.querySelector('#findPreview');
+    this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
@@ -56,7 +59,8 @@ export class GameInterface {
     ui.playerXpText.textContent=game.profile.xp+' / '+game.xpNeeded()+' XP';
     ui.playerXpBar.max=game.xpNeeded();
     ui.playerXpBar.value=game.profile.xp;
-    ui.areaProgress.textContent=game.profile.runCleared.includes(game.area().id)?'Gesichert':'';
+    const cleared=game.profile.runCleared.includes(game.area().id)&&!game.foes.some(foe=>foe.boss&&foe.hp>0);
+    ui.areaProgress.textContent=cleared?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
     ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
     paintItemImage(ui.weaponImage,game.profile.weapon);
@@ -76,6 +80,33 @@ export class GameInterface {
     const ui = this;
     ui.notice.textContent=text;
     ui.hintUntil=game.time+3.8;
+  }
+
+  showDeath(lost){
+    const {game}=this;
+    const place=game.area().name;
+    const checkpoint=areas.find(area=>area.id===game.profile.checkpoint);
+    this.result.toggleAttribute('data-death',true);
+    this.deathPlace.textContent=place;
+    this.result.querySelector('h2').textContent='Du bist gefallen';
+    this.resultNote.textContent=lost>0
+      ?'Dein Echo mit '+lost+' XP wartet am Todesort. Birg es mit E.'
+      :'Du hast kein ungesichertes Echo zurückgelassen.';
+    this.resultButton.textContent=checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
+    this.resultButton.dataset.newRun='no';
+    this.resultButton.dataset.wake='yes';
+    this.exploreButton.hidden=true;
+    this.result.hidden=false;
+    this.resultButton.focus({preventScroll:true});
+  }
+
+  revealPrint(id){
+    const picture=this.findPreview.querySelector('img');
+    paintItemImage(picture,id);
+    picture.alt=keepsakes[id].description;
+    this.findPreview.querySelector('figcaption').textContent=keepsakes[id].name;
+    this.findPreview.hidden=false;
+    this.findUntil=this.game.time+4.4;
   }
 
   updateEncounterBar() {
@@ -281,6 +312,17 @@ export class GameInterface {
       empty.textContent='Lies einen Wegstein mit E, um den ersten Hinweis einzutragen.';
       this.menuContent.append(empty);
     }
+    for(const id of this.game.profile.prints){
+      const print=document.createElement('figure');
+      print.className='found-print';
+      const img=document.createElement('img');
+      img.alt=keepsakes[id].description;
+      paintItemImage(img,id);
+      const caption=document.createElement('figcaption');
+      caption.textContent=keepsakes[id].name;
+      print.append(img,caption);
+      this.menuContent.append(print);
+    }
   }
 
   drawPause() {
@@ -370,6 +412,7 @@ export class GameInterface {
           game.profile.points--;
           if(id==='vigor') game.player.hp+=25;
           if(id==='breath') game.stamina+=20;
+          if(id==='endurance') game.stamina+=30;
           game.saveProfile();
           ui.showMenu(type);
         },{disabled:learned||locked||!game.profile.points,selected:learned});
@@ -441,6 +484,10 @@ export class GameInterface {
     if(ui.hintUntil && game.time>ui.hintUntil){
       ui.notice.textContent='';
       ui.hintUntil=0;
+    }
+    if(ui.findUntil && game.time>ui.findUntil){
+      ui.findPreview.hidden=true;
+      ui.findUntil=0;
     }
   }
 

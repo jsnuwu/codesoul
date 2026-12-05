@@ -20,7 +20,39 @@ export class EyeEncounter {
 
   reset(){
     this.fissures=[];
+    this.death=null;
     this.cancel();
+  }
+
+  defeat(keeper){
+    this.cancel();
+    this.death={x:keeper.x,y:keeper.y,z:keeper.elevation,age:0};
+    this.game.audio.play('eyeFall');
+  }
+
+  drawDeath(){
+    const {game,death}=this;
+    if(game.area().id!=='sanctum' || !death || death.age>1.65) return;
+    const r=game.sceneRenderer,{ctx,scale}=r;
+    const {x,y,z,age}=death;
+    const fade=1-clamp(age/1.65,0,1);
+    ctx.save();
+    r.lighting.groundGlow(x,y,z+.04,1.9+age*.68,'#e99863',fade*.44,0,.5);
+    ctx.font=Math.max(7,scale*.21)+'px monospace';
+    const still=gentleEyeMotion?.matches;
+    for(let i=0;i<16;i++){
+      const a=i/16*Math.PI*2;
+      const d=.12+(still?.21:age*(.66+i%5*.24));
+      const h=still?.15:shardHeight(age,.62+i%4*.19,1.13+i%4*.31,11,1.37);
+      ctx.globalAlpha=fade*(.68+i%3*.15);
+      drawStoneShard(r,x+Math.cos(a)*d,y+Math.sin(a)*d,z+h+.092,.11+i%4*.036,
+        a+(still?0:age*4.8),still?.4:age*6,faultStone);
+      if(i%2===0 && !still){
+        ctx.fillStyle='#ffb489';
+        ctx.fillText(eyeMarks[i%eyeMarks.length],...r.project(x+Math.cos(a)*d*.81,y+Math.sin(a)*d*.81,z+h+.39));
+      }
+    }
+    ctx.restore();
   }
 
   cancel(){

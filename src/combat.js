@@ -1,6 +1,8 @@
 import { enemyMoves, weapons, armorItems, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit } from "./data.js";
-import { facing, distance, angleDelta } from "./math.js";
+import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
+import { CombatCompanion } from "./companion.js";
+import { isHuntBoss, updateHuntBoss } from "./bestiary.js";
 
 export class Combat {
   constructor(game) {
@@ -16,6 +18,10 @@ export class Combat {
     this.emptyCans = [];
     this.sprintDelay = 0;
     this.eyeEncounter=new EyeEncounter(game);
+    this.companion=new CombatCompanion(game);
+    this.lifeDelay=0;
+    this.playerDeath=null;
+    this.resultDelay=0;
     this.resetAbilities();
   }
 
@@ -35,79 +41,31 @@ export class Combat {
     return dx||dy?Math.atan2(dy,dx)-Math.PI/4:null;
   }
 
-  riftReach(x,y,angle){
-    const {world}=this.game;
-    const end=abilitySpecs.rift.reach;
-    const c=Math.cos(angle),s=Math.sin(angle);
-    let leavingObstacle=world.blocked(x,y);
-    for(let d=.12;d<end+.12;d+=.12){
-      const step=Math.min(d,end);
-      const u=x+c*step,v=y+s*step;
-      if(Math.abs(u)>mapLimit || Math.abs(v)>mapLimit) return Math.max(0,step-.12);
-      if(world.blocked(u,v)){
-        if(!leavingObstacle || d>.72) return Math.max(0,step-.12);
-      }else{
-        leavingObstacle=false;
-      }
-      if(step===end) break;
-    }
-    return end;
-  }
-
-  riftAim(){
-    const {game}=this;
-    const directed=this.riftInputAngle();
-    if(directed!==null) return directed;
-    const {player,aim}=game;
-    let angle=aim,best=Infinity;
-    for(const foe of game.foes){
-      const gap=distance(player,foe);
-      const candidate=facing(player,foe);
-      const deviation=Math.abs(angleDelta(candidate,aim));
-      const score=gap+deviation*3;
-      if(!foe.hp || gap>abilitySpecs.rift.reach || deviation>.39 || score>=best) continue;
-      if(gap>this.riftReach(player.x,player.y,candidate)+.12) continue;
-      angle=candidate;
-      best=score;
-    }
-    return angle;
-  }
-
   updateRift(dt) {
     const {game}=this;
     const spec=abilitySpecs.rift;
     if(this.riftCast){
       const cast=this.riftCast;
-      const {x,y,elevation}=game.player;
-      const direction=cast.age<spec.charge-.13?this.riftInputAngle():null;
-      if(direction!==null && direction!==cast.angle){
-        game.aim=cast.angle=direction;
-        cast.reach=this.riftReach(x,y,direction);
-      }
+      const direction=cast.age<spec.charge-.10?this.riftInputAngle():null;
+      if(direction!==null) game.aim=cast.angle=direction;
       cast.age+=dt;
       if(cast.age>=spec.charge){
         dt=cast.age-spec.charge;
-        const {angle,reach}=cast;
-        this.riftWake={x,y,z:elevation,angle,reach,age:0,hit:new Set()};
+        const {x,y,elevation}=game.player;
+        const radius=Math.hypot(mapLimit+Math.abs(x),mapLimit+Math.abs(y));
+        this.riftWake={x,y,z:elevation,angle:cast.angle,radius,age:0,hit:new Set()};
         this.riftCast=null;
         game.audio.play('riftBlast');
       }
     }
     const wake=this.riftWake;
     if(!wake) return;
-    const previousAge=wake.age;
+    if(wake.age>=spec.linger){this.riftWake=null;return;}
     wake.age+=dt;
-    if(wake.age>.69){this.riftWake=null;return;}
-    if(previousAge>.24 || wake.reach<.12) return;
-    const c=Math.cos(wake.angle),s=Math.sin(wake.angle);
-    const waveEnd=wake.reach*Math.min(1,wake.age/.15);
+    const reach=wake.radius*clamp(wake.age/spec.sweep,0,1);
     let landed=false;
     for(const foe of game.foes){
-      if(!foe.hp || wake.hit.has(foe)) continue;
-      const x=foe.x-wake.x,y=foe.y-wake.y;
-      const along=x*c+y*s,across=y*c-x*s;
-      const radius=foe.boss?.45:foe.small?.20:.30;
-      if(along < -radius || along>waveEnd+radius || along>wake.reach+.07 || Math.abs(across)>spec.width+radius) continue;
+      if(!foe.hp || wake.hit.has(foe) || distance(wake,foe)>reach) continue;
       wake.hit.add(foe);
       this.hurt(foe,spec.damage,'#ffb885');
       landed=true;
@@ -207,6 +165,7 @@ export class Combat {
     const game = this.game;
     const combat = this;
     if(actor===game.player){
+      combat.lifeDelay=5;
       combat.finishItem();
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
@@ -231,8 +190,9 @@ export class Combat {
         actor.posture=0;
         actor.stagger=actor.boss?1.06:.68;
         actor.windup=actor.lunge=0;
+        if(actor.intent) actor.intent=null;
         actor.recovery=.28;
-        if(actor.boss) game.ui.notify('Haltung des Hüters gebrochen');
+        if(actor.boss) game.ui.notify('Haltung gebrochen · '+actor.name);
       }
     }
     actor.flash = .18;
@@ -245,13 +205,13 @@ export class Combat {
   resolveDefeated() {
     const game = this.game;
     const ui = game.ui;
-    const fallen=game.foes.find(foe=>foe.splits && !foe.hp);
     const defeated=game.foes.filter(foe=>!foe.hp);
+    const fallen=defeated.filter(foe=>foe.splits);
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(defeated.length){
       const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
       for(const foe of defeated){
-        if(foe.bossId==='eye-keeper') this.eyeEncounter.cancel();
+        if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
         }
@@ -263,11 +223,11 @@ export class Combat {
         advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
-    if(fallen){
-      const launch=facing(game.player,fallen);
+    for(const split of fallen){
+      const launch=facing(game.player,split);
       const hp=game.profile.area===2?54:34;
       game.foes.push(...Array.from({length:3},(_,i)=>({
-        x:fallen.x,y:fallen.y,elevation:fallen.elevation,hp,maxHp:hp,
+        x:split.x,y:split.y,elevation:split.elevation,hp,maxHp:hp,
         damage:game.profile.area===2?17:11,speed:game.profile.area===2?2.65:2.15,
         flash:0,windup:0,recovery:.34+i*.19,small:true,variant:i,
         hop:.48,launch:launch+i*Math.PI*2/3
@@ -288,7 +248,8 @@ export class Combat {
         ui.resultButton.dataset.newRun='yes';
         ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';
         ui.resultNote.textContent='Gegner, Kisten und Skilltree werden zurückgesetzt. Level und Ausrüstung bleiben erhalten.';
-        ui.result.hidden=false;
+        this.resultDelay=this.eyeEncounter.death?Math.max(0,1.35-this.eyeEncounter.death.age):0;
+        ui.result.hidden=this.resultDelay>0;
         ui.exploreButton.hidden=false;
         game.active=false;
       } else {
@@ -309,9 +270,9 @@ export class Combat {
     game.stamina-=ability.cost;
     combat.cooldowns[id]=ability.recharge;
     if(id==='rift'){
-      const angle=combat.riftAim();
+      const angle=combat.riftInputAngle()??game.aim;
       game.aim=angle;
-      combat.riftCast={angle,reach:combat.riftReach(game.player.x,game.player.y,angle),age:0};
+      combat.riftCast={angle,age:0};
       game.audio.play('riftCharge');
       return;
     }
@@ -368,6 +329,7 @@ export class Combat {
       foe.stagger=Math.max(0,foe.stagger-dt);
       return;
     }
+    if(isHuntBoss(foe)){updateHuntBoss(combat,foe,dt);return;}
     if(foe.boss && !foe.phaseTwo && foe.hp<=foe.maxHp*.5){
       foe.phaseTwo=true;
       foe.windup=0;
@@ -504,6 +466,7 @@ export class Combat {
     const world = game.world;
     const ui = game.ui;
     const combat = this;
+    if(combat.eyeEncounter.death) combat.eyeEncounter.death.age=Math.min(3,combat.eyeEncounter.death.age+dt);
     for(const p of game.particles){
       world.move(p,p.dir,dt*p.speed);
       p.z += dt;
@@ -521,7 +484,19 @@ export class Combat {
     if(!game.active){
       if(combat.riftWake){
         combat.riftWake.age+=dt;
-        if(combat.riftWake.age>.69) combat.riftWake=null;
+        if(combat.riftWake.age>abilitySpecs.rift.linger) combat.riftWake=null;
+      }
+      if(combat.playerDeath){
+        const death=combat.playerDeath;
+        death.age=Math.min(1.2,death.age+dt);
+        if(!death.shown && death.age>=.72){
+          death.shown=true;
+          ui.showDeath(death.lost);
+        }
+      }
+      if(combat.resultDelay>0){
+        combat.resultDelay=Math.max(0,combat.resultDelay-dt);
+        if(combat.resultDelay===0) ui.result.hidden=false;
       }
       return;
     }
@@ -564,7 +539,7 @@ export class Combat {
     if(game.attack){
       const weapon=weapons[combat.swingWeapon];
       const previous = game.attack;
-      game.attack = Math.max(0,game.attack-dt);
+      game.attack = Math.max(0,game.attack-dt*(game.profile.talents.includes('celerity')?1.25:1));
       for(const strike of weapon.strikes??[weapon]){
         if(previous>strike.impact && game.attack<=strike.impact){
           combat.resolveSwing(strike,weapon);
@@ -575,24 +550,22 @@ export class Combat {
     for(const foe of game.foes) combat.updateFoe(foe,dt);
     combat.updateProjectiles(dt);
     if(game.player.hp>0) combat.eyeEncounter.update(dt);
+    if(game.player.hp>0) combat.companion.update(dt);
+    combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
+    if(game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
+      game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
       game.active=false;
       combat.eyeEncounter.cancel();
       game.audio.play('death');
-      ui.resultButton.textContent='Am Pfad erwachen';
-      ui.resultButton.dataset.newRun='no';
-      ui.resultButton.dataset.wake='yes';
-      ui.exploreButton.hidden=true;
       const lost=game.profile.xp;
+      combat.playerDeath={age:0,lost,shown:false};
+      game.attack=game.roll=0;
+      combat.riftCast=null;
       game.profile.echo=lost>0?{area:game.area().id,x:game.player.x,y:game.player.y,xp:lost}:null;
       game.profile.xp=0;
       game.saveProfile();
-      ui.resultNote.textContent=lost>0
-        ?lost+' XP sind am Todesort zurückgeblieben. Birg sie mit E, bevor du erneut fällst.'
-        :'Dein Level und deine Ausrüstung bleiben erhalten.';
-      ui.result.querySelector('h2').textContent='Du bist gefallen';
-      ui.result.hidden=false;
     }
   }
 }

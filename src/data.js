@@ -4,6 +4,9 @@ export const weapons = {
   axe:{name:'Axt',tier:1,damage:46,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#cdd3d0'},
   spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
   ember:{name:'Glutklinge',tier:2,damage:40,reach:2.38,cost:25,duration:.49,impact:.29,length:1.04,width:.12,color:'#ffc581'},
+  rivensabre:{name:'Schilfsäbel',tier:1,damage:29,reach:2.18,cost:16,duration:.37,impact:.22,length:1.02,color:'#bcf0c2',style:'sabre'},
+  rootmaul:{name:'Wurzelbrecher',tier:2,damage:65,reach:2.30,cost:38,duration:.91,impact:.40,length:1.20,color:'#f2b98b',style:'maul',arc:1.28,hiddenUntilFound:true},
+  frostfang:{name:'Reifzahn',tier:2,damage:50,reach:3.26,cost:27,duration:.58,impact:.29,length:1.63,color:'#b3efff',style:'pike',arc:.51,hiddenUntilFound:true},
   mistblade:{name:'Nebelgleve',tier:2,reach:3.15,cost:28,duration:.83,length:1.36,color:'#b3f4dd',hiddenUntilFound:true,
     strikes:[
       {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
@@ -34,7 +37,15 @@ export const armorItems = {
   helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
   auroraMask:{name:'Polarlichtmaske',slot:'head',guard:.15,colors:['#a4d5c9','#507d82','#33475d']},
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']},
-  rootcoat:{name:'Wurzelharnisch',slot:'body',guard:.24,colors:['#9a9677','#626b52','#3a4840']}
+  rootcoat:{name:'Wurzelharnisch',slot:'body',guard:.24,colors:['#9a9677','#626b52','#3a4840']},
+  reedhood:{name:'Jägerhaube',slot:'head',guard:.13,colors:['#a49974','#5e6950','#343e39']},
+  basaltmail:{name:'Basaltkette',slot:'body',guard:.29,colors:['#a5a0ad','#60586b','#383445']},
+  frostscale:{name:'Reifschuppenpanzer',slot:'body',guard:.32,colors:['#b8d5d8','#5f8593','#364d62'],hiddenUntilFound:true},
+  rootvisor:{name:'Wurzelvisier',slot:'head',guard:.19,colors:['#bc9c74','#776450','#403e38'],hiddenUntilFound:true}
+};
+
+export const keepsakes={
+  rootprint:{name:'Mond über den Wurzeln',description:'Ein kleiner, handkolorierter Druck aus dem Wurzelgewölbe.'}
 };
 
 export const armorMachine = {x:-1.6,y:.62,loss:.60,keep:.25};
@@ -44,9 +55,9 @@ export const armorSlots = {head:'Kopf',body:'Körper'};
 export const rollDuration = .46;
 
 export const abilitySpecs = {
-  pulse:{name:'Runenstoß',cost:30,recharge:7,radius:2.8,damage:36,waveDuration:.78,counterRadius:3.65,counterDamage:56},
+  pulse:{name:'Runenstoß',cost:30,recharge:7,radius:2.8,damage:36,waveDuration:.96,counterRadius:3.65,counterDamage:56},
   ward:{name:'Steinhaut',cost:22,recharge:12,duration:4,counterWindow:1.65},
-  rift:{name:'Glutriss',cost:36,recharge:9,charge:.54,reach:7.8,width:.76,damage:52}
+  rift:{name:'Glutriss',cost:36,recharge:9,charge:.54,damage:74,sweep:.43,linger:1.12}
 };
 
 export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
@@ -55,11 +66,14 @@ export const talents = {
   vigor:{name:'Vitalität',effect:'+25 maximales Leben'},
   breath:{name:'Tiefer Atem',effect:'+20 maximale Ausdauer'},
   edge:{name:'Geschärfte Klinge',effect:'+20 % Waffenschaden'},
+  celerity:{name:'Klingenfluss',effect:'+25 % Angriffsgeschwindigkeit',requires:'edge'},
+  endurance:{name:'Eiserner Atem',effect:'+30 maximale Ausdauer',requires:'breath'},
   renewal:{name:'Zweiter Atem',effect:'+30 % Ausdauerregeneration',requires:'breath'},
   tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'},
+  mending:{name:'Nachglut',effect:'3 LP pro Sekunde nach 5 Sek. ohne erlittenen Treffer',requires:'tonic'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
   pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · schleudert geladene Steinplatten · 30 AP',requires:'dual'},
-  rift:{name:'Glutriss',effect:'[3] Richtungsstoß · beim Aufladen mit WASD zielen · 36 AP',requires:'edge'},
+  rift:{name:'Glutriss',effect:'[3] 74 Schaden im ganzen Gebiet · 36 AP',requires:'edge'},
   ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · Treffer lädt kurz den Runenstoß · 22 AP',requires:'tonic'},
   tumble:{name:'Federtritt',effect:'Ausweichrolle kostet 7 AP weniger',requires:'momentum'},
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
@@ -83,13 +97,16 @@ export const areas = [
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
       text:'Die Wachleute schlugen hier Alarm, wenn die Furt stieg. Unter den Wurzeln am Südhang liegt noch ihr trockener Fluchtweg.'},
     {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
-      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'}
+      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'},
+    {id:'fox-den',name:'Kohlenfuchs',x:-2.36,y:6.57,
+      text:'Der Kohlenfuchs folgt dir. Er fällt Gegner an, die in deiner Nähe kämpfen.',companion:true}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
     {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}},
-    {id:'root',x:-9.75,y:7.8,loot:{heal:2,focus:1}}
+    {id:'root',x:-9.75,y:7.8,loot:{heal:2,focus:1}},
+    {id:'hunter',x:1.55,y:8.55,loot:{reedhood:1,sigil:1}}
   ],encounter:[
     {x:1.6,y:-1.6,hp:64,damage:13,speed:1.75,small:true,variant:0},
     {x:3.85,y:1.65,hp:52,damage:12,speed:1.6,small:true,variant:1},
@@ -97,7 +114,9 @@ export const areas = [
     {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
     {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'},
     {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'},
-    {x:2.2,y:7.1,hp:58,damage:12,speed:1.65,kind:'spider'}
+    {x:2.2,y:7.1,hp:58,damage:12,speed:1.65,kind:'spider'},
+    {x:-.7,y:-4.8,hp:28,damage:7,speed:2.42,kind:'mite'},
+    {x:4.7,y:8.1,hp:33,damage:8,speed:2.32,kind:'mite'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
@@ -108,13 +127,16 @@ export const areas = [
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
     {x:-4.6,y:1.55,loot:{heal:2}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
-    {id:'bank',x:7.7,y:6.25,loot:{heal:1,focus:1}}
+    {id:'bank',x:7.7,y:6.25,loot:{heal:1,focus:1}},
+    {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
     {x:4.25,y:2.25,hp:78,damage:16,speed:2.05,small:true,variant:2},
     {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
-    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle'}
+    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle'},
+    {x:-3.1,y:-3.4,hp:36,damage:9,speed:2.44,kind:'newt'},
+    {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
@@ -130,7 +152,8 @@ export const areas = [
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
     {x:7.2,y:-4.65,hp:92,damage:22,speed:2.1,kind:'wisp'},
     {x:-5.15,y:5.7,hp:88,damage:19,speed:3.4,kind:'stalker'},
-    {x:5.65,y:6.4,hp:91,damage:21,speed:2.03,kind:'wisp'}
+    {x:5.65,y:6.4,hp:91,damage:21,speed:2.03,kind:'wisp'},
+    {x:3.85,y:8.6,hp:48,damage:11,speed:2.75,kind:'mite'}
   ]},
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
@@ -144,7 +167,9 @@ export const areas = [
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
       {x:8.4,y:5.05,hp:184,damage:26,speed:2.18,boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
-      {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'}
+      {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'},
+      {x:-2.6,y:1.85,hp:42,damage:10,speed:2.45,kind:'newt'},
+      {x:7.3,y:-5.15,hp:46,damage:11,speed:2.38,kind:'newt'}
     ]},
   {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
@@ -161,12 +186,15 @@ export const areas = [
     ],treasure:[
       {id:'bank',x:-8.1,y:8.1,loot:{heal:2,sigil:1}},
       {id:'basalt',x:8.65,y:6.9,loot:{focus:2,heal:1}},
-      {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}}
+      {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
+      {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}}
     ],encounter:[
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp'},
       {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
-      {x:8.1,y:4.6,hp:108,damage:19,speed:1.65,kind:'beetle'}
+      {x:8.1,y:4.6,hp:108,damage:19,speed:1.65,kind:'beetle'},
+      {x:7.1,y:1.35,hp:39,damage:9,speed:2.45,kind:'mite'},
+      {x:-7.3,y:-6.95,hp:34,damage:9,speed:2.25,kind:'mite'}
     ]},
   {id:'aurora',name:'Polarlichtbecken',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.8,y:-2},sites:[
@@ -178,12 +206,15 @@ export const areas = [
         text:'Die Kartografin stapelte diese Steine auf der trockenen Kante. Von hier sieht man, wie der alte Damm und die helle Insel am See liegen.'}
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
-      {id:'observatory',x:1.8,y:4.1,loot:{heal:2,focus:2}}
+      {id:'observatory',x:1.8,y:4.1,loot:{heal:2,focus:2}},
+      {id:'icehoard',x:8.65,y:1.26,requiresBoss:'frostwing',loot:{frostfang:1,frostscale:1,sigil:2}}
     ],encounter:[
       {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
       {x:6.4,y:-6.7,hp:98,damage:19,speed:2.14,small:true,variant:1},
-      {x:8.25,y:5.55,hp:91,damage:18,speed:1.87,kind:'spider'}
+      {x:8.25,y:5.55,hp:91,damage:18,speed:1.87,kind:'spider'},
+      {x:7.8,y:.55,hp:328,damage:33,speed:2.08,kind:'dragon',boss:true,bossId:'frostwing',name:'Reifschwinge'},
+      {x:-1.55,y:5.80,hp:44,damage:11,speed:2.4,kind:'newt'}
     ]},
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
     shrine:{x:-6.10,y:-6.85},sites:[
@@ -193,12 +224,17 @@ export const areas = [
         text:'Das Holz ist verfault. Zwischen seinen Eisenbändern liegt der Harnisch eines Wachpostens, dessen Spuren am Wasser enden.'}
     ],treasure:[
       {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
-      {id:'cistern',x:-7.65,y:.85,loot:{heal:2,focus:2}}
+      {id:'cistern',x:-7.65,y:.85,loot:{heal:2,focus:2}},
+      {id:'root-keeper',x:7.8,y:8.9,requiresBoss:'root-watcher',loot:{rootmaul:1,rootvisor:1,sigil:2}},
+      {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}}
     ],encounter:[
       {x:-3.0,y:-4.2,hp:53,damage:12,speed:2.03,kind:'wisp'},
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
       {x:3.65,y:4.55,hp:106,damage:20,speed:1.61,kind:'beetle'},
-      {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'}
+      {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'},
+      {x:6.5,y:8.65,hp:251,damage:28,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
+      {x:-2.55,y:.10,hp:35,damage:8,speed:2.58,kind:'mite'},
+      {x:4.25,y:6.8,hp:44,damage:10,speed:2.45,kind:'newt'}
     ]}
 ];
 
@@ -211,12 +247,12 @@ export const routes=[
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
     {index:3,x:1.55,y:east,dx:0,dy:1},
     {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'}],
-  [{index:1,x:west,y:.55,dx:-1,dy:0},{index:3,x:-.8,y:east,dx:0,dy:1,shortcut:'sluice'},
-    {index:2,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',gateEnd:'arena',
-      boss:'eye-keeper',canUnlock:true,label:'Zum Rastschrein'},
-    {index:2,x:-6.45,y:3.95,dx:0,dy:1,shortcut:'eye-gate',gate:'Augentor',gateEnd:'shrine',
-      boss:'eye-keeper',opensFrom:'Arena',label:'Zur Arena'}],
-  [{index:1,x:1.55,y:west,dx:0,dy:-1},{index:2,x:east,y:.55,dx:1,dy:0,shortcut:'sluice',canUnlock:true},
+  [{index:1,x:west,y:.55,dx:-1,dy:0},
+    {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
+      boss:'eye-keeper',canUnlock:true}],
+  [{index:1,x:1.55,y:west,dx:0,dy:-1},
+    {index:2,x:east,y:.55,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
+      boss:'eye-keeper',opensFrom:'Schrein des Auges'},
     {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'},
     {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',opensFrom:'Wurzelgewölbe'}],
   [{index:0,x:west,y:-3.4,dx:-1,dy:0},
@@ -232,7 +268,9 @@ export const enemyMoves = {
   stalker:{range:2.9,windup:.64,lunge:.36,speed:8.1,hit:.86,height:1.04},
   beetle:{range:4.15,windup:.94,lunge:.58,speed:7.6,hit:1.04,height:1.02},
   spider:{range:4.7,windup:.94,spread:[-.19,0,.19],recovery:1.36,height:.87},
-  wisp:{range:4.2,windup:.82,spread:[0],recovery:1.15,height:1.38}
+  wisp:{range:4.2,windup:.82,spread:[0],recovery:1.15,height:1.38},
+  mite:{range:1.85,windup:.46,lunge:.29,speed:5.8,hit:.56,height:.52},
+  newt:{range:2.33,windup:.54,lunge:.32,speed:6.12,hit:.66,height:.62}
 };
 
 export const glyphs = '01ABCDEF{}[]<>/+=.';

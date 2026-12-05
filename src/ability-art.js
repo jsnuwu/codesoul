@@ -126,6 +126,18 @@ export function drawPulse(game,airborne){
         abilityLine(ctx,[fork,floor(a+side*.12,reach*.92,.09)],counter?'#ba875e':'#82b9ff',.85,edgeFade*.62);
       }
     }
+    if(reach>.35){
+      for(let spoke=0;spoke<8;spoke++){
+        const a=angle+spoke*fullTurn/8;
+        const active=unit((age-.05)/.22)*unit((.73-age)/.43);
+        const from=floor(a,Math.max(.15,reach-.63),.055);
+        const tip=floor(a,reach+.20,.06);
+        const left=floor(a-.084,reach-.24,.052),right=floor(a+.084,reach-.24,.052);
+        abilityLine(ctx,[from,left,tip,right,from],counter?'#f0aa68':'#74cef3',Math.max(.85,scale*.029),active*.81);
+        if(!still) abilityLine(ctx,[left,floor(a,reach-.27,.24+active*.37),right],
+          counter?'#ffe3ac':'#c3eeff',.9,active*.67);
+      }
+    }
 
     const [cx,cy]=floor(angle,0,.1);
     const light=Math.max(2,scale*(.48+reach*.67));
@@ -155,6 +167,21 @@ export function drawPulse(game,airborne){
       ctx.globalAlpha=energy*(i%3===0?.95:.64);
       ctx.fillStyle=counter?(i%3===0?'#f8deb4':'#c6a381'):(i%3===0?'#d8f6ff':'#8cb8f7');
       ctx.fillText(pulseGlyphs[i%pulseGlyphs.length],...tip);
+    }
+    if(!still && !counter){
+      for(let plume=0;plume<6;plume++){
+        const t=unit((age-plume*.019)/.64);
+        const flare=Math.sin(t*Math.PI)*fade;
+        if(flare<.025) continue;
+        const a=angle+plume*fullTurn/6+t*.37;
+        const radial=radius*(.37+t*.54);
+        const atTip=floor(a,radial,.14+Math.sin(t*Math.PI)*1.13);
+        abilityLine(ctx,[floor(a-.12,radial-.32,.06),floor(a-.06,radial-.11,.46*flare),atTip],
+          '#7bdafb',Math.max(.85,scale*.037),flare*.87);
+        ctx.globalAlpha=flare;
+        ctx.fillStyle='#ddf7ff';
+        ctx.fillText(plume%2?'<':'>',...atTip);
+      }
     }
   }
   if(counter) drawCounterShards(game,wave,airborne,still);
