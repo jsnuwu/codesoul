@@ -1,4 +1,4 @@
-import { drawRiftArt } from "./rift-art.js";
+import { drawRiftArt, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { frontierStyles } from "./frontier.js";
 import { SceneLighting } from './lighting.js';
@@ -19,6 +19,7 @@ export class SceneRenderer {
     this.cameraLift = 0;
     this.worldReveal = new WorldReveal();
     this.lighting = new SceneLighting(this);
+    this.riftSplit = new RiftSplitRenderer(this);
     this.surface = new TerrainSurface(game);
     this.lastDraw = -Infinity;
   }
@@ -255,6 +256,7 @@ export class SceneRenderer {
     typography.renderGlyphs();
     sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
+    this.riftSplit.draw(combat.riftWake,ratio);
     sceneRenderer.display.font='600 12px system-ui';
     sceneRenderer.display.textAlign='center';
     for(const exit of world.exits()){

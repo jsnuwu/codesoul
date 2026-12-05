@@ -418,7 +418,14 @@ export class Combat {
     }
     game.particles = game.particles.filter(p => p.age>0);
     game.player.flash = Math.max(0,game.player.flash-dt);
-    if(!game.active || ui.menuType) return;
+    if(!game.active){
+      if(combat.riftWake){
+        combat.riftWake.age+=dt;
+        if(combat.riftWake.age>.69) combat.riftWake=null;
+      }
+      return;
+    }
+    if(ui.menuType) return;
     combat.updateItem(dt);
     combat.updateRift(dt);
     if(!game.active) return;

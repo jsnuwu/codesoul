@@ -1337,7 +1337,14 @@ class Combat {
     }
     game.particles = game.particles.filter(p => p.age>0);
     game.player.flash = Math.max(0,game.player.flash-dt);
-    if(!game.active || ui.menuType) return;
+    if(!game.active){
+      if(combat.riftWake){
+        combat.riftWake.age+=dt;
+        if(combat.riftWake.age>.69) combat.riftWake=null;
+      }
+      return;
+    }
+    if(ui.menuType) return;
     combat.updateItem(dt);
     combat.updateRift(dt);
     if(!game.active) return;
@@ -2449,6 +2456,131 @@ function drawRiftArt(game){
   ctx.restore();
 }
 
+class RiftSplitRenderer {
+  constructor(renderer){
+    this.renderer=renderer;
+    this.reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  }
+
+  draw(wake,ratio){
+    if(!wake||this.reducedMotion?.matches) return;
+    const r=this.renderer;
+    const {x,y,z,angle,reach,age}=wake;
+    const opened=Math.min(1,age/.14);
+    const closing=Math.max(0,1-(age-.18)/.44);
+    const spread=opened*closing*closing*(3-2*closing);
+    if(spread<.02) return;
+
+    const start=r.project(x,y,z+.45);
+    const lengthInWorld=reach*Math.min(1,age/.15);
+    const end=r.project(x+Math.cos(angle)*lengthInWorld,y+Math.sin(angle)*lengthInWorld,z+.45);
+    const dx=end[0]-start[0],dy=end[1]-start[1];
+    const length=Math.hypot(dx,dy);
+    if(length<10) return;
+
+    const tilt=Math.atan2(dy,dx);
+    const spreadPixels=Math.min(24,r.scale*.48,length*.17)*spread;
+    const extent=Math.max(32,spreadPixels*2.7,r.scale*1.65);
+    const seam=Array.from({length:19},(_,i)=>{
+      const u=i/18;
+      const taper=Math.sin(u*Math.PI)**.45;
+      return [u*length,Math.sin(i*4.83)*spreadPixels*.12*taper,
+        spreadPixels*taper*(.7+.3*Math.cos(i*1.74)**2)];
+    });
+    this.prepareLayer();
+    const ctx=this.layerContext;
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.globalCompositeOperation='source-over';
+    ctx.clearRect(0,0,r.width,r.height);
+    ctx.save();
+    ctx.translate(...start);
+    ctx.rotate(tilt);
+
+    const trace=side=>{
+      for(const [u,center,gap] of seam) ctx.lineTo(u,center+side*gap);
+    };
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0,side*extent);
+      trace(side);
+      ctx.lineTo(length,side*extent);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.translate(0,side*spreadPixels);
+      ctx.scale(1,1-spreadPixels/extent);
+      ctx.rotate(-tilt);
+      ctx.translate(-start[0],-start[1]);
+      ctx.drawImage(r.scene,0,0,r.width,r.height);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    trace(-1);
+    for(let i=seam.length-1;i>=0;i--){
+      const [u,center,gap]=seam[i];
+      ctx.lineTo(u,center+gap);
+    }
+    ctx.closePath();
+    const hollow=ctx.createLinearGradient(0,-spreadPixels,0,spreadPixels);
+    hollow.addColorStop(0,'#812f31');
+    hollow.addColorStop(.32,'#160d17');
+    hollow.addColorStop(.53,'#080810');
+    hollow.addColorStop(1,'#763a2d');
+    ctx.fillStyle=hollow;
+    ctx.fill();
+
+    for(const side of [-1,1]){
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      trace(side);
+      ctx.lineJoin='round';
+      ctx.lineWidth=Math.max(1.1,spreadPixels*.12);
+      ctx.strokeStyle='#ed6e547d';
+      ctx.stroke();
+      ctx.lineWidth=Math.max(.65,spreadPixels*.043);
+      ctx.strokeStyle='#ffd6a2';
+      ctx.stroke();
+    }
+    ctx.font=Math.max(7,Math.min(14,r.scale*.26))+'px monospace';
+    ctx.textAlign='center';
+    ctx.fillStyle='#ffb78e';
+    const debris='01<>/{}';
+    for(let i=1;i<seam.length-1;i+=2){
+      const [u,center,gap]=seam[i];
+      ctx.globalAlpha=spread*(.24+i%5*.11);
+      ctx.fillText(debris[(i+Math.floor(age*28))%debris.length],u,center+gap*Math.sin(i+age*7)*.66);
+    }
+    ctx.globalAlpha=1;
+
+    const feather=ctx.createLinearGradient(0,0,length,0);
+    feather.addColorStop(0,'#0000');
+    feather.addColorStop(.085,'#000');
+    feather.addColorStop(.92,'#000');
+    feather.addColorStop(1,'#0000');
+    ctx.globalCompositeOperation='destination-in';
+    ctx.fillStyle=feather;
+    ctx.fillRect(0,-extent-2,length,2*extent+4);
+    ctx.restore();
+
+    r.display.drawImage(this.layer,0,0,r.width,r.height);
+  }
+
+  prepareLayer(){
+    const {scene}=this.renderer;
+    if(!this.layer){
+      this.layer=document.createElement('canvas');
+      this.layerContext=this.layer.getContext('2d');
+    }
+    if(this.layer.width!==scene.width||this.layer.height!==scene.height){
+      this.layer.width=scene.width;
+      this.layer.height=scene.height;
+    }
+  }
+}
+
 // src/renderer.js
 class SceneRenderer {
   constructor(game, canvas) {
@@ -2463,6 +2595,7 @@ class SceneRenderer {
     this.cameraLift = 0;
     this.worldReveal = new WorldReveal();
     this.lighting = new SceneLighting(this);
+    this.riftSplit = new RiftSplitRenderer(this);
     this.surface = new TerrainSurface(game);
     this.lastDraw = -Infinity;
   }
@@ -2699,6 +2832,7 @@ class SceneRenderer {
     typography.renderGlyphs();
     sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
+    this.riftSplit.draw(combat.riftWake,ratio);
     sceneRenderer.display.font='600 12px system-ui';
     sceneRenderer.display.textAlign='center';
     for(const exit of world.exits()){
