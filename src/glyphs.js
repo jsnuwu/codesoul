@@ -1,3 +1,4 @@
+import { frontierStyles } from "./frontier.js";
 import { clamp } from "./math.js";
 
 const tones = ' .,:;+ox%#@';
@@ -9,7 +10,7 @@ const codeFragments = [
   'for p in particles:', 'fn sample(x: f32)', '0xFF & (flags >> 2)'
 ];
 
-const glyphCharacters=[...new Set(tones+textCode+codeFragments.join('')+'|/\\Yv~_()-')];
+const glyphCharacters=[...new Set(tones+textCode+codeFragments.join('')+'|/\\Yv~_()-*')];
 const glyphIndices=new Map(glyphCharacters.map((char,index)=>[char,index]));
 const glyphHues=[[.86,1,1],[.7,1,.75],[.69,.9,1],[1,.74,.72],[1,.87,.66]];
 const atlas=document.createElement('canvas');
@@ -98,6 +99,7 @@ export class GlyphRenderer {
     sceneRenderer.ctx.globalAlpha=.045+blend*.82;
     sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
     const stride=typography.glyphLayer.width;
+    const regional=frontierStyles[game.area().id]?.marks;
     const tick=Math.floor(game.time*(3+blend*3));
     for(let row=0;row<rows;row++){
       for(let col=0;col<columns;col++){
@@ -122,7 +124,9 @@ export class GlyphRenderer {
           living?Math.floor((tick+col*.8+row*.36)/2):0;
         const code=codeFragments[(row*7+Math.floor(col/22)*3)%codeFragments.length];
         let character=tones[tone];
-        if(living || water) character=material[(step+seed*3)%material.length];
+        if(blend>.74 && light>38 && regional) character=code[col%22%code.length];
+        else if(regional && seed%5<3) character=regional[(step+tick+seed)%regional.length];
+        else if(living || water) character=material[(step+seed*3)%material.length];
         else if(blend>.45 && light>38) character=code[col%22%code.length];
         else if(seed%10<4+edge*4+blend*5) character=textCode[seed*3%textCode.length];
         const hue=living?1:water?2:r>g*1.14?(g>b*1.18?4:3):0;

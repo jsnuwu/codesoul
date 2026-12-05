@@ -1,4 +1,4 @@
-import { weapons, armorItems, potions, armorMachine, mapLimit, routes } from "./data.js";
+import { areas, weapons, armorItems, potions, armorMachine, mapLimit, routes } from "./data.js";
 import { clamp, distance } from "./math.js";
 import { hillside, hillRadius } from "./landscape.js";
 
@@ -30,14 +30,18 @@ export class World {
   }
 
   isShortcutLocked(exit) {
-    return Boolean(exit.shortcut && !this.game.profile.shortcuts.includes(exit.shortcut));
+    const {profile}=this.game;
+    return Boolean(exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
+      exit.requires?.some(id=>!profile.discoveries.includes(id)));
+  }
+
+  gateName(exit) {
+    return exit.gate||'Schleusentor';
   }
 
   exitPrompt(exit) {
-    if(this.isShortcutLocked(exit)){
-      return exit.canUnlock?'[E] Schleusentor öffnen':'[E] Schleusentor prüfen';
-    }
-    return '';
+    if(!this.isShortcutLocked(exit)) return '';
+    return '[E] '+this.gateName(exit)+(exit.canUnlock?' öffnen':' prüfen');
   }
 
   useExit(exit) {
@@ -45,13 +49,38 @@ export class World {
       this.travel(exit);
       return;
     }
-    if(!exit.canUnlock){
-      this.game.ui.notify('Das Schleusentor lässt sich nur vom Archiv aus öffnen');
+    const {game}=this;
+    if(exit.requires){
+      const lit=exit.requires.filter(id=>game.profile.discoveries.includes(id)).length;
+      game.ui.notify('Signaltor · '+lit+' / '+exit.requires.length+' Signalsteine leuchten');
       return;
     }
-    this.game.profile.shortcuts.push(exit.shortcut);
-    this.game.saveProfile();
-    this.game.ui.notify('Schleusentor geöffnet · Abkürzung zum Schrein');
+    if(!exit.canUnlock){
+      game.ui.notify(this.gateName(exit)+' lässt sich nur von der anderen Seite öffnen'+
+        (exit.opensFrom?' · '+exit.opensFrom:''));
+      return;
+    }
+    game.profile.shortcuts.push(exit.shortcut);
+    game.saveProfile();
+    game.audio.play('shrine');
+    game.ui.notify(this.gateName(exit)+' geöffnet · Weg nach '+areas[exit.index].name);
+  }
+
+  nearbySite() {
+    const {player}=this.game;
+    return this.game.area().sites?.find(site=>distance(site,player)<1.42);
+  }
+
+  inspectSite(site) {
+    const {game}=this;
+    if(!game.profile.discoveries.includes(site.id)){
+      game.profile.discoveries.push(site.id);
+      game.saveProfile();
+      game.audio.play(site.signal?'shrine':'loot');
+    }
+    const signals=game.area().sites.filter(place=>place.signal);
+    const gateOpen=site.signal && signals.every(place=>game.profile.discoveries.includes(place.id));
+    game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':site.text);
   }
 
   nearbyEcho() {
@@ -223,6 +252,8 @@ export class World {
     }
     const chest=world.nearbyChest();
     if(!chest){
+      const site=world.nearbySite();
+      if(site){world.inspectSite(site);return;}
       if(world.nearbyShrine()) world.restAtShrine();
       else {
         const exit=world.nearbyExit();
@@ -267,8 +298,8 @@ export class World {
 
   blocked(x, y) {
     const game = this.game;
-    const treePresent=game.profile.area!==2;
-    const waterfallPresent=game.profile.area!==0;
+    const treePresent=!game.area().frontier && game.profile.area!==2;
+    const waterfallPresent=!game.area().frontier && game.profile.area!==0;
     if(game.profile.area===0 && Math.hypot(x-armorMachine.x,y-armorMachine.y)<.52) return true;
     if(treePresent && x>-5.09 && x<-4.03 && y>-1.84 && y<-.78) return true;
     if(waterfallPresent && x>1.46 && x<6.64 && y>-6.74 && y<-3.21) return true;
@@ -287,6 +318,10 @@ export class World {
 
   causeway(x, y) {
     const area=this.game.profile.area;
+    if(this.game.area().id==='gorge') return Math.abs(y+3.4)<.96;
+    if(this.game.area().id==='aurora'){
+      return Math.abs(y+3.4)<.95 || x>3 && Math.abs(x-4.3-Math.sin(y*.5)*.49)<1.08;
+    }
     if(area===1){
       return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
         y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
@@ -301,6 +336,11 @@ export class World {
   floodwater(x, y) {
     const area=this.game.profile.area;
     if(this.causeway(x,y)) return false;
+    if(this.game.area().id==='gorge') return Math.abs(x-Math.sin(y*.35)*.72)<2.64;
+    if(this.game.area().id==='aurora'){
+      const island=Math.hypot((x-8.8)/2.05,(y+8.4)/1.7)<1;
+      return !island && Math.hypot((x-5.8)/5.7,(y+5.7)/5.85)<1;
+    }
     if(area===3){
       return Math.hypot((x+3.1)/5.5,(y+4.3)/5.5)<1 ||
         Math.hypot((x-3.1)/4.3,(y-4.8)/3.7)<1;

@@ -133,6 +133,7 @@ export class Game {
     this.profile.checkpoint=null;
     this.profile.echo=null;
     this.profile.shortcuts=[];
+    this.profile.discoveries=[];
     this.profile.defeatedBosses=[];
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
@@ -175,7 +176,7 @@ export class Game {
         return;
       }
       if(ui.menuType==='pause') return;
-      const screens={q:'wheel',i:'bag',k:'skills'};
+      const screens={q:'wheel',i:'bag',k:'skills',m:'journal'};
       if(key in screens){
         if(!e.repeat && (ui.menuType || this.active)){
           e.preventDefault();

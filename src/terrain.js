@@ -1,3 +1,4 @@
+import { FrontierScenery } from "./frontier.js";
 import { hillside, hillRadius } from "./landscape.js";
 
 const hillBands=6,hillSegments=24;
@@ -21,6 +22,7 @@ hillPatches.sort((a,b)=>a.depth-b.depth);
 export class TerrainRenderer {
   constructor(game) {
     this.game = game;
+    this.frontier = new FrontierScenery(game,this);
   }
 
   tile(x, y) {
@@ -28,9 +30,11 @@ export class TerrainRenderer {
     const sceneRenderer = game.sceneRenderer;
     const [screenX,screenY]=sceneRenderer.project(x+.5,y+.5);
     if(screenX<-sceneRenderer.scale || screenX>sceneRenderer.width+sceneRenderer.scale || screenY<-sceneRenderer.scale || screenY>sceneRenderer.height+sceneRenderer.scale) return;
+    if(game.area().frontier){this.frontier.tile(x,y);return;}
     const causeway=game.world.causeway(x+.5,y+.5);
     const branch=game.profile.area===2 && y>3 && Math.abs(x+.8+Math.sin(y*.66)*.37)<1.05;
-    const path=causeway || branch || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
+    const gorgeTrail=game.profile.area===0 && x<-6 && Math.abs(y+3.4+Math.sin(x*.45)*.38)<.94;
+    const path=causeway || branch || gorgeTrail || (x<=-5 || x>=5) && Math.abs(y+.45+Math.sin(x*.72)*.32)<1.07;
     const edge=Math.sin(x*.92+y*.36)*.8+Math.cos(y*.79-x*.27)*.62;
     const field=!path && (game.profile.area===0?x+edge<=.4 || y+edge<-2.9:game.profile.area===1?x+edge<-1.8 || y+edge<-3.8:y>1 && x+edge<-2.4);
     const pond=game.world.floodwater(x+.5,y+.5) || game.profile.area!==0 && !path && x>=2 && x<=6 && y<=-4 && y>=-7;
@@ -264,9 +268,11 @@ export class TerrainRenderer {
   regionalLights() {
     const area=this.game.area().id;
     const lights={
-      meadow:[[-8.75,7.53]],
+      meadow:[[-8.75,7.53],[-10.9,-4.5]],
       ford:[[-3.8,1.55],[2.9,-.54],[7.25,1.67],[11.3,-.56],[2.72,10]],
       sanctum:[[-5,1.61],[2.65,.71],[-1.95,9.42]],
+      gorge:[[-9,-2.1],[-2.8,-4.49],[2.8,-4.49],[7.2,-4.6],[-5.5,5.3]],
+      aurora:[[-8.75,-4.6],[1.4,-3.9],[4.5,6.7],[5.5,-8.2]],
       archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]]
     };
     return lights[area].map(([x,y])=>({x,y}));
@@ -274,6 +280,7 @@ export class TerrainRenderer {
 
   regionalScenery() {
     const area=this.game.area().id;
+    if(this.game.area().frontier) return this.frontier.props();
     if(area==='ford') return [{x:11.1,y:.55,draw:()=>this.arch(11.1,.55)}];
     if(area==='archive'){
       return [

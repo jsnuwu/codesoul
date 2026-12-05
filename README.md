@@ -1,6 +1,12 @@
 # codesoul
 
-[Demo spielen](https://nullschrein-demo.onrender.com/) · [Repository](https://github.com/jsnuwu/codesoul)
+[Demo spielen](https://codesoul.onrender.com/) · [Repository](https://github.com/jsnuwu/codesoul)
+
+Spielstände der [bisherigen Adresse](https://nullschrein-demo.onrender.com/) bleiben dort abrufbar.
+
+## Erkundung
+
+Der westliche Pfad der Mooswiese führt in die Nebelklamm. Mit `E` liest du Wegsteine und entzündest Signale. Mit `M` öffnest du das Fundbuch. Nebelbrücke, Basalt und Polarlicht sind von der [ASCII-Magic-Galerie](https://www.ascii-magic.com/ascii) inspiriert.
 
 ## Lokal starten
 

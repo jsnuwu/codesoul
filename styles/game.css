@@ -116,3 +116,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .audio-settings .setting-row{grid-template-columns:minmax(0,.95fr) minmax(60px,1.35fr) 3em;font-size:13px}
 .audio-settings input{width:100%;min-width:0;accent-color:var(--gold)}
 .setting-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+.journal article{padding:10px 12px;border-left:2px solid #79988a;background:#19262b}
+.journal h3{margin:0;color:#e3cca0;font-size:14px}
+.journal article p{margin:4px 0 0;line-height:1.55}

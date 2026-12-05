@@ -237,6 +237,29 @@ export class GameInterface {
     }
   }
 
+  drawJournal() {
+    this.menuDetail.textContent='Wegsteine, Signale und Spuren aus diesem Durchlauf';
+    let entries=0;
+    for(const area of areas){
+      for(const site of area.sites||[]){
+        if(!this.game.profile.discoveries.includes(site.id)) continue;
+        entries++;
+        const entry=document.createElement('article');
+        const title=document.createElement('h3');
+        const text=document.createElement('p');
+        title.textContent=site.name+' · '+area.name;
+        text.textContent=site.text;
+        entry.append(title,text);
+        this.menuContent.append(entry);
+      }
+    }
+    if(!entries){
+      const empty=document.createElement('p');
+      empty.textContent='Lies einen Wegstein mit E, um den ersten Hinweis einzutragen.';
+      this.menuContent.append(empty);
+    }
+  }
+
   drawPause() {
     const {game}=this;
     const nameLabel=document.createElement('label');
@@ -296,10 +319,12 @@ export class GameInterface {
     ui.menu.hidden=!type;
     if(!type) return;
     ui.closeMenu.textContent=type==='pause'?'Weiter':'Schließen';
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',pause:'Einstellungen'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',pause:'pause-settings'}[type];
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',pause:'Einstellungen',journal:'Fundbuch'}[type];
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',pause:'pause-settings',journal:'journal'}[type];
     ui.menuContent.replaceChildren();
-    if(type==='pause'){
+    if(type==='journal'){
+      ui.drawJournal();
+    } else if(type==='pause'){
       ui.menuDetail.textContent=game.active?'Spiel pausiert':'';
       ui.drawPause();
     } else if(type==='machine'){
@@ -363,12 +388,14 @@ export class GameInterface {
     const echo=game.active && !ui.menuType && world.nearbyEcho();
     const machine=game.active && !ui.menuType && !combat.usingItem && world.nearbyMachine();
     const chest=game.active && !ui.menuType && world.nearbyChest();
+    const site=game.active && !ui.menuType && !combat.usingItem && world.nearbySite();
     const shrine=game.active && !ui.menuType && world.nearbyShrine();
     const exit=game.active && !ui.menuType && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const prompt=echo?'[E] '+echo.xp+' XP bergen':
-      machine?'[E] Rüstungsautomat':
+      machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
+      site?'[E] '+site.name+(site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?'[E] Am Schrein rasten':exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
     if(ui.interact.textContent!==prompt){
       ui.interact.textContent=prompt;

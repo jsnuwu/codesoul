@@ -8,7 +8,7 @@ const defaultProfile = ()=>({
   unlocked:['blade','axe'],stock:{heal:3,focus:2},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
-  echo:null,shortcuts:[],defeatedBosses:[]
+  echo:null,shortcuts:[],defeatedBosses:[],discoveries:[]
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -42,6 +42,8 @@ export class SaveStore {
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
+        discoveries:Array.isArray(saved.discoveries)?
+          saved.discoveries.filter(id=>areas.some(area=>area.sites?.some(site=>site.id===id))):[],
         shortcuts:Array.isArray(saved.shortcuts)?saved.shortcuts:[],
         defeatedBosses:Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
           clears.includes('sanctum')?['eye-keeper']:[],

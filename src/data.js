@@ -27,6 +27,7 @@ export const armorItems = {
   guard:{name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
   hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
   helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
+  auroraMask:{name:'Polarlichtmaske',slot:'head',guard:.15,colors:['#a4d5c9','#507d82','#33475d']},
   reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']}
 };
 
@@ -61,7 +62,10 @@ export const mapRadius = 13;
 export const mapLimit = mapRadius-.65;
 
 export const areas = [
-  {id:'meadow',name:'Mooswiese',shrine:{x:-.88,y:3.25},treasure:[
+  {id:'meadow',name:'Mooswiese',sites:[
+    {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
+      text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'}
+  ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,heal:2}},
     {x:-5.05,y:-5.14,loot:{focus:2}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
@@ -110,17 +114,52 @@ export const areas = [
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
       {x:8.4,y:5.05,hp:184,damage:26,speed:2.18,boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
       {x:-6.85,y:4.5,hp:73,damage:16,speed:2.54,kind:'stalker'}
+    ]},
+  {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
+    entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
+      {id:'gorge-low',name:'Signalstein am Ufer',x:-5.5,y:5.7,signal:true,
+        text:'Der erste Signalstein leuchtet. Über dem Wasser antwortet ein ferner Ton.'},
+      {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
+        text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'}
+    ],treasure:[
+      {id:'bank',x:-8.1,y:8.1,loot:{heal:2,sigil:1}},
+      {id:'basalt',x:8.65,y:6.9,loot:{focus:2,heal:1}}
+    ],encounter:[
+      {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker'},
+      {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp'},
+      {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
+      {x:8.1,y:4.6,hp:78,damage:15,speed:2.65,kind:'stalker'}
+    ]},
+  {id:'aurora',name:'Polarlichtbecken',optional:true,frontier:true,
+    entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.8,y:-2},sites:[
+      {id:'mirror',name:'Spiegelobservatorium',x:2.3,y:-5.65,
+        text:'Die letzte Kartografin versteckte ihre Maske auf der kleinen Insel im Nordosten.'},
+      {id:'aurora-trace',name:'Spur der Kartografin',x:4.5,y:8.6,
+        text:'Die Stufen im Süden führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'}
+    ],treasure:[
+      {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
+      {id:'observatory',x:1.8,y:4.1,loot:{heal:2,focus:2}}
+    ],encounter:[
+      {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
+      {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
+      {x:6.4,y:-6.7,hp:98,damage:19,speed:2.14,small:true,variant:1},
+      {x:8.25,y:5.55,hp:84,damage:18,speed:1.95,kind:'wisp'}
     ]}
 ];
 
 const east=mapLimit-.25;
 const west=-east;
 export const routes=[
-  [{index:1,x:east,y:.55,dx:1,dy:0}],
+  [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0}],
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
     {index:3,x:1.55,y:east,dx:0,dy:1}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},{index:3,x:-.8,y:east,dx:0,dy:1,shortcut:'sluice'}],
-  [{index:1,x:1.55,y:west,dx:0,dy:-1},{index:2,x:east,y:.55,dx:1,dy:0,shortcut:'sluice',canUnlock:true}]
+  [{index:1,x:1.55,y:west,dx:0,dy:-1},{index:2,x:east,y:.55,dx:1,dy:0,shortcut:'sluice',canUnlock:true},
+    {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'}],
+  [{index:0,x:west,y:-3.4,dx:-1,dy:0},
+    {index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']}],
+  [{index:4,x:west,y:-3.4,dx:-1,dy:0},
+    {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}]
 ];
 
 export const glyphs = '01ABCDEF{}[]<>/+=.';

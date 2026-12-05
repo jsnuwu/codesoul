@@ -175,7 +175,7 @@ export class Combat {
       }
       ui.updateEncounterBar();
       game.saveProfile();
-      if(game.runComplete()){
+      if(!game.area().optional && game.runComplete()){
         ui.resultButton.textContent='Neuen Durchlauf starten';
         ui.resultButton.dataset.newRun='yes';
         ui.result.querySelector('h2').textContent='Der Schrein ist gesichert';

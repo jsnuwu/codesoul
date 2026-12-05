@@ -1,3 +1,4 @@
+import { frontierStyles } from "./frontier.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
@@ -145,7 +146,8 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     const background=sceneRenderer.ctx.createRadialGradient(sceneRenderer.width*.5,sceneRenderer.height*.48,30,sceneRenderer.width*.5,sceneRenderer.height*.5,Math.max(sceneRenderer.width,sceneRenderer.height)*.65);
-    background.addColorStop(0,game.profile.area===2?'#2b2735':'#202f37');
+    const style=frontierStyles[game.area().id];
+    background.addColorStop(0,style?.sky??(game.profile.area===2?'#2b2735':'#202f37'));
     background.addColorStop(.56,'#131d27');
     background.addColorStop(1,'#070d17');
     sceneRenderer.ctx.fillStyle=background;sceneRenderer.ctx.fillRect(0,0,sceneRenderer.width,sceneRenderer.height);
@@ -167,6 +169,7 @@ export class SceneRenderer {
       }
     }
     this.ctx.globalAlpha=1;
+    if(style) terrain.frontier.atmosphere();
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps) terrain.lampPool(torch.x,torch.y,1.95);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
@@ -186,20 +189,21 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=[
+      ...(game.area().sites||[]).map(site=>({...site,draw:()=>terrain.frontier.site(site)})),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
-      ...world.exits().filter(exit=>exit.shortcut).map(exit=>({...exit,draw:()=>terrain.sluice(exit,world.isShortcutLocked(exit))})),
+      ...world.exits().filter(exit=>exit.shortcut||exit.gate).map(exit=>({...exit,draw:()=>terrain.sluice(exit,world.isShortcutLocked(exit))})),
       {...shrine,draw:()=>terrain.shrine(shrine,game.profile.checkpoint===game.area().id)},
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...terrain.regionalScenery(),
       {x:-8.05,y:3.85,draw:()=>terrain.outcrop(-8.05,3.85,0,.81,.65,.76,8)},
       {x:6.95,y:-7.9,draw:()=>terrain.outcrop(6.95,-7.9,0,1.12,.8,1.17,4)},
       {x:8.2,y:5.7,draw:()=>terrain.outcrop(8.2,5.7,0,.65,.53,.69,9)},
-      ...(game.profile.area!==2?[{x:-7.9,y:-6.83,draw:()=>terrain.tree(-7.9,-6.83)}]:[]),
-      ...(game.profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>terrain.tree(-4.56,-1.31)}]:[]),
+      ...(!style && game.profile.area!==2?[{x:-7.9,y:-6.83,draw:()=>terrain.tree(-7.9,-6.83)}]:[]),
+      ...(!style && game.profile.area!==2?[{x:-4.56,y:-1.31,draw:()=>terrain.tree(-4.56,-1.31)}]:[]),
       ...world.chests.map(chest=>({x:chest.x+.52,y:chest.y+.37,draw:()=>terrain.crate(chest)})),
-      ...(game.profile.area>0?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
+      ...(!style && game.profile.area>0?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
       ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[]),
       {x:.15,y:-6.25,draw:()=>terrain.outcrop(.15,-6.25,0,.66,.42,1.36,4)},
       {x:-6.42,y:4.6,draw:()=>terrain.outcrop(-6.42,4.6,0,.51,.48,1.09,2)}
@@ -252,7 +256,7 @@ export class SceneRenderer {
       const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
       if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
       if(this.worldReveal.visibility(exit.x,exit.y)<.2) continue;
-      const label=world.isShortcutLocked(exit)?'Schleusentor':areas[exit.index].name;
+      const label=world.isShortcutLocked(exit)?world.gateName(exit):areas[exit.index].name;
       const labelWidth=sceneRenderer.display.measureText(label).width+18;
       sceneRenderer.display.fillStyle='#14191de8';
       sceneRenderer.display.fillRect(x-labelWidth/2,y-14,labelWidth,23);
