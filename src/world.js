@@ -131,6 +131,7 @@ export class World {
     game.particles=[];
     combat.projectiles=[];
     combat.emptyCans=[];
+    combat.riftCast=combat.riftWake=null;
     game.attack=game.roll=0;
     game.aim=Math.atan2(-arrival.dy,-arrival.dx);
     game.sceneRenderer.worldReveal.reset(game.player,game.aim);
@@ -231,7 +232,7 @@ export class World {
     game.stamina=game.maxEnergy();
     game.profile.stock.heal=Math.max(2,game.profile.stock.heal);
     game.profile.stock.focus=Math.max(1,game.profile.stock.focus);
-    game.combat.cooldowns.pulse=game.combat.cooldowns.ward=0;
+    game.combat.resetAbilities();
     game.combat.projectiles=[];
     game.saveProfile();
     game.audio.play('shrine');
@@ -242,7 +243,7 @@ export class World {
     const game = this.game;
     const ui = game.ui;
     const world = this;
-    if(!game.active || ui.menuType || game.combat.usingItem) return;
+    if(!game.active || ui.menuType || game.combat.usingItem || game.combat.riftCast) return;
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     if(world.nearbyMachine() && !game.attack && !game.roll &&

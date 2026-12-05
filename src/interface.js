@@ -1,3 +1,4 @@
+import { paintItemImage } from "./item-art.js";
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, potions, talents } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
@@ -27,6 +28,8 @@ export class GameInterface {
     this.energyText = document.querySelector('#energyText');
     this.weaponText = document.querySelector('#weaponText');
     this.potionText = document.querySelector('#potionText');
+    this.weaponImage = document.querySelector('#weaponImage');
+    this.potionImage = document.querySelector('#potionImage');
     this.resultNote = this.result.querySelector('p');
     this.abilityStatus = document.querySelector('#abilityStatus');
     this.notice = document.querySelector('#notice');
@@ -55,6 +58,8 @@ export class GameInterface {
     ui.areaProgress.textContent=game.profile.runCleared.includes(game.area().id)?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
     ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    paintItemImage(ui.weaponImage,game.profile.weapon);
+    paintItemImage(ui.potionImage,game.profile.potion);
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
   }
 
@@ -82,13 +87,26 @@ export class GameInterface {
     if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 
-  menuButton(label, detail, run, {disabled=false,selected=false}={}) {
+  menuButton(label, detail, run, {disabled=false,selected=false,itemId}={}) {
     const ui = this;
     const button=document.createElement('button');
     const subtitle=document.createElement('span');
-    button.textContent=label;
     subtitle.textContent=detail;
-    button.append(subtitle);
+    if(itemId){
+      button.className='item-button';
+      const image=document.createElement('img');
+      image.className='item-image';
+      image.alt='';
+      paintItemImage(image,itemId);
+      const copy=document.createElement('div');
+      const title=document.createElement('strong');
+      title.textContent=label;
+      copy.append(title,subtitle);
+      button.append(image,copy);
+    }else{
+      button.textContent=label;
+      button.append(subtitle);
+    }
     button.disabled=disabled;
     if(selected) button.dataset.equipped='';
     button.addEventListener('click',run);
@@ -163,7 +181,7 @@ export class GameInterface {
       const button=this.menuButton(label,'Möglicher Gewinn: Tränke, Waffe oder Rüstung',()=>{
         world.spinArmorMachine(id);
         this.updateMachine();
-      });
+      },{itemId:id});
       this.machineItems.append(button);
     }
   }
@@ -193,7 +211,7 @@ export class GameInterface {
         game.profile.armor[slot]=null;
         game.saveProfile();
         ui.showMenu('bag');
-      },{disabled:!id,selected:Boolean(id)});
+      },{disabled:!id,selected:Boolean(id),itemId:id});
     }
     const offhand=game.profile.offhand;
     entry(slots,'Nebenhand',offhand?weapons[offhand].name+' · Ablegen':
@@ -201,24 +219,24 @@ export class GameInterface {
       game.profile.offhand=null;
       game.saveProfile();
       ui.showMenu('bag');
-    },{disabled:!offhand,selected:Boolean(offhand)});
+    },{disabled:!offhand,selected:Boolean(offhand),itemId:offhand});
     const armory=group('Waffen','inventory-group');
     for(const id of game.profile.unlocked.length?game.profile.unlocked:['fists']){
       const item=weapons[id];
       const primary=game.profile.weapon===id;
       entry(armory,item.name,(primary?'Haupthand · ':'')+ui.weaponStats(item),
-        ()=>ui.equip('weapon',id),{selected:primary,weapon:item});
+        ()=>ui.equip('weapon',id),{selected:primary,weapon:item,itemId:id});
       if(id!=='fists' && game.profile.talents.includes('dual') && id!==game.profile.weapon){
         entry(armory,'Nebenhand · '+weapons[id].name,offhand===id?'Ausgerüstet':'Als Nebenhand ausrüsten',()=>{
           game.profile.offhand=id;
           game.saveProfile();
           ui.showMenu('bag');
-        },{selected:offhand===id});
+        },{selected:offhand===id,itemId:id});
       }
     }
     const satchel=group('Verbrauchsitems','inventory-group');
     for(const [id,item] of Object.entries(potions)){
-      entry(satchel,item.name,item.restore+' · ×'+game.profile.stock[id],()=>ui.equip('potion',id),{selected:game.profile.potion===id});
+      entry(satchel,item.name,item.restore+' · ×'+game.profile.stock[id],()=>ui.equip('potion',id),{selected:game.profile.potion===id,itemId:id});
     }
     const armorBag=group('Rüstung im Rucksack','inventory-group armor-supplies');
     if(!game.profile.armorOwned.length){
@@ -233,7 +251,7 @@ export class GameInterface {
         game.profile.armor[item.slot]=equipped?null:id;
         game.saveProfile();
         ui.showMenu('bag');
-      },{selected:equipped});
+      },{selected:equipped,itemId:id});
     }
   }
 
@@ -360,7 +378,7 @@ export class GameInterface {
           item.restore+' · ×'+game.profile.stock[id],false])
       ];
       entries.forEach(([kind,id,label,info,disabled],index)=>{
-        const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id});
+        const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id,itemId:id});
         if(kind==='weapon') button.style.setProperty('--weapon-color',weaponTiers[weapons[id].tier].color);
         const angle=index*2*Math.PI/entries.length-Math.PI/2;
         button.style.left=(50+40*Math.cos(angle))+'%';
@@ -401,8 +419,9 @@ export class GameInterface {
       ui.interact.textContent=prompt;
       ui.interact.hidden=!prompt;
     }
-    const powers=['pulse','ward'].filter(id=>game.profile.talents.includes(id)).map(id=>
-      (id==='pulse'?'[1] ':'[2] ')+abilitySpecs[id].name+
+    const powers=Object.keys(abilitySpecs).map((id,index)=>[id,index+1])
+      .filter(([id])=>game.profile.talents.includes(id)).map(([id,key])=>
+      '['+key+'] '+abilitySpecs[id].name+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':'')).join(' / ');
     if(ui.abilityStatus.textContent!==powers) ui.abilityStatus.textContent=powers;
     if(ui.hintUntil && game.time>ui.hintUntil){

@@ -1,8 +1,9 @@
+import { drawRiftArt } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { frontierStyles } from "./frontier.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
-import { weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
+import { enemyMoves, weapons, mapRadius, areas, glyphs, armorMachine } from "./data.js";
 import { clamp } from "./math.js";
 
 export class SceneRenderer {
@@ -111,7 +112,7 @@ export class SceneRenderer {
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
-      const modelHeight=foe.kind==='wisp'?1.38:foe.kind==='stalker'?.82:foe.small?.82:1.61;
+      const modelHeight=(enemyMoves[foe.kind]?.height??(foe.small?.82:1.61))+this.game.models.foeLift(foe);
       const hop=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
       const leap=foe.lunge>0?Math.sin(foe.lunge/.31*Math.PI)*.42:0;
       const [x,y]=this.project(foe.x,foe.y,foe.elevation+modelHeight+hop+leap);
@@ -227,11 +228,12 @@ export class SceneRenderer {
       this.ctx.globalAlpha=alpha;
       if(item===game.player) models.actor(item);
       else if(item.draw) item.draw();
-      else if(item.kind==='stalker') models.drawStalker(item);
       else if(item.kind==='wisp') models.drawWisp(item);
+      else if(item.kind) models.drawCrawler(item);
       else models.golem(item);
     }
     this.ctx.globalAlpha=1;
+    drawRiftArt(game);
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);

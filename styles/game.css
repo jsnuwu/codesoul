@@ -120,3 +120,18 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .journal article{padding:10px 12px;border-left:2px solid #79988a;background:#19262b}
 .journal h3{margin:0;color:#e3cca0;font-size:14px}
 .journal article p{margin:4px 0 0;line-height:1.55}
+
+.item-image{display:block;width:40px;height:40px;object-fit:contain;flex:none;border-radius:4px;background:#101b22;border:1px solid #72857555}
+.slot:has(.item-image){grid-template-columns:auto auto minmax(0,1fr)}
+.slot .item-image{width:29px;height:29px}
+#menuContent button.item-button{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+.item-button strong,.item-button span{display:block;overflow-wrap:anywhere}
+.item-button strong{font-size:12px;line-height:1.16;font-weight:650}
+.item-button span{margin-top:4px;line-height:1.2}
+#menuContent.wheel .item-image{width:31px;height:31px}
+@media(max-width:680px){
+  #menuContent button.item-button{gap:4px;padding:5px}
+  .item-image,#menuContent.wheel .item-image{width:24px;height:24px}
+  #menuContent.wheel .item-button{grid-template-columns:1fr;justify-items:center;text-align:center;min-height:75px}
+  .item-button strong{font-size:11px}
+}

@@ -3,8 +3,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = file => readFile(new URL(file, root), 'utf8');
 const modules = [
-  'data', 'math', 'landscape', 'save-store', 'audio', 'world', 'combat', 'interface',
-  'world-reveal', 'frontier', 'lighting', 'surface', 'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'main'
+  'data', 'math', 'landscape', 'save-store', 'audio', 'world', 'combat', 'item-art', 'interface',
+  'world-reveal', 'frontier', 'lighting', 'surface', 'rift-art', 'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'main'
 ];
 
 const [template, css, ...sources] = await Promise.all([

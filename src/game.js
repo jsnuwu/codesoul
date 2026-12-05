@@ -108,7 +108,7 @@ export class Game {
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     sceneRenderer.worldReveal.reset(this.player,this.aim);
     this.attack=this.roll=combat.wardTime=combat.pulseTime=0;
-    combat.cooldowns.pulse=combat.cooldowns.ward=0;
+    combat.resetAbilities();
     combat.nextSide=1;
     this.active=true;
     ui.result.hidden=true;
@@ -193,6 +193,7 @@ export class Game {
       if(key==='x') combat.usePotion();
       if(key==='1') combat.useAbility('pulse');
       if(key==='2') combat.useAbility('ward');
+      if(key==='3') combat.useAbility('rift');
       if(key === 'j') combat.strike();
       if(key === ' ') combat.dodge();
       if(key === 'r') this.restartRun();

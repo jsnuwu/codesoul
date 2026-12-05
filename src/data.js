@@ -39,7 +39,8 @@ export const rollDuration = .46;
 
 export const abilitySpecs = {
   pulse:{name:'Runenstoß',cost:30,recharge:7},
-  ward:{name:'Steinhaut',cost:22,recharge:12}
+  ward:{name:'Steinhaut',cost:22,recharge:12},
+  rift:{name:'Glutriss',cost:36,recharge:9,charge:.54,reach:7.8,width:.76,damage:52}
 };
 
 export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
@@ -52,6 +53,7 @@ export const talents = {
   tonic:{name:'Alchemie',effect:'+50 % Trankwirkung',requires:'vigor'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
   pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · 30 AP',requires:'dual'},
+  rift:{name:'Glutriss',effect:'[3] Richtungsstoß · 36 AP',requires:'edge'},
   ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · 22 AP',requires:'tonic'},
   tumble:{name:'Federtritt',effect:'Ausweichrolle kostet 7 AP weniger',requires:'momentum'},
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
@@ -77,7 +79,8 @@ export const areas = [
     {x:4.6,y:-3.15,hp:49,damage:10,speed:2.05,small:true,variant:2},
     {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
     {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'},
-    {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'}
+    {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'},
+    {x:2.2,y:7.1,hp:58,damage:12,speed:1.65,kind:'spider'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:2}},
@@ -89,7 +92,7 @@ export const areas = [
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
     {x:4.25,y:2.25,hp:78,damage:16,speed:2.05,small:true,variant:2},
     {x:-6.6,y:-4.7,hp:63,damage:15,speed:1.75,kind:'wisp'},
-    {x:7.45,y:4.8,hp:72,damage:17,speed:2.85,kind:'stalker'}
+    {x:7.45,y:4.8,hp:102,damage:20,speed:1.6,kind:'beetle'}
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},treasure:[
     {x:-4.6,y:1.55,loot:{heal:2,focus:2}},
@@ -113,7 +116,7 @@ export const areas = [
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
       {x:8.4,y:5.05,hp:184,damage:26,speed:2.18,boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
-      {x:-6.85,y:4.5,hp:73,damage:16,speed:2.54,kind:'stalker'}
+      {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'}
     ]},
   {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
@@ -128,7 +131,7 @@ export const areas = [
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp'},
       {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
-      {x:8.1,y:4.6,hp:78,damage:15,speed:2.65,kind:'stalker'}
+      {x:8.1,y:4.6,hp:108,damage:19,speed:1.65,kind:'beetle'}
     ]},
   {id:'aurora',name:'Polarlichtbecken',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.8,y:-2},sites:[
@@ -143,7 +146,7 @@ export const areas = [
       {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
       {x:6.4,y:-6.7,hp:98,damage:19,speed:2.14,small:true,variant:1},
-      {x:8.25,y:5.55,hp:84,damage:18,speed:1.95,kind:'wisp'}
+      {x:8.25,y:5.55,hp:91,damage:18,speed:1.87,kind:'spider'}
     ]}
 ];
 
@@ -161,5 +164,12 @@ export const routes=[
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:3,x:4.3,y:east,dx:0,dy:1,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}]
 ];
+
+export const enemyMoves = {
+  stalker:{range:2.9,windup:.64,lunge:.36,speed:8.1,hit:.86,height:1.04},
+  beetle:{range:4.15,windup:.94,lunge:.58,speed:7.6,hit:1.04,height:1.02},
+  spider:{range:4.7,windup:.94,spread:[-.19,0,.19],recovery:1.36,height:.87},
+  wisp:{range:4.2,windup:.82,spread:[0],recovery:1.15,height:1.38}
+};
 
 export const glyphs = '01ABCDEF{}[]<>/+=.';
