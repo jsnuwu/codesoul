@@ -254,9 +254,8 @@ export class SceneRenderer {
     sceneRenderer.ctx.globalAlpha=1;
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
-    sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
+    if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
-    this.riftSplit.draw(combat.riftWake,ratio);
     sceneRenderer.display.font='600 12px system-ui';
     sceneRenderer.display.textAlign='center';
     for(const exit of world.exits()){
