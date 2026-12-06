@@ -11,6 +11,10 @@ export const weapons = {
   rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:27,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
   watchrapier:{name:'Wachrapier',tier:0,damage:26,reach:2.43,cost:15,duration:.38,impact:.20,length:1.10,color:'#cbd8ce',style:'rapier',arc:.48,hiddenUntilFound:true},
   watchhammer:{name:'Wachhammer',tier:0,damage:37,reach:1.98,cost:23,duration:.67,impact:.32,length:.91,color:'#c6ab98',style:'maul',arc:1.10,hiddenUntilFound:true},
+  watchshield:{name:'Wachschild',tier:1,damage:20,reach:1.44,cost:16,duration:.49,impact:.27,color:'#d8ba91',style:'shield',
+    block:{damage:.21,cost:.68},hiddenUntilFound:true},
+  floodshield:{name:'Flutschild',tier:2,damage:27,reach:1.58,cost:19,duration:.55,impact:.30,color:'#b9e8dc',style:'shield',
+    block:{damage:.12,cost:.59},hiddenUntilFound:true},
   glasssabre:{name:'Glassäbel',tier:2,damage:48,reach:2.49,cost:23,duration:.44,impact:.24,length:1.20,color:'#d4f4ce',style:'sabre',hiddenUntilFound:true},
   bellhook:{name:'Glockenhaken',tier:2,reach:3.05,cost:33,duration:.88,length:1.46,color:'#ffd28d',style:'hook',hiddenUntilFound:true,
     strikes:[{impact:.54,damage:28,reach:2.32,arc:1.39,sound:'mistSweep'},
@@ -45,7 +49,8 @@ export function normalizeWeaponLoadout(profile) {
   if(!profile.unlocked.includes(profile.weapon)){
     profile.weapon=(profile.unlocked.includes(profile.offhand)?profile.offhand:profile.unlocked[0])||'fists';
   }
-  if(!profile.unlocked.includes(profile.offhand) || profile.weapon===profile.offhand) profile.offhand=null;
+  if(!profile.unlocked.includes(profile.offhand) || profile.weapon===profile.offhand || weapons[profile.offhand]?.block)
+    profile.offhand=null;
   return profile;
 }
 
@@ -90,13 +95,15 @@ export const talismans={
   emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
 };
 export const shopCatalog={
-  smith:{kesselrapier:46,rivethammer:58,glasssabre:113,citycoat:72,focus:25},
+  smith:{kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const trainingArms=['watchrapier','watchhammer'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
+export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
+  text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
 export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
 export const endings={
@@ -189,7 +196,9 @@ export const areas = [
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
       text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.'},
+      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.',
+      afterEye:'Am Nordteich ist das rote Flimmern verschwunden. Auf dem Wasser zieht sich der Schein einer Laterne bis ans nördliche Ufer.'},
+    fordReflection,
     {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
       text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
     {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
@@ -323,7 +332,7 @@ export const areas = [
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
-        afterEye:'„Das Auge ist fort. Heute Nacht brauchen wir nur eine Wache.“'}
+        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Im Nordteich der Furt sehe ich wieder das Spiegelbild der alten Laterne. Die steht seit Jahren kalt am Ufer.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
     shrine:{x:-7.9,y:.38},sites:[
@@ -353,7 +362,14 @@ export const areas = [
         text:'„Das Licht war für die Wege bestimmt. Als wir es an einen Hüter banden, begann es uns zu beobachten.“'},
       {id:'heart-focus',name:'Letztes Licht',x:.02,y:-2.56,finale:true,
         text:'Zwei alte Leitungen führen aus dem Becken. Eine reicht bis Kesselstadt, die andere öffnet sich zum Nachthimmel.'}
-    ],treasure:[],encounter:[]}
+    ],treasure:[],encounter:[]},
+  {id:'cistern',name:'Versunkene Zisterne',optional:true,safe:true,underground:true,entry:{x:0,y:8.68},
+    shrine:{x:-2.85,y:4.9},sites:[
+      {id:'cistern-ledger',name:'Tafel der Furtwache',x:-2.7,y:-2.66,
+        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Unter den Worten ist der alte Flutschild eingraviert.'}
+    ],treasure:[
+      {id:'floodshield',x:2.46,y:-4.7,loot:{floodshield:1,coins:18}}
+    ],encounter:[]}
 ];
 
 export const bossIndex=Object.fromEntries([
@@ -376,7 +392,9 @@ export const routes=[
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
     {index:3,x:1.55,y:east,dx:0,dy:1},
     {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},
-    {index:7,x:7.35,y:east,dx:0,dy:1}],
+    {index:7,x:7.35,y:east,dx:0,dy:1},
+    {index:10,x:fordReflection.x,y:fordReflection.y,dx:0,dy:-1,shaft:true,hiddenUntilOpen:true,
+      requires:[fordReflection.id],boss:'eye-keeper',label:'Treppe zur Versunkenen Zisterne'}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},
     {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',canUnlock:true},
@@ -401,7 +419,8 @@ export const routes=[
     {index:4,x:2.77,y:west,dx:0,dy:-1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
     {index:7,x:-3.94,y:-6.94,dx:0,dy:1,shaft:true,shortcut:'service-shaft',canUnlock:true,
       gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
-  [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}]
+  [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}],
+  [{index:1,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Treppe zur Versunkenen Furt'}]
 ];
 
 export const enemyMoves = {

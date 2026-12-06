@@ -5,6 +5,8 @@ const soundVoices={
   swing:[['triangle',280,82,.15,.25]],
   hit:[['triangle',154,42,.13,.29],['square',99,52,.055,.064]],
   hammerHit:[['sine',91,31,.27,.39],['noise',1600,180,.24,.31],['triangle',460,148,.22,.11,.027]],
+  shieldClang:[['triangle',1120,420,.15,.25],['noise',2300,370,.18,.18]],
+  shieldBreak:[['noise',1800,240,.29,.26],['triangle',236,93,.27,.19]],
   hammerQuick:[['triangle',290,495,.18,.18],['noise',1100,650,.19,.15,.13]],
   hammerHeld:[['noise',780,320,.38,.20],['sine',104,85,.78,.15,.14]],
   charmWind:[['noise',1150,600,.18,.16],['sine',498,680,.19,.12]],

@@ -44,6 +44,7 @@ export class GameInterface {
     this.findPreview=document.querySelector('#findPreview');
     this.findUntil=0;
     this.abilityStatus = document.querySelector('#abilityStatus');
+    this.guardControl=document.querySelector('#guardControl');
     this.riftCharge=document.querySelector('#riftCharge');
     this.riftProgress=document.querySelector('#riftProgress');
     this.practiceHint=document.querySelector('#practiceHint');
@@ -192,8 +193,9 @@ export class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m';
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    const move=item.style==='rapier'?' · Präziser Rollkonter. Nach einem Stich mit Leertaste zurückweichen.':
-      item.style==='maul'?' · Mehr Haltungsschaden direkt nach einem gegnerischen Angriff.':'';
+    const move=item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
+      item.style==='maul'?' · 55 % mehr Haltungsschaden im Konterfenster.':
+      item.block?' · '+this.game.input.label('guard')+' halten. Fängt Treffer von vorne ab. Schwere Hiebe kosten mehr Ausdauer.':'';
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m'+move;
   }
@@ -359,7 +361,7 @@ export class GameInterface {
     if(weapons[current]){
       if(current!=='fists') detail.append(this.forgeComparison(current));
       action('equip','In die Haupthand',()=>this.equip('weapon',current),current===profile.weapon);
-      if(profile.talents.includes('dual') && current!=='fists'){
+      if(profile.talents.includes('dual') && current!=='fists' && !weapons[current].block && !game.equipped().block){
         const off=profile.offhand===current;
         action('offhand',off?'Nebenhand ablegen':'In die Nebenhand',()=>{
           profile.offhand=off?null:current;
@@ -952,7 +954,7 @@ export class GameInterface {
       [['wheel','Ausrüstung'],['bag','Inventar'],['skills','Talente'],['map','Karte'],['journal','Fundbuch'],
        ['shrine','Rastschrein'],['cycle','Item wechseln'],['pause','Einstellungen']];
     if(game.profile.companion) buttons.push(['healFox','Fuchs versorgen'],['recallFox','Fuchs zurückrufen']);
-    if(touch) buttons.push(['zoomIn','Hineinzoomen'],['zoomOut','Herauszoomen']);
+    buttons.push(['zoomIn','Hineinzoomen'],['zoomOut','Herauszoomen']);
     if(touch && !game.world.memory) buttons.push(['restart','Neuer Durchlauf']);
     for(const [id,caption] of buttons)
       this.menuButton(caption,'',()=>{
@@ -1196,6 +1198,7 @@ export class GameInterface {
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
         site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
+        site.reflection?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
       exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
@@ -1206,6 +1209,7 @@ export class GameInterface {
     }
     const key=id=>game.input.label(id);
     const {profile}=game;
+    this.guardControl.hidden=!game.equipped().block;
     const region=game.area().id;
     let goal='';
     if(roaming && !combat.practice){
@@ -1241,6 +1245,7 @@ export class GameInterface {
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
     if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');
     if(combat.talismanCharge>0 && game.profile.talisman==='emberband') powers.unshift('Glutband bereit · '+Math.ceil(combat.talismanCharge)+' s');
+    if(combat.guarding) powers.unshift('Schild gehoben');
     ui.abilityStatus.toggleAttribute('data-counter',counterReady);
     const powerLine=powers.join(' / ');
     if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;

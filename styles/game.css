@@ -278,6 +278,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   color:#f1ddba;font-weight:650;font-size:12px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px #0005}
 #touchControls .touch-combat button{min-height:51px}
 #touchControls [data-touch-action=strike]{background:#684942ef;border-color:#c49b77}
+#touchControls [data-guarding]{background:#285349;border-color:#9dd2b6}
 #touchControls button:not(:disabled):active{background:#a28058;color:#101a22}
 #touchControls button:disabled{opacity:.48}
 #touchControls small{display:block;color:#c6a891;font-size:9px}

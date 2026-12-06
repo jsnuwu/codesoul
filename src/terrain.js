@@ -47,8 +47,8 @@ export class TerrainRenderer {
     }
     const path=surface.path(x+.5,y+.5)>.21;
     const region=game.area().id;
-    if((region==='kessel'||region==='heart')&&path) this.cobbles(x,y);
-    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart'].includes(region)){
+    if((region==='kessel'||region==='heart'||region==='cistern')&&path) this.cobbles(x,y);
+    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart','cistern'].includes(region)){
       this.grass(x,y,Math.floor(seed*4));
     }
     if(seed>.46) this.gravel(x,y);
@@ -361,7 +361,8 @@ export class TerrainRenderer {
       roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]],
       kessel:[[-9.75,.3],[-5.48,-.38],[-2.8,2.1],[-1.95,-1.05],[2.92,-.65],[5.3,1.35],[9.3,.46]],
       slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]],
-      heart:[[-2.5,8.9],[2.3,6.95],[-2.32,1.83],[2.61,.12],[-2.38,-4.88],[2.45,-5.1]]
+      heart:[[-2.5,8.9],[2.3,6.95],[-2.32,1.83],[2.61,.12],[-2.38,-4.88],[2.45,-5.1]],
+      cistern:[[-1.85,7.85],[1.5,4.2],[-2.65,-2.14],[1.99,-4.07]]
     };
     const posts=lights[area].map(([x,y])=>({x,y}));
     if(this.game.profile.ending?.choice==='share' && area==='ford')
@@ -386,6 +387,9 @@ export class TerrainRenderer {
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
     if(area==='roots'||area==='kessel'||area==='slag') return [];
+    if(area==='cistern') return [[-3.3,6.5],[3.3,6.5],[-3.3,1.6],[3.3,1.6],[-3.3,-4.2],[3.3,-4.2]].map(([x,y],i)=>({
+      x,y,draw:()=>this.archivePillar(x,y,i)
+    }));
     if(area==='heart') return [[-4.9,3.5],[5.1,3.6],[-4.6,-4.6],[4.6,-4.48]].map(([x,y],i)=>({
       x,y,draw:()=>this.archivePillar(x,y,i)
     }));
@@ -453,6 +457,33 @@ export class TerrainRenderer {
       ctx.lineWidth=Math.max(.65,scale*.039);
       ctx.beginPath();ctx.moveTo(px-span,py);ctx.quadraticCurveTo(px,py-1,px+span,py);ctx.stroke();
     });
+    ctx.restore();
+  }
+
+  hiddenReflection(site){
+    const {game}=this,{world,time,sceneRenderer:r}=game,{ctx,scale}=r;
+    const still=quietWater?.matches;
+    ctx.save();
+    ctx.globalCompositeOperation='screen';
+    ctx.lineCap='round';
+    for(let i=0;i<34;i++){
+      const t=i/33;
+      const phase=still?i*.66:time*2.35+i*.66;
+      const x=site.x+Math.sin(t*2.6)*.95+Math.sin(i*12.98)*.19;
+      const y=site.y+.64+t*5.25;
+      if(!r.surface.water(x,y)) continue;
+      const alpha=r.worldReveal.visibility(x,y);
+      if(alpha<.08) continue;
+      const [px,py]=r.project(x,y,world.groundHeight(x,y)+.095);
+      const reach=scale*(.10+.26*(1-t))*(1+.28*Math.sin(phase));
+      ctx.globalAlpha=alpha*(.41+.34*(1-t))*(.78+.22*Math.cos(phase));
+      ctx.strokeStyle=i%4?'#d79e66':'#ffe6b4';
+      ctx.lineWidth=Math.max(.85,scale*.039);
+      ctx.beginPath();
+      ctx.moveTo(px-reach,py);
+      ctx.quadraticCurveTo(px,py-reach*.12,px+reach,py);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

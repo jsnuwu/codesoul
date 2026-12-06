@@ -22,7 +22,9 @@ const habitats={
   kessel:[[-8.75,2.7,'birch'],[5.9,3.8,'flowers'],[9.0,2.7,'birch'],[-1.95,-3.2,'flowers']],
   slag:[[-9,-3.3,'shale'],[-5.7,-3.9,'basalt'],[-3.62,-5.7,'basalt'],[-.9,4.8,'shale'],
     [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']],
-  heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']]
+  heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']],
+  cistern:[[-6.3,4.4,'fungi'],[-4.8,2.25,'shale'],[5.8,4.45,'shale'],[-6.7,-3.9,'fungi'],
+    [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']]
 };
 
 export class WorldScenery {
@@ -454,6 +456,30 @@ export class WorldScenery {
     }
     if(!locked) quad(-.52,-.90,.52,-.57,'#5d4940',.13);
     ctx.restore();
+  }
+
+  deadLantern(site){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game;
+    const x=site.x-.60,y=site.y-.14,z=world.groundHeight(x,y);
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    terrain.block(x-.27,y-.22,z,.54,.44,.16,['#76756a','#3e5150','#4f5b52']);
+    r.polygon([p(-.072,-.07,.15),p(.072,-.07,.15),p(.053,.06,.98),p(-.053,.06,.98)],'#51473b');
+    r.polygon([p(-.16,0,.91),p(.15,0,.91),p(.11,0,1.21),p(-.11,0,1.21)],'#797468');
+    r.polygon([p(-.10,.004,.96),p(.10,.004,.96),p(.068,.004,1.17),p(-.068,.004,1.17)],'#20252a');
+    r.polygon([p(-.15,0,1.20),p(.15,0,1.20),p(0,0,1.36)],'#8b8370');
+  }
+
+  cisternWell(x,y){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game;
+    const z=world.groundHeight(x,y);
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const stone=['#748d88','#425e61','#526e6b'];
+    terrain.block(x-1.0,y-.48,z,.28,.96,.85,stone);
+    terrain.block(x+.72,y-.48,z,.28,.96,.85,stone);
+    terrain.block(x-.72,y-.48,z,1.44,.26,.85,stone);
+    terrain.block(x-.72,y+.20,z,1.44,.28,.57,stone);
+    r.polygon([p(-.72,-.22,.19),p(.72,-.22,.19),p(.72,.20,.19),p(-.72,.20,.19)],'#142b34');
+    for(let i=0;i<6;i++) r.glyph(x-.57+i*.23,y+.36,z+.57,i,'#9cc8be',Math.max(7,r.scale*.18));
   }
 
   house(house,seed){

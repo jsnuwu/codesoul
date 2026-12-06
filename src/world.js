@@ -60,7 +60,7 @@ export class World {
 
   isShortcutLocked(exit) {
     const {profile}=this.game;
-    return Boolean(exit.finalGate && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
+    return Boolean((exit.finalGate || exit.hiddenUntilOpen) && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
       exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
       exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
@@ -78,7 +78,7 @@ export class World {
       if(!profile.defeatedBosses.includes(exit.boss)) return '[E] Versiegeltes Augentor prüfen';
       return exit.canUnlock?'[E] Augentor öffnen':'[E] Augentor prüfen';
     }
-    if(!this.isShortcutLocked(exit)) return exit.shaft?'[E] Durch den Wartungsschacht':'';
+    if(!this.isShortcutLocked(exit)) return exit.shaft?'[E] '+(exit.label??'Durch den Wartungsschacht'):'';
     return '[E] '+this.gateName(exit)+(exit.canUnlock?' öffnen':' prüfen');
   }
 
@@ -178,6 +178,7 @@ export class World {
 
   siteVisible(site) {
     const {profile}=this.game;
+    if(site.reflection) return profile.defeatedBosses.includes('eye-keeper') && !profile.discoveries.includes(site.id);
     if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
     if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
@@ -190,7 +191,8 @@ export class World {
     if(ending && site.id==='kessel-nele'){
       const light=ending.choice==='share'?'„Die Furt leuchtet wieder. Ich sehe die Reisenden schon vom Tor aus.“':
         '„Heute ist der Himmel zum ersten Mal dunkel. Die Wachen tragen jetzt eigene Laternen.“';
-      return light+' '+(ending.names?'„Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
+      return light+' „Heute Nacht sind die Straßen wieder voller Leute.“'+
+        (ending.names?' „Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
     }
     if(ending && site.id==='kessel-mara'){
       if(ending.delivery==='returned') return ending.choice==='share'?
@@ -227,7 +229,7 @@ export class World {
     if(!game.profile.discoveries.includes(site.id)){
       game.profile.discoveries.push(site.id);
       game.saveProfile();
-      game.audio.play(site.signal?'shrine':'loot');
+      game.audio.play(site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
     if(site.practice){
       game.ui.openPractice(site);
@@ -727,7 +729,8 @@ export class World {
        !this.nearbyShrine() || !this.shrineSafe() || firstGear && !gear) return false;
     game.saveProfile();
     const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
-      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,talismanCharge:combat.talismanCharge};
+      eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,
+      guardBreak:combat.guardBreak,talismanCharge:combat.talismanCharge};
     this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
     this.visited.set(game.area().id,game.foes);
     const duel=structuredClone(profile);
@@ -1006,6 +1009,9 @@ export class World {
       return this.inEllipse(x,y,{x:2.9,y:-.88,rx:4.7,ry:3.9}) ||
         this.inEllipse(x,y,{x:-5.5,y:5.8,rx:3.9,ry:4.4});
     }
+    if(region==='cistern')
+      return this.inEllipse(x,y,{x:4.7,y:1.55,rx:3.60,ry:4.6}) ||
+        this.inEllipse(x,y,{x:-5.05,y:-.74,rx:2.55,ry:3.18});
     if(region!=='ford') return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;

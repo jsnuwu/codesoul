@@ -37,11 +37,18 @@ export class Combat {
     this.riftCast=null;
     this.riftWake=null;
     this.talismanCharge=0;
+    this.guardBreak=0;
   }
 
   get swingSpec(){
     return this.attackSpec?.id===this.swingWeapon?this.attackSpec.weapon:
       forgedWeapon(this.swingWeapon,this.game.profile.forged[this.swingWeapon]);
+  }
+
+  get guarding(){
+    const {game}=this;
+    return game.active && game.equipped().block && !game.ui.menuType && !game.world.passage &&
+      !game.attack && !game.roll && !this.usingItem && !this.riftCast && !this.guardBreak && game.input.holding('guard');
   }
 
   startPractice(site,advanced=false){
@@ -245,7 +252,7 @@ export class Combat {
     const combat = this;
     const ui = game.ui;
     const unarmed=game.profile.weapon==='fists';
-    const alternate=unarmed || Boolean(game.profile.offhand && game.profile.talents.includes('dual'));
+    const alternate=unarmed || Boolean(!game.equipped().block && game.profile.offhand && game.profile.talents.includes('dual'));
     const side=alternate?combat.nextSide:1;
     const id=side<0 && !unarmed?game.profile.offhand:game.profile.weapon;
     const weapon=forgedWeapon(id,game.profile.forged[id]);
@@ -303,6 +310,21 @@ export class Combat {
       combat.lifeDelay=5;
       combat.finishItem();
       const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
+      if(this.guarding && Number.isFinite(direction) && Math.abs(angleDelta(game.aim,direction))<1.17){
+        const block=game.equipped().block;
+        const cost=Math.ceil(4+damage*block.cost);
+        if(game.stamina>=cost){
+          game.stamina-=cost;
+          damage*=block.damage;
+          color='#c8e4cf';
+          game.audio.play('shieldClang');
+        }else{
+          game.stamina=0;
+          this.guardBreak=.85;
+          game.audio.play('shieldBreak');
+          game.ui.notify('Deckung gebrochen · Zu wenig Ausdauer');
+        }
+      }
       damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
       if(combat.wardTime>0) combat.chargeWard(direction);
     }
@@ -366,7 +388,7 @@ export class Combat {
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
-      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Die Treppe am Meridian ist frei':
+      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
         (defeatedBoss?defeatedBoss.name+' besiegt':advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+
           ' · +'+coins+' Taler');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
@@ -486,7 +508,8 @@ export class Combat {
     }
     const {game}=this;
     if(actor===game.player && actor.hp>0 && game.roll && !this.rollRiposte){
-      const rapier=[game.profile.weapon,game.profile.offhand].some(id=>weapons[id]?.style==='rapier');
+      const rapier=weapons[game.profile.weapon]?.style==='rapier' ||
+        (!game.equipped().block && weapons[game.profile.offhand]?.style==='rapier');
       const knot=game.profile.talisman==='fogknot';
       if(rapier || knot) this.rollRiposte=true;
       if(rapier){
@@ -721,6 +744,7 @@ export class Combat {
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
+    let quickCounter=false;
     const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
     const heated=!this.practice && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     for(const foe of this.practice?[this.practice.foe]:game.foes){
@@ -736,14 +760,18 @@ export class Combat {
         }else{
           const riposte=poised&&!hit;
           const fire=heated&&!hit;
-          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && foe.opening>0?1.38:1)*(fire?1.30:1);
-          this.hurt(foe,damage+(riposte?12:fire?10:0),riposte?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+          const opening=foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
+          const puncture=weapon.style==='rapier' && opening;
+          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
+          this.hurt(foe,damage+(riposte?12:fire?10:0)+(puncture?5:0),riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+          quickCounter ||= puncture;
         }
         hit=true;
       }
     }
     if(!this.practice) this.resolveDefeated();
     if(hit){
+      if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
         this.talismanCharge=0;
         game.audio.play('charmHeat');
@@ -819,6 +847,7 @@ export class Combat {
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
+    combat.guardBreak=Math.max(0,combat.guardBreak-dt);
     combat.talismanCharge=Math.max(0,combat.talismanCharge-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
@@ -827,7 +856,8 @@ export class Combat {
     }
     const [dx,dy]=game.input.movement();
     combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
-    combat.sprinting=Boolean((dx||dy) && game.input.sprinting() && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && combat.sprintDelay===0 && game.stamina>0);
+    const guarding=combat.guarding;
+    combat.sprinting=Boolean((dx||dy) && !guarding && game.input.sprinting() && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && combat.sprintDelay===0 && game.stamina>0);
     if(combat.sprinting){
       game.stamina=Math.max(0,game.stamina-dt*(game.profile.talents.includes('ironstride')?16:20));
       if(game.stamina===0) combat.sprintDelay=1.05;
@@ -836,7 +866,7 @@ export class Combat {
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
-      const speed=combat.usingItem?2:combat.sprinting?6.65:4.05;
+      const speed=guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
       const brokenGround=game.area().id==='sanctum' && combat.eyeEncounter.crossesFissure(x,y);
       world.move(game.player,game.aim,dt*speed*(wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
@@ -873,7 +903,7 @@ export class Combat {
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
     if(game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
-    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
+    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
       if(world.memory){
         combat.eyeEncounter.cancel();

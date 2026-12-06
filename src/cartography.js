@@ -135,7 +135,7 @@ export function drawAreaMap(game,container,area=game.area()){
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
     marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':
       profile.shrines.includes(area.id)?'Freigeschalteter Reisepunkt':'Rastschrein','#f2ca8b');
-  const sites=(area.sites||[]).filter(site=>profile.discoveries.includes(site.id));
+  const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{
     const pinned=profile.pinnedHints.includes(site.id);
     marker(site,pinned?'◆':String(i+1),pinned?site.name+' · Hinweisquelle':site.name,pinned?'#f7ce8c':'#d7e4c4');
@@ -143,9 +143,9 @@ export function drawAreaMap(game,container,area=game.area()){
   for(const exit of game.world.exits(area.id)){
     const arrival=game.world.lastArrival;
     const arrived=here && arrival?.area===area.id && arrival.x===exit.x && arrival.y===exit.y;
-    const crossed=known.has(chartIndex(exit.x,exit.y)) || arrived;
-    if(!crossed) continue;
     const locked=game.world.isShortcutLocked(exit);
+    const crossed=known.has(chartIndex(exit.x,exit.y)) || arrived || (exit.hiddenUntilOpen && exit.requires?.length && !locked);
+    if(!crossed) continue;
     const direction=exit.dx>0?['→','Osten']:exit.dx<0?['←','Westen']:exit.dy>0?['↓','Süden']:['↑','Norden'];
     const name=locked?game.world.gateName(exit):exit.label??areas[exit.index].name;
     marker(exit,locked?'×':exit.shaft||exit.finalGate?'↕':direction[0],

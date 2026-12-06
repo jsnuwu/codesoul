@@ -29,7 +29,7 @@ function loadBossEquipment(snapshot){
   if(!snapshot || !Object.hasOwn(weapons,snapshot.weapon)) return null;
   const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
     armorItems[snapshot.armor?.[slot]]?.slot===slot?snapshot.armor[slot]:null]));
-  const offhand=Object.hasOwn(weapons,snapshot.offhand) && snapshot.offhand!=='fists' &&
+  const offhand=Object.hasOwn(weapons,snapshot.offhand) && !weapons[snapshot.offhand].block && snapshot.offhand!=='fists' &&
     snapshot.weapon!==snapshot.offhand?snapshot.offhand:null;
   return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{},talisman:snapshot.talisman});
 }

@@ -1,6 +1,6 @@
 export const keyActions={
   up:['w','Nach oben'],left:['a','Nach links'],down:['s','Nach unten'],right:['d','Nach rechts'],
-  sprint:['shift','Sprinten'],strike:['j','Angreifen'],dodge:[' ','Ausweichen'],
+  sprint:['shift','Sprinten'],strike:['j','Angreifen'],dodge:[' ','Ausweichen'],guard:['c','Schild halten'],
   interact:['e','Interagieren'],item:['x','Item benutzen'],cycle:['f','Item wechseln'],
   pulse:['1','Runenstoß'],ward:['2','Steinhaut'],rift:['3','Glutriss'],
   healFox:['g','Fuchs versorgen'],recallFox:['h','Fuchs zurückrufen'],
@@ -17,7 +17,7 @@ const padBack='B';
 const textFields='input:not([type=button]), select, textarea, [contenteditable=true]';
 const coarseControls=globalThis.matchMedia?.('(pointer: coarse)');
 const touchNames={move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
-  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',map:'Karte',zoom:'Menü · Zoom'};
+  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',guard:'Schild',map:'Karte',zoom:'Menü · Zoom'};
 
 function validBinding(key){
   return typeof key==='string' && (key.length===1 || ['shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key));
@@ -49,6 +49,10 @@ export class GameInput {
     for(const id of Object.keys(bindings)){
       const key=saved?.[id];
       if(validBinding(key)) bindings[id]=key;
+    }
+    if(!saved?.guard){
+      const used=new Set(Object.entries(bindings).filter(([id])=>id!=='guard').map(([,key])=>key));
+      bindings.guard=['c','v','b','n','z',...Array.from('abcdefghijklmnopqrstuvwxyz0123456789')].find(key=>!used.has(key));
     }
     return new Set(Object.values(bindings)).size===Object.keys(bindings).length?bindings:
       Object.fromEntries(Object.entries(keyActions).map(([id,[key]])=>[id,key]));
@@ -89,9 +93,10 @@ export class GameInput {
   label(id,device=this.device){
     if(device==='touch') return touchNames[id]??'Menü';
     if(id==='move') return device==='pad'?'Linker Stick': ['up','left','down','right'].map(key=>this.label(key,'keyboard')).join('/');
-    if(id==='zoom') return device==='pad'?'L3 / R3':'Mausrad';
+    if(id==='zoom') return device==='pad'?'View · Zoom':'Mausrad';
     if(device==='pad'){
       if(id==='sprint') return 'LT';
+      if(id==='guard') return 'R3';
       const button=Object.keys(padActions).find(key=>padActions[key]===id);
       return button===undefined?'View':padNames[button];
     }
@@ -135,7 +140,7 @@ export class GameInput {
   }
 
   holding(id){
-    const pad=Object.keys(padActions).find(key=>padActions[key]===id);
+    const pad=id==='guard'?11:Object.keys(padActions).find(key=>padActions[key]===id);
     return this.game.keys.has(keyActions[id][0]) || Boolean(this.padButtons[pad]) || [...this.touchHeld.values()].includes(id);
   }
 
@@ -201,6 +206,9 @@ export class GameInput {
     document.body.toggleAttribute('data-touch',this.device==='touch');
     touchPanel.hidden=!visible;
     if(!visible) return;
+    const guard=this.touchButtons.get('guard');
+    guard.hidden=!game.equipped().block;
+    guard.toggleAttribute('data-guarding',game.combat.guarding);
     for(const action of ['pulse','ward','rift']){
       const button=this.touchButtons.get(action);
       button.hidden=!game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
@@ -288,7 +296,9 @@ export class GameInput {
         }
       }else{
         this.padNav='';
-        for(const [button,action] of Object.entries(padActions)) if(just(button)) game.controlAction(action);
+        for(const [button,action] of Object.entries(padActions)){
+          if(just(button) && !(action==='zoomIn' && game.equipped().block)) game.controlAction(action);
+        }
       }
     }
     this.padButtons=pressed;

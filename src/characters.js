@@ -308,6 +308,21 @@ export class CharacterRenderer {
     }
     function drawWeapon(weapon,side){
       const swinging=game.attack && combat.swingSide===side;
+      if(weapon.block){
+        const raised=combat.guarding;
+        const bash=swinging?Math.sin((1-game.attack/weapon.duration)*Math.PI):0;
+        const ward=(v,h,depth=0)=>point((raised?.05:.37)+v,.29+depth+bash*.48,(raised?.99:.65)+h+bash*.12);
+        const rim=[[-.28,.28],[-.17,.37],[.17,.37],[.28,.28],[.24,-.20],[0,-.37],[-.24,-.20]];
+        const bright=weapon.tier===2;
+        for(let i=0;i<rim.length;i++){
+          const [u,h]=rim[i],[v,k]=rim[(i+1)%rim.length];
+          face([ward(u,h),ward(v,k),ward(v,k,.065),ward(u,h,.065)],bright?'#99beb6':'#b09a76');
+          face([ward(u,h,.065),ward(v,k,.065),ward(0,0,.12)],i%2?(bright?'#507e7d':'#666358'):(bright?'#33585f':'#494c4b'));
+          face([ward(u,h,.065),ward(v,k,.065),ward(v*.84,k*.84,.081),ward(u*.84,h*.84,.081)],weapon.color);
+        }
+        face([ward(-.07,0,.12),ward(0,.15,.11),ward(.07,0,.12),ward(0,-.13,.11)],weapon.color);
+        return;
+      }
       const glaive=Boolean(weapon.strikes);
       const rapier=weapon.style==='rapier';
       let swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):cast?side*(-.73+cast.age*.46):side*(-.28);
@@ -419,7 +434,7 @@ export class CharacterRenderer {
       }
     }
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
-    if(game.profile.offhand && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
+    if(game.profile.offhand && !game.equipped().block && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       if(sceneRenderer.surfaceFace) sceneRenderer.surfaceFace(panel.points,panel.color,panel.seed,'gear');
       else sceneRenderer.polygon(panel.points,panel.color);

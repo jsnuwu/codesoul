@@ -9,6 +9,8 @@ const sealRadius=.91;
 const fissureLimit=4;
 const sanctuaryRadius=6.9;
 const shelterRadius=1.38;
+const shelterFootprint=Array.from({length:23},(_,i)=>(i-11)*.14).flatMap(x=>
+  Array.from({length:23},(_,i)=>(i-11)*.14).filter(y=>Math.hypot(x,y)<=shelterRadius+.13).map(y=>({x,y})));
 const eyeMarks='01<>/+=';
 const faultStone=['#a38b7d','#726063','#40343e'];
 const gentleEyeMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -135,10 +137,11 @@ export class EyeEncounter {
       const bounds=mapLimit-4.50;
       const center={x:clamp(keeper.x,-bounds,bounds),y:clamp(keeper.y,-bounds,bounds)};
       const angle=Math.PI*(.17+.28*this.sanctuaryTurn++);
-      this.setSanctuary(center,angle,0);
-      this.lastKind='sanctuary';
-      game.ui.notify('Der Blick wandert · Grüne Kreise schützen dich');
-      return;
+      if(this.setSanctuary(center,angle,0)){
+        this.lastKind='sanctuary';
+        game.ui.notify('Der Blick wandert · Grüne Kreise schützen dich');
+        return;
+      }
     }
     if(keeper.phaseThree && (this.lastKind!=='seal' || full)){
       const centers=[target];
@@ -167,13 +170,54 @@ export class EyeEncounter {
     game.audio.play('eyeLock');
   }
 
-  setSanctuary(center,angle,beat){
-    const {game}=this;
-    const shelters=[-1,1].map(side=>({
-      x:center.x+side*Math.cos(angle)*3.08,y:center.y+side*Math.sin(angle)*3.08
-    }));
-    this.tell={kind:'sanctuary',target:center,angle,beat,shelters,charge:beat?1.13:1.41,age:0};
+  setSanctuary(center,angle,beat,previous=[]){
+    const {game}=this,{world}=game;
+    const charge=beat?1.30:1.41;
+    const point=(direction,radius)=>({x:center.x+Math.cos(direction)*radius,y:center.y+Math.sin(direction)*radius});
+    const open=({x,y})=>Math.abs(x)<mapLimit && Math.abs(y)<mapLimit && !world.blocked(x,y);
+    const clear=spot=>shelterFootprint.every(({x,y})=>open({x:spot.x+x,y:spot.y+y}));
+    const reachable=(from,to)=>{
+      const gap=distance(from,to);
+      const steps=Math.max(1,Math.ceil((gap-.76)/.19));
+      const length=Math.max(0,gap-.76);
+      let walked=0;
+      for(let i=1;i<=steps;i++){
+        const t=gap?length/gap*i/steps:0;
+        const x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t;
+        if(!open({x,y})) return false;
+        walked+=length/steps/(this.crossesFissure(x,y)?.51:1);
+      }
+      return walked<=4.05*(charge-.14);
+    };
+    const pairWorks=pair=>!previous.length || previous.every(from=>pair.some(to=>reachable(from,to))) &&
+      pair.every(to=>previous.some(from=>reachable(from,to)));
+    let shelters;
+    const variants=[0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6];
+    for(const step of variants){
+      for(const radius of [3.08,2.55,3.55,4.0]){
+        const direction=angle+step*Math.PI/24;
+        const pair=[point(direction+Math.PI,radius),point(direction,radius)];
+        if(pair.every(clear) && pairWorks(pair) && previous.every(from=>pair.every(to=>distance(from,to)>1.65))){
+          shelters=pair;
+          break;
+        }
+      }
+      if(shelters) break;
+    }
+    if(!shelters){
+      const choices=variants.flatMap(step=>[3.08,2.55,3.55,4.0].flatMap(radius=>
+        [point(angle+step*Math.PI/12,radius),point(angle+step*Math.PI/12+Math.PI,radius)]))
+        .filter(spot=>clear(spot) && previous.every(from=>distance(from,spot)>1.65));
+      for(const first of choices){
+        const second=choices.find(spot=>distance(first,spot)>2*shelterRadius && pairWorks([first,spot]));
+        if(second){shelters=[first,second];break;}
+      }
+    }
+    if(!shelters && previous.length) shelters=previous;
+    if(!shelters) return false;
+    this.tell={kind:'sanctuary',target:center,angle,beat,shelters,charge,age:0};
     game.audio.play(beat?'eyeShelterShift':'eyeShelter');
+    return true;
   }
 
   releaseSanctuary(keeper,attack){
@@ -186,7 +230,7 @@ export class EyeEncounter {
     }
     game.audio.play('eyeShelterBurst');
     if(attack.beat===0){
-      this.setSanctuary(attack.target,attack.angle+Math.PI/2,1);
+      this.setSanctuary(attack.target,attack.angle+Math.PI/2,1,attack.shelters);
       return;
     }
     this.tell=null;

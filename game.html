@@ -39,6 +39,7 @@
       <button type="button" data-touch-action="pulse">Runenstoß</button>
       <button type="button" data-touch-action="ward">Steinhaut</button>
       <button type="button" data-touch-action="rift">Glutriss <small>halten</small></button>
+      <button type="button" data-touch-action="guard" hidden>Schild <small>halten</small></button>
     </div>
     <div class="touch-combat">
       <button type="button" data-touch-action="item">Heilen</button>
@@ -51,6 +52,7 @@
 <footer class="controls" aria-label="Steuerung">
   <span><kbd data-control="move">WASD</kbd> Bewegen</span><span><kbd data-control="sprint">Shift</kbd> Sprint</span><span><kbd data-control="strike">J</kbd> Angriff</span>
   <span><kbd data-control="dodge">Leertaste</kbd> Rolle</span><span><kbd data-control="zoom">Mausrad</kbd> Zoom</span>
+  <span id="guardControl" hidden><kbd data-control="guard">C</kbd> Schild halten</span>
   <span><kbd data-control="interact">E</kbd> Interagieren</span><span><kbd data-control="cycle">F</kbd> Item wechseln</span>
   <span id="companionControl" hidden><kbd data-control="healFox">G</kbd> Fuchs versorgen <kbd data-control="recallFox">H</kbd> Zurückrufen</span>
   <button type="button" data-menu="wheel"><kbd data-control="wheel">Q</kbd> Ausrüstung</button>
