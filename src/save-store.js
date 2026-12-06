@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, talismans, talents, trainingArms, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, talismans, talents, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -11,8 +11,8 @@ export const defaultProfile = ()=>({
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
-  practiceComplete:false,counterPractice:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null,
+  delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
   talismanOwned:[],talisman:null
 });
@@ -96,7 +96,6 @@ function decodeProfile(stored){
         homecoming:validEnding && home?{started:home.started===true,wagon:safeInt(home.wagon,0,3),
           moving:home.moving===true,lamps:Array.isArray(home.lamps)?[...new Set(home.lamps.filter(id=>[0,1,2].includes(id)))]:[],
           completed:home.completed===true}:defaultProfile().homecoming,
-        trainingWeapon:trainingArms.includes(saved.trainingWeapon)?saved.trainingWeapon:null,
         shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
           Array.isArray(saved.shrines) && saved.shrines.includes(id)),
         bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])
@@ -104,8 +103,6 @@ function decodeProfile(stored){
         memoryTimes:Object.fromEntries(unlockedMemories.map(id=>[id,saved.memoryTimes?.[id]])
           .filter(([,time])=>Number.isFinite(time) && time>0)),
         effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
-        practiceComplete:saved.practiceComplete===true,
-        counterPractice:saved.counterPractice===true,
         delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
         forgeCores:Number.isSafeInteger(saved.forgeCores)?Math.max(0,saved.forgeCores):new Set(defeatedBosses).size,
         forged:Object.fromEntries(unlocked.filter(id=>Object.hasOwn(forgePaths,saved.forged?.[id]))

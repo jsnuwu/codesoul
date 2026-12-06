@@ -95,7 +95,7 @@ export class EyeEncounter {
       this.sanctuaryBurst.age+=dt;
       if(this.sanctuaryBurst.age>.30) this.sanctuaryBurst=null;
     }
-    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper');
+    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper' && game.world.sameCombatSpace(foe));
     if(!keeper?.phaseTwo || !keeper.hp){
       if(this.tell) this.cancel();
       return;
@@ -134,8 +134,8 @@ export class EyeEncounter {
     const direction=facing(sanctumEyeAnchor,target)+(index%2?.61:-.58);
     const c=Math.cos(direction),s=Math.sin(direction);
     if(keeper.phaseThree && this.lastKind==='seal'){
-      const bounds=mapLimit-4.50;
-      const center={x:clamp(keeper.x,-bounds,bounds),y:clamp(keeper.y,-bounds,bounds)};
+      const [west,north,east,south]=game.world.arena().bounds;
+      const center={x:clamp(keeper.x,west+3.9,east-3.9),y:clamp(keeper.y,north+3.9,south-3.9)};
       const angle=Math.PI*(.17+.28*this.sanctuaryTurn++);
       if(this.setSanctuary(center,angle,0)){
         this.lastKind='sanctuary';
@@ -174,7 +174,7 @@ export class EyeEncounter {
     const {game}=this,{world}=game;
     const charge=beat?1.30:1.41;
     const point=(direction,radius)=>({x:center.x+Math.cos(direction)*radius,y:center.y+Math.sin(direction)*radius});
-    const open=({x,y})=>Math.abs(x)<mapLimit && Math.abs(y)<mapLimit && !world.blocked(x,y);
+    const open=({x,y})=>world.insideArena({x,y}) && !world.blocked(x,y);
     const clear=spot=>shelterFootprint.every(({x,y})=>open({x:spot.x+x,y:spot.y+y}));
     const reachable=(from,to)=>{
       const gap=distance(from,to);

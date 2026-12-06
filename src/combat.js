@@ -24,6 +24,7 @@ export class Combat {
     this.companion=new CombatCompanion(game);
     this.lifeDelay=0;
     this.playerDeath=null;
+    this.bossDeaths=[];
     this.riposteTime=0;
     this.rollRiposte=false;
     this.resetAbilities();
@@ -111,96 +112,17 @@ export class Combat {
     }
   }
 
-  startPractice(site,advanced=false){
-    const {game}=this;
-    if(game.world.nearbySite()!==site || !game.active || game.attack || game.roll ||
-       game.foes.some(foe=>foe.alert && distance(game.player,foe)<4)){
-      game.ui.notify('Runa wartet, bis der Platz wieder frei ist');
-      return;
-    }
-    this.finishPractice();
-    const x=-2.03,y=2.84;
-    const foe={x,y,elevation:game.world.groundHeight(x,y),hp:100,maxHp:100,small:true,variant:1,
-      practice:true,flash:0,windup:0,impact:0,recovery:0,alert:true};
-    this.practice={site,foe,step:advanced?'counter':'hit',advanced,previous:{cooldowns:this.cooldowns,
-      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,
-      talismanCharge:this.talismanCharge,stamina:game.stamina}};
-    this.cooldowns={...this.cooldowns};
-    this.wardTime=this.wardCharge=0;
-    this.wardImpact=null;
-    if(advanced){
-      this.resetAbilities();
-      game.stamina=game.maxEnergy();
-    }
-    game.foes.push(foe);
-    game.aim=facing(game.player,foe);
-    game.ui.showMenu('');
-  }
-
-  finishPractice(){
-    const lesson=this.practice;
-    if(!lesson) return;
-    const {game}=this;
-    game.foes=game.foes.filter(foe=>foe!==lesson.foe);
-    this.practice=null;
-    const {stamina,...defense}=lesson.previous;
-    Object.assign(this,defense);
-    game.stamina=stamina;
-  }
-
-  updatePractice(dt){
-    const {game,practice}=this;
-    const {player}=game;
-    if(distance(player,practice.site)>5.2){this.finishPractice();return;}
-    const foe=practice.foe;
-    foe.flash=Math.max(0,foe.flash-dt);
-    foe.impact=Math.max(0,foe.impact-dt);
-    if(practice.step==='hit') return;
-    if(practice.step==='counter' && this.wardCharge>0) return;
-    const gap=distance(player,foe);
-    if(foe.windup>0){
-      foe.windup=Math.max(0,foe.windup-dt);
-      if(foe.windup>0) return;
-      foe.impact=.22;
-      foe.recovery=.60;
-      game.audio.play('land');
-      if(practice.step==='dodge' && (game.roll>0 && !this.playerCanBeHit())){
-        game.profile.practiceComplete=true;
-        this.finishPractice();
-        game.saveProfile();
-        game.ui.notify('Grundübung bestanden · Runa bietet auch eine freiwillige Konterübung an');
-      }else if(practice.step==='dodge'){
-        game.stamina=game.maxEnergy();
-      }else if(practice.step==='counter' && gap<2.64 && this.wardTime>0 && this.playerCanBeHit()){
-        this.chargeWard(facing(player,foe));
-        this.cooldowns.pulse=0;
-        game.stamina=game.maxEnergy();
-      }else if(practice.step==='counter'){
-        this.cooldowns.ward=0;
-        game.stamina=game.maxEnergy();
-      }
-      return;
-    }
-    if(foe.recovery>0){foe.recovery-=dt;return;}
-    if(gap>1.82){
-      game.world.move(foe,facing(foe,player),Math.min(gap-1.73,dt*1.95));
-      return;
-    }
-    foe.windup=foe.windupLength=practice.step==='dodge'?.91:1.04;
-    foe.attackDirection=facing(foe,player);
-    game.audio.play('rush');
-  }
-
   riftInputAngle(){
     const [dx,dy]=this.game.input.movement();
     return dx||dy?Math.atan2(dy,dx)-Math.PI/4:null;
   }
 
   updateRift(dt) {
-    const {game}=this;
+    const {game}=this,{world}=game;
     const spec=abilitySpecs.rift;
     if(this.riftCast){
       const cast=this.riftCast;
+      if(cast.visit!==world.areaVisit){this.riftCast=null;return;}
       if(!game.input.holding('rift')){
         this.riftCast=null;
         game.ui.notify('Glutriss · '+game.input.label('rift')+' bis zum vollen Balken halten');
@@ -215,21 +137,25 @@ export class Combat {
         dt=cast.age-spec.charge;
         const {x,y,elevation}=game.player;
         const radius=Math.hypot(mapLimit+Math.abs(x),mapLimit+Math.abs(y));
-        this.riftWake={x,y,z:elevation,angle:cast.angle,radius,age:0,hit:new Set()};
+        this.riftWake={x,y,z:elevation,angle:cast.angle,radius,age:0,visit:cast.visit,hit:new Set()};
         this.riftCast=null;
         game.audio.play('riftBlast');
       }
     }
     const wake=this.riftWake;
     if(!wake) return;
-    if(wake.age>=spec.linger){this.riftWake=null;return;}
+    if(wake.visit!==world.areaVisit || wake.age>=spec.linger){this.riftWake=null;return;}
     wake.age+=dt;
     const reach=wake.radius*clamp(wake.age/spec.sweep,0,1);
+    const room=world.arena();
+    const inside=world.insideArena(wake,room);
     let landed=false;
     for(const foe of game.foes){
-      if(!foe.hp || wake.hit.has(foe) || distance(wake,foe)>reach) continue;
+      if(!foe.hp || wake.hit.has(foe) || !world.sameCombatSpace(foe) || distance(wake,foe)>reach ||
+         room && world.insideArena(foe,room)!==inside) continue;
       wake.hit.add(foe);
-      this.hurt(foe,spec.damage,'#ffb885');
+      this.hurt(foe,spec.damage,'#ffb885',undefined,undefined,1,false);
+      if(game.sceneRenderer.worldReveal.visibility(foe.x,foe.y)>.16) game.audio.playAt('hit',foe,7.2);
       landed=true;
     }
     if(landed) this.resolveDefeated();
@@ -349,11 +275,11 @@ export class Combat {
     const {game}=this;
     this.wardImpact={direction,age:0};
     game.audio.play('wardHit');
-    if(!this.practice && game.profile.talisman==='emberband'){
+    if(game.profile.talisman==='emberband'){
       if(this.talismanCharge<=0) game.audio.play('charmHeat');
       this.talismanCharge=5;
     }
-    if(!this.practice && !game.profile.talents.includes('pulse')) return;
+    if(!game.profile.talents.includes('pulse')) return;
     if(!this.wardCharge && this.cooldowns.pulse<Math.min(this.wardTime,abilitySpecs.ward.counterWindow))
       game.audio.play('wardReady');
     this.wardCharge=Math.min(this.wardTime,abilitySpecs.ward.counterWindow);
@@ -394,9 +320,10 @@ export class Combat {
     return true;
   }
 
-  hurt(actor, damage, color, direction, attackName, postureBonus=1) {
+  hurt(actor, damage, color, direction, attackName, postureBonus=1, sound=true) {
     const game = this.game;
     const combat = this;
+    if(actor!==game.player && !game.world.sameCombatSpace(actor)) return;
     if(actor===this.companion.actor){
       this.companion.hurt(damage);
       return;
@@ -421,7 +348,7 @@ export class Combat {
     }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
-    if(!shielded || !actor.hp) game.audio.play(actor===game.player?'hurt':'hit');
+    if(sound && (!shielded || !actor.hp)) game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
       actor.postureDelay=1.4;
@@ -445,6 +372,7 @@ export class Combat {
     const ui = game.ui;
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
+    for(const foe of defeated) if(foe.bossId) this.startBossDeath(foe);
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(game.world.memory){
       const boss=defeated.find(foe=>foe.bossId===game.world.memory.id);
@@ -457,8 +385,11 @@ export class Combat {
       return;
     }
     if(defeated.length){
-      const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
-      const base=defeated.reduce((sum,foe)=>sum+(foe.boss?Math.round(foe.maxHp*.18):Math.max(3,Math.round(foe.maxHp*.09))),0);
+      const xp=defeated.reduce((sum,foe)=>sum+Math.round((foe.rewardHp??foe.maxHp)*.27),0);
+      const base=defeated.reduce((sum,foe)=>{
+        const hp=foe.rewardHp??foe.maxHp;
+        return sum+(foe.boss?Math.round(hp*.18):Math.max(3,Math.round(hp*.09)));
+      },0);
       const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
       game.world.credit(coins);
       let cores=0;
@@ -506,21 +437,28 @@ export class Combat {
     }
   }
 
+  startBossDeath(foe){
+    const {game}=this;
+    const duration=foe.bossId==='eye-keeper'?1.68:1.55;
+    this.bossDeaths.push({actor:{...foe,hp:1,windup:0,lunge:0,hop:0,flash:0,stagger:0,intent:null,burst:null},
+      angle:facing(game.player,foe),age:0,duration});
+    this.projectiles=[];
+    if(game.sceneRenderer.worldReveal.visibility(foe.x,foe.y)>.16) game.audio.playAt('bossFall',foe,8.5);
+  }
+
   useAbility(id) {
     const game = this.game;
     const ui = game.ui;
     const combat = this;
     if(!game.active || ui.menuType || game.world.passage || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
     const ability=abilitySpecs[id];
-    const lesson=combat.practice;
-    if(lesson && (lesson.step!=='counter' || id==='rift')) return;
-    if(!lesson && !game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
+    if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
     if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
     if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
     if(id==='rift'){
       const angle=combat.riftInputAngle()??game.aim;
       game.aim=angle;
-      combat.riftCast={angle,age:0};
+      combat.riftCast={angle,age:0,visit:game.world.areaVisit};
       game.audio.play('riftCharge');
       return;
     }
@@ -591,7 +529,7 @@ export class Combat {
 
   enemyHit(actor,damage,color,direction,name){
     if(this.canHit(actor)){
-      this.hurt(actor,damage,color,direction,name);
+      this.hurt(actor,Math.round(damage*1.14),color,direction,name);
       return true;
     }
     const {game}=this;
@@ -669,6 +607,7 @@ export class Combat {
   updateFoe(foe, dt) {
     const game = this.game;
     const world = game.world;
+    if(!world.sameCombatSpace(foe)) return;
     const combat = this;
     const move=enemyMoves[foe.kind];
     const locked=foe.windup>0||foe.lunge>0?foe.attackTarget:null;
@@ -834,37 +773,28 @@ export class Combat {
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;
-    const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
-    const heated=!this.practice && !workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
-    const targets=workshop?[workshop.dummy]:this.practice?[this.practice.foe]:game.foes;
+    const poised=weapon.style==='rapier' && this.riposteTime>0;
+    const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
+    const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
-      if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
+      if(!foe.hop && game.world.sameCombatSpace(foe) && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
-        if(foe.practice){
-          foe.flash=.18;
-          if(this.practice.step==='hit'){
-            this.practice.step='dodge';
-            foe.recovery=.37;
-            game.stamina=game.maxEnergy();
-          }
-        }else{
-          const riposte=poised&&!hit;
-          const fire=heated&&!hit;
-          const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
-          const puncture=weapon.style==='rapier' && opening;
-          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
-          const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
-          if(workshop){
-            foe.flash=.22;
-            workshop.damage+=total;
-            workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
-          }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
-          quickCounter ||= puncture;
-        }
+        const riposte=poised&&!hit;
+        const fire=heated&&!hit;
+        const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
+        const puncture=weapon.style==='rapier' && opening;
+        const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
+        const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
+        if(workshop){
+          foe.flash=.22;
+          workshop.damage+=total;
+          workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
+        }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        quickCounter ||= puncture;
         hit=true;
       }
     }
-    if(!this.practice && !workshop) this.resolveDefeated();
+    if(!workshop) this.resolveDefeated();
     if(hit){
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -888,6 +818,8 @@ export class Combat {
     const world = game.world;
     const ui = game.ui;
     const combat = this;
+    for(const death of combat.bossDeaths) death.age+=dt;
+    combat.bossDeaths=combat.bossDeaths.filter(death=>death.age<death.duration);
     if(combat.eyeEncounter.death) combat.eyeEncounter.death.age=Math.min(3,combat.eyeEncounter.death.age+dt);
     for(const p of game.particles){
       world.move(p,p.dir,dt*p.speed);
@@ -929,6 +861,7 @@ export class Combat {
     }
     if(ui.menuType) return;
     if(world.updatePassages(dt)) return;
+    world.updateArena();
     if(world.memory) world.memory.elapsed+=dt;
     if(combat.hitStop>0){
       const stopped=Math.min(dt,combat.hitStop);
@@ -992,8 +925,8 @@ export class Combat {
         }
       }
     }
+    world.updateArena();
     if(combat.workshop) combat.updateWorkshop(dt);
-    else if(combat.practice) combat.updatePractice(dt);
     else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
@@ -1003,7 +936,7 @@ export class Combat {
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
     if(!combat.workshop && game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
-    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
+    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?35.1:27));
     if(!game.player.hp){
       if(world.memory){
         combat.eyeEncounter.cancel();

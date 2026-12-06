@@ -87,7 +87,7 @@ export class CombatCompanion {
     pet.cooldown=Math.max(0,pet.cooldown-dt);
     pet.pounce=Math.max(0,pet.pounce-dt);
     const beingFed=game.combat.usingItem?.recipient==='companion'||pet.smoke>1.3;
-    const targets=beingFed||pet.recall>0?[]:game.foes.filter(foe=>foe.hp>0 && !foe.hop && distance(game.player,foe)<4.0 &&
+    const targets=beingFed||pet.recall>0?[]:game.foes.filter(foe=>foe.hp>0 && !foe.hop && game.world.sameCombatSpace(foe) && distance(game.player,foe)<4.0 &&
       (foe.alert||foe.hp<foe.maxHp));
     const foe=targets.reduce((nearest,next)=>!nearest||distance(pet,next)<distance(pet,nearest)?next:nearest,null);
     const {aim,player}=game;

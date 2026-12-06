@@ -38,6 +38,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #notice:empty{display:none}
 #interact{left:50%;bottom:166px;transform:translateX(-50%);white-space:nowrap}
 #menu,#result{position:absolute;inset:0;display:grid;place-items:center;background:#080d13b8;padding:16px;z-index:3}
+#menu{z-index:4}
 .panel{width:min(650px,100%);max-height:88dvh;overflow:auto;background:linear-gradient(160deg,#1d292c,#111a1e 54%);border:1px solid #627269;box-shadow:0 20px 70px #0009;padding:clamp(16px,4vw,27px)}
 .panel-header{display:flex;justify-content:space-between;align-items:start;gap:12px;padding-bottom:13px;border-bottom:1px solid var(--line)}
 .panel h2{margin:0;font:500 clamp(23px,3vw,34px)/1.07 Georgia,serif}
@@ -256,7 +257,15 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   background:#142127;border:1px solid #a08869;margin-top:10px}
 .pad-text output{grid-column:1/-1;padding:5px;color:#ffe0a6}
 .pad-text button{min-height:34px;padding:2px}
-.start-saves{margin-left:7px}
+.start-saves{margin:8px 0 0 7px;min-height:44px;padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6;font-weight:650}
+.start-saves:hover,.start-saves:focus-visible{background:#324047;color:#fff9e9}
+.save-card [data-load-slot]{background:#26383e;border-color:#85765e}
+#menuContent .save-card button span{color:#d8dacd}
+.armor-inventory .sorted-items{gap:12px}
+.armor-inventory .inventory-group h3{margin:0;padding:5px 0;color:#e2c99e;font-size:13px;border-bottom:1px solid #52645d}
+#menuContent .armor-inventory .worn-item span{color:#bce5cb}
+.inventory-detail details summary{color:#d9c6a9;cursor:pointer;padding:7px 0}
+@media(max-width:520px){.armor-inventory .sorted-items{max-height:none;overflow:visible}}
 @media(max-width:500px){
   #beginnerGoal{top:73px;left:auto;right:11px;transform:none;max-width:49vw}
   .save-card{grid-template-columns:repeat(2,minmax(0,1fr))}

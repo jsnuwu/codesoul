@@ -1,5 +1,5 @@
 import { clamp } from "./math.js";
-import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard } from "./data.js";
+import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard, arenaGateHalf } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -34,6 +34,7 @@ export class WorldScenery {
     this.relief=new Map();
     this.ranges=new Map();
     this.plants=new Map();
+    this.roomScenery=new Map();
     this.footsteps=[];
     this.footOrigin=null;
     this.footIndex=0;
@@ -245,6 +246,76 @@ export class WorldScenery {
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  arenaProps(){
+    const {game}=this,{world,terrain}=game;
+    const room=world.arena();
+    if(!room) return [];
+    if(this.roomScenery.has(room.boss)) return this.roomScenery.get(room.boss);
+    const [west,north,east,south]=room.bounds;
+    const rock=landscapes[game.area().id].rock;
+    const colors=[rock[2],rock[1],rock[0]];
+    const props=[];
+    const segment=(fixed,from,to,vertical)=>{
+      if(to<=from) return;
+      const count=Math.ceil((to-from)/1.31);
+      for(let i=0;i<count;i++){
+        const step=(to-from)/count;
+        const center=from+(i+.5)*step;
+        const [x,y]=vertical?[fixed,center]:[center,fixed];
+        props.push({x,y,shadowRadius:.25,draw:()=>{
+          const w=vertical?.35:step-.035,d=vertical?step-.035:.35;
+          const ground=world.groundHeight(x,y);
+          const rise=.72+(i%3===0?.19:0);
+          terrain.block(x-w*.5,y-d*.5,ground,w,d,rise,colors);
+          if(i%3===0) terrain.block(x-w*.53,y-d*.53,ground+rise,w*1.06,d*1.06,.08,[room.ink,rock[2],rock[1]]);
+        }});
+      }
+    };
+    const vertical=room.side==='west';
+    segment(north,west,east,false);
+    segment(east,north,south,true);
+    if(vertical){
+      segment(south,west,east,false);
+      segment(west,north,room.gate-arenaGateHalf,true);
+      segment(west,room.gate+arenaGateHalf,south,true);
+    }else{
+      segment(west,north,south,true);
+      segment(south,west,room.gate-arenaGateHalf,false);
+      segment(south,room.gate+arenaGateHalf,east,false);
+    }
+    const [x,y]=vertical?[west,room.gate]:[room.gate,south];
+    props.push({x,y,shadowRadius:.61,draw:()=>this.arenaGate(room,x,y,vertical,colors)});
+    this.roomScenery.set(room.boss,props);
+    return props;
+  }
+
+  arenaGate(room,x,y,vertical,colors){
+    const {game}=this,{world,terrain,sceneRenderer:r}=game,{ctx,scale}=r;
+    const closed=world.arenaFight===room.boss || world.memory?.id===room.boss;
+    const z=world.groundHeight(x,y);
+    const at=(u,h)=>r.project(x+(vertical?0:u),y+(vertical?u:0),z+h);
+    for(const side of [-1,1]){
+      const shift=side*arenaGateHalf;
+      const u=x+(vertical?0:shift),v=y+(vertical?shift:0);
+      terrain.block(u-.22,v-.22,z,.44,.44,1.58,colors);
+      terrain.block(u-.27,v-.27,z+1.57,.54,.54,.12,[room.ink,colors[0],colors[1]]);
+    }
+    r.polygon([at(-1.28,1.49),at(-.68,1.97),at(.68,1.97),at(1.28,1.49),at(.82,1.55),at(.51,1.74),
+      at(-.51,1.74),at(-.82,1.55)],colors[0]);
+    ctx.save();
+    ctx.strokeStyle=closed?room.ink:colors[1];
+    ctx.lineWidth=Math.max(.9,scale*.057);
+    for(let i=-5;i<=5;i++){
+      const u=i*.196;
+      ctx.beginPath();
+      ctx.moveTo(...at(u,closed?.09:1.55));ctx.lineTo(...at(u,Math.abs(u)<.61?1.82:1.53));ctx.stroke();
+    }
+    ctx.strokeStyle=room.ink;
+    ctx.lineWidth=Math.max(.65,scale*.027);
+    ctx.beginPath();ctx.moveTo(...at(-1.20,.055));ctx.lineTo(...at(1.20,.055));ctx.stroke();
+    ctx.restore();
   }
 
   homecomingProps(){

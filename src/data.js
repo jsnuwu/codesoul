@@ -96,11 +96,10 @@ export const talismans={
   emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
 };
 export const shopCatalog={
-  smith:{kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25},
+  smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
-export const trainingArms=['watchrapier','watchhammer'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
@@ -169,16 +168,12 @@ export const mistBridge = {
 
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
-    {id:'meadow-practice',name:'Wachtposten Runa',x:-2.98,y:3.39,npc:true,practice:true,
-      text:'„Hier übst du Schlag, Rolle und Steinkonter. Östlich liegt die Furt. Folge dort den Lampen nach Süden bis Kesselstadt.“'},
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
       text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
       text:'Die Wachleute schlugen hier Alarm, wenn die Furt stieg. Unter den Wurzeln am Südhang liegt noch ihr trockener Fluchtweg.'},
     {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
-      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'},
-    {id:'fox-den',name:'Kohlenfuchs',x:-2.36,y:6.57,
-      text:'Der Kohlenfuchs folgt dir. Er fällt Gegner an, die in deiner Nähe kämpfen.',companion:true}
+      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
     {x:-5.05,y:-5.14,loot:{focus:1}},
@@ -224,6 +219,8 @@ export const areas = [
     {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
+    {id:'fox-den',name:'Kohlenfuchs',x:-6.20,y:3.85,requiresBoss:'eye-keeper',companion:true,
+      text:'Seit der Blick verstummt ist, traut sich der Kohlenfuchs wieder aus seinem Versteck. Er schließt sich dir an.'},
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
   ],treasure:[
@@ -231,7 +228,7 @@ export const areas = [
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
-    {x:3.2,y:-2.2,hp:266,damage:42,speed:2.48,splits:true,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
+    {x:4.15,y:.08,hp:266,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
@@ -398,6 +395,17 @@ export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
+
+export const bossRooms={
+  ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
+  sanctum:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
+  archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[4.25,1.30,11.85,10.45],side:'west',gate:5.67,ink:'#a7c7b1'},
+  aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[2.20,-3.15,11.75,5.25],side:'west',gate:.73,ink:'#b7e7ed'},
+  roots:{boss:'root-watcher',name:'Wurzelkammer',bounds:[2.65,5.11,11.23,11.52],side:'west',gate:8.29,ink:'#d7bd85'},
+  slag:{boss:'founder',name:'Glockengießerei',bounds:[.62,-5.75,11.70,4.85],side:'west',gate:.33,ink:'#ecbd8d'},
+  sluiceworks:{boss:'sluice-warden',name:'Schleusenhalle',bounds:[-6.82,-9.41,6.82,6.43],side:'south',gate:0,ink:'#a0ded5'}
+};
+export const arenaGateHalf=1.28;
 
 export function bossEquipment(profile){
   const {weapon,offhand,armor,forged,talisman}=profile;

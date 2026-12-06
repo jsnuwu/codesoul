@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms, wagonRoute, returnLamps, drainValve, sluiceLanes } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -18,10 +18,13 @@ export class World {
     this.wagon=null;
     this.lastArrival=null;
     this.heatHintAt=0;
+    this.areaVisit=0;
     this.resetPassages();
   }
 
   resetPassages() {
+    this.areaVisit++;
+    this.arenaFight=null;
     this.bridgeAge=null;
     this.bridgeFromEast=false;
     this.gateOpening=null;
@@ -29,6 +32,75 @@ export class World {
     this.endingAge=null;
     this.wagon=null;
     this.lastArrival=null;
+  }
+
+  arena(region=this.game.area().id){
+    return bossRooms[region];
+  }
+
+  insideArena(point,room=this.arena(),margin=0){
+    if(!room) return false;
+    const [west,north,east,south]=room.bounds;
+    return point.x>west+margin && point.x<east-margin && point.y>north+margin && point.y<south-margin;
+  }
+
+  arenaWall(x,y){
+    const room=this.arena();
+    if(!room) return false;
+    const [west,north,east,south]=room.bounds;
+    const band=.19;
+    const closed=this.arenaFight===room.boss || this.memory?.id===room.boss;
+    if(x>=west-band && x<=east+band){
+      if(Math.abs(y-north)<band) return true;
+      if(Math.abs(y-south)<band && (room.side!=='south' || closed || Math.abs(x-room.gate)>=arenaGateHalf)) return true;
+    }
+    if(y>=north-band && y<=south+band){
+      if(Math.abs(x-east)<band) return true;
+      if(Math.abs(x-west)<band && (room.side!=='west' || closed || Math.abs(y-room.gate)>=arenaGateHalf)) return true;
+    }
+    return false;
+  }
+
+  sameCombatSpace(actor){
+    if(actor.region && actor.region!==this.game.area().id) return false;
+    if(this.memory) return true;
+    const room=this.arena();
+    return !room || this.insideArena(this.game.player,room)===this.insideArena(actor,room);
+  }
+
+  updateArena(){
+    const {game}=this;
+    const room=this.arena();
+    if(!room || this.memory) return;
+    const boss=game.foes.find(foe=>foe.bossId===room.boss && foe.hp>0);
+    if(boss && !this.arenaFight && this.insideArena(game.player,room,.31)){
+      this.arenaFight=room.boss;
+      boss.alert=true;
+      game.audio.play('arenaGate');
+      game.ui.notify(room.name+' · '+boss.name);
+      if(game.combat.companion.actor && !this.insideArena(game.combat.companion.actor,room)){
+        Object.assign(game.combat.companion.actor,{x:game.player.x,y:game.player.y,elevation:game.player.elevation});
+      }
+    }
+    if(!boss && this.arenaFight && !game.combat.bossDeaths.some(death=>death.actor.bossId===room.boss)){
+      this.arenaFight=null;
+      game.audio.play('arenaGateOpen');
+    }
+  }
+
+  spawnFoe(foe,recovery){
+    const room=this.arena();
+    let {x,y}=foe;
+    if(room && !foe.boss && this.insideArena(foe,room)){
+      const [west,north,east,south]=room.bounds;
+      const spots=[{x:west-.76,y},{x,y:north-.76},{x:east+.76,y},{x,y:south+.76}]
+        .filter(spot=>Math.abs(spot.x)<mapLimit && Math.abs(spot.y)<mapLimit && !this.blocked(spot.x,spot.y))
+        .sort((a,b)=>distance(a,foe)-distance(b,foe));
+      if(spots.length) ({x,y}=spots[0]);
+    }
+    const hp=Math.round(foe.hp*(foe.boss?1.22:1.13));
+    return {...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.09:1.06),
+      elevation:this.groundHeight(x,y),flash:0,windup:0,recovery};
   }
 
   exits(region=this.game.area().id) {
@@ -178,6 +250,8 @@ export class World {
 
   siteVisible(site) {
     const {profile}=this.game;
+    if(site.requiresBoss && !profile.defeatedBosses.includes(site.requiresBoss)) return false;
+    if(site.companion && profile.companion) return false;
     if(site.reflection) return profile.defeatedBosses.includes('eye-keeper') && !profile.discoveries.includes(site.id);
     if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
@@ -236,10 +310,6 @@ export class World {
       game.audio.play(site.id===drainValve?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
     if(site.workshop){game.ui.showMenu('workshop');return;}
-    if(site.practice){
-      game.ui.openPractice(site);
-      return;
-    }
     if(site.finale){
       if(profile.ending) game.ui.openEpilogue();
       else game.ui.openFinale();
@@ -350,19 +420,6 @@ export class World {
     }
   }
 
-  acceptTrainingWeapon(site,id){
-    const {game}=this,{profile}=game;
-    if(!game.active || game.ui.menuType!=='practice' || !site.practice || this.nearbySite()!==site ||
-       game.combat.practice || profile.trainingWeapon || !trainingArms.includes(id)) return false;
-    profile.trainingWeapon=id;
-    if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
-    profile.weapon=id;
-    game.saveProfile();
-    game.audio.play('loot');
-    game.ui.revealLoot([[id,1]]);
-    return true;
-  }
-
   chooseEnding(choice){
     const {game}=this,{profile,ui}=game;
     if(!game.active || this.memory || ui.menuType!=='finale' || !this.nearbySite()?.finale ||
@@ -382,8 +439,7 @@ export class World {
     if(game.area().id!=='ford' || game.profile.delivery!=='trace' ||
        game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
        game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
-    game.foes.push({...courierCaptain,maxHp:courierCaptain.hp,recovery:.85,flash:0,windup:0,
-      elevation:this.groundHeight(courierCaptain.x,courierCaptain.y)});
+    game.foes.push(this.spawnFoe(courierCaptain,.85));
   }
 
   deliver(action,site){
@@ -535,7 +591,7 @@ export class World {
     if(this.memory){
       world.chests=[];
       const {foe}=bossIndex[this.memory.id];
-      game.foes=[{...foe,maxHp:foe.hp,elevation:world.groundHeight(foe.x,foe.y),flash:0,windup:0,recovery:1.04}];
+      game.foes=[this.spawnFoe(foe,1.04)];
       ui.updateEncounterBar();
       return;
     }
@@ -547,15 +603,14 @@ export class World {
     const encounter=game.area().encounter;
     const cleared=game.profile.runCleared.includes(game.area().id);
     game.foes=world.visited.get(game.area().id)||
-      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared).map((foe,i)=>({
-        ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
-      }));
+      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared)
+        .map((foe,i)=>this.spawnFoe(foe,.75+i*.2));
     this.spawnCourier();
     ui.updateEncounterBar();
   }
 
   travel(exit,throughGate=false) {
-    if(this.memory || this.isShortcutLocked(exit)) return;
+    if(this.memory || this.arenaFight || this.isShortcutLocked(exit)) return;
     const game = this.game;
     const world = this;
     const ui = game.ui;
@@ -568,7 +623,6 @@ export class World {
       game.audio.play(exit.shaft?'shaftPass':exit.finalGate?'heartDoor':'gatePass');
       return;
     }
-    game.combat.finishPractice();
     world.visited.set(game.area().id,game.foes);
     this.enterArea(exit.index,{x:arrival.x-arrival.dx*.84,y:arrival.y-arrival.dy*.84},
       Math.atan2(-arrival.dy,-arrival.dx),throughGate?this.passage:null);
@@ -579,7 +633,6 @@ export class World {
 
   enterArea(index,spawn,aim,passage=null){
     const {game}=this,{combat,sceneRenderer}=game;
-    combat.finishPractice();
     combat.finishWorkshop();
     game.profile.area=index;
     Object.assign(game.player,spawn);
@@ -594,6 +647,7 @@ export class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.riposteTime=0;
+    combat.bossDeaths=[];
     combat.talismanCharge=0;
     combat.eyeEncounter.cancel();
     this.resetPassages();
@@ -692,7 +746,7 @@ export class World {
   shrineSafe(){
     const {game}=this;
     return game.active && !this.memory && !this.passage && !game.attack && !game.roll &&
-      !game.combat.usingItem && !game.combat.riftCast && !game.combat.practice &&
+      !game.combat.usingItem && !game.combat.riftCast &&
       !game.foes.some(foe=>foe.hp>0 && distance(game.player,foe)<(foe.alert?5.25:2.5)) &&
       !game.combat.projectiles.some(shot=>distance(game.player,shot)<3.15);
   }
@@ -752,8 +806,10 @@ export class World {
     const starts=[[-3.65,0],[-2.65,-2.70],[0,-3.56],[2.65,-2.65],[0,3.8]];
     const points=starts.map(([x,y])=>({x:clamp(foe.x+x,-mapLimit+1,mapLimit-1),
       y:clamp(foe.y+y,-mapLimit+1,mapLimit-1)}));
-    const spawn=points.find(({x,y})=>!this.blocked(x,y)&&!this.floodwater(x,y))??
-      points.find(({x,y})=>!this.blocked(x,y))??areas[index].shrine;
+    const room=this.arena();
+    const usable=point=>(!room || this.insideArena(point,room,.3)) && !this.blocked(point.x,point.y);
+    const spawn=points.find(point=>usable(point) && !this.floodwater(point.x,point.y))??
+      points.find(usable)??foe;
     combat.eyeEncounter=new EyeEncounter(game);
     combat.resetAbilities();
     combat.wardTime=combat.lifeDelay=0;
@@ -775,7 +831,7 @@ export class World {
     const {game,memory}=this;
     if(!memory || memory.outcome) return;
     memory.outcome=won?'won':'lost';
-    memory.wait=won && memory.id==='eye-keeper'?1.24:won?.36:.75;
+    memory.wait=won?(game.combat.bossDeaths[0]?.duration??1.4):.75;
     if(won){
       const previous=memory.profile.memoryTimes[memory.id]??Infinity;
       const seconds=Math.max(.01,Math.round(memory.elapsed*100)/100);
@@ -888,6 +944,7 @@ export class World {
   blocked(x, y) {
     const game = this.game;
     const area=game.area();
+    if(this.arenaWall(x,y)) return true;
     const treePresent=!area.frontier && !area.underground && !area.safe && area.id!=='slag' && game.profile.area!==2;
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
@@ -972,6 +1029,10 @@ export class World {
   movementBlocked(actor,x,y){
     if(this.blocked(x,y)) return true;
     const {game}=this;
+    const room=this.arena();
+    if(room && actor.bossId===room.boss && !this.insideArena({x,y},room,.22)) return true;
+    if(room && actor.region===game.area().id && !actor.boss &&
+       this.insideArena(actor,room)!==this.insideArena({x,y},room)) return true;
     if(actor!==game.player || game.combat.wardTime>0 || !this.hotFloor(x,y)) return false;
     if(game.time>=this.heatHintAt){
       this.heatHintAt=game.time+2.6;

@@ -211,7 +211,7 @@ export class GameInput {
     guard.toggleAttribute('data-guarding',game.combat.guarding);
     for(const action of ['pulse','ward','rift']){
       const button=this.touchButtons.get(action);
-      button.hidden=Boolean(game.combat.workshop) || !game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
+      button.hidden=Boolean(game.combat.workshop) || !game.profile.talents.includes(action);
       button.disabled=game.combat.cooldowns[action]>0;
     }
     const item=this.touchButtons.get('item');
@@ -345,7 +345,7 @@ export class GameInput {
   }
 
   focusables(root){
-    return [...root.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]):not([type=file]), select:not(:disabled), a[href]')]
+    return [...root.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]):not([type=file]), select:not(:disabled), a[href], summary')]
       .filter(node=>node.getClientRects().length && !node.closest('[hidden]'));
   }
 

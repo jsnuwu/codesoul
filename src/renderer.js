@@ -8,6 +8,18 @@ import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { enemyMoves, mapRadius, areas, glyphs, armorMachine, fordReflection } from "./data.js";
 import { clamp } from "./math.js";
+import { drawStoneShard, shardHeight } from "./debris-art.js";
+
+const bossDebris={
+  'ford-raider':['#e6bb8f','#8c6850','#4c4540'],
+  'eye-keeper':['#fcc5aa','#bb6658','#583b43'],
+  'archive-keeper':['#c8ead1','#719d88','#425f66'],
+  'frostwing':['#d9fbff','#89bfdb','#466780'],
+  'root-watcher':['#e2cb94','#9b8256','#525340'],
+  founder:['#ffe0ae','#b17659','#5a4147'],
+  'sluice-warden':['#bbf1dc','#689e96','#435961']
+};
+const quietBossFall=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 export class SceneRenderer {
   constructor(game, canvas) {
@@ -97,7 +109,7 @@ export class SceneRenderer {
     const {display:ctx,game}=this;
     ctx.save();
     for(const foe of game.foes){
-      if(game.combat.practice && !foe.practice || !this.windingUp(foe) ||
+      if(!game.world.sameCombatSpace(foe) || !this.windingUp(foe) ||
          this.worldReveal.visibility(foe.x,foe.y)<.13) continue;
       const height=foe.boss?2.54:(enemyMoves[foe.kind]?.height??(foe.small?.82:1.61))+.30;
       const [x,y]=this.project(foe.x,foe.y,foe.elevation+height);
@@ -157,10 +169,77 @@ export class SceneRenderer {
     ctx.restore();
   }
 
+  drawArenaName(){
+    const {game,display}=this;
+    const {world,player}=game;
+    const room=world.arena();
+    if(!room || world.memory || world.arenaFight || world.insideArena(player,room)) return;
+    const [west,,,south]=room.bounds;
+    const [x,y]=room.side==='west'?[west,room.gate]:[room.gate,south];
+    if(Math.hypot(player.x-x,player.y-y)>3.5) return;
+    const [px,py]=this.project(x,y,world.groundHeight(x,y)+2.17);
+    display.save();
+    display.font='600 12px system-ui';
+    display.textAlign='center';
+    const width=display.measureText(room.name).width+14;
+    display.fillStyle='#131b20eb';
+    display.fillRect(px-width*.5,py-13,width,20);
+    display.fillStyle=room.ink;
+    display.fillText(room.name,px,py);
+    display.restore();
+  }
+
+  drawBossDeaths(){
+    const {game,ctx,scale}=this;
+    for(const death of game.combat.bossDeaths){
+      const {actor,age,duration,angle}=death;
+      const visibility=this.worldReveal.visibility(actor.x,actor.y);
+      if(visibility<.07) continue;
+      const colors=bossDebris[actor.bossId];
+      const collapse=clamp((age-.10)/.60,0,1);
+      const fall=collapse*collapse*(3-2*collapse);
+      const shade=clamp((duration-age)/.58,0,1);
+      const [x,y]=this.project(actor.x,actor.y,actor.elevation);
+      ctx.save();
+      ctx.globalAlpha=visibility*shade;
+      ctx.translate(x,y);
+      if(!quietBossFall?.matches) ctx.rotate((Math.cos(angle)-Math.sin(angle))*.30*fall);
+      ctx.scale(1+fall*.19,1-fall*.70);
+      ctx.translate(-x,-y);
+      if(isHuntBoss(actor)) drawHuntBoss(game,actor);
+      else if(actor.kind) game.models.drawCrawler(actor);
+      else game.models.golem(actor);
+      ctx.restore();
+      const spread=actor.kind==='dragon'?2.9:actor.kind==='sluicewarden'?2.35:1.65;
+      const time=quietBossFall?.matches?.39:Math.max(0,age-.20);
+      if(age>.20){
+        ctx.save();
+        ctx.globalAlpha=visibility*shade*.85;
+        for(let i=0;i<11;i++){
+          const direction=i*2.399+angle;
+          const reach=time*(.45+i%5*.25)*spread;
+          const u=actor.x+Math.cos(direction)*reach,v=actor.y+Math.sin(direction)*reach;
+          const z=game.world.groundHeight(u,v)+shardHeight(time,.32+i%4*.19,1.1+i%3*.55,9.3,.96);
+          drawStoneShard(this,u,v,z,.065+i%4*.034,direction+time*3+i,time*5,colors);
+        }
+        ctx.restore();
+      }
+      if(age<.75){
+        ctx.save();
+        ctx.globalAlpha=visibility*(.35*(1-age/.75));
+        this.ring(actor,.47+age*2.22,colors[1]+'25');
+        ctx.strokeStyle=colors[0];
+        ctx.lineWidth=Math.max(.75,scale*.022);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
-      if(foe.boss || foe.practice || foe.hp<=0 || foe.role==='ambusher' && !foe.alert) continue;
+      if(foe.boss || foe.hp<=0 || !this.game.world.sameCombatSpace(foe) || foe.role==='ambusher' && !foe.alert) continue;
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
@@ -239,7 +318,6 @@ export class SceneRenderer {
     }
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
-      if(combat.practice && !foe.practice) continue;
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
       const visibility=this.worldReveal.visibility(foe.x,foe.y);
       if(visibility>.12){
@@ -277,10 +355,11 @@ export class SceneRenderer {
       ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
+      ...this.landscapes.arenaProps(),
       ...this.landscapes.fieldWalls(),
       ...this.landscapes.homecomingProps(),
       ...(combat.companion.actor?[combat.companion.actor]:
-        (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
+        (game.area().sites||[]).filter(site=>!world.memory && site.companion && world.siteVisible(site)).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
       ...terrain.regionalScenery(),
       this.landscapes.landmark(),
@@ -350,6 +429,7 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.globalAlpha=1;
     this.captureSurface=false;
+    this.drawBossDeaths();
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     typography.finishSurfaceInk();
@@ -370,18 +450,9 @@ export class SceneRenderer {
     }
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
+    sceneRenderer.drawArenaName();
     combat.eyeEncounter.drawShelterLabels();
     sceneRenderer.drawPlayerName();
-    if(game.area().id==='meadow' && !game.profile.discoveries.includes('meadow-practice') && !world.memory){
-      const runa=game.area().sites.find(site=>site.practice);
-      if(this.worldReveal.visibility(runa.x,runa.y)>.3){
-        const [x,y]=this.project(runa.x,runa.y,world.groundHeight(runa.x,runa.y)+1.58);
-        this.display.fillStyle='#192029';
-        this.display.fillRect(x-25,y-13,50,18);
-        this.display.fillStyle='#ffdfa8';
-        this.display.fillText('Runa',x,y);
-      }
-    }
     drawPassageVeil(game);
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);

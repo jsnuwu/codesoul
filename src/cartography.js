@@ -135,6 +135,18 @@ export function drawAreaMap(game,container,area=game.area()){
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
     marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':
       profile.shrines.includes(area.id)?'Freigeschalteter Reisepunkt':'Rastschrein','#f2ca8b');
+  const arena=game.world.arena(area.id);
+  if(arena){
+    const [west,north,east,south]=arena.bounds;
+    const gate=arena.side==='west'?{x:west,y:arena.gate}:{x:arena.gate,y:south};
+    if(known.has(chartIndex(gate.x,gate.y))){
+      const [x,y]=pixel(west,north),[right,bottom]=pixel(east,south);
+      ctx.strokeStyle=arena.ink;
+      ctx.lineWidth=1.5;
+      ctx.strokeRect(x,y,right-x,bottom-y);
+      marker(gate,'◇',arena.name,arena.ink);
+    }
+  }
   const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{
     const pinned=profile.pinnedHints.includes(site.id);

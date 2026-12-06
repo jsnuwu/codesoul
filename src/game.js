@@ -82,7 +82,6 @@ export class Game {
     const sceneRenderer = this.sceneRenderer;
     const combat = this.combat;
     ui.showMenu('');
-    combat.finishPractice();
     combat.finishWorkshop();
     world.visited.delete(this.area().id);
     const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
@@ -117,6 +116,7 @@ export class Game {
     combat.playerDeath=null;
     combat.riposteTime=0;
     combat.rollRiposte=false;
+    combat.bossDeaths=[];
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     combat.companion.rejoin();
     sceneRenderer.worldReveal.reset(this.player,this.aim);

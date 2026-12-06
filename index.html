@@ -43,6 +43,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #notice:empty{display:none}
 #interact{left:50%;bottom:166px;transform:translateX(-50%);white-space:nowrap}
 #menu,#result{position:absolute;inset:0;display:grid;place-items:center;background:#080d13b8;padding:16px;z-index:3}
+#menu{z-index:4}
 .panel{width:min(650px,100%);max-height:88dvh;overflow:auto;background:linear-gradient(160deg,#1d292c,#111a1e 54%);border:1px solid #627269;box-shadow:0 20px 70px #0009;padding:clamp(16px,4vw,27px)}
 .panel-header{display:flex;justify-content:space-between;align-items:start;gap:12px;padding-bottom:13px;border-bottom:1px solid var(--line)}
 .panel h2{margin:0;font:500 clamp(23px,3vw,34px)/1.07 Georgia,serif}
@@ -261,7 +262,15 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   background:#142127;border:1px solid #a08869;margin-top:10px}
 .pad-text output{grid-column:1/-1;padding:5px;color:#ffe0a6}
 .pad-text button{min-height:34px;padding:2px}
-.start-saves{margin-left:7px}
+.start-saves{margin:8px 0 0 7px;min-height:44px;padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6;font-weight:650}
+.start-saves:hover,.start-saves:focus-visible{background:#324047;color:#fff9e9}
+.save-card [data-load-slot]{background:#26383e;border-color:#85765e}
+#menuContent .save-card button span{color:#d8dacd}
+.armor-inventory .sorted-items{gap:12px}
+.armor-inventory .inventory-group h3{margin:0;padding:5px 0;color:#e2c99e;font-size:13px;border-bottom:1px solid #52645d}
+#menuContent .armor-inventory .worn-item span{color:#bce5cb}
+.inventory-detail details summary{color:#d9c6a9;cursor:pointer;padding:7px 0}
+@media(max-width:520px){.armor-inventory .sorted-items{max-height:none;overflow:visible}}
 @media(max-width:500px){
   #beginnerGoal{top:73px;left:auto;right:11px;transform:none;max-width:49vw}
   .save-card{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -380,7 +389,7 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
 <div id="result" hidden><section class="panel start-panel" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
   <div class="death-place"></div><h2 id="resultTitle"></h2>
   <div class="death-cause" id="deathCause" hidden></div>
-  <p>Wachtposten Runa wartet am Rastplatz der Mooswiese. Sprich sie mit E an, wenn du Schlag, Rolle und Konter üben willst.</p>
+  <p>Die Mooswiese liegt vor dir. Im Osten führt der Weg zur Versunkenen Furt.</p>
   <button class="primary">Duell beginnen</button>
   <button type="button" class="start-saves">Spielstände</button>
 </section></div>
@@ -484,11 +493,10 @@ const talismans={
   emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
 };
 const shopCatalog={
-  smith:{kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25},
+  smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
 const deliveryStages=['idle','search','trace','found','returned','kept'];
-const trainingArms=['watchrapier','watchhammer'];
 const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
@@ -557,16 +565,12 @@ const mistBridge = {
 
 const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
-    {id:'meadow-practice',name:'Wachtposten Runa',x:-2.98,y:3.39,npc:true,practice:true,
-      text:'„Hier übst du Schlag, Rolle und Steinkonter. Östlich liegt die Furt. Folge dort den Lampen nach Süden bis Kesselstadt.“'},
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
       text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
       text:'Die Wachleute schlugen hier Alarm, wenn die Furt stieg. Unter den Wurzeln am Südhang liegt noch ihr trockener Fluchtweg.'},
     {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
-      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'},
-    {id:'fox-den',name:'Kohlenfuchs',x:-2.36,y:6.57,
-      text:'Der Kohlenfuchs folgt dir. Er fällt Gegner an, die in deiner Nähe kämpfen.',companion:true}
+      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
     {x:-5.05,y:-5.14,loot:{focus:1}},
@@ -612,6 +616,8 @@ const areas = [
     {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
+    {id:'fox-den',name:'Kohlenfuchs',x:-6.20,y:3.85,requiresBoss:'eye-keeper',companion:true,
+      text:'Seit der Blick verstummt ist, traut sich der Kohlenfuchs wieder aus seinem Versteck. Er schließt sich dir an.'},
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
   ],treasure:[
@@ -619,7 +625,7 @@ const areas = [
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
-    {x:3.2,y:-2.2,hp:266,damage:42,speed:2.48,splits:true,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
+    {x:4.15,y:.08,hp:266,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
@@ -786,6 +792,17 @@ const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
+
+const bossRooms={
+  ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
+  sanctum:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
+  archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[4.25,1.30,11.85,10.45],side:'west',gate:5.67,ink:'#a7c7b1'},
+  aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[2.20,-3.15,11.75,5.25],side:'west',gate:.73,ink:'#b7e7ed'},
+  roots:{boss:'root-watcher',name:'Wurzelkammer',bounds:[2.65,5.11,11.23,11.52],side:'west',gate:8.29,ink:'#d7bd85'},
+  slag:{boss:'founder',name:'Glockengießerei',bounds:[.62,-5.75,11.70,4.85],side:'west',gate:.33,ink:'#ecbd8d'},
+  sluiceworks:{boss:'sluice-warden',name:'Schleusenhalle',bounds:[-6.82,-9.41,6.82,6.43],side:'south',gate:0,ink:'#a0ded5'}
+};
+const arenaGateHalf=1.28;
 
 function bossEquipment(profile){
   const {weapon,offhand,armor,forged,talisman}=profile;
@@ -1068,7 +1085,7 @@ class GameInput {
     guard.toggleAttribute('data-guarding',game.combat.guarding);
     for(const action of ['pulse','ward','rift']){
       const button=this.touchButtons.get(action);
-      button.hidden=Boolean(game.combat.workshop) || !game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
+      button.hidden=Boolean(game.combat.workshop) || !game.profile.talents.includes(action);
       button.disabled=game.combat.cooldowns[action]>0;
     }
     const item=this.touchButtons.get('item');
@@ -1202,7 +1219,7 @@ class GameInput {
   }
 
   focusables(root){
-    return [...root.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]):not([type=file]), select:not(:disabled), a[href]')]
+    return [...root.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]):not([type=file]), select:not(:disabled), a[href], summary')]
       .filter(node=>node.getClientRects().length && !node.closest('[hidden]'));
   }
 
@@ -1571,6 +1588,18 @@ function drawAreaMap(game,container,area=game.area()){
   if(known.has(chartIndex(area.shrine.x,area.shrine.y)))
     marker(area.shrine,'+',game.profile.checkpoint===area.id?'Aktiver Rastschrein':
       profile.shrines.includes(area.id)?'Freigeschalteter Reisepunkt':'Rastschrein','#f2ca8b');
+  const arena=game.world.arena(area.id);
+  if(arena){
+    const [west,north,east,south]=arena.bounds;
+    const gate=arena.side==='west'?{x:west,y:arena.gate}:{x:arena.gate,y:south};
+    if(known.has(chartIndex(gate.x,gate.y))){
+      const [x,y]=pixel(west,north),[right,bottom]=pixel(east,south);
+      ctx.strokeStyle=arena.ink;
+      ctx.lineWidth=1.5;
+      ctx.strokeRect(x,y,right-x,bottom-y);
+      marker(gate,'◇',arena.name,arena.ink);
+    }
+  }
   const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{
     const pinned=profile.pinnedHints.includes(site.id);
@@ -1697,8 +1726,8 @@ const defaultProfile = ()=>({
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
-  practiceComplete:false,counterPractice:false,delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{},ending:null,trainingWeapon:null,
+  delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
   talismanOwned:[],talisman:null
 });
@@ -1782,7 +1811,6 @@ function decodeProfile(stored){
         homecoming:validEnding && home?{started:home.started===true,wagon:safeInt(home.wagon,0,3),
           moving:home.moving===true,lamps:Array.isArray(home.lamps)?[...new Set(home.lamps.filter(id=>[0,1,2].includes(id)))]:[],
           completed:home.completed===true}:defaultProfile().homecoming,
-        trainingWeapon:trainingArms.includes(saved.trainingWeapon)?saved.trainingWeapon:null,
         shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
           Array.isArray(saved.shrines) && saved.shrines.includes(id)),
         bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])
@@ -1790,8 +1818,6 @@ function decodeProfile(stored){
         memoryTimes:Object.fromEntries(unlockedMemories.map(id=>[id,saved.memoryTimes?.[id]])
           .filter(([,time])=>Number.isFinite(time) && time>0)),
         effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
-        practiceComplete:saved.practiceComplete===true,
-        counterPractice:saved.counterPractice===true,
         delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
         forgeCores:Number.isSafeInteger(saved.forgeCores)?Math.max(0,saved.forgeCores):new Set(defeatedBosses).size,
         forged:Object.fromEntries(unlocked.filter(id=>Object.hasOwn(forgePaths,saved.forged?.[id]))
@@ -1865,6 +1891,9 @@ const soundVoices={
   hammerHit:[['sine',91,31,.27,.39],['noise',1600,180,.24,.31],['triangle',460,148,.22,.11,.027]],
   shieldClang:[['triangle',1120,420,.15,.25],['noise',2300,370,.18,.18]],
   shieldBreak:[['noise',1800,240,.29,.26],['triangle',236,93,.27,.19]],
+  arenaGate:[['noise',950,310,.28,.18],['triangle',162,47,.46,.29,.10]],
+  arenaGateOpen:[['triangle',85,145,.34,.15],['noise',690,1240,.37,.09]],
+  bossFall:[['sine',91,34,.68,.28],['noise',1260,140,.57,.22,.21],['triangle',289,96,.86,.12,.33]],
   sluiceDrain:[['triangle',172,97,.43,.20],['noise',2300,260,.84,.21,.17]],
   sluiceRattle:[['triangle',125,81,.26,.23],['noise',2400,590,.20,.15,.09],['triangle',91,53,.28,.19,.28],['noise',840,280,.38,.14,.40]],
   sluiceFlood:[['noise',2100,230,.73,.32],['sine',85,32,.36,.25],['triangle',414,160,.23,.09]],
@@ -2119,10 +2148,13 @@ class World {
     this.wagon=null;
     this.lastArrival=null;
     this.heatHintAt=0;
+    this.areaVisit=0;
     this.resetPassages();
   }
 
   resetPassages() {
+    this.areaVisit++;
+    this.arenaFight=null;
     this.bridgeAge=null;
     this.bridgeFromEast=false;
     this.gateOpening=null;
@@ -2130,6 +2162,75 @@ class World {
     this.endingAge=null;
     this.wagon=null;
     this.lastArrival=null;
+  }
+
+  arena(region=this.game.area().id){
+    return bossRooms[region];
+  }
+
+  insideArena(point,room=this.arena(),margin=0){
+    if(!room) return false;
+    const [west,north,east,south]=room.bounds;
+    return point.x>west+margin && point.x<east-margin && point.y>north+margin && point.y<south-margin;
+  }
+
+  arenaWall(x,y){
+    const room=this.arena();
+    if(!room) return false;
+    const [west,north,east,south]=room.bounds;
+    const band=.19;
+    const closed=this.arenaFight===room.boss || this.memory?.id===room.boss;
+    if(x>=west-band && x<=east+band){
+      if(Math.abs(y-north)<band) return true;
+      if(Math.abs(y-south)<band && (room.side!=='south' || closed || Math.abs(x-room.gate)>=arenaGateHalf)) return true;
+    }
+    if(y>=north-band && y<=south+band){
+      if(Math.abs(x-east)<band) return true;
+      if(Math.abs(x-west)<band && (room.side!=='west' || closed || Math.abs(y-room.gate)>=arenaGateHalf)) return true;
+    }
+    return false;
+  }
+
+  sameCombatSpace(actor){
+    if(actor.region && actor.region!==this.game.area().id) return false;
+    if(this.memory) return true;
+    const room=this.arena();
+    return !room || this.insideArena(this.game.player,room)===this.insideArena(actor,room);
+  }
+
+  updateArena(){
+    const {game}=this;
+    const room=this.arena();
+    if(!room || this.memory) return;
+    const boss=game.foes.find(foe=>foe.bossId===room.boss && foe.hp>0);
+    if(boss && !this.arenaFight && this.insideArena(game.player,room,.31)){
+      this.arenaFight=room.boss;
+      boss.alert=true;
+      game.audio.play('arenaGate');
+      game.ui.notify(room.name+' · '+boss.name);
+      if(game.combat.companion.actor && !this.insideArena(game.combat.companion.actor,room)){
+        Object.assign(game.combat.companion.actor,{x:game.player.x,y:game.player.y,elevation:game.player.elevation});
+      }
+    }
+    if(!boss && this.arenaFight && !game.combat.bossDeaths.some(death=>death.actor.bossId===room.boss)){
+      this.arenaFight=null;
+      game.audio.play('arenaGateOpen');
+    }
+  }
+
+  spawnFoe(foe,recovery){
+    const room=this.arena();
+    let {x,y}=foe;
+    if(room && !foe.boss && this.insideArena(foe,room)){
+      const [west,north,east,south]=room.bounds;
+      const spots=[{x:west-.76,y},{x,y:north-.76},{x:east+.76,y},{x,y:south+.76}]
+        .filter(spot=>Math.abs(spot.x)<mapLimit && Math.abs(spot.y)<mapLimit && !this.blocked(spot.x,spot.y))
+        .sort((a,b)=>distance(a,foe)-distance(b,foe));
+      if(spots.length) ({x,y}=spots[0]);
+    }
+    const hp=Math.round(foe.hp*(foe.boss?1.22:1.13));
+    return {...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.09:1.06),
+      elevation:this.groundHeight(x,y),flash:0,windup:0,recovery};
   }
 
   exits(region=this.game.area().id) {
@@ -2279,6 +2380,8 @@ class World {
 
   siteVisible(site) {
     const {profile}=this.game;
+    if(site.requiresBoss && !profile.defeatedBosses.includes(site.requiresBoss)) return false;
+    if(site.companion && profile.companion) return false;
     if(site.reflection) return profile.defeatedBosses.includes('eye-keeper') && !profile.discoveries.includes(site.id);
     if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
@@ -2337,10 +2440,6 @@ class World {
       game.audio.play(site.id===drainValve?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
     if(site.workshop){game.ui.showMenu('workshop');return;}
-    if(site.practice){
-      game.ui.openPractice(site);
-      return;
-    }
     if(site.finale){
       if(profile.ending) game.ui.openEpilogue();
       else game.ui.openFinale();
@@ -2451,19 +2550,6 @@ class World {
     }
   }
 
-  acceptTrainingWeapon(site,id){
-    const {game}=this,{profile}=game;
-    if(!game.active || game.ui.menuType!=='practice' || !site.practice || this.nearbySite()!==site ||
-       game.combat.practice || profile.trainingWeapon || !trainingArms.includes(id)) return false;
-    profile.trainingWeapon=id;
-    if(!profile.unlocked.includes(id)) profile.unlocked.push(id);
-    profile.weapon=id;
-    game.saveProfile();
-    game.audio.play('loot');
-    game.ui.revealLoot([[id,1]]);
-    return true;
-  }
-
   chooseEnding(choice){
     const {game}=this,{profile,ui}=game;
     if(!game.active || this.memory || ui.menuType!=='finale' || !this.nearbySite()?.finale ||
@@ -2483,8 +2569,7 @@ class World {
     if(game.area().id!=='ford' || game.profile.delivery!=='trace' ||
        game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
        game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
-    game.foes.push({...courierCaptain,maxHp:courierCaptain.hp,recovery:.85,flash:0,windup:0,
-      elevation:this.groundHeight(courierCaptain.x,courierCaptain.y)});
+    game.foes.push(this.spawnFoe(courierCaptain,.85));
   }
 
   deliver(action,site){
@@ -2636,7 +2721,7 @@ class World {
     if(this.memory){
       world.chests=[];
       const {foe}=bossIndex[this.memory.id];
-      game.foes=[{...foe,maxHp:foe.hp,elevation:world.groundHeight(foe.x,foe.y),flash:0,windup:0,recovery:1.04}];
+      game.foes=[this.spawnFoe(foe,1.04)];
       ui.updateEncounterBar();
       return;
     }
@@ -2648,15 +2733,14 @@ class World {
     const encounter=game.area().encounter;
     const cleared=game.profile.runCleared.includes(game.area().id);
     game.foes=world.visited.get(game.area().id)||
-      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared).map((foe,i)=>({
-        ...foe,maxHp:foe.hp,elevation:0,flash:0,windup:0,recovery:.75+i*.2
-      }));
+      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared)
+        .map((foe,i)=>this.spawnFoe(foe,.75+i*.2));
     this.spawnCourier();
     ui.updateEncounterBar();
   }
 
   travel(exit,throughGate=false) {
-    if(this.memory || this.isShortcutLocked(exit)) return;
+    if(this.memory || this.arenaFight || this.isShortcutLocked(exit)) return;
     const game = this.game;
     const world = this;
     const ui = game.ui;
@@ -2669,7 +2753,6 @@ class World {
       game.audio.play(exit.shaft?'shaftPass':exit.finalGate?'heartDoor':'gatePass');
       return;
     }
-    game.combat.finishPractice();
     world.visited.set(game.area().id,game.foes);
     this.enterArea(exit.index,{x:arrival.x-arrival.dx*.84,y:arrival.y-arrival.dy*.84},
       Math.atan2(-arrival.dy,-arrival.dx),throughGate?this.passage:null);
@@ -2680,7 +2763,6 @@ class World {
 
   enterArea(index,spawn,aim,passage=null){
     const {game}=this,{combat,sceneRenderer}=game;
-    combat.finishPractice();
     combat.finishWorkshop();
     game.profile.area=index;
     Object.assign(game.player,spawn);
@@ -2695,6 +2777,7 @@ class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.riposteTime=0;
+    combat.bossDeaths=[];
     combat.talismanCharge=0;
     combat.eyeEncounter.cancel();
     this.resetPassages();
@@ -2793,7 +2876,7 @@ class World {
   shrineSafe(){
     const {game}=this;
     return game.active && !this.memory && !this.passage && !game.attack && !game.roll &&
-      !game.combat.usingItem && !game.combat.riftCast && !game.combat.practice &&
+      !game.combat.usingItem && !game.combat.riftCast &&
       !game.foes.some(foe=>foe.hp>0 && distance(game.player,foe)<(foe.alert?5.25:2.5)) &&
       !game.combat.projectiles.some(shot=>distance(game.player,shot)<3.15);
   }
@@ -2853,8 +2936,10 @@ class World {
     const starts=[[-3.65,0],[-2.65,-2.70],[0,-3.56],[2.65,-2.65],[0,3.8]];
     const points=starts.map(([x,y])=>({x:clamp(foe.x+x,-mapLimit+1,mapLimit-1),
       y:clamp(foe.y+y,-mapLimit+1,mapLimit-1)}));
-    const spawn=points.find(({x,y})=>!this.blocked(x,y)&&!this.floodwater(x,y))??
-      points.find(({x,y})=>!this.blocked(x,y))??areas[index].shrine;
+    const room=this.arena();
+    const usable=point=>(!room || this.insideArena(point,room,.3)) && !this.blocked(point.x,point.y);
+    const spawn=points.find(point=>usable(point) && !this.floodwater(point.x,point.y))??
+      points.find(usable)??foe;
     combat.eyeEncounter=new EyeEncounter(game);
     combat.resetAbilities();
     combat.wardTime=combat.lifeDelay=0;
@@ -2876,7 +2961,7 @@ class World {
     const {game,memory}=this;
     if(!memory || memory.outcome) return;
     memory.outcome=won?'won':'lost';
-    memory.wait=won && memory.id==='eye-keeper'?1.24:won?.36:.75;
+    memory.wait=won?(game.combat.bossDeaths[0]?.duration??1.4):.75;
     if(won){
       const previous=memory.profile.memoryTimes[memory.id]??Infinity;
       const seconds=Math.max(.01,Math.round(memory.elapsed*100)/100);
@@ -2989,6 +3074,7 @@ class World {
   blocked(x, y) {
     const game = this.game;
     const area=game.area();
+    if(this.arenaWall(x,y)) return true;
     const treePresent=!area.frontier && !area.underground && !area.safe && area.id!=='slag' && game.profile.area!==2;
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
@@ -3073,6 +3159,10 @@ class World {
   movementBlocked(actor,x,y){
     if(this.blocked(x,y)) return true;
     const {game}=this;
+    const room=this.arena();
+    if(room && actor.bossId===room.boss && !this.insideArena({x,y},room,.22)) return true;
+    if(room && actor.region===game.area().id && !actor.boss &&
+       this.insideArena(actor,room)!==this.insideArena({x,y},room)) return true;
     if(actor!==game.player || game.combat.wardTime>0 || !this.hotFloor(x,y)) return false;
     if(game.time>=this.heatHintAt){
       this.heatHintAt=game.time+2.6;
@@ -3272,7 +3362,7 @@ class EyeEncounter {
       this.sanctuaryBurst.age+=dt;
       if(this.sanctuaryBurst.age>.30) this.sanctuaryBurst=null;
     }
-    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper');
+    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper' && game.world.sameCombatSpace(foe));
     if(!keeper?.phaseTwo || !keeper.hp){
       if(this.tell) this.cancel();
       return;
@@ -3311,8 +3401,8 @@ class EyeEncounter {
     const direction=facing(sanctumEyeAnchor,target)+(index%2?.61:-.58);
     const c=Math.cos(direction),s=Math.sin(direction);
     if(keeper.phaseThree && this.lastKind==='seal'){
-      const bounds=mapLimit-4.50;
-      const center={x:clamp(keeper.x,-bounds,bounds),y:clamp(keeper.y,-bounds,bounds)};
+      const [west,north,east,south]=game.world.arena().bounds;
+      const center={x:clamp(keeper.x,west+3.9,east-3.9),y:clamp(keeper.y,north+3.9,south-3.9)};
       const angle=Math.PI*(.17+.28*this.sanctuaryTurn++);
       if(this.setSanctuary(center,angle,0)){
         this.lastKind='sanctuary';
@@ -3351,7 +3441,7 @@ class EyeEncounter {
     const {game}=this,{world}=game;
     const charge=beat?1.30:1.41;
     const point=(direction,radius)=>({x:center.x+Math.cos(direction)*radius,y:center.y+Math.sin(direction)*radius});
-    const open=({x,y})=>Math.abs(x)<mapLimit && Math.abs(y)<mapLimit && !world.blocked(x,y);
+    const open=({x,y})=>world.insideArena({x,y}) && !world.blocked(x,y);
     const clear=spot=>shelterFootprint.every(({x,y})=>open({x:spot.x+x,y:spot.y+y}));
     const reachable=(from,to)=>{
       const gap=distance(from,to);
@@ -3791,7 +3881,7 @@ class CombatCompanion {
     pet.cooldown=Math.max(0,pet.cooldown-dt);
     pet.pounce=Math.max(0,pet.pounce-dt);
     const beingFed=game.combat.usingItem?.recipient==='companion'||pet.smoke>1.3;
-    const targets=beingFed||pet.recall>0?[]:game.foes.filter(foe=>foe.hp>0 && !foe.hop && distance(game.player,foe)<4.0 &&
+    const targets=beingFed||pet.recall>0?[]:game.foes.filter(foe=>foe.hp>0 && !foe.hop && game.world.sameCombatSpace(foe) && distance(game.player,foe)<4.0 &&
       (foe.alert||foe.hp<foe.maxHp));
     const foe=targets.reduce((nearest,next)=>!nearest||distance(pet,next)<distance(pet,nearest)?next:nearest,null);
     const {aim,player}=game;
@@ -4450,6 +4540,7 @@ class Combat {
     this.companion=new CombatCompanion(game);
     this.lifeDelay=0;
     this.playerDeath=null;
+    this.bossDeaths=[];
     this.riposteTime=0;
     this.rollRiposte=false;
     this.resetAbilities();
@@ -4537,96 +4628,17 @@ class Combat {
     }
   }
 
-  startPractice(site,advanced=false){
-    const {game}=this;
-    if(game.world.nearbySite()!==site || !game.active || game.attack || game.roll ||
-       game.foes.some(foe=>foe.alert && distance(game.player,foe)<4)){
-      game.ui.notify('Runa wartet, bis der Platz wieder frei ist');
-      return;
-    }
-    this.finishPractice();
-    const x=-2.03,y=2.84;
-    const foe={x,y,elevation:game.world.groundHeight(x,y),hp:100,maxHp:100,small:true,variant:1,
-      practice:true,flash:0,windup:0,impact:0,recovery:0,alert:true};
-    this.practice={site,foe,step:advanced?'counter':'hit',advanced,previous:{cooldowns:this.cooldowns,
-      wardTime:this.wardTime,wardCharge:this.wardCharge,wardImpact:this.wardImpact,
-      talismanCharge:this.talismanCharge,stamina:game.stamina}};
-    this.cooldowns={...this.cooldowns};
-    this.wardTime=this.wardCharge=0;
-    this.wardImpact=null;
-    if(advanced){
-      this.resetAbilities();
-      game.stamina=game.maxEnergy();
-    }
-    game.foes.push(foe);
-    game.aim=facing(game.player,foe);
-    game.ui.showMenu('');
-  }
-
-  finishPractice(){
-    const lesson=this.practice;
-    if(!lesson) return;
-    const {game}=this;
-    game.foes=game.foes.filter(foe=>foe!==lesson.foe);
-    this.practice=null;
-    const {stamina,...defense}=lesson.previous;
-    Object.assign(this,defense);
-    game.stamina=stamina;
-  }
-
-  updatePractice(dt){
-    const {game,practice}=this;
-    const {player}=game;
-    if(distance(player,practice.site)>5.2){this.finishPractice();return;}
-    const foe=practice.foe;
-    foe.flash=Math.max(0,foe.flash-dt);
-    foe.impact=Math.max(0,foe.impact-dt);
-    if(practice.step==='hit') return;
-    if(practice.step==='counter' && this.wardCharge>0) return;
-    const gap=distance(player,foe);
-    if(foe.windup>0){
-      foe.windup=Math.max(0,foe.windup-dt);
-      if(foe.windup>0) return;
-      foe.impact=.22;
-      foe.recovery=.60;
-      game.audio.play('land');
-      if(practice.step==='dodge' && (game.roll>0 && !this.playerCanBeHit())){
-        game.profile.practiceComplete=true;
-        this.finishPractice();
-        game.saveProfile();
-        game.ui.notify('Grundübung bestanden · Runa bietet auch eine freiwillige Konterübung an');
-      }else if(practice.step==='dodge'){
-        game.stamina=game.maxEnergy();
-      }else if(practice.step==='counter' && gap<2.64 && this.wardTime>0 && this.playerCanBeHit()){
-        this.chargeWard(facing(player,foe));
-        this.cooldowns.pulse=0;
-        game.stamina=game.maxEnergy();
-      }else if(practice.step==='counter'){
-        this.cooldowns.ward=0;
-        game.stamina=game.maxEnergy();
-      }
-      return;
-    }
-    if(foe.recovery>0){foe.recovery-=dt;return;}
-    if(gap>1.82){
-      game.world.move(foe,facing(foe,player),Math.min(gap-1.73,dt*1.95));
-      return;
-    }
-    foe.windup=foe.windupLength=practice.step==='dodge'?.91:1.04;
-    foe.attackDirection=facing(foe,player);
-    game.audio.play('rush');
-  }
-
   riftInputAngle(){
     const [dx,dy]=this.game.input.movement();
     return dx||dy?Math.atan2(dy,dx)-Math.PI/4:null;
   }
 
   updateRift(dt) {
-    const {game}=this;
+    const {game}=this,{world}=game;
     const spec=abilitySpecs.rift;
     if(this.riftCast){
       const cast=this.riftCast;
+      if(cast.visit!==world.areaVisit){this.riftCast=null;return;}
       if(!game.input.holding('rift')){
         this.riftCast=null;
         game.ui.notify('Glutriss · '+game.input.label('rift')+' bis zum vollen Balken halten');
@@ -4641,21 +4653,25 @@ class Combat {
         dt=cast.age-spec.charge;
         const {x,y,elevation}=game.player;
         const radius=Math.hypot(mapLimit+Math.abs(x),mapLimit+Math.abs(y));
-        this.riftWake={x,y,z:elevation,angle:cast.angle,radius,age:0,hit:new Set()};
+        this.riftWake={x,y,z:elevation,angle:cast.angle,radius,age:0,visit:cast.visit,hit:new Set()};
         this.riftCast=null;
         game.audio.play('riftBlast');
       }
     }
     const wake=this.riftWake;
     if(!wake) return;
-    if(wake.age>=spec.linger){this.riftWake=null;return;}
+    if(wake.visit!==world.areaVisit || wake.age>=spec.linger){this.riftWake=null;return;}
     wake.age+=dt;
     const reach=wake.radius*clamp(wake.age/spec.sweep,0,1);
+    const room=world.arena();
+    const inside=world.insideArena(wake,room);
     let landed=false;
     for(const foe of game.foes){
-      if(!foe.hp || wake.hit.has(foe) || distance(wake,foe)>reach) continue;
+      if(!foe.hp || wake.hit.has(foe) || !world.sameCombatSpace(foe) || distance(wake,foe)>reach ||
+         room && world.insideArena(foe,room)!==inside) continue;
       wake.hit.add(foe);
-      this.hurt(foe,spec.damage,'#ffb885');
+      this.hurt(foe,spec.damage,'#ffb885',undefined,undefined,1,false);
+      if(game.sceneRenderer.worldReveal.visibility(foe.x,foe.y)>.16) game.audio.playAt('hit',foe,7.2);
       landed=true;
     }
     if(landed) this.resolveDefeated();
@@ -4775,11 +4791,11 @@ class Combat {
     const {game}=this;
     this.wardImpact={direction,age:0};
     game.audio.play('wardHit');
-    if(!this.practice && game.profile.talisman==='emberband'){
+    if(game.profile.talisman==='emberband'){
       if(this.talismanCharge<=0) game.audio.play('charmHeat');
       this.talismanCharge=5;
     }
-    if(!this.practice && !game.profile.talents.includes('pulse')) return;
+    if(!game.profile.talents.includes('pulse')) return;
     if(!this.wardCharge && this.cooldowns.pulse<Math.min(this.wardTime,abilitySpecs.ward.counterWindow))
       game.audio.play('wardReady');
     this.wardCharge=Math.min(this.wardTime,abilitySpecs.ward.counterWindow);
@@ -4820,9 +4836,10 @@ class Combat {
     return true;
   }
 
-  hurt(actor, damage, color, direction, attackName, postureBonus=1) {
+  hurt(actor, damage, color, direction, attackName, postureBonus=1, sound=true) {
     const game = this.game;
     const combat = this;
+    if(actor!==game.player && !game.world.sameCombatSpace(actor)) return;
     if(actor===this.companion.actor){
       this.companion.hurt(damage);
       return;
@@ -4847,7 +4864,7 @@ class Combat {
     }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
-    if(!shielded || !actor.hp) game.audio.play(actor===game.player?'hurt':'hit');
+    if(sound && (!shielded || !actor.hp)) game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
       actor.postureDelay=1.4;
@@ -4871,6 +4888,7 @@ class Combat {
     const ui = game.ui;
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
+    for(const foe of defeated) if(foe.bossId) this.startBossDeath(foe);
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(game.world.memory){
       const boss=defeated.find(foe=>foe.bossId===game.world.memory.id);
@@ -4883,8 +4901,11 @@ class Combat {
       return;
     }
     if(defeated.length){
-      const xp=defeated.reduce((sum,foe)=>sum+Math.round(foe.maxHp*.27),0);
-      const base=defeated.reduce((sum,foe)=>sum+(foe.boss?Math.round(foe.maxHp*.18):Math.max(3,Math.round(foe.maxHp*.09))),0);
+      const xp=defeated.reduce((sum,foe)=>sum+Math.round((foe.rewardHp??foe.maxHp)*.27),0);
+      const base=defeated.reduce((sum,foe)=>{
+        const hp=foe.rewardHp??foe.maxHp;
+        return sum+(foe.boss?Math.round(hp*.18):Math.max(3,Math.round(hp*.09)));
+      },0);
       const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
       game.world.credit(coins);
       let cores=0;
@@ -4932,21 +4953,28 @@ class Combat {
     }
   }
 
+  startBossDeath(foe){
+    const {game}=this;
+    const duration=foe.bossId==='eye-keeper'?1.68:1.55;
+    this.bossDeaths.push({actor:{...foe,hp:1,windup:0,lunge:0,hop:0,flash:0,stagger:0,intent:null,burst:null},
+      angle:facing(game.player,foe),age:0,duration});
+    this.projectiles=[];
+    if(game.sceneRenderer.worldReveal.visibility(foe.x,foe.y)>.16) game.audio.playAt('bossFall',foe,8.5);
+  }
+
   useAbility(id) {
     const game = this.game;
     const ui = game.ui;
     const combat = this;
     if(!game.active || ui.menuType || game.world.passage || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
     const ability=abilitySpecs[id];
-    const lesson=combat.practice;
-    if(lesson && (lesson.step!=='counter' || id==='rift')) return;
-    if(!lesson && !game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
+    if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
     if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
     if(game.stamina<ability.cost){ui.notify('Zu wenig Ausdauer');return;}
     if(id==='rift'){
       const angle=combat.riftInputAngle()??game.aim;
       game.aim=angle;
-      combat.riftCast={angle,age:0};
+      combat.riftCast={angle,age:0,visit:game.world.areaVisit};
       game.audio.play('riftCharge');
       return;
     }
@@ -5017,7 +5045,7 @@ class Combat {
 
   enemyHit(actor,damage,color,direction,name){
     if(this.canHit(actor)){
-      this.hurt(actor,damage,color,direction,name);
+      this.hurt(actor,Math.round(damage*1.14),color,direction,name);
       return true;
     }
     const {game}=this;
@@ -5095,6 +5123,7 @@ class Combat {
   updateFoe(foe, dt) {
     const game = this.game;
     const world = game.world;
+    if(!world.sameCombatSpace(foe)) return;
     const combat = this;
     const move=enemyMoves[foe.kind];
     const locked=foe.windup>0||foe.lunge>0?foe.attackTarget:null;
@@ -5260,37 +5289,28 @@ class Combat {
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;
-    const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
-    const heated=!this.practice && !workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
-    const targets=workshop?[workshop.dummy]:this.practice?[this.practice.foe]:game.foes;
+    const poised=weapon.style==='rapier' && this.riposteTime>0;
+    const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
+    const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
-      if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
+      if(!foe.hop && game.world.sameCombatSpace(foe) && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
-        if(foe.practice){
-          foe.flash=.18;
-          if(this.practice.step==='hit'){
-            this.practice.step='dodge';
-            foe.recovery=.37;
-            game.stamina=game.maxEnergy();
-          }
-        }else{
-          const riposte=poised&&!hit;
-          const fire=heated&&!hit;
-          const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
-          const puncture=weapon.style==='rapier' && opening;
-          const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
-          const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
-          if(workshop){
-            foe.flash=.22;
-            workshop.damage+=total;
-            workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
-          }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
-          quickCounter ||= puncture;
-        }
+        const riposte=poised&&!hit;
+        const fire=heated&&!hit;
+        const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
+        const puncture=weapon.style==='rapier' && opening;
+        const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
+        const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
+        if(workshop){
+          foe.flash=.22;
+          workshop.damage+=total;
+          workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
+        }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        quickCounter ||= puncture;
         hit=true;
       }
     }
-    if(!this.practice && !workshop) this.resolveDefeated();
+    if(!workshop) this.resolveDefeated();
     if(hit){
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -5314,6 +5334,8 @@ class Combat {
     const world = game.world;
     const ui = game.ui;
     const combat = this;
+    for(const death of combat.bossDeaths) death.age+=dt;
+    combat.bossDeaths=combat.bossDeaths.filter(death=>death.age<death.duration);
     if(combat.eyeEncounter.death) combat.eyeEncounter.death.age=Math.min(3,combat.eyeEncounter.death.age+dt);
     for(const p of game.particles){
       world.move(p,p.dir,dt*p.speed);
@@ -5355,6 +5377,7 @@ class Combat {
     }
     if(ui.menuType) return;
     if(world.updatePassages(dt)) return;
+    world.updateArena();
     if(world.memory) world.memory.elapsed+=dt;
     if(combat.hitStop>0){
       const stopped=Math.min(dt,combat.hitStop);
@@ -5418,8 +5441,8 @@ class Combat {
         }
       }
     }
+    world.updateArena();
     if(combat.workshop) combat.updateWorkshop(dt);
-    else if(combat.practice) combat.updatePractice(dt);
     else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
@@ -5429,7 +5452,7 @@ class Combat {
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
     if(!combat.workshop && game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
-    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
+    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?35.1:27));
     if(!game.player.hp){
       if(world.memory){
         combat.eyeEncounter.cancel();
@@ -5990,7 +6013,8 @@ class GameInterface {
   }
 
   updateEncounterBar() {
-    const foe=this.game.foes.find(enemy=>enemy.boss && enemy.hp>0 && (enemy.alert || enemy.hp<enemy.maxHp));
+    const foe=this.game.foes.find(enemy=>enemy.boss && enemy.hp>0 && this.game.world.sameCombatSpace(enemy) &&
+      (enemy.alert || enemy.hp<enemy.maxHp));
     this.boss.parentElement.hidden=!foe;
     if(!foe) return;
     if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
@@ -6123,7 +6147,7 @@ class GameInterface {
   drawInventory(){
     const {game}=this;
     const {profile,world}=game;
-    this.menuDetail.textContent=profile.coins+' Taler';
+    this.menuDetail.textContent=profile.coins+' Taler'+(this.invTab==='armor'?' · '+profile.armorOwned.length+' Rüstungsteile':'');
     const slots=document.createElement('div');
     slots.className='loadout-overview';
     for(const [tab,id,label] of [
@@ -6175,14 +6199,31 @@ class GameInterface {
     grid.className='inventory-columns';
     const list=document.createElement('div');
     list.className='sorted-items';
-    for(const id of ids){
+    const appendItem=(parent,id)=>{
       const status=id===profile.weapon?'Haupthand':id===profile.offhand?'Nebenhand':
         worn(id)?'Ausgerüstet':potions[id]?'× '+profile.stock[id]:'Im Gepäck';
       const button=this.menuButton(lootItemName(id),status,()=>{
         this.invItem=id;this.discardPending=null;this.showMenu('bag');
       },{selected:id===current,itemId:id});
       button.dataset.inventoryItem=id;
-      list.append(button);
+      if(worn(id)) button.classList.add('worn-item');
+      parent.append(button);
+    };
+    if(invTab==='armor'){
+      grid.classList.add('armor-inventory');
+      for(const [slot,label] of Object.entries(armorSlots)){
+        const group=document.createElement('section');
+        group.className='inventory-group';
+        const armor=ids.filter(id=>armorItems[id].slot===slot);
+        const heading=document.createElement('h3');
+        heading.textContent=label+' · '+armor.length;
+        group.append(heading);
+        armor.forEach(id=>appendItem(group,id));
+        if(!armor.length) this.emptyMessage(group,'Kein Rüstungsteil');
+        list.append(group);
+      }
+    }else{
+      ids.forEach(id=>appendItem(list,id));
     }
     const detail=document.createElement('section');
     detail.className='inventory-detail';
@@ -6236,12 +6277,16 @@ class GameInterface {
     }else if(armorItems[current]){
       const {slot}=armorItems[current];
       const equipped=profile.armor[slot]===current;
-      detail.append(this.armorPreview({...profile.armor,[slot]:current}));
-      action('equip',equipped?'Ablegen':'Anlegen',()=>{
+      action('equip',equipped?'Ablegen':armorSlots[slot]+' · Anlegen',()=>{
         profile.armor[slot]=equipped?null:current;
         game.saveProfile();
         this.showMenu('bag');
       });
+      const preview=document.createElement('details');
+      const summary=document.createElement('summary');
+      summary.textContent='Rüstung am Charakter ansehen';
+      preview.append(summary,this.armorPreview({...profile.armor,[slot]:current}));
+      detail.append(preview);
     }else if(talismans[current]){
       const equipped=profile.talisman===current;
       action('equip',equipped?'Ablegen':'Anlegen',()=>{
@@ -6474,11 +6519,6 @@ class GameInterface {
     }
   }
 
-  openPractice(site){
-    this.practiceSite=site;
-    this.showMenu('practice');
-  }
-
   drawMap(){
     const {game}=this,{profile}=game;
     const known=areas.filter(area=>area===game.area() || profile.charted[area.id]?.length ||
@@ -6663,7 +6703,6 @@ class GameInterface {
       search:'Suche begonnen',trace:'Spur gefunden'};
     section('Dein Weg zum Finale',[
       endings[ending.choice].action,
-      'Runas Waffe · '+(profile.trainingWeapon?lootItemName(profile.trainingWeapon):'Keine gewählt'),
       'Maras Lieferung · '+delivery[ending.delivery],
       'Namen aus dem Archiv · '+(ending.names?'Entdeckt':'Offen'),
       'Kühlgang · '+(ending.coolant?'Geöffnet':'Offen')
@@ -6937,6 +6976,7 @@ class GameInterface {
     ui.menuType=type;
     game.input.clearHeld();
     ui.menu.hidden=!type;
+    ui.result.inert=Boolean(type);
     if(!type){
       if(!ui.result.hidden) ui.resultButton.focus();
       return;
@@ -6945,11 +6985,11 @@ class GameInterface {
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
+      workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',workshop:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
+      workshop:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
@@ -6982,27 +7022,6 @@ class GameInterface {
       ui.drawMap();
     }else if(type==='workshop'){
       ui.drawWorkshop();
-    }else if(type==='practice'){
-      ui.menuDetail.textContent=game.profile.practiceComplete?'Grundübung bestanden':'Grundübung · Angriff und Rolle';
-      ui.emptyMessage(ui.menuContent,ui.practiceSite.text);
-      if(game.combat.practice){
-        ui.menuButton('Übung beenden','Zurück zur Erkundung',()=>{
-          game.combat.finishPractice();
-          ui.showMenu('');
-        });
-      }else{
-        ui.menuButton('Grundübung starten','Angriff und Rolle. Keine Talente nötig.',()=>game.combat.startPractice(ui.practiceSite));
-        ui.menuButton('Steinkonter üben','Freiwillig. Runa leiht dir Steinhaut und Runenstoß für diese Übung.',()=>game.combat.startPractice(ui.practiceSite,true));
-        if(!game.profile.trainingWeapon){
-          ui.emptyMessage(ui.menuContent,'Runa gibt dir eine Waffe für den Aufbruch mit. Wähle eine davon.');
-          for(const [index,id] of trainingArms.entries()){
-            const button=ui.menuButton(weapons[id].name,index===0?'Ausfallschritt und Rollkonter':'Schwerer Treffer und Haltungsschaden',()=>{
-              if(game.world.acceptTrainingWeapon(ui.practiceSite,id)) ui.showMenu('practice');
-            },{itemId:id});
-            button.dataset.trainingWeapon=id;
-          }
-        }
-      }
     }else if(type==='delivery'){
       ui.menuDetail.textContent='Lager am Ostufer';
       ui.drawDelivery(ui.deliverySite);
@@ -7106,10 +7125,8 @@ class GameInterface {
     this.guardControl.hidden=!game.equipped().block;
     const region=game.area().id;
     let goal='';
-    if(roaming && !combat.practice){
+    if(roaming){
       if(profile.echo?.area===region) goal='XP-Echo · Karte mit '+key('map')+' öffnen';
-      else if(region==='meadow' && !profile.discoveries.includes('meadow-practice'))
-        goal='Runa wartet beim ersten Rastschrein südwestlich vom Start';
       else if(region==='meadow' && !profile.charted.ford?.length) goal='Zur Furt · Folge dem Weg nach Osten';
       else if(region==='ford' && !profile.charted.kessel?.length) goal='Kesselstadt · Dem Weg zum Südausgang folgen';
       else if(region==='ford' && profile.homecoming.started && !profile.homecoming.completed)
@@ -7119,16 +7136,11 @@ class GameInterface {
     ui.beginnerGoal.hidden=!goal;
     if(ui.beginnerGoal.textContent!==goal) ui.beginnerGoal.textContent=goal;
     const counterReady=combat.wardCharge>0 && combat.cooldowns.pulse===0;
-    const rolling=combat.practice?.foe.windup>0 && combat.practice.foe.windup<=.28;
-    const instructions={hit:key('strike')+' · Triff den Übungsgegner',
-      dodge:rolling?key('dodge')+' · Jetzt ausweichen':key('dodge')+' · Warte, bis der Hieb herunterkommt',
-      counter:counterReady?key('pulse')+' · Jetzt mit dem geliehenen Runenstoß kontern':
-        key('ward')+' · Geliehene Steinhaut aktivieren und den Hieb abfangen'};
     const workshop=combat.workshop;
     const report=workshop?workshop.mode==='guard' && workshop.blockText?workshop.blockText:
       (workshop.mode==='guard'?'Übungshieb · '+key('guard')+' halten':
         workshop.damage+' Schaden · '+workshop.cost+' AP · '+(workshop.broken?'Haltung gebrochen':Math.round(workshop.dummy.posture)+' / 76 Haltung')):
-      combat.practice?instructions[combat.practice.step]:'';
+      '';
     ui.practiceHint.hidden=!report || Boolean(ui.menuType);
     const reportText=workshop && report?report+' · '+key('interact')+': Probe ändern':report;
     if(ui.practiceHint.textContent!==reportText) ui.practiceHint.textContent=reportText;
@@ -7137,10 +7149,9 @@ class GameInterface {
       'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');
     const touch=game.input.device==='touch';
     const powers=Object.keys(abilitySpecs)
-      .filter(id=>game.profile.talents.includes(id) || combat.practice?.advanced && id!=='rift')
+      .filter(id=>game.profile.talents.includes(id))
       .filter(id=>!touch || combat.cooldowns[id]>0 || id==='pulse' && counterReady).map(id=>
       (touch?'':'['+key(id)+(id==='rift'?' halten':'')+'] ')+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
-      (combat.practice?.advanced && !game.profile.talents.includes(id)?' (Leihe)':'')+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
     if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');
     if(combat.talismanCharge>0 && game.profile.talisman==='emberband') powers.unshift('Glutband bereit · '+Math.ceil(combat.talismanCharge)+' s');
@@ -7201,7 +7212,7 @@ class GameInterface {
     this.result.hidden = false;
     this.result.querySelector("h2").textContent = complete ? 'Die Geschichte ist erzählt' : 'Betritt den Schrein';
     if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
-    else this.resultNote.textContent='Wachtposten Runa wartet am ersten Rastschrein. Sprich sie mit '+this.game.input.label('interact')+' an.';
+    else this.resultNote.textContent='Die Mooswiese liegt vor dir. Im Osten führt der Weg zur Versunkenen Furt.';
     this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';
     this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
     this.resultButton.focus();
@@ -8523,6 +8534,7 @@ class WorldScenery {
     this.relief=new Map();
     this.ranges=new Map();
     this.plants=new Map();
+    this.roomScenery=new Map();
     this.footsteps=[];
     this.footOrigin=null;
     this.footIndex=0;
@@ -8734,6 +8746,76 @@ class WorldScenery {
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  arenaProps(){
+    const {game}=this,{world,terrain}=game;
+    const room=world.arena();
+    if(!room) return [];
+    if(this.roomScenery.has(room.boss)) return this.roomScenery.get(room.boss);
+    const [west,north,east,south]=room.bounds;
+    const rock=landscapes[game.area().id].rock;
+    const colors=[rock[2],rock[1],rock[0]];
+    const props=[];
+    const segment=(fixed,from,to,vertical)=>{
+      if(to<=from) return;
+      const count=Math.ceil((to-from)/1.31);
+      for(let i=0;i<count;i++){
+        const step=(to-from)/count;
+        const center=from+(i+.5)*step;
+        const [x,y]=vertical?[fixed,center]:[center,fixed];
+        props.push({x,y,shadowRadius:.25,draw:()=>{
+          const w=vertical?.35:step-.035,d=vertical?step-.035:.35;
+          const ground=world.groundHeight(x,y);
+          const rise=.72+(i%3===0?.19:0);
+          terrain.block(x-w*.5,y-d*.5,ground,w,d,rise,colors);
+          if(i%3===0) terrain.block(x-w*.53,y-d*.53,ground+rise,w*1.06,d*1.06,.08,[room.ink,rock[2],rock[1]]);
+        }});
+      }
+    };
+    const vertical=room.side==='west';
+    segment(north,west,east,false);
+    segment(east,north,south,true);
+    if(vertical){
+      segment(south,west,east,false);
+      segment(west,north,room.gate-arenaGateHalf,true);
+      segment(west,room.gate+arenaGateHalf,south,true);
+    }else{
+      segment(west,north,south,true);
+      segment(south,west,room.gate-arenaGateHalf,false);
+      segment(south,room.gate+arenaGateHalf,east,false);
+    }
+    const [x,y]=vertical?[west,room.gate]:[room.gate,south];
+    props.push({x,y,shadowRadius:.61,draw:()=>this.arenaGate(room,x,y,vertical,colors)});
+    this.roomScenery.set(room.boss,props);
+    return props;
+  }
+
+  arenaGate(room,x,y,vertical,colors){
+    const {game}=this,{world,terrain,sceneRenderer:r}=game,{ctx,scale}=r;
+    const closed=world.arenaFight===room.boss || world.memory?.id===room.boss;
+    const z=world.groundHeight(x,y);
+    const at=(u,h)=>r.project(x+(vertical?0:u),y+(vertical?u:0),z+h);
+    for(const side of [-1,1]){
+      const shift=side*arenaGateHalf;
+      const u=x+(vertical?0:shift),v=y+(vertical?shift:0);
+      terrain.block(u-.22,v-.22,z,.44,.44,1.58,colors);
+      terrain.block(u-.27,v-.27,z+1.57,.54,.54,.12,[room.ink,colors[0],colors[1]]);
+    }
+    r.polygon([at(-1.28,1.49),at(-.68,1.97),at(.68,1.97),at(1.28,1.49),at(.82,1.55),at(.51,1.74),
+      at(-.51,1.74),at(-.82,1.55)],colors[0]);
+    ctx.save();
+    ctx.strokeStyle=closed?room.ink:colors[1];
+    ctx.lineWidth=Math.max(.9,scale*.057);
+    for(let i=-5;i<=5;i++){
+      const u=i*.196;
+      ctx.beginPath();
+      ctx.moveTo(...at(u,closed?.09:1.55));ctx.lineTo(...at(u,Math.abs(u)<.61?1.82:1.53));ctx.stroke();
+    }
+    ctx.strokeStyle=room.ink;
+    ctx.lineWidth=Math.max(.65,scale*.027);
+    ctx.beginPath();ctx.moveTo(...at(-1.20,.055));ctx.lineTo(...at(1.20,.055));ctx.stroke();
+    ctx.restore();
   }
 
   homecomingProps(){
@@ -9552,6 +9634,17 @@ class WorldScenery {
 }
 
 // src/renderer.js
+const bossDebris={
+  'ford-raider':['#e6bb8f','#8c6850','#4c4540'],
+  'eye-keeper':['#fcc5aa','#bb6658','#583b43'],
+  'archive-keeper':['#c8ead1','#719d88','#425f66'],
+  'frostwing':['#d9fbff','#89bfdb','#466780'],
+  'root-watcher':['#e2cb94','#9b8256','#525340'],
+  founder:['#ffe0ae','#b17659','#5a4147'],
+  'sluice-warden':['#bbf1dc','#689e96','#435961']
+};
+const quietBossFall=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
 class SceneRenderer {
   constructor(game, canvas) {
     this.game = game;
@@ -9640,7 +9733,7 @@ class SceneRenderer {
     const {display:ctx,game}=this;
     ctx.save();
     for(const foe of game.foes){
-      if(game.combat.practice && !foe.practice || !this.windingUp(foe) ||
+      if(!game.world.sameCombatSpace(foe) || !this.windingUp(foe) ||
          this.worldReveal.visibility(foe.x,foe.y)<.13) continue;
       const height=foe.boss?2.54:(enemyMoves[foe.kind]?.height??(foe.small?.82:1.61))+.30;
       const [x,y]=this.project(foe.x,foe.y,foe.elevation+height);
@@ -9700,10 +9793,77 @@ class SceneRenderer {
     ctx.restore();
   }
 
+  drawArenaName(){
+    const {game,display}=this;
+    const {world,player}=game;
+    const room=world.arena();
+    if(!room || world.memory || world.arenaFight || world.insideArena(player,room)) return;
+    const [west,,,south]=room.bounds;
+    const [x,y]=room.side==='west'?[west,room.gate]:[room.gate,south];
+    if(Math.hypot(player.x-x,player.y-y)>3.5) return;
+    const [px,py]=this.project(x,y,world.groundHeight(x,y)+2.17);
+    display.save();
+    display.font='600 12px system-ui';
+    display.textAlign='center';
+    const width=display.measureText(room.name).width+14;
+    display.fillStyle='#131b20eb';
+    display.fillRect(px-width*.5,py-13,width,20);
+    display.fillStyle=room.ink;
+    display.fillText(room.name,px,py);
+    display.restore();
+  }
+
+  drawBossDeaths(){
+    const {game,ctx,scale}=this;
+    for(const death of game.combat.bossDeaths){
+      const {actor,age,duration,angle}=death;
+      const visibility=this.worldReveal.visibility(actor.x,actor.y);
+      if(visibility<.07) continue;
+      const colors=bossDebris[actor.bossId];
+      const collapse=clamp((age-.10)/.60,0,1);
+      const fall=collapse*collapse*(3-2*collapse);
+      const shade=clamp((duration-age)/.58,0,1);
+      const [x,y]=this.project(actor.x,actor.y,actor.elevation);
+      ctx.save();
+      ctx.globalAlpha=visibility*shade;
+      ctx.translate(x,y);
+      if(!quietBossFall?.matches) ctx.rotate((Math.cos(angle)-Math.sin(angle))*.30*fall);
+      ctx.scale(1+fall*.19,1-fall*.70);
+      ctx.translate(-x,-y);
+      if(isHuntBoss(actor)) drawHuntBoss(game,actor);
+      else if(actor.kind) game.models.drawCrawler(actor);
+      else game.models.golem(actor);
+      ctx.restore();
+      const spread=actor.kind==='dragon'?2.9:actor.kind==='sluicewarden'?2.35:1.65;
+      const time=quietBossFall?.matches?.39:Math.max(0,age-.20);
+      if(age>.20){
+        ctx.save();
+        ctx.globalAlpha=visibility*shade*.85;
+        for(let i=0;i<11;i++){
+          const direction=i*2.399+angle;
+          const reach=time*(.45+i%5*.25)*spread;
+          const u=actor.x+Math.cos(direction)*reach,v=actor.y+Math.sin(direction)*reach;
+          const z=game.world.groundHeight(u,v)+shardHeight(time,.32+i%4*.19,1.1+i%3*.55,9.3,.96);
+          drawStoneShard(this,u,v,z,.065+i%4*.034,direction+time*3+i,time*5,colors);
+        }
+        ctx.restore();
+      }
+      if(age<.75){
+        ctx.save();
+        ctx.globalAlpha=visibility*(.35*(1-age/.75));
+        this.ring(actor,.47+age*2.22,colors[1]+'25');
+        ctx.strokeStyle=colors[0];
+        ctx.lineWidth=Math.max(.75,scale*.022);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
   drawEnemyBars() {
     const ctx=this.display;
     for(const foe of this.game.foes){
-      if(foe.boss || foe.practice || foe.hp<=0 || foe.role==='ambusher' && !foe.alert) continue;
+      if(foe.boss || foe.hp<=0 || !this.game.world.sameCombatSpace(foe) || foe.role==='ambusher' && !foe.alert) continue;
       const alpha=this.worldReveal.visibility(foe.x,foe.y);
       if(alpha<.2) continue;
       ctx.globalAlpha=alpha;
@@ -9782,7 +9942,6 @@ class SceneRenderer {
     }
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
-      if(combat.practice && !foe.practice) continue;
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
       const visibility=this.worldReveal.visibility(foe.x,foe.y);
       if(visibility>.12){
@@ -9820,10 +9979,11 @@ class SceneRenderer {
       ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
+      ...this.landscapes.arenaProps(),
       ...this.landscapes.fieldWalls(),
       ...this.landscapes.homecomingProps(),
       ...(combat.companion.actor?[combat.companion.actor]:
-        (game.area().sites||[]).filter(site=>!world.memory&&site.companion).map(site=>({...site,shadowRadius:.29,
+        (game.area().sites||[]).filter(site=>!world.memory && site.companion && world.siteVisible(site)).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
       ...terrain.regionalScenery(),
       this.landscapes.landmark(),
@@ -9893,6 +10053,7 @@ class SceneRenderer {
     }
     sceneRenderer.ctx.globalAlpha=1;
     this.captureSurface=false;
+    this.drawBossDeaths();
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     typography.finishSurfaceInk();
@@ -9913,18 +10074,9 @@ class SceneRenderer {
     }
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
+    sceneRenderer.drawArenaName();
     combat.eyeEncounter.drawShelterLabels();
     sceneRenderer.drawPlayerName();
-    if(game.area().id==='meadow' && !game.profile.discoveries.includes('meadow-practice') && !world.memory){
-      const runa=game.area().sites.find(site=>site.practice);
-      if(this.worldReveal.visibility(runa.x,runa.y)>.3){
-        const [x,y]=this.project(runa.x,runa.y,world.groundHeight(runa.x,runa.y)+1.58);
-        this.display.fillStyle='#192029';
-        this.display.fillRect(x-25,y-13,50,18);
-        this.display.fillStyle='#ffdfa8';
-        this.display.fillText('Runa',x,y);
-      }
-    }
     drawPassageVeil(game);
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
@@ -10644,8 +10796,8 @@ class CharacterRenderer {
     ctx.ellipse(width*.47,height*.83,scale*.37,scale*.105,0,0,Math.PI*2);
     ctx.fill();
     const sceneRenderer={ctx,scale,project,ring(){},polygon:game.sceneRenderer.polygon};
-    const profile={...game.profile,armor};
-    const weapon=weapons[profile.weapon];
+    const profile={...game.profile,armor,weapon:'fists',offhand:null};
+    const weapon=weapons.fists;
     const combat={swingSpec:weapon,swingSide:1};
     this.actor({x:0,y:0,elevation:0},{profile,sceneRenderer,combat,equipped:()=>weapon,
       attack:0,roll:0,aim:direction,time:0,active:false});
@@ -11908,7 +12060,6 @@ class Game {
     const sceneRenderer = this.sceneRenderer;
     const combat = this.combat;
     ui.showMenu('');
-    combat.finishPractice();
     combat.finishWorkshop();
     world.visited.delete(this.area().id);
     const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
@@ -11943,6 +12094,7 @@ class Game {
     combat.playerDeath=null;
     combat.riposteTime=0;
     combat.rollRiposte=false;
+    combat.bossDeaths=[];
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
     combat.companion.rejoin();
     sceneRenderer.worldReveal.reset(this.player,this.aim);

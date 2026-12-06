@@ -23,8 +23,8 @@ export class CharacterRenderer {
     ctx.ellipse(width*.47,height*.83,scale*.37,scale*.105,0,0,Math.PI*2);
     ctx.fill();
     const sceneRenderer={ctx,scale,project,ring(){},polygon:game.sceneRenderer.polygon};
-    const profile={...game.profile,armor};
-    const weapon=weapons[profile.weapon];
+    const profile={...game.profile,armor,weapon:'fists',offhand:null};
+    const weapon=weapons.fists;
     const combat={swingSpec:weapon,swingSide:1};
     this.actor({x:0,y:0,elevation:0},{profile,sceneRenderer,combat,equipped:()=>weapon,
       attack:0,roll:0,aim:direction,time:0,active:false});
