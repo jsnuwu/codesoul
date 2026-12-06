@@ -37,7 +37,7 @@ export class CharacterRenderer {
     const {body,head}=game.profile.armor;
     const longCoat=body==='citycoat'||body==='woven';
     const foundryVisor=head==='forgemask';
-    const unarmed=game.profile.weapon==='fists';
+    const unarmed=game.equipped()===weapons.fists;
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
     const direction=game.aim;
@@ -55,8 +55,10 @@ export class CharacterRenderer {
     const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const fall=combat.playerDeath?clamp(combat.playerDeath.age/.65,0,1)**1.65:0;
-    const turn=game.roll?rollPhase*Math.PI*2:-fall*1.35;
-    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:fall*.25;
+    const buckled=combat.guardBreak>0?Math.sin((1-combat.guardBreak/.85)*Math.PI)**.72:0;
+    const hit=combat.shieldImpact&&!combat.shieldImpact.broken?Math.max(0,1-combat.shieldImpact.age/.19):0;
+    const turn=game.roll?rollPhase*Math.PI*2:-fall*1.35-buckled*.29-hit*.075;
+    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:fall*.25+buckled*.28;
     const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
     const faces=[];
     const bladeSparks=[];
@@ -311,7 +313,7 @@ export class CharacterRenderer {
       if(weapon.block){
         const raised=combat.guarding;
         const bash=swinging?Math.sin((1-game.attack/weapon.duration)*Math.PI):0;
-        const ward=(v,h,depth=0)=>point((raised?.05:.37)+v,.29+depth+bash*.48,(raised?.99:.65)+h+bash*.12);
+        const ward=(v,h,depth=0)=>point((raised?.05:.37)+v,.29+depth+bash*.48-hit*.15,(raised?.99:.65)+h+bash*.12-buckled*.22);
         const rim=[[-.28,.28],[-.17,.37],[.17,.37],[.28,.28],[.24,-.20],[0,-.37],[-.24,-.20]];
         const bright=weapon.tier===2;
         for(let i=0;i<rim.length;i++){
@@ -434,7 +436,8 @@ export class CharacterRenderer {
       }
     }
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
-    if(game.profile.offhand && !game.equipped().block && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
+    if(!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal')
+      drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       if(sceneRenderer.surfaceFace) sceneRenderer.surfaceFace(panel.points,panel.color,panel.seed,'gear');
       else sceneRenderer.polygon(panel.points,panel.color);

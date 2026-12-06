@@ -463,7 +463,8 @@ const armorItems = {
   frostscale:{name:'Reifschuppenpanzer',slot:'body',guard:.32,colors:['#b8d5d8','#5f8593','#364d62'],hiddenUntilFound:true},
   rootvisor:{name:'Wurzelvisier',slot:'head',guard:.19,colors:['#bc9c74','#776450','#403e38'],hiddenUntilFound:true},
   citycoat:{name:'Nietenmantel',slot:'body',guard:.25,colors:['#b8a18e','#77615b','#443f48'],hiddenUntilFound:true},
-  forgemask:{name:'Gießermaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true}
+  forgemask:{name:'Gießermaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true},
+  sluicecoat:{name:'Mantel der Schleusenwache',slot:'body',guard:.28,colors:['#78998b','#45635f','#2b4446'],hiddenUntilFound:true}
 };
 
 const keepsakes={
@@ -492,6 +493,10 @@ const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05
 const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
   text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
+const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
+  text:'Hier kannst du Waffen gegen die Puppe testen und mit Schilden einen Übungshieb abfangen.'};
+const drainValve='cistern-drain';
+const sluiceLanes={x:[-4.35,0,4.35],from:-9.24,to:6.25,half:.78};
 const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
 const endings={
@@ -718,6 +723,7 @@ const areas = [
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
         text:'Ivos Klingen entstehen in der Kupferschmiede am Platz.',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
+      smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
         afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Im Nordteich der Furt sehe ich wieder das Spiegelbild der alten Laterne. Die steht seit Jahren kalt am Ufer.“'}
@@ -754,10 +760,26 @@ const areas = [
   {id:'cistern',name:'Versunkene Zisterne',optional:true,safe:true,underground:true,entry:{x:0,y:8.68},
     shrine:{x:-2.85,y:4.9},sites:[
       {id:'cistern-ledger',name:'Tafel der Furtwache',x:-2.7,y:-2.66,
-        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Unter den Worten ist der alte Flutschild eingraviert.'}
+        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Darunter steht: „Zum Wartungsgang den Ablauf öffnen. Folgt dem Wasser bis zum Zeichen ▼.“'},
+      {id:'cistern-fill',name:'Schleusenrad ○',x:-4.25,y:-4.60,sluiceValve:'○',
+        text:'Hinter dem Rad rauscht der Zulauf. Das Wasser drückt gegen das Schott zum Wartungsgang.'},
+      {id:'cistern-level',name:'Schleusenrad ≋',x:3.82,y:-2.88,sluiceValve:'≋',
+        text:'Das Ausgleichsrad hält die beiden Becken auf gleicher Höhe. Der Riegel am Schott bewegt sich nicht.'},
+      {id:drainValve,name:'Schleusenrad ▼',x:-3.18,y:-6.78,sluiceValve:'▼',
+        text:'Du öffnest den Ablauf. Das Wasser sinkt unter den Riegel und der Wartungsgang wird frei.'}
     ],treasure:[
       {id:'floodshield',x:2.46,y:-4.7,loot:{floodshield:1,coins:18}}
-    ],encounter:[]}
+    ],encounter:[]},
+  {id:'sluiceworks',name:'Alter Schleusengang',optional:true,underground:true,entry:{x:0,y:8.65},
+    shrine:{x:-2.9,y:8.05},sites:[
+      {id:'sluiceworks-warning',name:'Schild an der Rohrbrücke',x:-2.27,y:6.03,
+        text:'„Wenn ein Rohr zu hämmern beginnt, betritt die trockenen Stege zwischen den drei Rinnen.“'}
+    ],treasure:[
+      {id:'watch-coat',x:-2.25,y:-7.85,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
+    ],encounter:[
+      {x:1.75,y:-2.85,hp:398,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
+        bossId:'sluice-warden',name:'Der Schleusenwächter'}
+    ]}
 ];
 
 const bossIndex=Object.fromEntries([
@@ -808,7 +830,11 @@ const routes=[
     {index:7,x:-3.94,y:-6.94,dx:0,dy:1,shaft:true,shortcut:'service-shaft',canUnlock:true,
       gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
   [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}],
-  [{index:1,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Treppe zur Versunkenen Furt'}]
+  [{index:1,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Treppe zur Versunkenen Furt'},
+    {index:11,x:-.28,y:-8.27,dx:0,dy:-1,shaft:true,gate:'Schott zum Wartungsgang',
+      requires:[drainValve],requiredText:'Wasserdruck hält das Schott zu. Auf der Tafel der Furtwache steht, welche Schleuse du öffnen musst.',
+      label:'In den Alten Schleusengang'}],
+  [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}]
 ];
 
 const enemyMoves = {
@@ -1042,10 +1068,12 @@ class GameInput {
     guard.toggleAttribute('data-guarding',game.combat.guarding);
     for(const action of ['pulse','ward','rift']){
       const button=this.touchButtons.get(action);
-      button.hidden=!game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
+      button.hidden=Boolean(game.combat.workshop) || !game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
       button.disabled=game.combat.cooldowns[action]>0;
     }
     const item=this.touchButtons.get('item');
+    item.disabled=Boolean(game.combat.workshop);
+    this.touchButtons.get('map').disabled=Boolean(game.combat.workshop);
     const label=game.profile.potion==='heal'?'Heilen':'Ausdauer';
     if(item.textContent!==label) item.textContent=label;
   }
@@ -1231,7 +1259,7 @@ class GameInput {
 const hillside = {x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
 const terrainMarks={
   meadow:'./;:i',ford:'~.,-:',sanctum:'<>/:.',archive:'|i~.:',gorge:'.:_/=',aurora:'.+*:=',roots:'.,|:;',
-  kessel:'.:-[]',slag:'.,:#=',heart:'.:=|*',cistern:'~:-|.'
+  kessel:'.:-[]',slag:'.,:#=',heart:'.:=|*',cistern:'~:-|.',sluiceworks:'|~:=.'
 };
 
 const cityBuildings=[
@@ -1339,7 +1367,7 @@ const landscapes={
     trails:[
       [[-9.4,-12.5],[-10.15,-7],[-10.3,-3.0],[-7.5,.59],[-4.4,1.12],[-.8,.67],[3.1,.64],[6.9,.77],[12.5,1.55]],
       [[-4.4,1.12],[-3.35,2.65],[-3.3,3.4]],
-      [[3.1,.64],[3.85,-1.85],[3.8,-2.5]],
+      [[3.1,.64],[3.85,-1.85],[3.8,-2.5]],[[3.85,-1.85],[1.30,-2.45],[.10,-4.08]],
       [[-.8,.67],[.08,-1.08]],
       [[6.9,.77],[7.08,2.2],[7.75,3.1]]
     ]
@@ -1369,7 +1397,15 @@ const landscapes={
     landmark:{x:.08,y:-4.7,kind:'cisternWell',solid:.82},
     rock:['#293a42','#3c5355','#597675','#819995'],
     trails:[[[0,9.52],[.04,6.35],[.12,3.2],[.02,-1.7],[.08,-4.7],[2.46,-4.7]],
-      [[.04,6.35],[-2.85,4.9]],[[.02,-1.7],[-2.7,-2.66]]]
+      [[.04,6.35],[-2.85,4.9]],[[.02,-1.7],[-2.7,-2.66],[-4.25,-4.60],[-3.18,-6.78],[-.28,-8.27]]]
+  },
+  sluiceworks:{
+    sky:['#263a43','#172b34','#0a151d'],haze:'#87b9b8',ink:'#a7cdd0',weather:'water',
+    relief:[[-9.65,0,3.8,11.3,1.81],[9.65,0,3.8,11.3,1.81],[-.5,-11.1,7.8,2.4,.86]],
+    landmark:{x:0,y:-9.60,kind:'sluicePipe',solid:.97},
+    rock:['#243540','#3b5358','#61757c','#829c9e'],
+    trails:[[[0,9.52],[.05,7.39],[-2.25,6.4],[-2.25,-8.5]],
+      [[.05,7.39],[2.25,6.4],[2.25,-8.5]],[[-6,6.45],[6,6.45]],[[-6,-8.50],[6,-8.50]]]
   }
 };
 
@@ -1829,6 +1865,10 @@ const soundVoices={
   hammerHit:[['sine',91,31,.27,.39],['noise',1600,180,.24,.31],['triangle',460,148,.22,.11,.027]],
   shieldClang:[['triangle',1120,420,.15,.25],['noise',2300,370,.18,.18]],
   shieldBreak:[['noise',1800,240,.29,.26],['triangle',236,93,.27,.19]],
+  sluiceDrain:[['triangle',172,97,.43,.20],['noise',2300,260,.84,.21,.17]],
+  sluiceRattle:[['triangle',125,81,.26,.23],['noise',2400,590,.20,.15,.09],['triangle',91,53,.28,.19,.28],['noise',840,280,.38,.14,.40]],
+  sluiceFlood:[['noise',2100,230,.73,.32],['sine',85,32,.36,.25],['triangle',414,160,.23,.09]],
+  sluiceSweep:[['triangle',226,68,.22,.21],['noise',970,490,.19,.11]],
   hammerQuick:[['triangle',290,495,.18,.18],['noise',1100,650,.19,.15,.13]],
   hammerHeld:[['noise',780,320,.38,.20],['sine',104,85,.78,.15,.14]],
   charmWind:[['noise',1150,600,.18,.16],['sine',498,680,.19,.12]],
@@ -2270,6 +2310,10 @@ class World {
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.id===drainValve && profile.discoveries.includes(site.id)){
+      game.ui.notify('Der Ablauf ist offen · Der Riegel am Schott ist frei');
+      return;
+    }
     if(site.fieldValve){
       if(!profile.discoveries.includes(hotPassage.discovery)){
         profile.discoveries.push(hotPassage.discovery);
@@ -2290,8 +2334,9 @@ class World {
     if(!game.profile.discoveries.includes(site.id)){
       game.profile.discoveries.push(site.id);
       game.saveProfile();
-      game.audio.play(site.reflection?'wallResonance':site.signal?'shrine':'loot');
+      game.audio.play(site.id===drainValve?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
+    if(site.workshop){game.ui.showMenu('workshop');return;}
     if(site.practice){
       game.ui.openPractice(site);
       return;
@@ -2636,6 +2681,7 @@ class World {
   enterArea(index,spawn,aim,passage=null){
     const {game}=this,{combat,sceneRenderer}=game;
     combat.finishPractice();
+    combat.finishWorkshop();
     game.profile.area=index;
     Object.assign(game.player,spawn);
     game.player.elevation=this.groundHeight(spawn.x,spawn.y);
@@ -2892,6 +2938,7 @@ class World {
     const ui = game.ui;
     const world = this;
     if(!game.active || ui.menuType || world.memory || world.passage || world.endingAge!==null || game.combat.usingItem || game.combat.riftCast) return;
+    if(game.combat.workshop){ui.showMenu('workshop');return;}
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     const returning=world.nearbyHomecoming();
@@ -3073,6 +3120,10 @@ class World {
     if(region==='cistern')
       return this.inEllipse(x,y,{x:4.7,y:1.55,rx:3.60,ry:4.6}) ||
         this.inEllipse(x,y,{x:-5.05,y:-.74,rx:2.55,ry:3.18});
+    if(region==='sluiceworks'){
+      const {x:lanes,from,to,half}=sluiceLanes;
+      return y>=from && y<=to && lanes.some(u=>Math.abs(x-u)<half);
+    }
     if(region!=='ford') return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
@@ -3851,6 +3902,7 @@ const huntPatterns={
   rootwarden:{name:'Die Wurzeln erwachen',color:'#efd48d',
     attacks:[{kind:'lane',length:5.7,width:.65,damage:25,time:.90},
       {kind:'circles',radius:1.37,damage:31,time:1.02}]},
+  sluicewarden:{name:'Der Pegel steigt · Zwei Rinnen laufen gleichzeitig voll',color:'#9de4d8'},
   founder:{name:'Die Glocke glüht · Achte auf den freien Innenkreis',color:'#ffc58b',
     attacks:[{kind:'lane',name:'Hammerbahn',length:6.4,width:.84,damage:33,time:1.03},
       {kind:'ring',name:'Glockenring',radius:4.15,inner:1.45,damage:38,time:1.19},
@@ -3871,6 +3923,7 @@ function isHuntBoss(foe){return Object.hasOwn(huntPatterns,foe.kind);}
 function isLesser(foe){return lesserKinds.has(foe.kind);}
 
 function updateHuntBoss(combat,foe,dt){
+  if(foe.kind==='sluicewarden'){updateSluiceBoss(combat,foe,dt);return;}
   const {game}=combat;
   const {world}=game;
   const target=combat.enemyTarget(foe);
@@ -3949,6 +4002,103 @@ function updateHuntBoss(combat,foe,dt){
       next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
 }
 
+function updateSluiceBoss(combat,foe,dt){
+  const {game}=combat;
+  const target=combat.enemyTarget(foe);
+  const gap=distance(target,foe);
+  if(gap<7.7) foe.alert=true;
+  if(!foe.alert) return;
+  if(foe.burst){
+    foe.burst.age+=dt;
+    if(foe.burst.age>.48) foe.burst=null;
+  }
+  if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
+    foe.phaseTwo=true;
+    game.ui.notify(huntPatterns.sluicewarden.name);
+  }
+  if(foe.intent){
+    const move=foe.intent;
+    move.age+=dt;
+    if(move.age<move.duration) return;
+    const heavy=move.kind==='sluice';
+    const {from,to,half}=sluiceLanes;
+    for(const victim of combat.defenders()){
+      const gap=distance(move,victim);
+      const channel=heavy && victim.y>=from && victim.y<=to && move.lanes.some(x=>Math.abs(victim.x-x)<=half);
+      const swing=gap<move.length && (heavy || Math.abs(angleDelta(move.angle,facing(move,victim)))<=move.arc);
+      if(channel || swing){
+        const damage=swing?move.damage:foe.phaseTwo?36:31;
+        combat.enemyHit(victim,damage,'#9bdfdc',swing?facing(victim,foe):-Math.PI/2,
+          swing?move.name:'Wasserstoß aus der Schleuse');
+      }
+    }
+    foe.intent=null;
+    foe.burst={...move,age:0};
+    foe.recovery=heavy?1.12:.45;
+    foe.opening=heavy?1.25:.56;
+    game.audio.play(heavy?'sluiceFlood':'sluiceSweep');
+    return;
+  }
+  if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
+  if(gap>4.5){
+    game.world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.12:1));
+    foe.step=1;
+    return;
+  }
+  const index=foe.patternCount??0;
+  const heavy=index%2===0;
+  const angle=facing(foe,target);
+  if(heavy){
+    const channel=(Math.floor(index/2)+1)%sluiceLanes.x.length;
+    const adjacent=(channel+1)%sluiceLanes.x.length;
+    const lanes=(foe.phaseTwo?[channel,adjacent]:[channel]).map(i=>sluiceLanes.x[i]);
+    foe.intent={kind:'sluice',name:'Schotthieb',x:foe.x,y:foe.y,angle,lanes,length:1.68,
+      damage:43,duration:foe.phaseTwo?1.33:1.24,age:0};
+    for(const x of lanes) game.audio.playAt('sluiceRattle',{x,y:Math.max(sluiceLanes.from,target.y-1.6)},11);
+  }else{
+    foe.intent={kind:'fan',name:'Querhieb der Schleusenwache',x:foe.x,y:foe.y,angle,length:3.64,arc:.89,
+      damage:27,duration:foe.phaseTwo?.61:.79,age:0};
+    game.audio.play('sluiceSweep',.52);
+  }
+  foe.patternCount=index+1;
+}
+
+function drawSluiceSurge(game,move,active){
+  const {sceneRenderer:r,world}=game,{ctx,scale}=r;
+  const {from,to,half}=sluiceLanes;
+  const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
+  const at=(x,y,lift=.042)=>r.project(x,y,world.groundHeight(x,y)+lift);
+  const alpha=ctx.globalAlpha;
+  const t=huntReduced?.matches?.62:move.age;
+  ctx.save();
+  for(const x of move.lanes){
+    const rim=Array.from({length:15},(_,i)=>from+(to-from)*i/14);
+    ctx.globalAlpha=alpha*(active?.20+.30*stage:.82*stage);
+    r.polygon([...rim.map(y=>at(x-half,y)),...[...rim].reverse().map(y=>at(x+half,y))],active?'#467f8a':'#5cc8cc');
+    for(const side of [-1,1]){
+      ctx.globalAlpha=alpha*(active?.62+.30*stage:.9*stage);
+      ctx.beginPath();
+      rim.forEach((y,i)=>i?ctx.lineTo(...at(x+side*half,y)):ctx.moveTo(...at(x+side*half,y)));
+      r.threatStroke(active?'#caedcf':'#beffee',Math.max(1,scale*.039));
+    }
+    ctx.lineWidth=Math.max(.65,scale*.029);
+    ctx.strokeStyle=active?'#b8e3cc':'#e9fff0';
+    for(let i=0;i<30;i++){
+      const flow=((i*.37+t*(active?2.8:12))%(to-from))+from;
+      const u=x+Math.sin(i*15.3)*half*.65;
+      ctx.globalAlpha=alpha*(active?.42+.28*stage:stage*.87);
+      ctx.beginPath();
+      ctx.moveTo(...at(u-.11,flow));
+      ctx.lineTo(...at(u,Math.min(to,flow+.17),active?.05:.10));
+      ctx.lineTo(...at(u+.12,flow));
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=alpha;
+  r.ring(move,move.length,active?'#9bd8c034':'#a0e9d340',active);
+  ctx.restore();
+}
+
 function updateFoundryFloor(combat,foe,dt){
   if(foe.foundryAge===undefined) return;
   foe.foundryAge+=dt;
@@ -4004,6 +4154,10 @@ function drawFoundryFloor(game,foe){
 function drawHuntTell(game,foe){
   const move=foe.intent??foe.burst;
   if(!move) return;
+  if(move.kind==='sluice'){
+    drawSluiceSurge(game,move,Boolean(foe.intent));
+    return;
+  }
   const r=game.sceneRenderer,{ctx,scale}=r;
   const opacity=ctx.globalAlpha;
   const active=!!foe.intent;
@@ -4104,7 +4258,7 @@ function drawHuntBoss(game,foe){
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
   const leap=dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
-  const bodyScale=dragon?1.40:founder?1.45:1.22;
+  const bodyScale=dragon?1.40:founder?1.45:foe.kind==='sluicewarden'?1.52:1.22;
   const at=(u,v,z)=>r.project(foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,
     foe.elevation+z*bodyScale+leap);
   const poly=(verts,color)=>r.polygon(verts.map(point=>at(...point)),color);
@@ -4123,7 +4277,27 @@ function drawHuntBoss(game,foe){
   ctx.save();
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  if(founder){
+  if(foe.kind==='sluicewarden'){
+    const brace=foe.stagger>0?.24*Math.sin(foe.stagger*Math.PI*4):0;
+    const lifting=intent?.kind==='sluice'?Math.sin(action*Math.PI*.72)*1.12:action*.45;
+    const arm=foe.burst?.age<.29?-.65*(1-foe.burst.age/.29):lifting;
+    const plate=flash?'#d8ece1':'#709b91';
+    for(const side of [-1,1]){
+      line([[-.20,side*.26,.60],[-.10,side*.34,.29],[.15,side*.37,.05]],'#344f53',.27);
+      line([[.0,side*.36,.38],[.17,side*.40,.07]],'#80a297',.076);
+    }
+    poly([[-.36,-.31,.45],[.25,-.40,.63],[.28,0,1.04],[.18,.34,.72],[-.38,.29,.49]],'#3c575a');
+    poly([[-.34,0,1.08],[.16,-.33,1.13],[.43,-.15,.84],[.37,.19,.82],[.14,.36,1.07],[-.34,.19,1.0]],plate);
+    poly([[.11,-.18,.80],[.43,-.16,.85],[.39,.17,.84],[.17,.23,.74],[.21,0,.60]],'#3b555b');
+    for(let i=0;i<4;i++) line([[.415,(i-1.5)*.084,.85],[.24,(i-1.5)*.071,.68]],'#c0bfa1',.021);
+    poly([[-.12+brace,-.18,1.17],[.15+brace,-.15,1.51],[.32+brace,-.02,1.44],[.36+brace,.18,1.24],[.06+brace,.22,1.15]],plate);
+    line([[.28+brace,-.11,1.29],[.37+brace,.04,1.28],[.33+brace,.16,1.28]],foe.phaseTwo?'#d9fff0':'#81d1cb',.039);
+    line([[.04,-.26,1.02],[.23,-.52,.79+arm*.55],[.55,-.58,.85+arm*.63]],'#567b77',.23);
+    line([[.02,.29,1.01],[.28,.48,.74+arm*.55],[.55,.47,.86+arm*.63]],'#82a699',.18);
+    line([[.29,-.39,.64+arm*.67],[1.02,-.48,.78+arm]],'#4e4b46',.09);
+    poly([[.83,-.69,.75+arm],[1.20,-.67,.77+arm],[1.20,-.24,.81+arm],[.87,-.25,.78+arm]],'#9da9a0');
+    poly([[.83,-.69,.75+arm],[1.20,-.67,.77+arm],[1.16,-.65,.53+arm],[.81,-.65,.52+arm]],'#527279');
+  }else if(founder){
     const side=far===1?-1:1;
     const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
       intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:action*.83;
@@ -4290,6 +4464,7 @@ class Combat {
     this.riftWake=null;
     this.talismanCharge=0;
     this.guardBreak=0;
+    this.shieldImpact=null;
   }
 
   get swingSpec(){
@@ -4301,6 +4476,65 @@ class Combat {
     const {game}=this;
     return game.active && game.equipped().block && !game.ui.menuType && !game.world.passage &&
       !game.attack && !game.roll && !this.usingItem && !this.riftCast && !this.guardBreak && game.input.holding('guard');
+  }
+
+  startWorkshop(id,path,mode){
+    const {game}=this,{world,sceneRenderer}=game;
+    const site=world.nearbySite();
+    if(!game.active || game.area().id!=='kessel' || game.ui.menuType!=='workshop' ||
+       !this.workshop && !(site?.workshop || site?.shop==='smith') ||
+       !Object.hasOwn(weapons,id) || !game.profile.unlocked.includes(id) && !Object.hasOwn(shopCatalog.smith,id) && id!=='fists')
+      return false;
+    const previous=this.workshop?.previous??{
+      player:{...game.player},aim:game.aim,stamina:game.stamina,zoom:sceneRenderer.targetZoom,
+      combat:{cooldowns:{...this.cooldowns},wardTime:this.wardTime,wardCharge:this.wardCharge,
+        riposteTime:this.riposteTime,talismanCharge:this.talismanCharge,guardBreak:this.guardBreak,
+        shieldImpact:this.shieldImpact,rollRiposte:this.rollRiposte,sprintDelay:this.sprintDelay,lifeDelay:this.lifeDelay,
+        attackSpec:this.attackSpec,swingWeapon:this.swingWeapon,swingSide:this.swingSide,nextSide:this.nextSide}
+    };
+    const dummy={x:smithYard.x,y:smithYard.y-1.30,flash:0,posture:0};
+    this.workshop={id,path:Object.hasOwn(forgePaths,path)?path:null,mode,dummy,previous,
+      damage:0,cost:0,broken:false,blockText:'',clock:0};
+    game.attack=game.roll=this.wardTime=this.riposteTime=this.talismanCharge=this.guardBreak=this.hitStop=this.sprintDelay=0;
+    this.wardCharge=0;
+    this.shieldImpact=null;
+    this.nextSide=1;
+    Object.assign(game.player,{x:smithYard.x,y:smithYard.y,elevation:world.groundHeight(smithYard.x,smithYard.y)});
+    game.aim=facing(game.player,dummy);
+    sceneRenderer.camera=[smithYard.x*.76,smithYard.y*.76];
+    sceneRenderer.worldReveal.reset(game.player,game.aim);
+    sceneRenderer.targetZoom=Math.max(sceneRenderer.targetZoom,sceneRenderer.canvas.clientWidth<600?1.86:1.32);
+    game.stamina=game.maxEnergy();
+    game.ui.showMenu('');
+    game.ui.refreshStatus();
+    return true;
+  }
+
+  finishWorkshop(){
+    if(!this.workshop) return;
+    const {game}=this,{previous}=this.workshop;
+    this.workshop=null;
+    const {player,aim,stamina,zoom,combat}=previous;
+    Object.assign(this,combat);
+    Object.assign(game.player,player);
+    game.attack=game.roll=this.hitStop=0;
+    game.aim=aim;
+    game.stamina=stamina;
+    game.sceneRenderer.targetZoom=zoom;
+    game.ui.refreshStatus();
+  }
+
+  updateWorkshop(dt){
+    const {game,workshop}=this,{dummy}=workshop;
+    if(distance(game.player,smithYard)>5.2){this.finishWorkshop();return;}
+    dummy.flash=Math.max(0,dummy.flash-dt);
+    if(workshop.mode!=='guard') return;
+    workshop.clock=(workshop.clock+dt)%3;
+    if(workshop.clock>=1.02 && workshop.clock-dt<1.02 && distance(game.player,dummy)<2.50){
+      const direction=facing(game.player,dummy);
+      if(this.playerCanBeHit()) this.hurt(game.player,34,'#c8d8c6',direction,'Übungshieb');
+      else workshop.blockText='Ausgewichen · 0 LP';
+    }
   }
 
   startPractice(site,advanced=false){
@@ -4503,13 +4737,14 @@ class Combat {
     const game = this.game;
     const combat = this;
     const ui = game.ui;
-    const unarmed=game.profile.weapon==='fists';
-    const alternate=unarmed || Boolean(!game.equipped().block && game.profile.offhand && game.profile.talents.includes('dual'));
+    const unarmed=game.equipped()===weapons.fists;
+    const alternate=unarmed || Boolean(!this.workshop && !game.equipped().block && game.profile.offhand && game.profile.talents.includes('dual'));
     const side=alternate?combat.nextSide:1;
-    const id=side<0 && !unarmed?game.profile.offhand:game.profile.weapon;
-    const weapon=forgedWeapon(id,game.profile.forged[id]);
+    const id=this.workshop?.id??(side<0 && !unarmed?game.profile.offhand:game.profile.weapon);
+    const weapon=forgedWeapon(id,this.workshop?this.workshop.path:game.profile.forged[id]);
     if(!game.active || ui.menuType || game.world.passage || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
     game.stamina-=weapon.cost;
+    if(this.workshop) Object.assign(this.workshop,{cost:weapon.cost,damage:0,broken:false});
     combat.swingWeapon=id;
     combat.attackSpec={id,weapon};
     combat.swingSide=side;
@@ -4550,6 +4785,41 @@ class Combat {
     this.wardCharge=Math.min(this.wardTime,abilitySpecs.ward.counterWindow);
   }
 
+  strikeShield(damage,direction){
+    const {game}=this;
+    if(!this.guarding || !Number.isFinite(direction) || Math.abs(angleDelta(game.aim,direction))>=1.17) return damage;
+    const block=game.equipped().block;
+    const cost=Math.ceil(4+damage*block.cost);
+    const broken=game.stamina<cost;
+    this.shieldImpact={direction,age:0,broken};
+    game.stamina=broken?0:game.stamina-cost;
+    const spread=broken?1.8:1.04;
+    for(let i=0;i<12;i++){
+      game.particles.push({x:game.player.x+Math.cos(direction)*.43,y:game.player.y+Math.sin(direction)*.43,
+        z:game.player.elevation+.98+(i%4-1.5)*.064,dir:direction+(i/11-.5)*spread,
+        speed:2.2+i%4*.95,age:.14+i%3*.045,color:broken?'#e79b75':'#ffe6b0',glyph:i%2?'*':'/'});
+    }
+    game.audio.play(broken?'shieldBreak':'shieldClang');
+    if(!broken) return damage*block.damage;
+    this.guardBreak=.85;
+    if(!this.workshop) game.ui.notify('Deckung gebrochen · Zu wenig Ausdauer');
+    return damage;
+  }
+
+  receiveHit(damage,direction){
+    const {game}=this;
+    const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
+    return Math.max(1,Math.round(this.strikeShield(damage,direction)*(1-protection)*(this.wardTime>0?.48:1)));
+  }
+
+  addPosture(actor,amount,limit){
+    actor.postureMax=limit;
+    actor.posture=(actor.posture||0)+amount;
+    if(actor.posture<limit) return false;
+    actor.posture=0;
+    return true;
+  }
+
   hurt(actor, damage, color, direction, attackName, postureBonus=1) {
     const game = this.game;
     const combat = this;
@@ -4557,39 +4827,31 @@ class Combat {
       this.companion.hurt(damage);
       return;
     }
+    let shielded=false;
     if(actor===game.player){
       if(actor.hp<=0) return;
+      const before=game.stamina;
+      const previousImpact=this.shieldImpact;
+      damage=this.receiveHit(damage,direction);
+      if(this.workshop){
+        const impact=previousImpact!==this.shieldImpact?this.shieldImpact:null;
+        const label=impact?(impact.broken?'Deckung gebrochen':'Block'):'Hieb getroffen';
+        this.workshop.blockText=label+' · '+Math.ceil(before-game.stamina)+' AP · '+damage+' LP im Kampf';
+        return;
+      }
       combat.lifeDelay=5;
       combat.finishItem();
-      const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
-      if(this.guarding && Number.isFinite(direction) && Math.abs(angleDelta(game.aim,direction))<1.17){
-        const block=game.equipped().block;
-        const cost=Math.ceil(4+damage*block.cost);
-        if(game.stamina>=cost){
-          game.stamina-=cost;
-          damage*=block.damage;
-          color='#c8e4cf';
-          game.audio.play('shieldClang');
-        }else{
-          game.stamina=0;
-          this.guardBreak=.85;
-          game.audio.play('shieldBreak');
-          game.ui.notify('Deckung gebrochen · Zu wenig Ausdauer');
-        }
-      }
-      damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
+      shielded=previousImpact!==this.shieldImpact && !this.shieldImpact.broken;
+      if(shielded) color='#c8e4cf';
       if(combat.wardTime>0) combat.chargeWard(direction);
     }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
-    game.audio.play(actor===game.player?'hurt':'hit');
+    if(!shielded || !actor.hp) game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
-      actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
-      actor.posture=(actor.posture||0)+damage*.8*postureBonus;
       actor.postureDelay=1.4;
-      if(actor.posture>=actor.postureMax){
-        actor.posture=0;
+      if(this.addPosture(actor,damage*.8*postureBonus,actor.boss?76:actor.small?33:actor.kind?38:54)){
         actor.stagger=actor.boss?1.06:.68;
         actor.windup=actor.lunge=0;
         if(actor.intent) actor.intent=null;
@@ -4993,13 +5255,15 @@ class Combat {
 
   resolveSwing(strike,weapon) {
     const {game}=this;
+    const workshop=this.workshop;
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;
     const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
-    const heated=!this.practice && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
-    for(const foe of this.practice?[this.practice.foe]:game.foes){
+    const heated=!this.practice && !workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
+    const targets=workshop?[workshop.dummy]:this.practice?[this.practice.foe]:game.foes;
+    for(const foe of targets){
       if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         if(foe.practice){
@@ -5012,16 +5276,21 @@ class Combat {
         }else{
           const riposte=poised&&!hit;
           const fire=heated&&!hit;
-          const opening=foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
+          const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
           const puncture=weapon.style==='rapier' && opening;
           const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
-          this.hurt(foe,damage+(riposte?12:fire?10:0)+(puncture?5:0),riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+          const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
+          if(workshop){
+            foe.flash=.22;
+            workshop.damage+=total;
+            workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
+          }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
           quickCounter ||= puncture;
         }
         hit=true;
       }
     }
-    if(!this.practice) this.resolveDefeated();
+    if(!this.practice && !workshop) this.resolveDefeated();
     if(hit){
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -5035,7 +5304,7 @@ class Combat {
       }
       const heavy=weapon.style==='maul'||this.swingWeapon==='axe';
       const thrust=weapon.style==='rapier';
-      this.hitStop=heavy?.068:thrust?.022:.033;
+      this.hitStop=heavy?.083:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
     }
   }
@@ -5100,6 +5369,10 @@ class Combat {
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
     combat.guardBreak=Math.max(0,combat.guardBreak-dt);
+    if(combat.shieldImpact){
+      combat.shieldImpact.age+=dt;
+      if(combat.shieldImpact.age>=.24) combat.shieldImpact=null;
+    }
     combat.talismanCharge=Math.max(0,combat.talismanCharge-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
@@ -5145,7 +5418,8 @@ class Combat {
         }
       }
     }
-    if(combat.practice) combat.updatePractice(dt);
+    if(combat.workshop) combat.updateWorkshop(dt);
+    else if(combat.practice) combat.updatePractice(dt);
     else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
@@ -5153,7 +5427,7 @@ class Combat {
       if(game.player.hp>0) combat.companion.update(dt);
     }
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
-    if(game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
+    if(!combat.workshop && game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){
@@ -5661,8 +5935,8 @@ class GameInterface {
     const cleared=game.profile.runCleared.includes(game.area().id)&&!game.foes.some(foe=>foe.boss&&foe.hp>0);
     ui.areaProgress.textContent=cleared?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
-    ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
-    paintItemImage(ui.weaponImage,game.profile.weapon);
+    ui.weaponText.textContent=game.equipped().name+(!game.combat.workshop && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    paintItemImage(ui.weaponImage,game.combat.workshop?.id??game.profile.weapon);
     paintItemImage(ui.potionImage,game.profile.potion);
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
   }
@@ -6043,6 +6317,8 @@ class GameInterface {
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
     this.emptyMessage(this.menuContent,world.siteText(merchant));
+    if(merchant.shop==='smith')
+      this.menuButton('Zur Probefläche','Waffen und Veredelungen kostenlos ausprobieren',()=>this.showMenu('workshop'));
     if(profile.ending?.choice==='share' && merchant.id==='kessel-mara')
       this.menuButton('Der erste Wagen','Rückkehr nach Kesselstadt',()=>this.openHomecoming(merchant));
     if(merchant.id==='kessel-mara' && this.tradeMode!=='delivery'){
@@ -6074,6 +6350,47 @@ class GameInterface {
       },{disabled:!selling&&((!potions[id]&&owned>0)||profile.coins<cost),itemId:id});
       button.dataset.tradeItem=id;
     }
+  }
+
+  drawWorkshop(){
+    const {game}=this,{workshop}=game.combat;
+    this.menuDetail.textContent='Probewaffen und Veredelungen · Kostenlos';
+    const field=(label,choices,selected,name)=>{
+      const wrapper=document.createElement('label');
+      wrapper.className='map-select';
+      wrapper.textContent=label;
+      const select=document.createElement('select');
+      select.dataset.workshop=name;
+      for(const [id,title] of choices) select.append(new Option(title,id));
+      select.value=selected;
+      wrapper.append(select);
+      this.menuContent.append(wrapper);
+      return select;
+    };
+    const ids=[...new Set([game.profile.weapon,...game.profile.unlocked,...Object.keys(shopCatalog.smith).filter(id=>weapons[id])])];
+    const weapon=field('Waffe',ids.map(id=>[id,weapons[id].name]),workshop?.id??game.profile.weapon,'weapon');
+    const path=field('Veredelung',[['','Ohne Veredelung'],...Object.entries(forgePaths).map(([id,value])=>[id,value.name])],
+      workshop?.path??'','path');
+    const mode=field('Übung',[['strike','Schaden und Haltung'],['opening','Konterfenster'],['guard','Übungshieb blocken']],
+      workshop?.mode??'strike','mode');
+    const readout=document.createElement('p');
+    const change=()=>{
+      path.disabled=weapon.value==='fists';
+      if(path.disabled) path.value='';
+      mode.options[2].disabled=!weapons[weapon.value].block;
+      if(mode.value==='guard' && mode.options[2].disabled) mode.value='strike';
+      readout.textContent=this.weaponStats(forgedWeapon(weapon.value,path.value));
+    };
+    for(const input of [weapon,path,mode]) input.addEventListener('change',change);
+    change();
+    this.menuContent.append(readout);
+    this.menuButton('An die Puppe','Schaden, Ausdauer und Haltung werden im Hof angezeigt.',()=>{
+      game.combat.startWorkshop(weapon.value,path.value,mode.value);
+    }).dataset.workshopStart='';
+    if(workshop) this.menuButton('Probe beenden','Zurück zur eigenen Ausrüstung',()=>{
+      game.combat.finishWorkshop();
+      this.showMenu('');
+    }).dataset.workshopStop='';
   }
 
   forgeComparison(id){
@@ -6628,11 +6945,11 @@ class GameInterface {
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
+      practice:'Übungsplatz · Runa',workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
+      practice:'practice-menu',workshop:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
@@ -6663,6 +6980,8 @@ class GameInterface {
       else if(game.combat.fatalAttack) ui.emptyMessage(ui.menuContent,'Letzter Treffer · '+game.combat.fatalAttack);
     }else if(type==='map'){
       ui.drawMap();
+    }else if(type==='workshop'){
+      ui.drawWorkshop();
     }else if(type==='practice'){
       ui.menuDetail.textContent=game.profile.practiceComplete?'Grundübung bestanden':'Grundübung · Angriff und Rolle';
       ui.emptyMessage(ui.menuContent,ui.practiceSite.text);
@@ -6765,13 +7084,14 @@ class GameInterface {
     const shrine=roaming && world.nearbyShrine();
     const exit=roaming && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
-    const prompt=echo?'[E] '+echo.xp+' XP bergen':
+    const prompt=combat.workshop?'':echo?'[E] '+echo.xp+' XP bergen':
       returning?(returning.type==='wagon'?'[E] Karren anfahren':'[E] Laterne entzünden'):
       machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
         site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
+        site.workshop?' öffnen':site.sluiceValve?' drehen':
         site.reflection?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
@@ -6804,9 +7124,14 @@ class GameInterface {
       dodge:rolling?key('dodge')+' · Jetzt ausweichen':key('dodge')+' · Warte, bis der Hieb herunterkommt',
       counter:counterReady?key('pulse')+' · Jetzt mit dem geliehenen Runenstoß kontern':
         key('ward')+' · Geliehene Steinhaut aktivieren und den Hieb abfangen'};
-    ui.practiceHint.hidden=!combat.practice;
-    if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
-      ui.practiceHint.textContent=instructions[combat.practice.step];
+    const workshop=combat.workshop;
+    const report=workshop?workshop.mode==='guard' && workshop.blockText?workshop.blockText:
+      (workshop.mode==='guard'?'Übungshieb · '+key('guard')+' halten':
+        workshop.damage+' Schaden · '+workshop.cost+' AP · '+(workshop.broken?'Haltung gebrochen':Math.round(workshop.dummy.posture)+' / 76 Haltung')):
+      combat.practice?instructions[combat.practice.step]:'';
+    ui.practiceHint.hidden=!report || Boolean(ui.menuType);
+    const reportText=workshop && report?report+' · '+key('interact')+': Probe ändern':report;
+    if(ui.practiceHint.textContent!==reportText) ui.practiceHint.textContent=reportText;
     ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
     if(world.memory) ui.memoryHint.textContent='Boss-Erinnerung · '+(game.input.device==='pad'?
       'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');
@@ -7161,7 +7486,8 @@ const surfacePalettes={
   kessel:[[68,60,54],[106,90,75],[130,114,97],[36,54,60]],
   slag:[[54,41,44],[91,66,59],[125,95,71],[44,52,61]],
   heart:[[42,36,47],[71,57,65],[91,75,77],[36,54,60]],
-  cistern:[[32,48,54],[66,86,84],[97,109,91],[13,62,72]]
+  cistern:[[32,48,54],[66,86,84],[97,109,91],[13,62,72]],
+  sluiceworks:[[29,42,49],[57,76,80],[98,105,93],[12,52,68]]
 };
 const pixelsPerUnit=34;
 const fieldResolution=5;
@@ -8187,7 +8513,8 @@ const habitats={
     [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']],
   heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']],
   cistern:[[-6.3,4.4,'fungi'],[-4.8,2.25,'shale'],[5.8,4.45,'shale'],[-6.7,-3.9,'fungi'],
-    [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']]
+    [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']],
+  sluiceworks:[[-8.05,3.8,'fungi'],[7.48,4.4,'shale'],[-8.3,-6.8,'shale'],[7.68,-7.7,'fungi']]
 };
 
 class WorldScenery {
@@ -8643,6 +8970,118 @@ class WorldScenery {
     terrain.block(x-.72,y+.20,z,1.44,.28,.57,stone);
     r.polygon([p(-.72,-.22,.19),p(.72,-.22,.19),p(.72,.20,.19),p(-.72,.20,.19)],'#142b34');
     for(let i=0;i<6;i++) r.glyph(x-.57+i*.23,y+.36,z+.57,i,'#9cc8be',Math.max(7,r.scale*.18));
+  }
+
+  sluiceValve(site){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const {x,y}=site,z=world.groundHeight(x,y);
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const palette=['#6c8481','#3d5159','#55666a'];
+    const open=site.id===drainValve && game.profile.discoveries.includes(drainValve);
+    terrain.block(x-.37,y-.29,z,.74,.58,.21,palette);
+    terrain.block(x-.15,y-.13,z+.21,.30,.26,.47,palette);
+    const center=p(0,.15,.82);
+    const frame=Array.from({length:16},(_,i)=>{
+      const a=i/16*Math.PI*2;
+      return p(Math.cos(a)*.35,.15,.82+Math.sin(a)*.35);
+    });
+    r.polygon(frame,open?'#86b4a1':'#a08a69');
+    r.polygon(frame.map(([u,v])=>[center[0]+(u-center[0])*.78,center[1]+(v-center[1])*.78]),'#2c4046');
+    ctx.save();
+    ctx.fillStyle=open?'#d1f6c2':'#f3d9aa';
+    ctx.font='700 '+Math.max(14,scale*.33)+'px system-ui';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(site.sluiceValve,...center);
+    ctx.restore();
+  }
+
+  drawCisternFlow(){
+    const {game}=this,{world,sceneRenderer:r}=game,{ctx,scale}=r;
+    const points=[[-5.65,-2.62],[-5.58,-4.36],[-5.18,-5.58],[-4.37,-6.53],[-3.30,-6.77]];
+    const at=(x,y)=>r.project(x,y,world.groundHeight(x,y)+.036);
+    ctx.save();
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(...at(x,y)):ctx.moveTo(...at(x,y)));
+    ctx.strokeStyle='#253d45';
+    ctx.lineWidth=Math.max(2,scale*.19);
+    ctx.stroke();
+    ctx.strokeStyle='#54848a';
+    ctx.lineWidth=Math.max(1,scale*.052);
+    ctx.stroke();
+    const draining=game.profile.discoveries.includes(drainValve);
+    const drift=stillWorld?.matches?.45:game.time*(draining?2.45:.95);
+    for(let i=1;i<points.length;i++){
+      const [x0,y0]=points[i-1],[x1,y1]=points[i];
+      const t=(drift+i*.28)%1;
+      ctx.globalAlpha=.5*Math.sin(t*Math.PI);
+      ctx.strokeStyle='#bbded0';
+      ctx.beginPath();
+      ctx.moveTo(...at(x0+(x1-x0)*t,y0+(y1-y0)*t));
+      ctx.lineTo(...at(x0+(x1-x0)*Math.min(t+.24,1),y0+(y1-y0)*Math.min(t+.24,1)));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  sluicePipe(_x,y){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const stone=['#627d80','#35515c','#476069'];
+    const iron=['#7b9b9b','#3e5961','#506e71'];
+    terrain.block(-6.3,y-.54,0,12.6,1.08,1.9,stone);
+    terrain.block(-6.55,y-.61,0,13.1,.84,.13,iron);
+    for(const x of sluiceLanes.x){
+      const p=(v,h)=>r.project(x+v,y+.62,world.groundHeight(x+v,y+.62)+h);
+      const arch=[[-.82,.12],[-.82,.81],[-.57,1.16],[0,1.34],[.57,1.16],[.82,.81],[.82,.12]];
+      r.polygon(arch.map(([v,h])=>p(v,h)),'#111f28');
+      ctx.save();
+      ctx.lineWidth=Math.max(1.7,scale*.069);
+      ctx.strokeStyle='#9bafa3';
+      ctx.beginPath();
+      arch.forEach(([v,h],i)=>i?ctx.lineTo(...p(v,h)):ctx.moveTo(...p(v,h)));
+      ctx.stroke();
+      ctx.strokeStyle='#5e7f79';
+      ctx.lineWidth=Math.max(1,scale*.046);
+      for(const pin of [-.49,-.25,0,.25,.49]){
+        ctx.beginPath();ctx.moveTo(...p(pin,.12));ctx.lineTo(...p(pin,1.14-Math.abs(pin)*.38));ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  workshopDummy(dummy,workshop){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const {x,y}=dummy,z=world.groundHeight(x,y);
+    const windup=workshop?.mode==='guard' && workshop.clock<1.02?workshop.clock/1.02:0;
+    const sway=dummy.flash>0?Math.sin(dummy.flash*42)*.085:0;
+    const swing=workshop?.mode==='guard' && workshop.clock>=1.02 && workshop.clock<1.30?
+      Math.sin((workshop.clock-1.02)/.28*Math.PI):0;
+    const p=(u,v,h)=>r.project(x+u+sway*h,y+v,z+h);
+    terrain.block(x-.34,y-.28,z,.68,.56,.14,['#918173','#504843','#65584d']);
+    r.polygon([p(-.085,0,.12),p(.085,0,.12),p(.085,0,.98),p(-.085,0,.98)],'#8b674b');
+    r.polygon([p(-.39,0,.68),p(-.27,0,1.24),p(.24,0,1.24),p(.40,0,.69),p(.11,0,.52),p(-.16,0,.53)],
+      dummy.flash?'#f0d7a4':'#b99261');
+    r.polygon([p(-.16,0,1.27),p(-.19,0,1.52),p(.12,0,1.58),p(.20,0,1.32)],'#cfb78b');
+    r.polygon([p(-.35,.015,.83),p(-.37,.015,.92),p(.37,.015,.92),p(.37,.015,.83)],'#69574a');
+    ctx.save();
+    ctx.lineWidth=Math.max(2,scale*.072);
+    ctx.strokeStyle='#554c40';
+    ctx.beginPath();
+    ctx.moveTo(...p(.30,0,.81));ctx.lineTo(...p(.73,swing*.90,.91+windup*.54));ctx.stroke();
+    if(windup>.14){
+      const tip=p(.71,0,1.05+windup*.62);
+      ctx.fillStyle=windup>.74?'#fff1c1':'#ebad70';
+      ctx.beginPath();ctx.arc(...tip,Math.max(2,scale*.058),0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  workshopProp(){
+    const workshop=this.game.combat.workshop;
+    const dummy=workshop?.dummy??{x:smithYard.x,y:smithYard.y-1.30,flash:0};
+    return {...dummy,shadowRadius:.46,draw:()=>this.workshopDummy(dummy,workshop)};
   }
 
   house(house,seed){
@@ -9331,6 +9770,7 @@ class SceneRenderer {
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);
     drawMistBridge(game);
+    if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
     const ford=game.area().id==='ford' && !world.memory;
     if(ford && game.profile.defeatedBosses.includes('eye-keeper')) terrain.hiddenReflection(fordReflection);
@@ -9367,7 +9807,9 @@ class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
+        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
+          site.sluiceValve?this.landscapes.sluiceValve(site):terrain.frontier.site(site)})),
+      ...(game.area().id==='kessel'?[this.landscapes.workshopProp()]:[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)}]:[]),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
@@ -9539,8 +9981,8 @@ class TerrainRenderer {
     }
     const path=surface.path(x+.5,y+.5)>.21;
     const region=game.area().id;
-    if((region==='kessel'||region==='heart'||region==='cistern')&&path) this.cobbles(x,y);
-    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart','cistern'].includes(region)){
+    if((region==='kessel'||region==='heart'||region==='cistern'||region==='sluiceworks')&&path) this.cobbles(x,y);
+    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart','cistern','sluiceworks'].includes(region)){
       this.grass(x,y,Math.floor(seed*4));
     }
     if(seed>.46) this.gravel(x,y);
@@ -9851,10 +10293,11 @@ class TerrainRenderer {
       aurora:[[-8.75,-4.6],[1.4,-3.9],[4.5,6.7],[5.5,-8.2]],
       archive:[[.08,-7.15],[2.8,-3.15],[3.6,.67],[-5.9,4.7],[8.65,5.55]],
       roots:[[-4.7,-9.6],[-4.95,-3.0],[-.65,1.3],[2.19,7.22],[6.62,10.48]],
-      kessel:[[-9.75,.3],[-5.48,-.38],[-2.8,2.1],[-1.95,-1.05],[2.92,-.65],[5.3,1.35],[9.3,.46]],
+      kessel:[[-9.75,.3],[-5.48,-.38],[-2.8,2.1],[-1.95,-1.05],[2.92,-.65],[5.3,1.35],[9.3,.46],[-.72,-5.32]],
       slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]],
       heart:[[-2.5,8.9],[2.3,6.95],[-2.32,1.83],[2.61,.12],[-2.38,-4.88],[2.45,-5.1]],
-      cistern:[[-1.85,7.85],[1.5,4.2],[-2.65,-2.14],[1.99,-4.07]]
+      cistern:[[-1.85,7.85],[1.5,4.2],[-2.65,-2.14],[1.99,-4.07],[-1.18,-8.13]],
+      sluiceworks:[[-2.55,7.12],[2.31,5.9],[-6.36,1.15],[6.36,1.15],[-2.15,-7.3],[2.1,-7.3]]
     };
     const posts=lights[area].map(([x,y])=>({x,y}));
     if(this.game.profile.ending?.choice==='share' && area==='ford')
@@ -9879,6 +10322,9 @@ class TerrainRenderer {
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
     if(area==='roots'||area==='kessel'||area==='slag') return [];
+    if(area==='sluiceworks') return [[-7.15,1.8],[7.15,1.8],[-7.15,-5],[7.15,-5]].map(([x,y],i)=>({
+      x,y,draw:()=>this.archivePillar(x,y,i)
+    }));
     if(area==='cistern') return [[-3.3,6.5],[3.3,6.5],[-3.3,1.6],[3.3,1.6],[-3.3,-4.2],[3.3,-4.2]].map(([x,y],i)=>({
       x,y,draw:()=>this.archivePillar(x,y,i)
     }));
@@ -10212,7 +10658,7 @@ class CharacterRenderer {
     const {body,head}=game.profile.armor;
     const longCoat=body==='citycoat'||body==='woven';
     const foundryVisor=head==='forgemask';
-    const unarmed=game.profile.weapon==='fists';
+    const unarmed=game.equipped()===weapons.fists;
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
     const direction=game.aim;
@@ -10230,8 +10676,10 @@ class CharacterRenderer {
     const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const fall=combat.playerDeath?clamp(combat.playerDeath.age/.65,0,1)**1.65:0;
-    const turn=game.roll?rollPhase*Math.PI*2:-fall*1.35;
-    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:fall*.25;
+    const buckled=combat.guardBreak>0?Math.sin((1-combat.guardBreak/.85)*Math.PI)**.72:0;
+    const hit=combat.shieldImpact&&!combat.shieldImpact.broken?Math.max(0,1-combat.shieldImpact.age/.19):0;
+    const turn=game.roll?rollPhase*Math.PI*2:-fall*1.35-buckled*.29-hit*.075;
+    const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:fall*.25+buckled*.28;
     const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
     const faces=[];
     const bladeSparks=[];
@@ -10486,7 +10934,7 @@ class CharacterRenderer {
       if(weapon.block){
         const raised=combat.guarding;
         const bash=swinging?Math.sin((1-game.attack/weapon.duration)*Math.PI):0;
-        const ward=(v,h,depth=0)=>point((raised?.05:.37)+v,.29+depth+bash*.48,(raised?.99:.65)+h+bash*.12);
+        const ward=(v,h,depth=0)=>point((raised?.05:.37)+v,.29+depth+bash*.48-hit*.15,(raised?.99:.65)+h+bash*.12-buckled*.22);
         const rim=[[-.28,.28],[-.17,.37],[.17,.37],[.28,.28],[.24,-.20],[0,-.37],[-.24,-.20]];
         const bright=weapon.tier===2;
         for(let i=0;i<rim.length;i++){
@@ -10609,7 +11057,8 @@ class CharacterRenderer {
       }
     }
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
-    if(game.profile.offhand && !game.equipped().block && use?.id!=='heal') drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
+    if(!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal')
+      drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
     for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
       if(sceneRenderer.surfaceFace) sceneRenderer.surfaceFace(panel.points,panel.color,panel.seed,'gear');
       else sceneRenderer.polygon(panel.points,panel.color);
@@ -11423,7 +11872,7 @@ class Game {
   }
 
   equipped() {
-    return weapons[this.profile.weapon];
+    return weapons[this.combat?.workshop?.id??this.profile.weapon];
   }
 
   xpNeeded() {
@@ -11460,6 +11909,7 @@ class Game {
     const combat = this.combat;
     ui.showMenu('');
     combat.finishPractice();
+    combat.finishWorkshop();
     world.visited.delete(this.area().id);
     const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
     if(checkpoint>=0){
@@ -11577,10 +12027,19 @@ class Game {
     const {ui,world,combat}=this;
     if(world.endingAge!==null) return;
     if(action==='pause'){
+      if(combat.workshop && !ui.menuType){
+        combat.finishWorkshop();
+        return;
+      }
       if(world.memory?.outcome) world.leaveMemory();
       else ui.showMenu(ui.menuType?'':'pause');
       return;
     }
+    if(combat.workshop && action==='padMenu'){
+      ui.showMenu('workshop');
+      return;
+    }
+    if(combat.workshop && !['interact','strike','dodge','zoomIn','zoomOut','guard'].includes(action)) return;
     const menus=['wheel','bag','skills','map','journal','padMenu'];
     if(world.memory && (menus.includes(action) && action!=='padMenu' || action==='restart')) return;
     if(ui.menuType==='pause'||ui.menuType==='restart'||ui.menuType==='bindings'||ui.menuType==='saves') return;

@@ -1,5 +1,5 @@
 import { clamp } from "./math.js";
-import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings } from "./data.js";
+import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -24,7 +24,8 @@ const habitats={
     [4.6,-4.6,'basalt'],[7.4,-5.7,'basalt'],[9.3,3.5,'basalt'],[4.9,8.3,'shale']],
   heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']],
   cistern:[[-6.3,4.4,'fungi'],[-4.8,2.25,'shale'],[5.8,4.45,'shale'],[-6.7,-3.9,'fungi'],
-    [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']]
+    [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']],
+  sluiceworks:[[-8.05,3.8,'fungi'],[7.48,4.4,'shale'],[-8.3,-6.8,'shale'],[7.68,-7.7,'fungi']]
 };
 
 export class WorldScenery {
@@ -480,6 +481,118 @@ export class WorldScenery {
     terrain.block(x-.72,y+.20,z,1.44,.28,.57,stone);
     r.polygon([p(-.72,-.22,.19),p(.72,-.22,.19),p(.72,.20,.19),p(-.72,.20,.19)],'#142b34');
     for(let i=0;i<6;i++) r.glyph(x-.57+i*.23,y+.36,z+.57,i,'#9cc8be',Math.max(7,r.scale*.18));
+  }
+
+  sluiceValve(site){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const {x,y}=site,z=world.groundHeight(x,y);
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const palette=['#6c8481','#3d5159','#55666a'];
+    const open=site.id===drainValve && game.profile.discoveries.includes(drainValve);
+    terrain.block(x-.37,y-.29,z,.74,.58,.21,palette);
+    terrain.block(x-.15,y-.13,z+.21,.30,.26,.47,palette);
+    const center=p(0,.15,.82);
+    const frame=Array.from({length:16},(_,i)=>{
+      const a=i/16*Math.PI*2;
+      return p(Math.cos(a)*.35,.15,.82+Math.sin(a)*.35);
+    });
+    r.polygon(frame,open?'#86b4a1':'#a08a69');
+    r.polygon(frame.map(([u,v])=>[center[0]+(u-center[0])*.78,center[1]+(v-center[1])*.78]),'#2c4046');
+    ctx.save();
+    ctx.fillStyle=open?'#d1f6c2':'#f3d9aa';
+    ctx.font='700 '+Math.max(14,scale*.33)+'px system-ui';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(site.sluiceValve,...center);
+    ctx.restore();
+  }
+
+  drawCisternFlow(){
+    const {game}=this,{world,sceneRenderer:r}=game,{ctx,scale}=r;
+    const points=[[-5.65,-2.62],[-5.58,-4.36],[-5.18,-5.58],[-4.37,-6.53],[-3.30,-6.77]];
+    const at=(x,y)=>r.project(x,y,world.groundHeight(x,y)+.036);
+    ctx.save();
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(...at(x,y)):ctx.moveTo(...at(x,y)));
+    ctx.strokeStyle='#253d45';
+    ctx.lineWidth=Math.max(2,scale*.19);
+    ctx.stroke();
+    ctx.strokeStyle='#54848a';
+    ctx.lineWidth=Math.max(1,scale*.052);
+    ctx.stroke();
+    const draining=game.profile.discoveries.includes(drainValve);
+    const drift=stillWorld?.matches?.45:game.time*(draining?2.45:.95);
+    for(let i=1;i<points.length;i++){
+      const [x0,y0]=points[i-1],[x1,y1]=points[i];
+      const t=(drift+i*.28)%1;
+      ctx.globalAlpha=.5*Math.sin(t*Math.PI);
+      ctx.strokeStyle='#bbded0';
+      ctx.beginPath();
+      ctx.moveTo(...at(x0+(x1-x0)*t,y0+(y1-y0)*t));
+      ctx.lineTo(...at(x0+(x1-x0)*Math.min(t+.24,1),y0+(y1-y0)*Math.min(t+.24,1)));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  sluicePipe(_x,y){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const stone=['#627d80','#35515c','#476069'];
+    const iron=['#7b9b9b','#3e5961','#506e71'];
+    terrain.block(-6.3,y-.54,0,12.6,1.08,1.9,stone);
+    terrain.block(-6.55,y-.61,0,13.1,.84,.13,iron);
+    for(const x of sluiceLanes.x){
+      const p=(v,h)=>r.project(x+v,y+.62,world.groundHeight(x+v,y+.62)+h);
+      const arch=[[-.82,.12],[-.82,.81],[-.57,1.16],[0,1.34],[.57,1.16],[.82,.81],[.82,.12]];
+      r.polygon(arch.map(([v,h])=>p(v,h)),'#111f28');
+      ctx.save();
+      ctx.lineWidth=Math.max(1.7,scale*.069);
+      ctx.strokeStyle='#9bafa3';
+      ctx.beginPath();
+      arch.forEach(([v,h],i)=>i?ctx.lineTo(...p(v,h)):ctx.moveTo(...p(v,h)));
+      ctx.stroke();
+      ctx.strokeStyle='#5e7f79';
+      ctx.lineWidth=Math.max(1,scale*.046);
+      for(const pin of [-.49,-.25,0,.25,.49]){
+        ctx.beginPath();ctx.moveTo(...p(pin,.12));ctx.lineTo(...p(pin,1.14-Math.abs(pin)*.38));ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  workshopDummy(dummy,workshop){
+    const {game}=this,{terrain,sceneRenderer:r,world}=game,{ctx,scale}=r;
+    const {x,y}=dummy,z=world.groundHeight(x,y);
+    const windup=workshop?.mode==='guard' && workshop.clock<1.02?workshop.clock/1.02:0;
+    const sway=dummy.flash>0?Math.sin(dummy.flash*42)*.085:0;
+    const swing=workshop?.mode==='guard' && workshop.clock>=1.02 && workshop.clock<1.30?
+      Math.sin((workshop.clock-1.02)/.28*Math.PI):0;
+    const p=(u,v,h)=>r.project(x+u+sway*h,y+v,z+h);
+    terrain.block(x-.34,y-.28,z,.68,.56,.14,['#918173','#504843','#65584d']);
+    r.polygon([p(-.085,0,.12),p(.085,0,.12),p(.085,0,.98),p(-.085,0,.98)],'#8b674b');
+    r.polygon([p(-.39,0,.68),p(-.27,0,1.24),p(.24,0,1.24),p(.40,0,.69),p(.11,0,.52),p(-.16,0,.53)],
+      dummy.flash?'#f0d7a4':'#b99261');
+    r.polygon([p(-.16,0,1.27),p(-.19,0,1.52),p(.12,0,1.58),p(.20,0,1.32)],'#cfb78b');
+    r.polygon([p(-.35,.015,.83),p(-.37,.015,.92),p(.37,.015,.92),p(.37,.015,.83)],'#69574a');
+    ctx.save();
+    ctx.lineWidth=Math.max(2,scale*.072);
+    ctx.strokeStyle='#554c40';
+    ctx.beginPath();
+    ctx.moveTo(...p(.30,0,.81));ctx.lineTo(...p(.73,swing*.90,.91+windup*.54));ctx.stroke();
+    if(windup>.14){
+      const tip=p(.71,0,1.05+windup*.62);
+      ctx.fillStyle=windup>.74?'#fff1c1':'#ebad70';
+      ctx.beginPath();ctx.arc(...tip,Math.max(2,scale*.058),0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  workshopProp(){
+    const workshop=this.game.combat.workshop;
+    const dummy=workshop?.dummy??{x:smithYard.x,y:smithYard.y-1.30,flash:0};
+    return {...dummy,shadowRadius:.46,draw:()=>this.workshopDummy(dummy,workshop)};
   }
 
   house(house,seed){

@@ -46,7 +46,7 @@ export class Game {
   }
 
   equipped() {
-    return weapons[this.profile.weapon];
+    return weapons[this.combat?.workshop?.id??this.profile.weapon];
   }
 
   xpNeeded() {
@@ -83,6 +83,7 @@ export class Game {
     const combat = this.combat;
     ui.showMenu('');
     combat.finishPractice();
+    combat.finishWorkshop();
     world.visited.delete(this.area().id);
     const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
     if(checkpoint>=0){
@@ -200,10 +201,19 @@ export class Game {
     const {ui,world,combat}=this;
     if(world.endingAge!==null) return;
     if(action==='pause'){
+      if(combat.workshop && !ui.menuType){
+        combat.finishWorkshop();
+        return;
+      }
       if(world.memory?.outcome) world.leaveMemory();
       else ui.showMenu(ui.menuType?'':'pause');
       return;
     }
+    if(combat.workshop && action==='padMenu'){
+      ui.showMenu('workshop');
+      return;
+    }
+    if(combat.workshop && !['interact','strike','dodge','zoomIn','zoomOut','guard'].includes(action)) return;
     const menus=['wheel','bag','skills','map','journal','padMenu'];
     if(world.memory && (menus.includes(action) && action!=='padMenu' || action==='restart')) return;
     if(ui.menuType==='pause'||ui.menuType==='restart'||ui.menuType==='bindings'||ui.menuType==='saves') return;

@@ -211,10 +211,12 @@ export class GameInput {
     guard.toggleAttribute('data-guarding',game.combat.guarding);
     for(const action of ['pulse','ward','rift']){
       const button=this.touchButtons.get(action);
-      button.hidden=!game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
+      button.hidden=Boolean(game.combat.workshop) || !game.profile.talents.includes(action) && !(game.combat.practice?.advanced && action!=='rift');
       button.disabled=game.combat.cooldowns[action]>0;
     }
     const item=this.touchButtons.get('item');
+    item.disabled=Boolean(game.combat.workshop);
+    this.touchButtons.get('map').disabled=Boolean(game.combat.workshop);
     const label=game.profile.potion==='heal'?'Heilen':'Ausdauer';
     if(item.textContent!==label) item.textContent=label;
   }

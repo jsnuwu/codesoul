@@ -2,7 +2,7 @@ import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, trainingArms } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, trainingArms, shopCatalog } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -87,8 +87,8 @@ export class GameInterface {
     const cleared=game.profile.runCleared.includes(game.area().id)&&!game.foes.some(foe=>foe.boss&&foe.hp>0);
     ui.areaProgress.textContent=cleared?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
-    ui.weaponText.textContent=game.equipped().name+(game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
-    paintItemImage(ui.weaponImage,game.profile.weapon);
+    ui.weaponText.textContent=game.equipped().name+(!game.combat.workshop && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    paintItemImage(ui.weaponImage,game.combat.workshop?.id??game.profile.weapon);
     paintItemImage(ui.potionImage,game.profile.potion);
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
   }
@@ -469,6 +469,8 @@ export class GameInterface {
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
     this.emptyMessage(this.menuContent,world.siteText(merchant));
+    if(merchant.shop==='smith')
+      this.menuButton('Zur Probefläche','Waffen und Veredelungen kostenlos ausprobieren',()=>this.showMenu('workshop'));
     if(profile.ending?.choice==='share' && merchant.id==='kessel-mara')
       this.menuButton('Der erste Wagen','Rückkehr nach Kesselstadt',()=>this.openHomecoming(merchant));
     if(merchant.id==='kessel-mara' && this.tradeMode!=='delivery'){
@@ -500,6 +502,47 @@ export class GameInterface {
       },{disabled:!selling&&((!potions[id]&&owned>0)||profile.coins<cost),itemId:id});
       button.dataset.tradeItem=id;
     }
+  }
+
+  drawWorkshop(){
+    const {game}=this,{workshop}=game.combat;
+    this.menuDetail.textContent='Probewaffen und Veredelungen · Kostenlos';
+    const field=(label,choices,selected,name)=>{
+      const wrapper=document.createElement('label');
+      wrapper.className='map-select';
+      wrapper.textContent=label;
+      const select=document.createElement('select');
+      select.dataset.workshop=name;
+      for(const [id,title] of choices) select.append(new Option(title,id));
+      select.value=selected;
+      wrapper.append(select);
+      this.menuContent.append(wrapper);
+      return select;
+    };
+    const ids=[...new Set([game.profile.weapon,...game.profile.unlocked,...Object.keys(shopCatalog.smith).filter(id=>weapons[id])])];
+    const weapon=field('Waffe',ids.map(id=>[id,weapons[id].name]),workshop?.id??game.profile.weapon,'weapon');
+    const path=field('Veredelung',[['','Ohne Veredelung'],...Object.entries(forgePaths).map(([id,value])=>[id,value.name])],
+      workshop?.path??'','path');
+    const mode=field('Übung',[['strike','Schaden und Haltung'],['opening','Konterfenster'],['guard','Übungshieb blocken']],
+      workshop?.mode??'strike','mode');
+    const readout=document.createElement('p');
+    const change=()=>{
+      path.disabled=weapon.value==='fists';
+      if(path.disabled) path.value='';
+      mode.options[2].disabled=!weapons[weapon.value].block;
+      if(mode.value==='guard' && mode.options[2].disabled) mode.value='strike';
+      readout.textContent=this.weaponStats(forgedWeapon(weapon.value,path.value));
+    };
+    for(const input of [weapon,path,mode]) input.addEventListener('change',change);
+    change();
+    this.menuContent.append(readout);
+    this.menuButton('An die Puppe','Schaden, Ausdauer und Haltung werden im Hof angezeigt.',()=>{
+      game.combat.startWorkshop(weapon.value,path.value,mode.value);
+    }).dataset.workshopStart='';
+    if(workshop) this.menuButton('Probe beenden','Zurück zur eigenen Ausrüstung',()=>{
+      game.combat.finishWorkshop();
+      this.showMenu('');
+    }).dataset.workshopStop='';
   }
 
   forgeComparison(id){
@@ -1054,11 +1097,11 @@ export class GameInterface {
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
-      practice:'Übungsplatz · Runa',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
+      practice:'Übungsplatz · Runa',workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      practice:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
+      practice:'practice-menu',workshop:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
@@ -1089,6 +1132,8 @@ export class GameInterface {
       else if(game.combat.fatalAttack) ui.emptyMessage(ui.menuContent,'Letzter Treffer · '+game.combat.fatalAttack);
     }else if(type==='map'){
       ui.drawMap();
+    }else if(type==='workshop'){
+      ui.drawWorkshop();
     }else if(type==='practice'){
       ui.menuDetail.textContent=game.profile.practiceComplete?'Grundübung bestanden':'Grundübung · Angriff und Rolle';
       ui.emptyMessage(ui.menuContent,ui.practiceSite.text);
@@ -1191,13 +1236,14 @@ export class GameInterface {
     const shrine=roaming && world.nearbyShrine();
     const exit=roaming && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
-    const prompt=echo?'[E] '+echo.xp+' XP bergen':
+    const prompt=combat.workshop?'':echo?'[E] '+echo.xp+' XP bergen':
       returning?(returning.type==='wagon'?'[E] Karren anfahren':'[E] Laterne entzünden'):
       machine?'[E] Spielautomat':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
         site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
+        site.workshop?' öffnen':site.sluiceValve?' drehen':
         site.reflection?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
@@ -1230,9 +1276,14 @@ export class GameInterface {
       dodge:rolling?key('dodge')+' · Jetzt ausweichen':key('dodge')+' · Warte, bis der Hieb herunterkommt',
       counter:counterReady?key('pulse')+' · Jetzt mit dem geliehenen Runenstoß kontern':
         key('ward')+' · Geliehene Steinhaut aktivieren und den Hieb abfangen'};
-    ui.practiceHint.hidden=!combat.practice;
-    if(combat.practice && ui.practiceHint.textContent!==instructions[combat.practice.step])
-      ui.practiceHint.textContent=instructions[combat.practice.step];
+    const workshop=combat.workshop;
+    const report=workshop?workshop.mode==='guard' && workshop.blockText?workshop.blockText:
+      (workshop.mode==='guard'?'Übungshieb · '+key('guard')+' halten':
+        workshop.damage+' Schaden · '+workshop.cost+' AP · '+(workshop.broken?'Haltung gebrochen':Math.round(workshop.dummy.posture)+' / 76 Haltung')):
+      combat.practice?instructions[combat.practice.step]:'';
+    ui.practiceHint.hidden=!report || Boolean(ui.menuType);
+    const reportText=workshop && report?report+' · '+key('interact')+': Probe ändern':report;
+    if(ui.practiceHint.textContent!==reportText) ui.practiceHint.textContent=reportText;
     ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
     if(world.memory) ui.memoryHint.textContent='Boss-Erinnerung · '+(game.input.device==='pad'?
       'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');

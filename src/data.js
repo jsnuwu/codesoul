@@ -75,7 +75,8 @@ export const armorItems = {
   frostscale:{name:'Reifschuppenpanzer',slot:'body',guard:.32,colors:['#b8d5d8','#5f8593','#364d62'],hiddenUntilFound:true},
   rootvisor:{name:'Wurzelvisier',slot:'head',guard:.19,colors:['#bc9c74','#776450','#403e38'],hiddenUntilFound:true},
   citycoat:{name:'Nietenmantel',slot:'body',guard:.25,colors:['#b8a18e','#77615b','#443f48'],hiddenUntilFound:true},
-  forgemask:{name:'Gießermaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true}
+  forgemask:{name:'Gießermaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true},
+  sluicecoat:{name:'Mantel der Schleusenwache',slot:'body',guard:.28,colors:['#78998b','#45635f','#2b4446'],hiddenUntilFound:true}
 };
 
 export const keepsakes={
@@ -104,6 +105,10 @@ export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,
 export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
   text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
+export const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
+  text:'Hier kannst du Waffen gegen die Puppe testen und mit Schilden einen Übungshieb abfangen.'};
+export const drainValve='cistern-drain';
+export const sluiceLanes={x:[-4.35,0,4.35],from:-9.24,to:6.25,half:.78};
 export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
 export const endings={
@@ -330,6 +335,7 @@ export const areas = [
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
         text:'Ivos Klingen entstehen in der Kupferschmiede am Platz.',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
+      smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
         afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Im Nordteich der Furt sehe ich wieder das Spiegelbild der alten Laterne. Die steht seit Jahren kalt am Ufer.“'}
@@ -366,10 +372,26 @@ export const areas = [
   {id:'cistern',name:'Versunkene Zisterne',optional:true,safe:true,underground:true,entry:{x:0,y:8.68},
     shrine:{x:-2.85,y:4.9},sites:[
       {id:'cistern-ledger',name:'Tafel der Furtwache',x:-2.7,y:-2.66,
-        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Unter den Worten ist der alte Flutschild eingraviert.'}
+        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Darunter steht: „Zum Wartungsgang den Ablauf öffnen. Folgt dem Wasser bis zum Zeichen ▼.“'},
+      {id:'cistern-fill',name:'Schleusenrad ○',x:-4.25,y:-4.60,sluiceValve:'○',
+        text:'Hinter dem Rad rauscht der Zulauf. Das Wasser drückt gegen das Schott zum Wartungsgang.'},
+      {id:'cistern-level',name:'Schleusenrad ≋',x:3.82,y:-2.88,sluiceValve:'≋',
+        text:'Das Ausgleichsrad hält die beiden Becken auf gleicher Höhe. Der Riegel am Schott bewegt sich nicht.'},
+      {id:drainValve,name:'Schleusenrad ▼',x:-3.18,y:-6.78,sluiceValve:'▼',
+        text:'Du öffnest den Ablauf. Das Wasser sinkt unter den Riegel und der Wartungsgang wird frei.'}
     ],treasure:[
       {id:'floodshield',x:2.46,y:-4.7,loot:{floodshield:1,coins:18}}
-    ],encounter:[]}
+    ],encounter:[]},
+  {id:'sluiceworks',name:'Alter Schleusengang',optional:true,underground:true,entry:{x:0,y:8.65},
+    shrine:{x:-2.9,y:8.05},sites:[
+      {id:'sluiceworks-warning',name:'Schild an der Rohrbrücke',x:-2.27,y:6.03,
+        text:'„Wenn ein Rohr zu hämmern beginnt, betritt die trockenen Stege zwischen den drei Rinnen.“'}
+    ],treasure:[
+      {id:'watch-coat',x:-2.25,y:-7.85,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
+    ],encounter:[
+      {x:1.75,y:-2.85,hp:398,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
+        bossId:'sluice-warden',name:'Der Schleusenwächter'}
+    ]}
 ];
 
 export const bossIndex=Object.fromEntries([
@@ -420,7 +442,11 @@ export const routes=[
     {index:7,x:-3.94,y:-6.94,dx:0,dy:1,shaft:true,shortcut:'service-shaft',canUnlock:true,
       gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
   [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}],
-  [{index:1,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Treppe zur Versunkenen Furt'}]
+  [{index:1,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Treppe zur Versunkenen Furt'},
+    {index:11,x:-.28,y:-8.27,dx:0,dy:-1,shaft:true,gate:'Schott zum Wartungsgang',
+      requires:[drainValve],requiredText:'Wasserdruck hält das Schott zu. Auf der Tafel der Furtwache steht, welche Schleuse du öffnen musst.',
+      label:'In den Alten Schleusengang'}],
+  [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}]
 ];
 
 export const enemyMoves = {

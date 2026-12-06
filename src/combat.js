@@ -1,4 +1,4 @@
-import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons } from "./data.js";
+import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { CombatCompanion } from "./companion.js";
@@ -38,6 +38,7 @@ export class Combat {
     this.riftWake=null;
     this.talismanCharge=0;
     this.guardBreak=0;
+    this.shieldImpact=null;
   }
 
   get swingSpec(){
@@ -49,6 +50,65 @@ export class Combat {
     const {game}=this;
     return game.active && game.equipped().block && !game.ui.menuType && !game.world.passage &&
       !game.attack && !game.roll && !this.usingItem && !this.riftCast && !this.guardBreak && game.input.holding('guard');
+  }
+
+  startWorkshop(id,path,mode){
+    const {game}=this,{world,sceneRenderer}=game;
+    const site=world.nearbySite();
+    if(!game.active || game.area().id!=='kessel' || game.ui.menuType!=='workshop' ||
+       !this.workshop && !(site?.workshop || site?.shop==='smith') ||
+       !Object.hasOwn(weapons,id) || !game.profile.unlocked.includes(id) && !Object.hasOwn(shopCatalog.smith,id) && id!=='fists')
+      return false;
+    const previous=this.workshop?.previous??{
+      player:{...game.player},aim:game.aim,stamina:game.stamina,zoom:sceneRenderer.targetZoom,
+      combat:{cooldowns:{...this.cooldowns},wardTime:this.wardTime,wardCharge:this.wardCharge,
+        riposteTime:this.riposteTime,talismanCharge:this.talismanCharge,guardBreak:this.guardBreak,
+        shieldImpact:this.shieldImpact,rollRiposte:this.rollRiposte,sprintDelay:this.sprintDelay,lifeDelay:this.lifeDelay,
+        attackSpec:this.attackSpec,swingWeapon:this.swingWeapon,swingSide:this.swingSide,nextSide:this.nextSide}
+    };
+    const dummy={x:smithYard.x,y:smithYard.y-1.30,flash:0,posture:0};
+    this.workshop={id,path:Object.hasOwn(forgePaths,path)?path:null,mode,dummy,previous,
+      damage:0,cost:0,broken:false,blockText:'',clock:0};
+    game.attack=game.roll=this.wardTime=this.riposteTime=this.talismanCharge=this.guardBreak=this.hitStop=this.sprintDelay=0;
+    this.wardCharge=0;
+    this.shieldImpact=null;
+    this.nextSide=1;
+    Object.assign(game.player,{x:smithYard.x,y:smithYard.y,elevation:world.groundHeight(smithYard.x,smithYard.y)});
+    game.aim=facing(game.player,dummy);
+    sceneRenderer.camera=[smithYard.x*.76,smithYard.y*.76];
+    sceneRenderer.worldReveal.reset(game.player,game.aim);
+    sceneRenderer.targetZoom=Math.max(sceneRenderer.targetZoom,sceneRenderer.canvas.clientWidth<600?1.86:1.32);
+    game.stamina=game.maxEnergy();
+    game.ui.showMenu('');
+    game.ui.refreshStatus();
+    return true;
+  }
+
+  finishWorkshop(){
+    if(!this.workshop) return;
+    const {game}=this,{previous}=this.workshop;
+    this.workshop=null;
+    const {player,aim,stamina,zoom,combat}=previous;
+    Object.assign(this,combat);
+    Object.assign(game.player,player);
+    game.attack=game.roll=this.hitStop=0;
+    game.aim=aim;
+    game.stamina=stamina;
+    game.sceneRenderer.targetZoom=zoom;
+    game.ui.refreshStatus();
+  }
+
+  updateWorkshop(dt){
+    const {game,workshop}=this,{dummy}=workshop;
+    if(distance(game.player,smithYard)>5.2){this.finishWorkshop();return;}
+    dummy.flash=Math.max(0,dummy.flash-dt);
+    if(workshop.mode!=='guard') return;
+    workshop.clock=(workshop.clock+dt)%3;
+    if(workshop.clock>=1.02 && workshop.clock-dt<1.02 && distance(game.player,dummy)<2.50){
+      const direction=facing(game.player,dummy);
+      if(this.playerCanBeHit()) this.hurt(game.player,34,'#c8d8c6',direction,'Übungshieb');
+      else workshop.blockText='Ausgewichen · 0 LP';
+    }
   }
 
   startPractice(site,advanced=false){
@@ -251,13 +311,14 @@ export class Combat {
     const game = this.game;
     const combat = this;
     const ui = game.ui;
-    const unarmed=game.profile.weapon==='fists';
-    const alternate=unarmed || Boolean(!game.equipped().block && game.profile.offhand && game.profile.talents.includes('dual'));
+    const unarmed=game.equipped()===weapons.fists;
+    const alternate=unarmed || Boolean(!this.workshop && !game.equipped().block && game.profile.offhand && game.profile.talents.includes('dual'));
     const side=alternate?combat.nextSide:1;
-    const id=side<0 && !unarmed?game.profile.offhand:game.profile.weapon;
-    const weapon=forgedWeapon(id,game.profile.forged[id]);
+    const id=this.workshop?.id??(side<0 && !unarmed?game.profile.offhand:game.profile.weapon);
+    const weapon=forgedWeapon(id,this.workshop?this.workshop.path:game.profile.forged[id]);
     if(!game.active || ui.menuType || game.world.passage || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
     game.stamina-=weapon.cost;
+    if(this.workshop) Object.assign(this.workshop,{cost:weapon.cost,damage:0,broken:false});
     combat.swingWeapon=id;
     combat.attackSpec={id,weapon};
     combat.swingSide=side;
@@ -298,6 +359,41 @@ export class Combat {
     this.wardCharge=Math.min(this.wardTime,abilitySpecs.ward.counterWindow);
   }
 
+  strikeShield(damage,direction){
+    const {game}=this;
+    if(!this.guarding || !Number.isFinite(direction) || Math.abs(angleDelta(game.aim,direction))>=1.17) return damage;
+    const block=game.equipped().block;
+    const cost=Math.ceil(4+damage*block.cost);
+    const broken=game.stamina<cost;
+    this.shieldImpact={direction,age:0,broken};
+    game.stamina=broken?0:game.stamina-cost;
+    const spread=broken?1.8:1.04;
+    for(let i=0;i<12;i++){
+      game.particles.push({x:game.player.x+Math.cos(direction)*.43,y:game.player.y+Math.sin(direction)*.43,
+        z:game.player.elevation+.98+(i%4-1.5)*.064,dir:direction+(i/11-.5)*spread,
+        speed:2.2+i%4*.95,age:.14+i%3*.045,color:broken?'#e79b75':'#ffe6b0',glyph:i%2?'*':'/'});
+    }
+    game.audio.play(broken?'shieldBreak':'shieldClang');
+    if(!broken) return damage*block.damage;
+    this.guardBreak=.85;
+    if(!this.workshop) game.ui.notify('Deckung gebrochen · Zu wenig Ausdauer');
+    return damage;
+  }
+
+  receiveHit(damage,direction){
+    const {game}=this;
+    const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
+    return Math.max(1,Math.round(this.strikeShield(damage,direction)*(1-protection)*(this.wardTime>0?.48:1)));
+  }
+
+  addPosture(actor,amount,limit){
+    actor.postureMax=limit;
+    actor.posture=(actor.posture||0)+amount;
+    if(actor.posture<limit) return false;
+    actor.posture=0;
+    return true;
+  }
+
   hurt(actor, damage, color, direction, attackName, postureBonus=1) {
     const game = this.game;
     const combat = this;
@@ -305,39 +401,31 @@ export class Combat {
       this.companion.hurt(damage);
       return;
     }
+    let shielded=false;
     if(actor===game.player){
       if(actor.hp<=0) return;
+      const before=game.stamina;
+      const previousImpact=this.shieldImpact;
+      damage=this.receiveHit(damage,direction);
+      if(this.workshop){
+        const impact=previousImpact!==this.shieldImpact?this.shieldImpact:null;
+        const label=impact?(impact.broken?'Deckung gebrochen':'Block'):'Hieb getroffen';
+        this.workshop.blockText=label+' · '+Math.ceil(before-game.stamina)+' AP · '+damage+' LP im Kampf';
+        return;
+      }
       combat.lifeDelay=5;
       combat.finishItem();
-      const protection=Object.values(game.profile.armor).reduce((sum,id)=>sum+(armorItems[id]?.guard||0),0);
-      if(this.guarding && Number.isFinite(direction) && Math.abs(angleDelta(game.aim,direction))<1.17){
-        const block=game.equipped().block;
-        const cost=Math.ceil(4+damage*block.cost);
-        if(game.stamina>=cost){
-          game.stamina-=cost;
-          damage*=block.damage;
-          color='#c8e4cf';
-          game.audio.play('shieldClang');
-        }else{
-          game.stamina=0;
-          this.guardBreak=.85;
-          game.audio.play('shieldBreak');
-          game.ui.notify('Deckung gebrochen · Zu wenig Ausdauer');
-        }
-      }
-      damage=Math.max(1,Math.round(damage*(1-protection)*(combat.wardTime>0?.48:1)));
+      shielded=previousImpact!==this.shieldImpact && !this.shieldImpact.broken;
+      if(shielded) color='#c8e4cf';
       if(combat.wardTime>0) combat.chargeWard(direction);
     }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
-    game.audio.play(actor===game.player?'hurt':'hit');
+    if(!shielded || !actor.hp) game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
-      actor.postureMax=actor.boss?76:actor.small?33:actor.kind?38:54;
-      actor.posture=(actor.posture||0)+damage*.8*postureBonus;
       actor.postureDelay=1.4;
-      if(actor.posture>=actor.postureMax){
-        actor.posture=0;
+      if(this.addPosture(actor,damage*.8*postureBonus,actor.boss?76:actor.small?33:actor.kind?38:54)){
         actor.stagger=actor.boss?1.06:.68;
         actor.windup=actor.lunge=0;
         if(actor.intent) actor.intent=null;
@@ -741,13 +829,15 @@ export class Combat {
 
   resolveSwing(strike,weapon) {
     const {game}=this;
+    const workshop=this.workshop;
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;
     const poised=!this.practice && weapon.style==='rapier' && this.riposteTime>0;
-    const heated=!this.practice && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
-    for(const foe of this.practice?[this.practice.foe]:game.foes){
+    const heated=!this.practice && !workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
+    const targets=workshop?[workshop.dummy]:this.practice?[this.practice.foe]:game.foes;
+    for(const foe of targets){
       if(!foe.hop && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         if(foe.practice){
@@ -760,16 +850,21 @@ export class Combat {
         }else{
           const riposte=poised&&!hit;
           const fire=heated&&!hit;
-          const opening=foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
+          const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
           const puncture=weapon.style==='rapier' && opening;
           const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
-          this.hurt(foe,damage+(riposte?12:fire?10:0)+(puncture?5:0),riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+          const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
+          if(workshop){
+            foe.flash=.22;
+            workshop.damage+=total;
+            workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
+          }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
           quickCounter ||= puncture;
         }
         hit=true;
       }
     }
-    if(!this.practice) this.resolveDefeated();
+    if(!this.practice && !workshop) this.resolveDefeated();
     if(hit){
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -783,7 +878,7 @@ export class Combat {
       }
       const heavy=weapon.style==='maul'||this.swingWeapon==='axe';
       const thrust=weapon.style==='rapier';
-      this.hitStop=heavy?.068:thrust?.022:.033;
+      this.hitStop=heavy?.083:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
     }
   }
@@ -848,6 +943,10 @@ export class Combat {
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
     combat.guardBreak=Math.max(0,combat.guardBreak-dt);
+    if(combat.shieldImpact){
+      combat.shieldImpact.age+=dt;
+      if(combat.shieldImpact.age>=.24) combat.shieldImpact=null;
+    }
     combat.talismanCharge=Math.max(0,combat.talismanCharge-dt);
     combat.wardCharge=Math.max(0,combat.wardCharge-dt);
     if(combat.wardImpact){
@@ -893,7 +992,8 @@ export class Combat {
         }
       }
     }
-    if(combat.practice) combat.updatePractice(dt);
+    if(combat.workshop) combat.updateWorkshop(dt);
+    else if(combat.practice) combat.updatePractice(dt);
     else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
@@ -901,7 +1001,7 @@ export class Combat {
       if(game.player.hp>0) combat.companion.update(dt);
     }
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
-    if(game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
+    if(!combat.workshop && game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
     if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?40.3:31));
     if(!game.player.hp){

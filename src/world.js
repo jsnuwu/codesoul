@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms, wagonRoute, returnLamps } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, trainingArms, wagonRoute, returnLamps, drainValve, sluiceLanes } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -209,6 +209,10 @@ export class World {
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.id===drainValve && profile.discoveries.includes(site.id)){
+      game.ui.notify('Der Ablauf ist offen · Der Riegel am Schott ist frei');
+      return;
+    }
     if(site.fieldValve){
       if(!profile.discoveries.includes(hotPassage.discovery)){
         profile.discoveries.push(hotPassage.discovery);
@@ -229,8 +233,9 @@ export class World {
     if(!game.profile.discoveries.includes(site.id)){
       game.profile.discoveries.push(site.id);
       game.saveProfile();
-      game.audio.play(site.reflection?'wallResonance':site.signal?'shrine':'loot');
+      game.audio.play(site.id===drainValve?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
+    if(site.workshop){game.ui.showMenu('workshop');return;}
     if(site.practice){
       game.ui.openPractice(site);
       return;
@@ -575,6 +580,7 @@ export class World {
   enterArea(index,spawn,aim,passage=null){
     const {game}=this,{combat,sceneRenderer}=game;
     combat.finishPractice();
+    combat.finishWorkshop();
     game.profile.area=index;
     Object.assign(game.player,spawn);
     game.player.elevation=this.groundHeight(spawn.x,spawn.y);
@@ -831,6 +837,7 @@ export class World {
     const ui = game.ui;
     const world = this;
     if(!game.active || ui.menuType || world.memory || world.passage || world.endingAge!==null || game.combat.usingItem || game.combat.riftCast) return;
+    if(game.combat.workshop){ui.showMenu('workshop');return;}
     const echo=world.nearbyEcho();
     if(echo){world.recoverEcho(echo);return;}
     const returning=world.nearbyHomecoming();
@@ -1012,6 +1019,10 @@ export class World {
     if(region==='cistern')
       return this.inEllipse(x,y,{x:4.7,y:1.55,rx:3.60,ry:4.6}) ||
         this.inEllipse(x,y,{x:-5.05,y:-.74,rx:2.55,ry:3.18});
+    if(region==='sluiceworks'){
+      const {x:lanes,from,to,half}=sluiceLanes;
+      return y>=from && y<=to && lanes.some(u=>Math.abs(x-u)<half);
+    }
     if(region!=='ford') return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;

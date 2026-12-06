@@ -227,6 +227,7 @@ export class SceneRenderer {
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);
     drawMistBridge(game);
+    if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
     const ford=game.area().id==='ford' && !world.memory;
     if(ford && game.profile.defeatedBosses.includes('eye-keeper')) terrain.hiddenReflection(fordReflection);
@@ -263,7 +264,9 @@ export class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):terrain.frontier.site(site)})),
+        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
+          site.sluiceValve?this.landscapes.sluiceValve(site):terrain.frontier.site(site)})),
+      ...(game.area().id==='kessel'?[this.landscapes.workshopProp()]:[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)}]:[]),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
       ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),

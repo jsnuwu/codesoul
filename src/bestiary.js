@@ -1,4 +1,5 @@
 import { angleDelta, clamp, distance, facing } from "./math.js";
+import { sluiceLanes } from "./data.js";
 
 const huntPatterns={
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
@@ -7,6 +8,7 @@ const huntPatterns={
   rootwarden:{name:'Die Wurzeln erwachen',color:'#efd48d',
     attacks:[{kind:'lane',length:5.7,width:.65,damage:25,time:.90},
       {kind:'circles',radius:1.37,damage:31,time:1.02}]},
+  sluicewarden:{name:'Der Pegel steigt · Zwei Rinnen laufen gleichzeitig voll',color:'#9de4d8'},
   founder:{name:'Die Glocke glüht · Achte auf den freien Innenkreis',color:'#ffc58b',
     attacks:[{kind:'lane',name:'Hammerbahn',length:6.4,width:.84,damage:33,time:1.03},
       {kind:'ring',name:'Glockenring',radius:4.15,inner:1.45,damage:38,time:1.19},
@@ -27,6 +29,7 @@ export function isHuntBoss(foe){return Object.hasOwn(huntPatterns,foe.kind);}
 export function isLesser(foe){return lesserKinds.has(foe.kind);}
 
 export function updateHuntBoss(combat,foe,dt){
+  if(foe.kind==='sluicewarden'){updateSluiceBoss(combat,foe,dt);return;}
   const {game}=combat;
   const {world}=game;
   const target=combat.enemyTarget(foe);
@@ -105,6 +108,103 @@ export function updateHuntBoss(combat,foe,dt){
       next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
 }
 
+function updateSluiceBoss(combat,foe,dt){
+  const {game}=combat;
+  const target=combat.enemyTarget(foe);
+  const gap=distance(target,foe);
+  if(gap<7.7) foe.alert=true;
+  if(!foe.alert) return;
+  if(foe.burst){
+    foe.burst.age+=dt;
+    if(foe.burst.age>.48) foe.burst=null;
+  }
+  if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
+    foe.phaseTwo=true;
+    game.ui.notify(huntPatterns.sluicewarden.name);
+  }
+  if(foe.intent){
+    const move=foe.intent;
+    move.age+=dt;
+    if(move.age<move.duration) return;
+    const heavy=move.kind==='sluice';
+    const {from,to,half}=sluiceLanes;
+    for(const victim of combat.defenders()){
+      const gap=distance(move,victim);
+      const channel=heavy && victim.y>=from && victim.y<=to && move.lanes.some(x=>Math.abs(victim.x-x)<=half);
+      const swing=gap<move.length && (heavy || Math.abs(angleDelta(move.angle,facing(move,victim)))<=move.arc);
+      if(channel || swing){
+        const damage=swing?move.damage:foe.phaseTwo?36:31;
+        combat.enemyHit(victim,damage,'#9bdfdc',swing?facing(victim,foe):-Math.PI/2,
+          swing?move.name:'Wasserstoß aus der Schleuse');
+      }
+    }
+    foe.intent=null;
+    foe.burst={...move,age:0};
+    foe.recovery=heavy?1.12:.45;
+    foe.opening=heavy?1.25:.56;
+    game.audio.play(heavy?'sluiceFlood':'sluiceSweep');
+    return;
+  }
+  if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
+  if(gap>4.5){
+    game.world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.12:1));
+    foe.step=1;
+    return;
+  }
+  const index=foe.patternCount??0;
+  const heavy=index%2===0;
+  const angle=facing(foe,target);
+  if(heavy){
+    const channel=(Math.floor(index/2)+1)%sluiceLanes.x.length;
+    const adjacent=(channel+1)%sluiceLanes.x.length;
+    const lanes=(foe.phaseTwo?[channel,adjacent]:[channel]).map(i=>sluiceLanes.x[i]);
+    foe.intent={kind:'sluice',name:'Schotthieb',x:foe.x,y:foe.y,angle,lanes,length:1.68,
+      damage:43,duration:foe.phaseTwo?1.33:1.24,age:0};
+    for(const x of lanes) game.audio.playAt('sluiceRattle',{x,y:Math.max(sluiceLanes.from,target.y-1.6)},11);
+  }else{
+    foe.intent={kind:'fan',name:'Querhieb der Schleusenwache',x:foe.x,y:foe.y,angle,length:3.64,arc:.89,
+      damage:27,duration:foe.phaseTwo?.61:.79,age:0};
+    game.audio.play('sluiceSweep',.52);
+  }
+  foe.patternCount=index+1;
+}
+
+function drawSluiceSurge(game,move,active){
+  const {sceneRenderer:r,world}=game,{ctx,scale}=r;
+  const {from,to,half}=sluiceLanes;
+  const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
+  const at=(x,y,lift=.042)=>r.project(x,y,world.groundHeight(x,y)+lift);
+  const alpha=ctx.globalAlpha;
+  const t=huntReduced?.matches?.62:move.age;
+  ctx.save();
+  for(const x of move.lanes){
+    const rim=Array.from({length:15},(_,i)=>from+(to-from)*i/14);
+    ctx.globalAlpha=alpha*(active?.20+.30*stage:.82*stage);
+    r.polygon([...rim.map(y=>at(x-half,y)),...[...rim].reverse().map(y=>at(x+half,y))],active?'#467f8a':'#5cc8cc');
+    for(const side of [-1,1]){
+      ctx.globalAlpha=alpha*(active?.62+.30*stage:.9*stage);
+      ctx.beginPath();
+      rim.forEach((y,i)=>i?ctx.lineTo(...at(x+side*half,y)):ctx.moveTo(...at(x+side*half,y)));
+      r.threatStroke(active?'#caedcf':'#beffee',Math.max(1,scale*.039));
+    }
+    ctx.lineWidth=Math.max(.65,scale*.029);
+    ctx.strokeStyle=active?'#b8e3cc':'#e9fff0';
+    for(let i=0;i<30;i++){
+      const flow=((i*.37+t*(active?2.8:12))%(to-from))+from;
+      const u=x+Math.sin(i*15.3)*half*.65;
+      ctx.globalAlpha=alpha*(active?.42+.28*stage:stage*.87);
+      ctx.beginPath();
+      ctx.moveTo(...at(u-.11,flow));
+      ctx.lineTo(...at(u,Math.min(to,flow+.17),active?.05:.10));
+      ctx.lineTo(...at(u+.12,flow));
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=alpha;
+  r.ring(move,move.length,active?'#9bd8c034':'#a0e9d340',active);
+  ctx.restore();
+}
+
 export function updateFoundryFloor(combat,foe,dt){
   if(foe.foundryAge===undefined) return;
   foe.foundryAge+=dt;
@@ -160,6 +260,10 @@ export function drawFoundryFloor(game,foe){
 export function drawHuntTell(game,foe){
   const move=foe.intent??foe.burst;
   if(!move) return;
+  if(move.kind==='sluice'){
+    drawSluiceSurge(game,move,Boolean(foe.intent));
+    return;
+  }
   const r=game.sceneRenderer,{ctx,scale}=r;
   const opacity=ctx.globalAlpha;
   const active=!!foe.intent;
@@ -260,7 +364,7 @@ export function drawHuntBoss(game,foe){
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
   const leap=dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
-  const bodyScale=dragon?1.40:founder?1.45:1.22;
+  const bodyScale=dragon?1.40:founder?1.45:foe.kind==='sluicewarden'?1.52:1.22;
   const at=(u,v,z)=>r.project(foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,
     foe.elevation+z*bodyScale+leap);
   const poly=(verts,color)=>r.polygon(verts.map(point=>at(...point)),color);
@@ -279,7 +383,27 @@ export function drawHuntBoss(game,foe){
   ctx.save();
   ctx.lineJoin='round';
   ctx.lineCap='round';
-  if(founder){
+  if(foe.kind==='sluicewarden'){
+    const brace=foe.stagger>0?.24*Math.sin(foe.stagger*Math.PI*4):0;
+    const lifting=intent?.kind==='sluice'?Math.sin(action*Math.PI*.72)*1.12:action*.45;
+    const arm=foe.burst?.age<.29?-.65*(1-foe.burst.age/.29):lifting;
+    const plate=flash?'#d8ece1':'#709b91';
+    for(const side of [-1,1]){
+      line([[-.20,side*.26,.60],[-.10,side*.34,.29],[.15,side*.37,.05]],'#344f53',.27);
+      line([[.0,side*.36,.38],[.17,side*.40,.07]],'#80a297',.076);
+    }
+    poly([[-.36,-.31,.45],[.25,-.40,.63],[.28,0,1.04],[.18,.34,.72],[-.38,.29,.49]],'#3c575a');
+    poly([[-.34,0,1.08],[.16,-.33,1.13],[.43,-.15,.84],[.37,.19,.82],[.14,.36,1.07],[-.34,.19,1.0]],plate);
+    poly([[.11,-.18,.80],[.43,-.16,.85],[.39,.17,.84],[.17,.23,.74],[.21,0,.60]],'#3b555b');
+    for(let i=0;i<4;i++) line([[.415,(i-1.5)*.084,.85],[.24,(i-1.5)*.071,.68]],'#c0bfa1',.021);
+    poly([[-.12+brace,-.18,1.17],[.15+brace,-.15,1.51],[.32+brace,-.02,1.44],[.36+brace,.18,1.24],[.06+brace,.22,1.15]],plate);
+    line([[.28+brace,-.11,1.29],[.37+brace,.04,1.28],[.33+brace,.16,1.28]],foe.phaseTwo?'#d9fff0':'#81d1cb',.039);
+    line([[.04,-.26,1.02],[.23,-.52,.79+arm*.55],[.55,-.58,.85+arm*.63]],'#567b77',.23);
+    line([[.02,.29,1.01],[.28,.48,.74+arm*.55],[.55,.47,.86+arm*.63]],'#82a699',.18);
+    line([[.29,-.39,.64+arm*.67],[1.02,-.48,.78+arm]],'#4e4b46',.09);
+    poly([[.83,-.69,.75+arm],[1.20,-.67,.77+arm],[1.20,-.24,.81+arm],[.87,-.25,.78+arm]],'#9da9a0');
+    poly([[.83,-.69,.75+arm],[1.20,-.67,.77+arm],[1.16,-.65,.53+arm],[.81,-.65,.52+arm]],'#527279');
+  }else if(founder){
     const side=far===1?-1:1;
     const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
       intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:action*.83;
