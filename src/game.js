@@ -13,12 +13,12 @@ import { GameAudio } from "./audio.js";
 import { GameInput } from "./controls.js";
 
 export class Game {
-  constructor(canvas) {
-    this.saveStore = new SaveStore();
+  constructor(canvas, {storage}={}) {
+    this.saveStore = new SaveStore(storage);
     this.profile = this.saveStore.load();
     this.audio = new GameAudio(this);
     this.keys = new Set();
-    this.input=new GameInput(this);
+    this.input=new GameInput(this,storage);
     this.time = 0;
     this.previous = performance.now();
     this.active = false;

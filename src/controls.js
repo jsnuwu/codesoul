@@ -24,8 +24,9 @@ function validBinding(key){
 }
 
 export class GameInput {
-  constructor(game){
+  constructor(game,storage){
     this.game=game;
+    this.storage=storage;
     this.device=coarseControls?.matches?'touch':'keyboard';
     this.keysDown=new Map();
     this.padMove=[0,0];
@@ -44,7 +45,7 @@ export class GameInput {
 
   loadBindings(){
     let saved;
-    try{saved=JSON.parse(localStorage.getItem(bindingsKey));}catch{}
+    try{saved=JSON.parse((this.storage??localStorage).getItem(bindingsKey));}catch{}
     const bindings=Object.fromEntries(Object.entries(keyActions).map(([id,[key]])=>[id,key]));
     for(const id of Object.keys(bindings)){
       const key=saved?.[id];
@@ -68,7 +69,7 @@ export class GameInput {
   }
 
   persistBindings(){
-    try{localStorage.setItem(bindingsKey,JSON.stringify(this.bindings));}catch{}
+    try{(this.storage??localStorage).setItem(bindingsKey,JSON.stringify(this.bindings));}catch{}
     this.clearHeld();
     this.refreshLabels();
   }
@@ -255,6 +256,7 @@ export class GameInput {
   }
 
   poll(){
+    if(this.storage) return;
     const game=this.game;
     const pads=Array.from(navigator.getGamepads?.()??[]).filter(Boolean);
     const pad=pads.find(candidate=>candidate.index===this.padIndex)??pads[0];

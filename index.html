@@ -264,6 +264,16 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .pad-text button{min-height:34px;padding:2px}
 .start-saves{margin:8px 0 0 7px;min-height:44px;padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6;font-weight:650}
 .start-saves:hover,.start-saves:focus-visible{background:#324047;color:#fff9e9}
+.start-playtest{display:block;margin:10px auto 0;min-height:44px;padding:8px 17px;border:1px solid #79988b;background:#223834;color:#e5f5e5}
+.start-playtest:hover{background:#344f48}
+.playtest-frame{display:block;width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
+.playtest-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.playtest-report h3{margin:12px 0 4px;color:#edcf9f;font-size:15px}
+.playtest-report ul{margin:0 0 11px;padding-left:22px;color:#e0e7dd;overflow-wrap:anywhere}
+.playtest-report details{margin-bottom:10px}
+.playtest-report pre{max-height:19rem;overflow:auto;background:#0e171c;padding:10px;color:#c6ddd1;font-size:11px}
+.playtest-panel select{width:100%;padding:8px;color:#f1e4ce;background:#18282c;border:1px solid #65786d}
+body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchControls,body[data-playtest-frame] .controls{display:none!important}
 .save-card [data-load-slot]{background:#26383e;border-color:#85765e}
 #menuContent .save-card button span{color:#d8dacd}
 .armor-inventory .sorted-items{gap:12px}
@@ -392,6 +402,7 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   <p>Die Mooswiese liegt vor dir. Im Osten führt der Weg zur Versunkenen Furt.</p>
   <button class="primary">Duell beginnen</button>
   <button type="button" class="start-saves">Spielstände</button>
+  <button type="button" class="start-playtest">Spielagent</button>
 </section></div>
 <script type="module">
 // src/data.js
@@ -898,8 +909,9 @@ function validBinding(key){
 }
 
 class GameInput {
-  constructor(game){
+  constructor(game,storage){
     this.game=game;
+    this.storage=storage;
     this.device=coarseControls?.matches?'touch':'keyboard';
     this.keysDown=new Map();
     this.padMove=[0,0];
@@ -918,7 +930,7 @@ class GameInput {
 
   loadBindings(){
     let saved;
-    try{saved=JSON.parse(localStorage.getItem(bindingsKey));}catch{}
+    try{saved=JSON.parse((this.storage??localStorage).getItem(bindingsKey));}catch{}
     const bindings=Object.fromEntries(Object.entries(keyActions).map(([id,[key]])=>[id,key]));
     for(const id of Object.keys(bindings)){
       const key=saved?.[id];
@@ -942,7 +954,7 @@ class GameInput {
   }
 
   persistBindings(){
-    try{localStorage.setItem(bindingsKey,JSON.stringify(this.bindings));}catch{}
+    try{(this.storage??localStorage).setItem(bindingsKey,JSON.stringify(this.bindings));}catch{}
     this.clearHeld();
     this.refreshLabels();
   }
@@ -1129,6 +1141,7 @@ class GameInput {
   }
 
   poll(){
+    if(this.storage) return;
     const game=this.game;
     const pads=Array.from(navigator.getGamepads?.()??[]).filter(Boolean);
     const pad=pads.find(candidate=>candidate.index===this.padIndex)??pads[0];
@@ -1838,24 +1851,25 @@ function decodeProfile(stored){
 }
 
 class SaveStore {
-  constructor(){
+  constructor(storage){
+    this.storage=storage;
     this.slot=1;
     try{
-      const current=Number(localStorage.getItem(activeSlotKey));
+      const current=Number((this.storage??localStorage).getItem(activeSlotKey));
       if(slotNumbers.includes(current)) this.slot=current;
     }catch{}
   }
 
   read(slot=this.slot){
     if(!slotNumbers.includes(slot)) return null;
-    try{return decodeProfile(JSON.parse(localStorage.getItem(slotKey(slot))));}catch{return null;}
+    try{return decodeProfile(JSON.parse((this.storage??localStorage).getItem(slotKey(slot))));}catch{return null;}
   }
 
   load(){return this.read()??defaultProfile();}
 
   activate(slot){
     if(!slotNumbers.includes(slot)) return false;
-    try{localStorage.setItem(activeSlotKey,String(slot));}catch{return false;}
+    try{(this.storage??localStorage).setItem(activeSlotKey,String(slot));}catch{return false;}
     this.slot=slot;
     return true;
   }
@@ -1877,7 +1891,7 @@ class SaveStore {
   write(profile,slot=this.slot){
     if(!slotNumbers.includes(slot)) return false;
     try{
-      localStorage.setItem(slotKey(slot),JSON.stringify(profile));
+      (this.storage??localStorage).setItem(slotKey(slot),JSON.stringify(profile));
       return true;
     }catch{return false;}
   }
@@ -5874,6 +5888,262 @@ function drawFoundryPrint(){
   return image.toDataURL('image/png');
 }
 
+// src/playtest-archive.js
+function playtestDatabase(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('codesoul-playtests',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('runs',{keyPath:'id'});
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+
+async function playtestTransaction(mode,operation){
+  const db=await playtestDatabase();
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('runs',mode);
+      const request=operation(tx.objectStore('runs'));
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onabort=()=>reject(tx.error??Error('Archivtransaktion abgebrochen'));
+    });
+  }finally{db.close();}
+}
+
+function playtestExport(run){
+  const data={...run,report:playtestReport(run.events),format:'codesoul-playtest',version:1};
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.href=url;
+  link.download='codesoul-playtest-'+run.started.replaceAll(':','-')+'.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+function playtestReport(events){
+  const bugs=[],experience=[],ideas=[];
+  const save=events.find(event=>event.type==='save-slot');
+  if(save && !save.success){
+    bugs.push({text:'Slot 2 startet nicht. '+save.reproduction+' '+(save.message??'Das Spielstandmenü bleibt offen.'),refs:[save.id]});
+  }
+  for(const error of events.filter(event=>event.type==='error')){
+    if(error.message && error.message!==save?.message && !bugs.some(bug=>bug.text===error.message))
+      bugs.push({text:error.message,refs:[error.id]});
+  }
+  const action=events.filter(event=>event.type==='action');
+  const crossings=events.filter(event=>event.type==='region');
+  const shrine=events.find(event=>event.type==='shrine');
+  const deaths=events.filter(event=>event.type==='death');
+  const lost=action.reduce((sum,event)=>sum+(event.damage||0),0);
+  const map=events.find(event=>event.type==='map');
+  if(map?.success) experience.push({text:'Die Karte ließ sich im Lauf öffnen.',refs:[map.id]});
+  if(shrine) experience.push({text:'Rastschrein in '+shrine.state.region+' erreicht und aktiviert.',refs:[shrine.id]});
+  for(const event of crossings) experience.push({text:event.from+' → '+event.to,refs:[event.id]});
+  if(action.length) experience.push({text:action.length+' Entscheidungen · '+deaths.length+' Tode · '+Math.round(lost)+' verlorene LP.',
+    refs:[action.at(-1).id]});
+  if(shrine && !crossings.length) ideas.push({text:'Mit weiteren Läufen prüfen, ob Wegweiser vom ersten Schrein die Orientierung zur Furt verbessern.',refs:[shrine.id]});
+  const hit=action.find(event=>event.damage>0);
+  if(hit) ideas.push({text:'Den ersten Gegentreffer ansehen und mit menschlichen Spielern prüfen, ob die Vorwarnung deutlich genug war.',refs:[hit.id]});
+  if(crossings.length) ideas.push({text:'Den nächsten Agentenlauf auf Kesselstadt und den ersten Boss ausweiten, um den weiteren Spielfluss zu prüfen.',
+    refs:[crossings.at(-1).id]});
+  return {bugs,experience,ideas};
+}
+
+const playtestStatus={running:'Läuft',done:'Abgeschlossen',stopped:'Gestoppt',error:'Mit Fehler beendet'};
+
+class PlaytestPanel {
+  constructor(ui){
+    this.ui=ui;
+    this.runs=new Map();
+    this.queue=Promise.resolve();
+    window.addEventListener('message',event=>this.receive(event));
+  }
+
+  persist(run){
+    const snapshot=structuredClone(run);
+    this.queue=this.queue.then(()=>playtestTransaction('readwrite',store=>store.put(snapshot))).catch(()=>{
+      if(this.status?.isConnected) this.status.textContent='Archiv konnte nicht speichern. Du kannst den Bericht exportieren.';
+    });
+    return this.queue;
+  }
+
+  draw(){
+    const {ui}=this;
+    ui.menuDetail.textContent='Automatischer Lauf · Berichte und Ereignisprotokolle';
+    this.status=document.createElement('p');
+    this.status.setAttribute('role','status');
+    this.status.textContent='Das Archiv liegt in diesem Browser. Exportierte Berichte kannst du in einem anderen Browser importieren.';
+    this.history=document.createElement('div');
+    this.detail=document.createElement('div');
+    this.detail.className='playtest-report';
+    this.stage=document.createElement('div');
+    const actions=document.createElement('div');
+    actions.className='playtest-actions';
+    const start=ui.menuButton('Agent starten','Eigener Spielstand · Route von der Mooswiese nach Kesselstadt',()=>this.start());
+    start.dataset.playtestStart='';
+    const stop=ui.menuButton('Lauf stoppen','Bisherigen Bericht behalten',()=>this.finish('stopped'));
+    stop.dataset.playtestStop='';
+    this.startButton=start;
+    this.stopButton=stop;
+    stop.hidden=true;
+    const input=document.createElement('input');
+    input.type='file';input.accept='.json,application/json';input.hidden=true;
+    input.dataset.playtestImport='';
+    const importButton=ui.menuButton('Bericht importieren','Eine exportierte JSON-Datei im Archiv öffnen',()=>input.click());
+    actions.append(start,stop,importButton);
+    input.onchange=async()=>{
+      try{
+        const file=input.files[0];
+        if(!file || file.size>2500000) throw Error();
+        const data=JSON.parse(await file.text());
+        if(data.format!=='codesoul-playtest' || data.version!==1 || !Array.isArray(data.events) ||
+           typeof data.id!=='string' || typeof data.started!=='string' || !Number.isFinite(Date.parse(data.started)) ||
+           !Object.hasOwn(playtestStatus,data.status) || data.events.some(event=>!event || typeof event.type!=='string' ||
+             !Number.isInteger(event.id) || event.state && typeof event.state.region!=='string')) throw Error();
+        const run={id:data.id,started:data.started,status:data.status,events:data.events};
+        playtestReport(run.events);
+        const existing=this.runs.get(run.id)??await playtestTransaction('readonly',store=>store.get(run.id));
+        if(!existing) await playtestTransaction('readwrite', store=>store.add(run));
+        this.runs.set(run.id,existing??run);
+        this.selected=run.id;
+        this.refresh();
+      }catch{this.status.textContent='Diese Datei enthält keinen lesbaren Codesoul-Bericht.';}
+      finally{input.value='';}
+    };
+    ui.menuContent.append(actions,input,this.status,this.stage,this.history,this.detail);
+    this.refresh();
+    const history=this.history;
+    playtestTransaction('readonly',store=>store.getAll()).then(runs=>{
+      for(const run of runs) if(!this.runs.has(run.id)) this.runs.set(run.id,run);
+      if(this.history===history && history.isConnected) this.refresh();
+    }).catch(()=>{
+      if(history.isConnected) this.status.textContent='Das Browserarchiv ist nicht verfügbar. Exportieren bleibt möglich.';
+    });
+  }
+
+  start(){
+    if(this.current) return;
+    const run={id:crypto.randomUUID(),started:new Date().toISOString(),status:'running',events:[]};
+    this.current=run;
+    this.runs.set(run.id,run);
+    this.selected=run.id;
+    this.persist(run);
+    this.startButton.disabled=true;
+    this.stopButton.hidden=false;
+    const frame=document.createElement('iframe');
+    const url=new URL(location.href);
+    url.searchParams.set('playtest-frame',run.id);
+    url.hash='';
+    frame.src=url.href;
+    frame.title='Live-Ansicht des Spielagenten';
+    frame.className='playtest-frame';
+    frame.inert=true;
+    frame.tabIndex=-1;
+    this.frame=frame;
+    this.stage.replaceChildren(frame);
+    this.status.textContent='Agent startet …';
+    this.lastMessage=Date.now();
+    this.timeout=setInterval(()=>{
+      if(Date.now()-this.lastMessage>30000 && document.visibilityState==='visible'){
+        this.addEvent({type:'error',message:'Der Agent hat keine weiteren Daten gesendet.'});
+        this.finish('error');
+      }
+    },3000);
+    this.refresh();
+  }
+
+  receive(event){
+    const data=event.data;
+    const run=this.current;
+    if(!run || event.origin!==location.origin || event.source!==this.frame?.contentWindow ||
+       data?.channel!=='codesoul-playtest' || data.token!==run.id) return;
+    this.lastMessage=Date.now();
+    if(data.kind==='event') this.addEvent(data.event);
+    if(data.kind==='finish' && ['done','error'].includes(data.status)) this.finish(data.status);
+  }
+
+  addEvent(event){
+    const {current:run}=this;
+    if(!run) return;
+    run.events.push({...event,id:run.events.length+1});
+    if(event.state?.region) this.status.textContent='Agent läuft · '+event.state.region+' · '+run.events.length+' Ereignisse';
+    if(event.type!=='action' || run.events.length%5===0){
+      this.persist(run);
+      this.updateReport();
+    }
+  }
+
+  finish(status){
+    const run=this.current;
+    if(!run) return;
+    this.current=null;
+    clearInterval(this.timeout);
+    this.frame.remove();
+    this.frame=null;
+    run.status=status;
+    this.persist(run);
+    if(!this.startButton.isConnected) return;
+    this.status.textContent=playtestStatus[status]+' · '+run.events.length+' Ereignisse';
+    this.startButton.disabled=false;
+    this.stopButton.hidden=true;
+    this.refresh();
+  }
+
+  refresh(){
+    this.history.replaceChildren();
+    const runs=[...this.runs.values()].sort((a,b)=>b.started.localeCompare(a.started));
+    if(!this.runs.has(this.selected)) this.selected=runs[0]?.id;
+    const select=document.createElement('select');
+    select.setAttribute('aria-label','Gespeicherte Testläufe');
+    select.dataset.playtestHistory='';
+    for(const run of runs){
+      const label=run.status==='running' && run!==this.current?'Zwischenstand':playtestStatus[run.status];
+      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+label,run.id));
+    }
+    if(!runs.length) select.append(new Option('Noch keine Testläufe',''));
+    select.disabled=!runs.length;
+    select.value=this.selected??'';
+    select.onchange=()=>{this.selected=select.value;this.updateReport();};
+    this.history.append(select);
+    this.updateReport();
+  }
+
+  updateReport(){
+    const keepLogsOpen=this.detail.querySelector('details')?.open;
+    this.detail.replaceChildren();
+    const run=this.runs.get(this.selected);
+    if(!run) return;
+    const {bugs,experience,ideas}=playtestReport(run.events);
+    const groups=[['Fehler',bugs],['Spielerfahrung',experience],['Verbesserungsmöglichkeiten',ideas]];
+    for(const [name,items] of groups){
+      const heading=document.createElement('h3');
+      heading.textContent=name;
+      const list=document.createElement('ul');
+      for(const item of items.length?items:[{text:'Keine Einträge.',refs:[]}]){
+        const row=document.createElement('li');
+        row.textContent=item.text+(item.refs.length?' · Log '+item.refs.map(id=>'#'+id).join(', '):'');
+        list.append(row);
+      }
+      this.detail.append(heading,list);
+    }
+    const logs=document.createElement('details');
+    const summary=document.createElement('summary');
+    summary.textContent='Ereignisprotokoll · '+run.events.length+' Einträge';
+    const pre=document.createElement('pre');
+    const showLogs=()=>{if(logs.open) pre.textContent=run.events.map(event=>JSON.stringify(event)).join('\n');};
+    logs.open=Boolean(keepLogsOpen);
+    logs.ontoggle=showLogs;
+    showLogs();
+    logs.append(summary,pre);
+    const exportButton=document.createElement('button');
+    exportButton.type='button';
+    exportButton.dataset.playtestExport='';
+    exportButton.textContent='Bericht und Logs exportieren';
+    exportButton.onclick=()=>playtestExport(run);
+    this.detail.append(logs,exportButton);
+  }
+}
+
 // src/interface.js
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -6797,6 +7067,7 @@ class GameInterface {
     if(!game.world.memory){
       this.menuButton('Tastenbelegung','Tastatur anpassen und Controller-Belegung ansehen',()=>this.showMenu('bindings'));
       this.menuButton('Spielstände','Wechseln, exportieren oder importieren',()=>this.showMenu('saves'));
+      this.menuButton('Spielagent','Automatisch spielen und Testberichte öffnen',()=>this.showMenu('playtest'));
     }
     if(game.world.memory) this.menuButton('Erinnerung verlassen','Zum Rastschrein zurückkehren',()=>game.world.leaveMemory());
   }
@@ -6969,6 +7240,7 @@ class GameInterface {
     const ui = this;
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
+    if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
     if(type!=='bag') ui.discardPending=null;
     if(type!=='bindings') game.input.capture=null;
     if(type!=='saves') ui.importDraft=null;
@@ -6986,11 +7258,13 @@ class GameInterface {
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
-      finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',homecoming:'Rückkehr'}[type];
+      finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
+      playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       workshop:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
-      finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',homecoming:'homecoming-panel'}[type];
+      finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
+      playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -7002,6 +7276,8 @@ class GameInterface {
       ui.drawPadMenu();
     }else if(type==='bindings'){
       ui.drawBindings();
+    }else if(type==='playtest'){
+      (ui.playtest??=new PlaytestPanel(ui)).draw();
     }else if(type==='saves'){
       ui.drawSaves();
     }else if(type==='homecoming'){
@@ -7206,6 +7482,7 @@ class GameInterface {
     };
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
     document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
+    document.querySelector(".start-playtest").onclick=()=>this.showMenu('playtest');
   }
 
   showWelcome(complete) {
@@ -11991,12 +12268,12 @@ class BackgroundEye {
 
 // src/game.js
 class Game {
-  constructor(canvas) {
-    this.saveStore = new SaveStore();
+  constructor(canvas, {storage}={}) {
+    this.saveStore = new SaveStore(storage);
     this.profile = this.saveStore.load();
     this.audio = new GameAudio(this);
     this.keys = new Set();
-    this.input=new GameInput(this);
+    this.input=new GameInput(this,storage);
     this.time = 0;
     this.previous = performance.now();
     this.active = false;
@@ -12253,8 +12530,185 @@ class Game {
   }
 }
 
+// src/playtest-policy.js
+const playtestDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const angleDistance = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+function move(state, target, visits, name, extra = []) {
+  const { player } = state;
+  const angle = Math.atan2(target.y - player.y, target.x - player.x);
+  const recency = direction => {
+    const x = Math.round(player.x + Math.cos(direction.angle) * .8);
+    const y = Math.round(player.y + Math.sin(direction.angle) * .8);
+    return visits.get(state.area + '/' + x + '/' + y) ?? 0;
+  };
+  const ranked = state.directions
+    .filter(direction => direction.free)
+    .map(direction => ({ direction, cost: angleDistance(direction.angle, angle) + Math.min(.95, recency(direction) * .15) }))
+    .sort((a, b) => a.cost - b.cost);
+  const best = ranked[0]?.direction;
+  return best
+    ? { name, keys: [...best.keys, ...extra], ms: extra.length ? 360 : 190 }
+    : { name: 'Kein freier Schritt im Nahbereich', keys: [], ms: 160 };
+}
+
+function chooseAction(state, visits, strategy = 'weiter') {
+  const { player, weapon, shrine, foes, exits } = state;
+  const foe = [...foes].sort((a, b) => playtestDistance(a, player) - playtestDistance(b, player))[0];
+  const gap = foe ? playtestDistance(foe, player) : Infinity;
+  const unsafe = foe && gap < 4.1 && (foe.ready || foe.windup > 0);
+  if (state.menu) return { name: 'Menü schließen', keys: ['Escape'], ms: 100 };
+  if (player.potion || player.recovery > 0) return { name: 'Animation abwarten', keys: [], ms: 130 };
+  if (foe && gap < 3.1 && (foe.lunge || foe.windup > 0 && foe.windup < .28) && player.stamina >= 27) {
+    return move(state, { x: 2 * player.x - foe.x, y: 2 * player.y - foe.y }, visits, 'Gegnerischem Hieb ausweichen', [' ']);
+  }
+  if (state.healing && player.hp < player.hpMax * .48 && (!unsafe || gap >= 2.8)) {
+    return { name: 'Heiltrank nutzen', keys: ['x'], ms: 320 };
+  }
+  if ((!shrine.active || strategy === 'rasten' && player.hp < player.hpMax * .68) && !unsafe) {
+    if (playtestDistance(player, shrine) < 1.24 && state.prompt.includes('Rast')) {
+      return { name: 'Am Rastschrein interagieren', keys: ['e'], ms: 160 };
+    }
+    if (playtestDistance(player, shrine) >= 1.02) return move(state, shrine, visits, 'Rastschrein suchen');
+  }
+  if (foe && (gap < 2.01 || strategy === 'kämpfen' && gap < 5.2)) {
+    const angle = Math.atan2(foe.y - player.y, foe.x - player.x);
+    if (gap < weapon.reach - .10 && player.stamina >= weapon.cost && angleDistance(angle, player.aim) < .76) {
+      return { name: 'Gegner angreifen', keys: ['j'], ms: 230 };
+    }
+    if (gap >= weapon.reach - .10 || angleDistance(angle, player.aim) >= .76) {
+      const alignment = move(state, foe, visits, 'Auf Gegner ausrichten');
+      return { ...alignment, ms: gap < 1.3 ? 45 : alignment.ms };
+    }
+  }
+  const next = exits.find(exit => exit.destination === (state.area === 'meadow' ? 'ford' : 'kessel'));
+  if (!next) return { name: 'Umgebung beobachten', keys: [], ms: 140 };
+  if (playtestDistance(player, next) < .9) return { name: 'Gebietsübergang benutzen', keys: ['e'], ms: 350 };
+  return move(state, next, visits, 'In Richtung ' + next.label + ' gehen');
+}
+
+// src/playtest-state.js
+const round = value => Math.round(value * 100) / 100;
+const point = ({ x, y }) => ({ x: round(x), y: round(y) });
+const directions = [
+  ['ds', 0], ['s', Math.PI / 4], ['as', Math.PI / 2], ['a', 3 * Math.PI / 4],
+  ['aw', Math.PI], ['w', -3 * Math.PI / 4], ['dw', -Math.PI / 2], ['d', -Math.PI / 4]
+];
+
+function readPlaytestState(game, ms = Math.round(game.time * 1000)) {
+  const { world, player, profile } = game;
+  const text = selector => {
+    const node = document.querySelector(selector);
+    return node && !node.closest('[hidden]') ? node.textContent.trim() : '';
+  };
+  return {
+    ms, active: game.active, area: game.area().id, region: game.area().name,
+    menu: game.ui.menuType, result: text('#resultTitle'),
+    player: { ...point(player), hp: round(player.hp), hpMax: game.maxLife(), stamina: round(game.stamina),
+      aim: round(game.aim), recovery: round(Math.max(game.attack, game.roll)), potion: Boolean(game.combat.usingItem) },
+    weapon: { name: game.equipped().name, reach: game.equipped().reach, cost: game.equipped().cost },
+    healing: profile.stock.heal, shrine: { ...point(game.area().shrine), active: profile.shrines.includes(game.area().id) },
+    exits: world.exits().filter(exit => !world.isShortcutLocked(exit)).map(exit => ({
+      ...point(exit), destination: areas[exit.index].id, label: exit.label ?? areas[exit.index].name
+    })),
+    foes: game.foes.filter(foe => foe.hp > 0 && world.sameCombatSpace(foe) &&
+        Math.hypot(foe.x - player.x, foe.y - player.y) < 7 &&
+        game.sceneRenderer.worldReveal.visibility(foe.x, foe.y) > 0.2)
+      .map(foe => ({ ...point(foe), hp: foe.hp, boss: foe.name ?? null, ready: Boolean(foe.alert),
+        windup: round(foe.intent ? foe.intent.duration - foe.intent.age : foe.windup ?? 0),
+        lunge: Boolean(foe.lunge) })),
+    directions: directions.map(([keys, angle]) => ({
+      keys, angle, free: [0.20, 0.40, 0.67].every(step => !world.blocked(player.x + Math.cos(angle) * step,
+        player.y + Math.sin(angle) * step))
+    })),
+    prompt: text('#interact'), notice: text('#notice'), goal: text('#beginnerGoal'),
+    mapLabel: text('#menuTitle'),
+    charted: (profile.charted[game.area().id] ?? []).length,
+    known: profile.discoveries.length, defeated: [...profile.defeatedBosses]
+  };
+}
+
+// src/playtest-runner.js
+const playtestWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+async function playtestKeys(keys,ms){
+  for(const key of keys) window.dispatchEvent(new KeyboardEvent('keydown',{key}));
+  try{await playtestWait(ms);}
+  finally{for(const key of keys) window.dispatchEvent(new KeyboardEvent('keyup',{key}));}
+}
+
+async function runPlaytestFrame(game,token){
+  const emit=(kind,payload={})=>window.parent.postMessage({channel:'codesoul-playtest',token,kind,...payload},location.origin);
+  const event=(type,details)=>emit('event',{event:{type,...details}});
+  const observe=()=>readPlaytestState(game);
+  const errors=[];
+  window.addEventListener('error',e=>{
+    errors.push(e.message);
+    event('error',{message:e.message,state:observe()});
+  });
+  const click=selector=>{
+    const button=document.querySelector(selector);
+    if(!button || button.disabled || button.closest('[hidden]')) throw Error('Bedienelement fehlt: '+selector);
+    button.click();
+  };
+  try{
+    game.profile.audio.master=0;
+    click('.start-saves');
+    click('[data-load-slot="2"]');
+    await playtestWait(80);
+    const success=game.active && !game.ui.menuType;
+    event('save-slot',{success,reproduction:'Startbildschirm → Spielstände → Neues Spiel in Slot 2.',
+      message:errors.at(-1),state:observe()});
+    if(!success){
+      click('#closeMenu');
+      click('#result .primary');
+    }
+    game.profile.audio.master=0;
+    game.audio.refresh();
+    await playtestKeys(['m'],80);
+    event('map',{success:game.ui.menuType==='map',state:observe()});
+    await playtestKeys(['Escape'],60);
+
+    const visits=new Map();
+    let state=observe(),deaths=0;
+    event('start',{state});
+    for(let turn=0;turn<125;turn++){
+      if(!state.active){
+        await playtestWait(850);
+        state=observe();
+        if(!state.result || state.active) break;
+        event('death',{state});
+        if(++deaths>=2) break;
+        click('#result .primary');
+        await playtestWait(170);
+        state=observe();
+        continue;
+      }
+      const tile=state.area+'/'+Math.round(state.player.x)+'/'+Math.round(state.player.y);
+      visits.set(tile,(visits.get(tile)??0)+1);
+      const action=chooseAction(state,visits);
+      const previous=state;
+      await playtestKeys(action.keys,action.ms);
+      state=observe();
+      event('action',{action,state,damage:Math.max(0,previous.player.hp-state.player.hp)});
+      if(previous.area!==state.area) event('region',{from:previous.region,to:state.region,state});
+      if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
+      if(state.area==='kessel') break;
+    }
+    emit('finish',{status:'done'});
+  }catch(error){
+    event('error',{message:error.message,state:observe()});
+    emit('finish',{status:'error'});
+  }
+}
+
 // src/main.js
-const game = new Game(document.querySelector("canvas"));
+const frameToken=window.parent!==window && new URLSearchParams(location.search).get('playtest-frame');
+const frameStorage=frameToken?new Map():null;
+const storage=frameStorage?{getItem:key=>frameStorage.get(key)??null,setItem:(key,value)=>frameStorage.set(key,value)}:undefined;
+if(frameToken) document.body.dataset.playtestFrame='';
+const game = new Game(document.querySelector("canvas"),{storage});
 game.start();
+if(frameToken) runPlaytestFrame(game,frameToken);
 </script>
 </html>

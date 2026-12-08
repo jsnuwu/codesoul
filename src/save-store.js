@@ -123,24 +123,25 @@ function decodeProfile(stored){
 }
 
 export class SaveStore {
-  constructor(){
+  constructor(storage){
+    this.storage=storage;
     this.slot=1;
     try{
-      const current=Number(localStorage.getItem(activeSlotKey));
+      const current=Number((this.storage??localStorage).getItem(activeSlotKey));
       if(slotNumbers.includes(current)) this.slot=current;
     }catch{}
   }
 
   read(slot=this.slot){
     if(!slotNumbers.includes(slot)) return null;
-    try{return decodeProfile(JSON.parse(localStorage.getItem(slotKey(slot))));}catch{return null;}
+    try{return decodeProfile(JSON.parse((this.storage??localStorage).getItem(slotKey(slot))));}catch{return null;}
   }
 
   load(){return this.read()??defaultProfile();}
 
   activate(slot){
     if(!slotNumbers.includes(slot)) return false;
-    try{localStorage.setItem(activeSlotKey,String(slot));}catch{return false;}
+    try{(this.storage??localStorage).setItem(activeSlotKey,String(slot));}catch{return false;}
     this.slot=slot;
     return true;
   }
@@ -162,7 +163,7 @@ export class SaveStore {
   write(profile,slot=this.slot){
     if(!slotNumbers.includes(slot)) return false;
     try{
-      localStorage.setItem(slotKey(slot),JSON.stringify(profile));
+      (this.storage??localStorage).setItem(slotKey(slot),JSON.stringify(profile));
       return true;
     }catch{return false;}
   }

@@ -1,0 +1,254 @@
+function playtestDatabase(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('codesoul-playtests',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('runs',{keyPath:'id'});
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+
+async function playtestTransaction(mode,operation){
+  const db=await playtestDatabase();
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('runs',mode);
+      const request=operation(tx.objectStore('runs'));
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onabort=()=>reject(tx.error??Error('Archivtransaktion abgebrochen'));
+    });
+  }finally{db.close();}
+}
+
+function playtestExport(run){
+  const data={...run,report:playtestReport(run.events),format:'codesoul-playtest',version:1};
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.href=url;
+  link.download='codesoul-playtest-'+run.started.replaceAll(':','-')+'.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+function playtestReport(events){
+  const bugs=[],experience=[],ideas=[];
+  const save=events.find(event=>event.type==='save-slot');
+  if(save && !save.success){
+    bugs.push({text:'Slot 2 startet nicht. '+save.reproduction+' '+(save.message??'Das Spielstandmenü bleibt offen.'),refs:[save.id]});
+  }
+  for(const error of events.filter(event=>event.type==='error')){
+    if(error.message && error.message!==save?.message && !bugs.some(bug=>bug.text===error.message))
+      bugs.push({text:error.message,refs:[error.id]});
+  }
+  const action=events.filter(event=>event.type==='action');
+  const crossings=events.filter(event=>event.type==='region');
+  const shrine=events.find(event=>event.type==='shrine');
+  const deaths=events.filter(event=>event.type==='death');
+  const lost=action.reduce((sum,event)=>sum+(event.damage||0),0);
+  const map=events.find(event=>event.type==='map');
+  if(map?.success) experience.push({text:'Die Karte ließ sich im Lauf öffnen.',refs:[map.id]});
+  if(shrine) experience.push({text:'Rastschrein in '+shrine.state.region+' erreicht und aktiviert.',refs:[shrine.id]});
+  for(const event of crossings) experience.push({text:event.from+' → '+event.to,refs:[event.id]});
+  if(action.length) experience.push({text:action.length+' Entscheidungen · '+deaths.length+' Tode · '+Math.round(lost)+' verlorene LP.',
+    refs:[action.at(-1).id]});
+  if(shrine && !crossings.length) ideas.push({text:'Mit weiteren Läufen prüfen, ob Wegweiser vom ersten Schrein die Orientierung zur Furt verbessern.',refs:[shrine.id]});
+  const hit=action.find(event=>event.damage>0);
+  if(hit) ideas.push({text:'Den ersten Gegentreffer ansehen und mit menschlichen Spielern prüfen, ob die Vorwarnung deutlich genug war.',refs:[hit.id]});
+  if(crossings.length) ideas.push({text:'Den nächsten Agentenlauf auf Kesselstadt und den ersten Boss ausweiten, um den weiteren Spielfluss zu prüfen.',
+    refs:[crossings.at(-1).id]});
+  return {bugs,experience,ideas};
+}
+
+const playtestStatus={running:'Läuft',done:'Abgeschlossen',stopped:'Gestoppt',error:'Mit Fehler beendet'};
+
+export class PlaytestPanel {
+  constructor(ui){
+    this.ui=ui;
+    this.runs=new Map();
+    this.queue=Promise.resolve();
+    window.addEventListener('message',event=>this.receive(event));
+  }
+
+  persist(run){
+    const snapshot=structuredClone(run);
+    this.queue=this.queue.then(()=>playtestTransaction('readwrite',store=>store.put(snapshot))).catch(()=>{
+      if(this.status?.isConnected) this.status.textContent='Archiv konnte nicht speichern. Du kannst den Bericht exportieren.';
+    });
+    return this.queue;
+  }
+
+  draw(){
+    const {ui}=this;
+    ui.menuDetail.textContent='Automatischer Lauf · Berichte und Ereignisprotokolle';
+    this.status=document.createElement('p');
+    this.status.setAttribute('role','status');
+    this.status.textContent='Das Archiv liegt in diesem Browser. Exportierte Berichte kannst du in einem anderen Browser importieren.';
+    this.history=document.createElement('div');
+    this.detail=document.createElement('div');
+    this.detail.className='playtest-report';
+    this.stage=document.createElement('div');
+    const actions=document.createElement('div');
+    actions.className='playtest-actions';
+    const start=ui.menuButton('Agent starten','Eigener Spielstand · Route von der Mooswiese nach Kesselstadt',()=>this.start());
+    start.dataset.playtestStart='';
+    const stop=ui.menuButton('Lauf stoppen','Bisherigen Bericht behalten',()=>this.finish('stopped'));
+    stop.dataset.playtestStop='';
+    this.startButton=start;
+    this.stopButton=stop;
+    stop.hidden=true;
+    const input=document.createElement('input');
+    input.type='file';input.accept='.json,application/json';input.hidden=true;
+    input.dataset.playtestImport='';
+    const importButton=ui.menuButton('Bericht importieren','Eine exportierte JSON-Datei im Archiv öffnen',()=>input.click());
+    actions.append(start,stop,importButton);
+    input.onchange=async()=>{
+      try{
+        const file=input.files[0];
+        if(!file || file.size>2500000) throw Error();
+        const data=JSON.parse(await file.text());
+        if(data.format!=='codesoul-playtest' || data.version!==1 || !Array.isArray(data.events) ||
+           typeof data.id!=='string' || typeof data.started!=='string' || !Number.isFinite(Date.parse(data.started)) ||
+           !Object.hasOwn(playtestStatus,data.status) || data.events.some(event=>!event || typeof event.type!=='string' ||
+             !Number.isInteger(event.id) || event.state && typeof event.state.region!=='string')) throw Error();
+        const run={id:data.id,started:data.started,status:data.status,events:data.events};
+        playtestReport(run.events);
+        const existing=this.runs.get(run.id)??await playtestTransaction('readonly',store=>store.get(run.id));
+        if(!existing) await playtestTransaction('readwrite', store=>store.add(run));
+        this.runs.set(run.id,existing??run);
+        this.selected=run.id;
+        this.refresh();
+      }catch{this.status.textContent='Diese Datei enthält keinen lesbaren Codesoul-Bericht.';}
+      finally{input.value='';}
+    };
+    ui.menuContent.append(actions,input,this.status,this.stage,this.history,this.detail);
+    this.refresh();
+    const history=this.history;
+    playtestTransaction('readonly',store=>store.getAll()).then(runs=>{
+      for(const run of runs) if(!this.runs.has(run.id)) this.runs.set(run.id,run);
+      if(this.history===history && history.isConnected) this.refresh();
+    }).catch(()=>{
+      if(history.isConnected) this.status.textContent='Das Browserarchiv ist nicht verfügbar. Exportieren bleibt möglich.';
+    });
+  }
+
+  start(){
+    if(this.current) return;
+    const run={id:crypto.randomUUID(),started:new Date().toISOString(),status:'running',events:[]};
+    this.current=run;
+    this.runs.set(run.id,run);
+    this.selected=run.id;
+    this.persist(run);
+    this.startButton.disabled=true;
+    this.stopButton.hidden=false;
+    const frame=document.createElement('iframe');
+    const url=new URL(location.href);
+    url.searchParams.set('playtest-frame',run.id);
+    url.hash='';
+    frame.src=url.href;
+    frame.title='Live-Ansicht des Spielagenten';
+    frame.className='playtest-frame';
+    frame.inert=true;
+    frame.tabIndex=-1;
+    this.frame=frame;
+    this.stage.replaceChildren(frame);
+    this.status.textContent='Agent startet …';
+    this.lastMessage=Date.now();
+    this.timeout=setInterval(()=>{
+      if(Date.now()-this.lastMessage>30000 && document.visibilityState==='visible'){
+        this.addEvent({type:'error',message:'Der Agent hat keine weiteren Daten gesendet.'});
+        this.finish('error');
+      }
+    },3000);
+    this.refresh();
+  }
+
+  receive(event){
+    const data=event.data;
+    const run=this.current;
+    if(!run || event.origin!==location.origin || event.source!==this.frame?.contentWindow ||
+       data?.channel!=='codesoul-playtest' || data.token!==run.id) return;
+    this.lastMessage=Date.now();
+    if(data.kind==='event') this.addEvent(data.event);
+    if(data.kind==='finish' && ['done','error'].includes(data.status)) this.finish(data.status);
+  }
+
+  addEvent(event){
+    const {current:run}=this;
+    if(!run) return;
+    run.events.push({...event,id:run.events.length+1});
+    if(event.state?.region) this.status.textContent='Agent läuft · '+event.state.region+' · '+run.events.length+' Ereignisse';
+    if(event.type!=='action' || run.events.length%5===0){
+      this.persist(run);
+      this.updateReport();
+    }
+  }
+
+  finish(status){
+    const run=this.current;
+    if(!run) return;
+    this.current=null;
+    clearInterval(this.timeout);
+    this.frame.remove();
+    this.frame=null;
+    run.status=status;
+    this.persist(run);
+    if(!this.startButton.isConnected) return;
+    this.status.textContent=playtestStatus[status]+' · '+run.events.length+' Ereignisse';
+    this.startButton.disabled=false;
+    this.stopButton.hidden=true;
+    this.refresh();
+  }
+
+  refresh(){
+    this.history.replaceChildren();
+    const runs=[...this.runs.values()].sort((a,b)=>b.started.localeCompare(a.started));
+    if(!this.runs.has(this.selected)) this.selected=runs[0]?.id;
+    const select=document.createElement('select');
+    select.setAttribute('aria-label','Gespeicherte Testläufe');
+    select.dataset.playtestHistory='';
+    for(const run of runs){
+      const label=run.status==='running' && run!==this.current?'Zwischenstand':playtestStatus[run.status];
+      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+label,run.id));
+    }
+    if(!runs.length) select.append(new Option('Noch keine Testläufe',''));
+    select.disabled=!runs.length;
+    select.value=this.selected??'';
+    select.onchange=()=>{this.selected=select.value;this.updateReport();};
+    this.history.append(select);
+    this.updateReport();
+  }
+
+  updateReport(){
+    const keepLogsOpen=this.detail.querySelector('details')?.open;
+    this.detail.replaceChildren();
+    const run=this.runs.get(this.selected);
+    if(!run) return;
+    const {bugs,experience,ideas}=playtestReport(run.events);
+    const groups=[['Fehler',bugs],['Spielerfahrung',experience],['Verbesserungsmöglichkeiten',ideas]];
+    for(const [name,items] of groups){
+      const heading=document.createElement('h3');
+      heading.textContent=name;
+      const list=document.createElement('ul');
+      for(const item of items.length?items:[{text:'Keine Einträge.',refs:[]}]){
+        const row=document.createElement('li');
+        row.textContent=item.text+(item.refs.length?' · Log '+item.refs.map(id=>'#'+id).join(', '):'');
+        list.append(row);
+      }
+      this.detail.append(heading,list);
+    }
+    const logs=document.createElement('details');
+    const summary=document.createElement('summary');
+    summary.textContent='Ereignisprotokoll · '+run.events.length+' Einträge';
+    const pre=document.createElement('pre');
+    const showLogs=()=>{if(logs.open) pre.textContent=run.events.map(event=>JSON.stringify(event)).join('\n');};
+    logs.open=Boolean(keepLogsOpen);
+    logs.ontoggle=showLogs;
+    showLogs();
+    logs.append(summary,pre);
+    const exportButton=document.createElement('button');
+    exportButton.type='button';
+    exportButton.dataset.playtestExport='';
+    exportButton.textContent='Bericht und Logs exportieren';
+    exportButton.onclick=()=>playtestExport(run);
+    this.detail.append(logs,exportButton);
+  }
+}

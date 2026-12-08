@@ -259,6 +259,16 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .pad-text button{min-height:34px;padding:2px}
 .start-saves{margin:8px 0 0 7px;min-height:44px;padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6;font-weight:650}
 .start-saves:hover,.start-saves:focus-visible{background:#324047;color:#fff9e9}
+.start-playtest{display:block;margin:10px auto 0;min-height:44px;padding:8px 17px;border:1px solid #79988b;background:#223834;color:#e5f5e5}
+.start-playtest:hover{background:#344f48}
+.playtest-frame{display:block;width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
+.playtest-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.playtest-report h3{margin:12px 0 4px;color:#edcf9f;font-size:15px}
+.playtest-report ul{margin:0 0 11px;padding-left:22px;color:#e0e7dd;overflow-wrap:anywhere}
+.playtest-report details{margin-bottom:10px}
+.playtest-report pre{max-height:19rem;overflow:auto;background:#0e171c;padding:10px;color:#c6ddd1;font-size:11px}
+.playtest-panel select{width:100%;padding:8px;color:#f1e4ce;background:#18282c;border:1px solid #65786d}
+body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchControls,body[data-playtest-frame] .controls{display:none!important}
 .save-card [data-load-slot]{background:#26383e;border-color:#85765e}
 #menuContent .save-card button span{color:#d8dacd}
 .armor-inventory .sorted-items{gap:12px}

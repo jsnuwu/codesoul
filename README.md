@@ -28,6 +28,8 @@ Render veröffentlicht die generierte `index.html`. Änderungen in `game.html`, 
 
 ## Automatischer Playtest
 
+Im Startbildschirm oder in den Einstellungen öffnet **Spielagent** das Archiv. **Agent starten** spielt in einer isolierten Vorschau und schreibt Ereignisse, Fehler, Beobachtungen und Vorschläge mit. Das Archiv bleibt in diesem Browser erhalten. Über Export und Import lassen sich Berichte samt Rohlogs zwischen Browsern teilen.
+
 Mit Node.js ab Version 22 und installiertem Chromium:
 
 ```sh
