@@ -1,0 +1,182 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { openBrowser } from './browser.mjs';
+import { chooseAction, modelStrategy } from './policy.mjs';
+
+const { values } = parseArgs({ options: {
+  steps: { type: 'string', default: '110' },
+  output: { type: 'string' },
+  chromium: { type: 'string', default: process.env.CHROMIUM_BIN ?? 'chromium' },
+  'no-sandbox': { type: 'boolean', default: false },
+  model: { type: 'string' },
+  'fail-on-bug': { type: 'boolean', default: false },
+  help: { type: 'boolean', default: false }
+} });
+if (values.help) {
+  console.log('node scripts/playtest/run.mjs [--steps 110] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
+  process.exit(0);
+}
+const steps = Number(values.steps);
+if (!Number.isInteger(steps) || steps < 1 || steps > 300) throw new Error('--steps muss zwischen 1 und 300 liegen.');
+if (values.model && !process.env.OPENAI_API_KEY) throw new Error('--model benötigt OPENAI_API_KEY.');
+const started = new Date();
+const out = resolve(values.output ?? join('playtest-results', started.toISOString().replaceAll(':', '-')));
+await mkdir(out, { recursive: true });
+
+const events = [], bugs = [], observations = [], proposals = [];
+function log(type, payload) {
+  const event = { id: events.length + 1, type, ...payload };
+  events.push(event);
+  return event;
+}
+const screenshot = async (page, file) => {
+  await writeFile(join(out, file), await page.screenshot());
+  return file;
+};
+let browser;
+let failure;
+let summary = {};
+try {
+  browser = await openBrowser({ width: 1200, height: 800, binary: values.chromium, noSandbox: values['no-sandbox'] });
+  const saveAttempts = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const page = await browser.page();
+    try {
+      await page.click('.start-saves');
+      await page.click('[data-load-slot="2"]');
+      const state = await page.advance(100);
+      const success = state.active && state.menu === '';
+      const image = !success && attempt === 1 ? await screenshot(page, 'spielstand-slot.png') : null;
+      const event = log('save-slot', { attempt, success, errors: [...page.errors], menu: state.menu, screenshot: image });
+      saveAttempts.push(event);
+      if (success) break;
+    } catch (error) {
+      saveAttempts.push(log('save-slot', { attempt, success: false, errors: [error.message, ...page.errors] }));
+    } finally { await page.close(); }
+  }
+  const repeated = saveAttempts.length === 2 && saveAttempts.every(attempt => !attempt.success) &&
+    saveAttempts[0].errors.some(error => saveAttempts[1].errors.includes(error));
+  if (repeated) {
+    bugs.push({
+      title: 'Neuer Spielstand in Slot 2 startet nicht',
+      reproduction: 'Frisches Browserprofil öffnen → Spielstände → Neues Spiel in Slot 2.',
+      expected: 'Das Menü schließt sich und die Mooswiese startet.',
+      actual: saveAttempts[0].errors[0] ?? 'Das Spielstandmenü bleibt offen.',
+      refs: saveAttempts.map(attempt => attempt.id),
+      screenshot: saveAttempts[0].screenshot
+    });
+  } else if (saveAttempts.some(attempt => !attempt.success)) {
+    observations.push({ title: 'Spielstandprüfung fehlgeschlagen', text: 'Der Fehler ließ sich nicht identisch wiederholen.', refs: saveAttempts.map(a => a.id) });
+  }
+
+  const page = await browser.page();
+  try {
+    await page.click('#result .primary');
+    const before = await page.advance(100);
+    const explored = new Set([before.area]);
+    const visits = new Map();
+    const map = await page.keys(['m'], 50);
+    const mapShot = map.menu === 'map' ? await screenshot(page, 'karte.png') : null;
+    const mapEvent = log('map', { success: map.menu === 'map', state: map, screenshot: mapShot });
+    await page.keys(['Escape'], 50);
+    let state = await page.read();
+    let strategy = 'weiter', modelRequests = 0, deaths = 0, attacks = 0, dodges = 0, damage = 0, shrineEvent = 0, travelEvent = 0;
+    for (let turn = 0; turn < steps; turn++) {
+      if (!state.active) {
+        if (deaths >= 2) break;
+        state = await page.advance(920);
+        if (!state.result || state.active) break;
+        deaths++;
+        log('death', { state, screenshot: deaths === 1 ? await screenshot(page, 'tod.png') : null });
+        await page.click('#result .primary');
+        state = await page.advance(50);
+        continue;
+      }
+      const tile = state.area + '/' + Math.round(state.player.x) + '/' + Math.round(state.player.y);
+      visits.set(tile, (visits.get(tile) ?? 0) + 1);
+      if (values.model && turn % 24 === 0 && modelRequests < 3) {
+        modelRequests++;
+        try {
+          strategy = await modelStrategy(values.model, state);
+          log('strategy', { strategy, model: values.model });
+        } catch (error) {
+          log('model-fallback', { reason: error.message });
+          strategy = 'weiter';
+        }
+      }
+      const action = chooseAction(state, visits, strategy);
+      const previous = state;
+      attacks += Number(action.keys.includes('j'));
+      dodges += Number(action.keys.includes(' '));
+      state = await page.keys(action.keys, action.ms);
+      damage += Math.max(0, previous.player.hp - state.player.hp);
+      const event = log('action', { action, state });
+      if (!previous.shrine.active && state.shrine.active && previous.area === state.area) shrineEvent ||= event.id;
+      if (previous.area !== state.area) {
+        explored.add(state.area);
+        travelEvent ||= event.id;
+        log('region', { from: previous.area, to: state.area, screenshot: await screenshot(page, state.area + '.png') });
+      }
+      if (state.area === 'kessel') break;
+    }
+    const last = log('last', { state, screenshot: await screenshot(page, 'spielende.png'), errors: page.errors });
+    if (page.errors.length) observations.push({ title: 'JavaScript-Fehler im freien Lauf',
+      text: page.errors.join(' | '), refs: [last.id] });
+    summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage };
+    if (mapEvent.success) observations.push({ title: 'Karte erreichbar',
+      text: 'Der Agent konnte die Karte über M öffnen und danach die Erkundung fortsetzen.', refs: [mapEvent.id] });
+    if (shrineEvent) observations.push({ title: 'Erster Rastschrein erreichbar',
+      text: 'Der Agent erreichte und aktivierte den Schrein über reguläre Eingaben.', refs: [shrineEvent] });
+    observations.push({ title: travelEvent ? 'Gebietsübergang erreicht' : 'Erstes Reiseziel im Lauf nicht erreicht',
+      text: travelEvent ? 'Der Agent hat das Startgebiet zu Fuß verlassen.' :
+        'Der Lauf endete im Startgebiet. Das ist eine Beobachtung des Agenten und allein kein Beleg für einen blockierten Weg.',
+      refs: [travelEvent || last.id] });
+    proposals.push({ title: 'Wegweiser am ersten Rastschrein mit Einsteigern prüfen',
+      text: 'In einem A/B-Playtest messen, ob ein sichtbarer Abzweig am Schrein die Zeit bis zur Furt verkürzt.',
+      refs: [shrineEvent || last.id] });
+    if (damage > 0) proposals.push({ title: 'Kampfhinweise für den ersten Treffer vergleichen',
+      text: 'In weiteren Läufen prüfen, ob eine gut sichtbare Warnung die Zahl eingesteckter Treffer senkt.',
+      refs: [last.id] });
+  } finally { await page.close(); }
+} catch (error) {
+  failure = error;
+  log('runner-error', { error: error.message });
+} finally {
+  await browser?.close().catch(error => { failure ??= error; });
+}
+
+const refs = item => item.refs.map(id => '#' + id).join(', ');
+const entries = items => items.length ? items.map(item =>
+  '- **' + item.title + '** — ' + item.text + ' (Log ' + refs(item) + ')').join('\n') : 'Keine Einträge.';
+const markdown = [
+  '# Codesoul · Playtest', '',
+  'UTC ' + started.toISOString(),
+  values.model ? 'Strategie mit optionalem Modell ' + values.model + ' und lokaler Spielsteuerung.' :
+    'Regelbasierte Spielsteuerung im isolierten Chromium.',
+  'Der Agent nutzt Spieltelemetrie und bedient das Spiel über reguläre Eingaben. Die simulierte Spielzeit ist kein Leistungsbenchmark.', '',
+  failure ? '**Lauf abgebrochen.** ' + failure.message :
+    'Ende in **' + summary.area + '** nach ' + (summary.ms / 1000).toFixed(1) + ' Spielsekunden. ' +
+    summary.areas.length + ' Gebiete, ' + summary.attacks + ' Angriffsversuche, ' + summary.dodges +
+    ' Rollversuche, ' + summary.deaths + ' Tode, ' + Math.round(summary.damage) + ' verlorene LP.', '',
+  '## Reproduzierte Bugs', '',
+  bugs.length ? bugs.map(bug => [
+    '### ' + bug.title, '',
+    '- Schritte — ' + bug.reproduction,
+    '- Erwartet — ' + bug.expected,
+    '- Beobachtet — `' + bug.actual.replaceAll('`', "'") + '`',
+    '- Belege — Log ' + refs(bug) + (bug.screenshot ? ' · [Screenshot](' + bug.screenshot + ')' : '')
+  ].join('\n')).join('\n\n') : 'Keine Bugs in den ausgeführten Prüfungen reproduziert.', '',
+  '## Spielerfahrung', '', entries(observations), '',
+  '## Mögliche Weiterentwicklungen', '', entries(proposals), '',
+  '## Dateien', '',
+  '- [Ereignisprotokoll](ereignisse.ndjson)',
+  ...(events.some(event => event.type === 'last') ? ['- [Letzter Spielbildschirm](spielende.png)'] : []), ''
+].join('\n');
+await writeFile(join(out, 'bericht.md'), markdown);
+await writeFile(join(out, 'ereignisse.ndjson'), events.map(event => JSON.stringify(event)).join('\n') + '\n');
+console.log(join(out, 'bericht.md'));
+if (failure) {
+  console.error(failure.message);
+  process.exitCode = 1;
+} else if (values['fail-on-bug'] && bugs.length) process.exitCode = 2;

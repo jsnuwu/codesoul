@@ -26,6 +26,20 @@ php scripts/build.php
 
 Render veröffentlicht die generierte `index.html`. Änderungen in `game.html`, `styles/` oder `src/` vor dem Veröffentlichen erneut bündeln.
 
+## Automatischer Playtest
+
+Mit Node.js ab Version 22 und installiertem Chromium:
+
+```sh
+node scripts/playtest/run.mjs
+```
+
+Der Agent startet Codesoul lokal in einem temporären Browserprofil. Er prüft die Spielstandauswahl und erkundet die Karte mit echten Tastatur- und Mauseingaben. Ein Bericht mit reproduzierten Bugs, Beobachtungen und Vorschlägen steht unter `playtest-results/`. Im selben Ordner liegen Screenshots und ein NDJSON-Protokoll mit Aktionen und Spielzuständen. Die Telemetrie hilft bei der Fehlersuche. Für Aussagen über das Spielgefühl braucht es zusätzlich menschliche Testläufe.
+
+Mit `--steps 180` lässt sich ein Lauf verlängern. Mit `--fail-on-bug` signalisiert Exit-Code 2 einen reproduzierten Fehler. Über `--chromium` lässt sich ein anderer Chromium-Pfad angeben.
+
+Der Standardlauf arbeitet lokal. Wer Modellentscheidungen testen möchte, kann `OPENAI_API_KEY` setzen und mit `--model MODELLNAME` zusätzlich bis zu drei Erkundungsentscheidungen abfragen. Dabei gehen nur die Region und numerische Spielwerte sowie Zielgebiete an die OpenAI-API. Falls die Abfrage scheitert, setzt der lokale Agent den Lauf fort.
+
 ## Aufbau
 
 - `game.html` und `styles/game.css` enthalten Oberfläche und Gestaltung.

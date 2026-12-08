@@ -1,0 +1,171 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const repo = new URL('../../', import.meta.url);
+
+async function serveGame() {
+  const page = (await readFile(new URL('game.html', repo), 'utf8'))
+    .replace('./src/main.js', '/scripts/playtest/observer.mjs');
+  const server = createServer(async (request, response) => {
+    const path = request.url?.split('?')[0];
+    try {
+      if (path === '/game.html') {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
+      } else if (path === '/scripts/playtest/observer.mjs' || /^\/src\/[a-z-]+\.js$/.test(path) ||
+                 path === '/styles/game.css') {
+        const contentType = path.endsWith('.css') ? 'text/css' : 'text/javascript';
+        const content = await readFile(new URL(path.slice(1), repo));
+        response.writeHead(200, { 'Content-Type': contentType + '; charset=utf-8' }).end(content);
+      } else {
+        response.writeHead(404).end();
+      }
+    } catch {
+      response.writeHead(500).end();
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return { server, url: 'http://127.0.0.1:' + server.address().port + '/game.html' };
+}
+
+export async function openBrowser({ width, height, binary, noSandbox }) {
+  const { server, url } = await serveGame();
+  const profile = await mkdtemp(join(tmpdir(), 'codesoul-playtest-'));
+  const flags = ['--headless', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
+    '--disable-background-timer-throttling', '--remote-debugging-pipe', '--user-data-dir=' + profile];
+  if (noSandbox) flags.push('--no-sandbox');
+  const browser = spawn(binary, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  const pending = new Map(), pages = new Map();
+  let nextId = 0, buffer = '', stderr = '', failure;
+  function failed(error) {
+    failure = error;
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(error);
+    }
+    pending.clear();
+  }
+  browser.once('error', failed);
+  browser.stdio[3].on('error', failed);
+  browser.once('exit', code => failed(new Error('Chromium beendet (' + code + ') ' + stderr.trim())));
+  browser.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-1800); });
+  browser.stdio[4].setEncoding('utf8');
+  browser.stdio[4].on('data', chunk => {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf('\0')) !== -1) {
+      const message = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      const waiting = pending.get(message.id);
+      if (waiting) {
+        clearTimeout(waiting.timer);
+        pending.delete(message.id);
+        if (message.error) waiting.reject(new Error(message.error.message));
+        else waiting.resolve(message.result);
+      } else if (message.method === 'Runtime.exceptionThrown') {
+        const detail = message.params.exceptionDetails;
+        pages.get(message.sessionId)?.push((detail.exception?.description ?? detail.text).split('\n')[0]);
+      }
+    }
+  });
+  function send(method, params = {}, sessionId) {
+    if (failure) return Promise.reject(failure);
+    return new Promise((resolve, reject) => {
+      const id = ++nextId;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('Chromium antwortet nicht auf ' + method));
+      }, 12000);
+      pending.set(id, { resolve, reject, timer });
+      browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+    });
+  }
+  return {
+    async page() {
+      const { browserContextId } = await send('Target.createBrowserContext');
+      try {
+        const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+        const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+        const call = (method, params) => send(method, params, sessionId);
+        const errors = [];
+        pages.set(sessionId, errors);
+        const evaluate = async (fn, ...args) => {
+          const result = await call('Runtime.evaluate', {
+            expression: '(' + fn.toString() + ')(...' + JSON.stringify(args) + ')',
+            returnByValue: true, awaitPromise: true
+          });
+          if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+          return result.result.value;
+        };
+        await call('Runtime.enable');
+        await call('Page.enable');
+        await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await call('Page.navigate', { url });
+        let ready = false;
+        for (let attempt = 0; attempt < 75 && !ready; attempt++) {
+          ready = await evaluate(() => Boolean(window.playtest)).catch(() => false);
+          if (!ready) await new Promise(resolve => setTimeout(resolve, 40));
+        }
+        if (!ready) throw new Error('Das Spiel ist nicht gestartet. ' + errors.join(' | '));
+        return {
+          errors,
+          read: () => evaluate(() => window.playtest.observe()),
+          advance: (ms) => evaluate(ms => window.playtest.advance(ms), ms),
+          async click(selector) {
+            const point = await evaluate(selector => {
+              const node = document.querySelector(selector);
+              if (!node || node.disabled || node.closest('[hidden]')) return null;
+              node.scrollIntoView({ block: 'center' });
+              const rect = node.getBoundingClientRect();
+              const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+              return node.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+            }, selector);
+            if (!point) throw new Error('Bedienelement nicht erreichbar: ' + selector);
+            await call('Input.dispatchMouseEvent', { ...point, type: 'mousePressed', button: 'left', clickCount: 1 });
+            await call('Input.dispatchMouseEvent', { ...point, type: 'mouseReleased', button: 'left', clickCount: 1 });
+          },
+          async keys(keys, ms) {
+            const codes = { ' ': 'Space', Escape: 'Escape' };
+            const input = (key, type) => call('Input.dispatchKeyEvent', {
+              type, key, code: codes[key] ?? 'Key' + key.toUpperCase(),
+              windowsVirtualKeyCode: key === 'Escape' ? 27 : key.toUpperCase().charCodeAt(0)
+            });
+            for (const key of keys) await input(key, 'keyDown');
+            try { return await evaluate(ms => window.playtest.advance(ms), ms); }
+            finally {
+              for (const key of [...keys].reverse()) await input(key, 'keyUp');
+            }
+          },
+          async screenshot() {
+            await call('Page.bringToFront');
+            const { data } = await call('Page.captureScreenshot', { format: 'png' });
+            return Buffer.from(data, 'base64');
+          },
+          async close() {
+            pages.delete(sessionId);
+            await send('Target.disposeBrowserContext', { browserContextId });
+          }
+        };
+      } catch (error) {
+        await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+        throw error;
+      }
+    },
+    async close() {
+      if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
+        const exited = once(browser, 'exit').catch(() => {});
+        browser.kill('SIGTERM');
+        const timer = setTimeout(() => browser.kill('SIGKILL'), 1500);
+        await exited;
+        clearTimeout(timer);
+      }
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+      await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+    }
+  };
+}
