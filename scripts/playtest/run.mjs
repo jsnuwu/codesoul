@@ -2,10 +2,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openBrowser } from './browser.mjs';
-import { chooseAction, modelStrategy } from './policy.mjs';
+import { chooseAction, createPlaytestPlan, modelStrategy } from './policy.mjs';
+import { playtestConsequences, playtestLogState } from '../../src/playtest-state.js';
 
 const { values } = parseArgs({ options: {
-  steps: { type: 'string', default: '110' },
+  steps: { type: 'string', default: '820' },
   output: { type: 'string' },
   chromium: { type: 'string', default: process.env.CHROMIUM_BIN ?? 'chromium' },
   'no-sandbox': { type: 'boolean', default: false },
@@ -14,11 +15,11 @@ const { values } = parseArgs({ options: {
   help: { type: 'boolean', default: false }
 } });
 if (values.help) {
-  console.log('node scripts/playtest/run.mjs [--steps 110] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
+  console.log('node scripts/playtest/run.mjs [--steps 820] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
   process.exit(0);
 }
 const steps = Number(values.steps);
-if (!Number.isInteger(steps) || steps < 1 || steps > 300) throw new Error('--steps muss zwischen 1 und 300 liegen.');
+if (!Number.isInteger(steps) || steps < 1 || steps > 900) throw new Error('--steps muss zwischen 1 und 900 liegen.');
 if (values.model && !process.env.OPENAI_API_KEY) throw new Error('--model benötigt OPENAI_API_KEY.');
 const started = new Date();
 const out = resolve(values.output ?? join('playtest-results', started.toISOString().replaceAll(':', '-')));
@@ -75,7 +76,7 @@ try {
     await page.click('#result .primary');
     const before = await page.advance(100);
     const explored = new Set([before.area]);
-    const visits = new Map();
+    const plan = createPlaytestPlan();
     const map = await page.keys(['m'], 50);
     const mapShot = map.menu === 'map' ? await screenshot(page, 'karte.png') : null;
     const mapEvent = log('map', { success: map.menu === 'map', state: map, screenshot: mapShot });
@@ -93,8 +94,6 @@ try {
         state = await page.advance(50);
         continue;
       }
-      const tile = state.area + '/' + Math.round(state.player.x) + '/' + Math.round(state.player.y);
-      visits.set(tile, (visits.get(tile) ?? 0) + 1);
       if (values.model && turn % 24 === 0 && modelRequests < 3) {
         modelRequests++;
         try {
@@ -105,20 +104,24 @@ try {
           strategy = 'weiter';
         }
       }
-      const action = chooseAction(state, visits, strategy);
+      const action = chooseAction(state, plan, strategy);
       const previous = state;
       attacks += Number(action.keys.includes('j'));
       dodges += Number(action.keys.includes(' '));
-      state = await page.keys(action.keys, action.ms);
+      if(action.click){
+        await page.click('#menuContent '+action.click);
+        state=await page.advance(action.ms);
+      }else state = await page.keys(action.keys, action.ms);
       damage += Math.max(0, previous.player.hp - state.player.hp);
-      const event = log('action', { action, state });
+      const event = log('action', { action, state:playtestLogState(state) });
+      for(const {type,...effect} of playtestConsequences(previous,state,action)) log(type,effect);
       if (!previous.shrine.active && state.shrine.active && previous.area === state.area) shrineEvent ||= event.id;
       if (previous.area !== state.area) {
         explored.add(state.area);
         travelEvent ||= event.id;
         log('region', { from: previous.area, to: state.area, screenshot: await screenshot(page, state.area + '.png') });
       }
-      if (state.area === 'kessel') break;
+      if (state.ending && state.menu === 'epilogue') break;
     }
     const last = log('last', { state, screenshot: await screenshot(page, 'spielende.png'), errors: page.errors });
     if (page.errors.length) observations.push({ title: 'JavaScript-Fehler im freien Lauf',
@@ -132,6 +135,16 @@ try {
       text: travelEvent ? 'Der Agent hat das Startgebiet zu Fuß verlassen.' :
         'Der Lauf endete im Startgebiet. Das ist eine Beobachtung des Agenten und allein kein Beleg für einen blockierten Weg.',
       refs: [travelEvent || last.id] });
+    for (const [type,title] of [['loot','Beutefunde'],['potion','Benutzte Tränke'],['rest','Heilung am Rastschrein'],
+      ['purchase','Einkäufe'],['equip','Ausrüstung gewechselt'],['talent','Talente gelernt'],['boss','Bosse besiegt']]) {
+      const matching=events.filter(event=>event.type===type);
+      if(matching.length) observations.push({title,text:matching.map(event=>event.message).join(' · '),
+        refs:matching.map(event=>event.id)});
+    }
+    for(const dialogue of events.filter(event=>['dialogue','quest','companion','ending'].includes(event.type))){
+      observations.push({title:dialogue.message,text:dialogue.lines?.join(' ')||'Im Spiel bestätigt.',
+        refs:[dialogue.id]});
+    }
     proposals.push({ title: 'Wegweiser am ersten Rastschrein mit Einsteigern prüfen',
       text: 'In einem A/B-Playtest messen, ob ein sichtbarer Abzweig am Schrein die Zeit bis zur Furt verkürzt.',
       refs: [shrineEvent || last.id] });

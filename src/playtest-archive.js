@@ -48,13 +48,22 @@ function playtestReport(events){
   if(map?.success) experience.push({text:'Die Karte ließ sich im Lauf öffnen.',refs:[map.id]});
   if(shrine) experience.push({text:'Rastschrein in '+shrine.state.region+' erreicht und aktiviert.',refs:[shrine.id]});
   for(const event of crossings) experience.push({text:event.from+' → '+event.to,refs:[event.id]});
+  for(const [type,label] of [['loot','Beutefunde'],['potion','Benutzte Tränke'],['rest','Heilungen am Schrein'],['purchase','Einkäufe'],
+    ['equip','Ausrüstungswechsel'],['talent','Gelernte Talente'],['boss','Besiegte Bosse']]){
+    const matching=events.filter(event=>event.type===type);
+    if(matching.length) experience.push({text:label+' · '+matching.length,refs:matching.map(event=>event.id)});
+  }
+  for(const dialogue of events.filter(event=>['dialogue','quest','companion','ending'].includes(event.type))){
+    const line=dialogue.lines?.filter(value=>typeof value==='string').join(' ');
+    experience.push({text:dialogue.message+(line?' · '+line:''),refs:[dialogue.id]});
+  }
   if(action.length) experience.push({text:action.length+' Entscheidungen · '+deaths.length+' Tode · '+Math.round(lost)+' verlorene LP.',
     refs:[action.at(-1).id]});
   if(shrine && !crossings.length) ideas.push({text:'Mit weiteren Läufen prüfen, ob Wegweiser vom ersten Schrein die Orientierung zur Furt verbessern.',refs:[shrine.id]});
   const hit=action.find(event=>event.damage>0);
   if(hit) ideas.push({text:'Den ersten Gegentreffer ansehen und mit menschlichen Spielern prüfen, ob die Vorwarnung deutlich genug war.',refs:[hit.id]});
-  if(crossings.length) ideas.push({text:'Den nächsten Agentenlauf auf Kesselstadt und den ersten Boss ausweiten, um den weiteren Spielfluss zu prüfen.',
-    refs:[crossings.at(-1).id]});
+  const healing=events.find(event=>event.type==='potion' && event.item==='heal');
+  if(healing) ideas.push({text:'Die Heilpause und den Heilvorrat vor dem nächsten Boss mit einem menschlichen Testlauf vergleichen.',refs:[healing.id]});
   return {bugs,experience,ideas};
 }
 
@@ -88,7 +97,7 @@ export class PlaytestPanel {
     this.stage=document.createElement('div');
     const actions=document.createElement('div');
     actions.className='playtest-actions';
-    const start=ui.menuButton('Agent starten','Eigener Spielstand · Route von der Mooswiese nach Kesselstadt',()=>this.start());
+    const start=ui.menuButton('Agent starten','Erkundet, sammelt Beute und redet mit NPCs im eigenen Testspielstand',()=>this.start());
     start.dataset.playtestStart='';
     const stop=ui.menuButton('Lauf stoppen','Bisherigen Bericht behalten',()=>this.finish('stopped'));
     stop.dataset.playtestStop='';

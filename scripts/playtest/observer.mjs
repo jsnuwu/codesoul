@@ -8,6 +8,9 @@ window.requestAnimationFrame = (draw) => { callback = draw; return 1; };
 
 const game = new Game(document.querySelector('canvas'));
 game.start();
+const renderer = game.sceneRenderer;
+const draw = renderer.renderFrame.bind(renderer);
+renderer.renderFrame = (_now, dt) => renderer.worldReveal.update(game.player, dt);
 window.playtest = Object.freeze({
   observe: () => readPlaytestState(game, clock),
   advance(ms) {
@@ -17,6 +20,7 @@ window.playtest = Object.freeze({
       ms -= step;
       callback?.(clock);
     }
+    draw(clock, .02);
     return readPlaytestState(game, clock);
   }
 });

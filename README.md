@@ -30,6 +30,8 @@ Render veröffentlicht die generierte `index.html`. Änderungen in `game.html`, 
 
 Im Startbildschirm oder in den Einstellungen öffnet **Spielagent** das Archiv. **Agent starten** spielt in einer isolierten Vorschau und schreibt Ereignisse, Fehler, Beobachtungen und Vorschläge mit. Das Archiv bleibt in diesem Browser erhalten. Über Export und Import lassen sich Berichte samt Rohlogs zwischen Browsern teilen.
 
+Der Agent erkundet über Kesselstadt hinaus, sammelt Beute, verbessert seine Ausrüstung, lernt Talente und reagiert auf gegnerische Angriffe. Er besucht Händler und NPCs, zeichnet Dialogtexte auf und kann Maras Lieferquest verfolgen. Im Bericht erscheinen eingesetzte Tränke und erledigte Aktionen, die sich im Spielzustand bestätigen lassen.
+
 Mit Node.js ab Version 22 und installiertem Chromium:
 
 ```sh

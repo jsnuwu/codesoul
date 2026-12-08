@@ -129,10 +129,10 @@ export async function openBrowser({ width, height, binary, noSandbox }) {
             await call('Input.dispatchMouseEvent', { ...point, type: 'mouseReleased', button: 'left', clickCount: 1 });
           },
           async keys(keys, ms) {
-            const codes = { ' ': 'Space', Escape: 'Escape' };
+            const codes = { ' ': ['Space',32], Escape:['Escape',27], Shift:['ShiftLeft',16] };
             const input = (key, type) => call('Input.dispatchKeyEvent', {
-              type, key, code: codes[key] ?? 'Key' + key.toUpperCase(),
-              windowsVirtualKeyCode: key === 'Escape' ? 27 : key.toUpperCase().charCodeAt(0)
+              type, key, code: codes[key]?.[0] ?? 'Key' + key.toUpperCase(),
+              windowsVirtualKeyCode: codes[key]?.[1] ?? key.toUpperCase().charCodeAt(0)
             });
             for (const key of keys) await input(key, 'keyDown');
             try { return await evaluate(ms => window.playtest.advance(ms), ms); }

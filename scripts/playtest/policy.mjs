@@ -1,4 +1,4 @@
-export { chooseAction } from '../../src/playtest-policy.js';
+export { chooseAction, createPlaytestPlan } from '../../src/playtest-policy.js';
 
 export async function modelStrategy(model, state) {
   const key = process.env.OPENAI_API_KEY;

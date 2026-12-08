@@ -1,5 +1,5 @@
-import { chooseAction } from './playtest-policy.js';
-import { readPlaytestState } from './playtest-state.js';
+import { chooseAction, createPlaytestPlan } from './playtest-policy.js';
+import { readPlaytestState, playtestConsequences, playtestLogState } from './playtest-state.js';
 
 const playtestWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -11,7 +11,7 @@ async function playtestKeys(keys,ms){
 
 export async function runPlaytestFrame(game,token){
   const emit=(kind,payload={})=>window.parent.postMessage({channel:'codesoul-playtest',token,kind,...payload},location.origin);
-  const event=(type,details)=>emit('event',{event:{type,...details}});
+  const event=(type,{state,...details})=>emit('event',{event:{type,...details,state:state&&playtestLogState(state)}});
   const observe=()=>readPlaytestState(game);
   const errors=[];
   window.addEventListener('error',e=>{
@@ -41,32 +41,37 @@ export async function runPlaytestFrame(game,token){
     event('map',{success:game.ui.menuType==='map',state:observe()});
     await playtestKeys(['Escape'],60);
 
-    const visits=new Map();
+    const plan=createPlaytestPlan();
     let state=observe(),deaths=0;
     event('start',{state});
-    for(let turn=0;turn<125;turn++){
+    for(let turn=0;turn<820;turn++){
       if(!state.active){
         await playtestWait(850);
         state=observe();
         if(!state.result || state.active) break;
         event('death',{state});
-        if(++deaths>=2) break;
+        if(++deaths>=3) break;
         click('#result .primary');
         await playtestWait(170);
         state=observe();
         continue;
       }
-      const tile=state.area+'/'+Math.round(state.player.x)+'/'+Math.round(state.player.y);
-      visits.set(tile,(visits.get(tile)??0)+1);
-      const action=chooseAction(state,visits);
+      const action=chooseAction(state,plan);
       const previous=state;
-      await playtestKeys(action.keys,action.ms);
+      if(action.click){
+        const button=document.querySelector('#menuContent '+action.click);
+        if(button && !button.disabled && !button.closest('[hidden]')) button.click();
+        else event('action-unavailable',{message:action.name,state});
+        await playtestWait(action.ms);
+      }else await playtestKeys(action.keys,action.ms);
       state=observe();
       event('action',{action,state,damage:Math.max(0,previous.player.hp-state.player.hp)});
+      for(const effect of playtestConsequences(previous,state,action)) emit('event',{event:effect});
       if(previous.area!==state.area) event('region',{from:previous.region,to:state.region,state});
       if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
-      if(state.area==='kessel') break;
+      if(state.ending && state.menu==='epilogue') break;
     }
+    event('end',{state});
     emit('finish',{status:'done'});
   }catch(error){
     event('error',{message:error.message,state:observe()});

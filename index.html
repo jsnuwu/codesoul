@@ -5939,13 +5939,22 @@ function playtestReport(events){
   if(map?.success) experience.push({text:'Die Karte ließ sich im Lauf öffnen.',refs:[map.id]});
   if(shrine) experience.push({text:'Rastschrein in '+shrine.state.region+' erreicht und aktiviert.',refs:[shrine.id]});
   for(const event of crossings) experience.push({text:event.from+' → '+event.to,refs:[event.id]});
+  for(const [type,label] of [['loot','Beutefunde'],['potion','Benutzte Tränke'],['rest','Heilungen am Schrein'],['purchase','Einkäufe'],
+    ['equip','Ausrüstungswechsel'],['talent','Gelernte Talente'],['boss','Besiegte Bosse']]){
+    const matching=events.filter(event=>event.type===type);
+    if(matching.length) experience.push({text:label+' · '+matching.length,refs:matching.map(event=>event.id)});
+  }
+  for(const dialogue of events.filter(event=>['dialogue','quest','companion','ending'].includes(event.type))){
+    const line=dialogue.lines?.filter(value=>typeof value==='string').join(' ');
+    experience.push({text:dialogue.message+(line?' · '+line:''),refs:[dialogue.id]});
+  }
   if(action.length) experience.push({text:action.length+' Entscheidungen · '+deaths.length+' Tode · '+Math.round(lost)+' verlorene LP.',
     refs:[action.at(-1).id]});
   if(shrine && !crossings.length) ideas.push({text:'Mit weiteren Läufen prüfen, ob Wegweiser vom ersten Schrein die Orientierung zur Furt verbessern.',refs:[shrine.id]});
   const hit=action.find(event=>event.damage>0);
   if(hit) ideas.push({text:'Den ersten Gegentreffer ansehen und mit menschlichen Spielern prüfen, ob die Vorwarnung deutlich genug war.',refs:[hit.id]});
-  if(crossings.length) ideas.push({text:'Den nächsten Agentenlauf auf Kesselstadt und den ersten Boss ausweiten, um den weiteren Spielfluss zu prüfen.',
-    refs:[crossings.at(-1).id]});
+  const healing=events.find(event=>event.type==='potion' && event.item==='heal');
+  if(healing) ideas.push({text:'Die Heilpause und den Heilvorrat vor dem nächsten Boss mit einem menschlichen Testlauf vergleichen.',refs:[healing.id]});
   return {bugs,experience,ideas};
 }
 
@@ -5979,7 +5988,7 @@ class PlaytestPanel {
     this.stage=document.createElement('div');
     const actions=document.createElement('div');
     actions.className='playtest-actions';
-    const start=ui.menuButton('Agent starten','Eigener Spielstand · Route von der Mooswiese nach Kesselstadt',()=>this.start());
+    const start=ui.menuButton('Agent starten','Erkundet, sammelt Beute und redet mit NPCs im eigenen Testspielstand',()=>this.start());
     start.dataset.playtestStart='';
     const stop=ui.menuButton('Lauf stoppen','Bisherigen Bericht behalten',()=>this.finish('stopped'));
     stop.dataset.playtestStop='';
@@ -12531,101 +12540,398 @@ class Game {
 }
 
 // src/playtest-policy.js
-const playtestDistance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const angleDistance = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const playtestDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const playtestAngleDelta=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 
-function move(state, target, visits, name, extra = []) {
-  const { player } = state;
-  const angle = Math.atan2(target.y - player.y, target.x - player.x);
-  const recency = direction => {
-    const x = Math.round(player.x + Math.cos(direction.angle) * .8);
-    const y = Math.round(player.y + Math.sin(direction.angle) * .8);
-    return visits.get(state.area + '/' + x + '/' + y) ?? 0;
-  };
-  const ranked = state.directions
-    .filter(direction => direction.free)
-    .map(direction => ({ direction, cost: angleDistance(direction.angle, angle) + Math.min(.95, recency(direction) * .15) }))
-    .sort((a, b) => a.cost - b.cost);
-  const best = ranked[0]?.direction;
-  return best
-    ? { name, keys: [...best.keys, ...extra], ms: extra.length ? 360 : 190 }
-    : { name: 'Kein freier Schritt im Nahbereich', keys: [], ms: 160 };
+const playtestPress=(name,keys,ms=175,interaction,target)=>({name,keys,ms,interaction,target});
+const playtestClick=(name,click,interaction,target)=>({name,click,keys:[],ms:115,interaction,target});
+const playtestWaitAction=(name='Animation abwarten',ms=130)=>playtestPress(name,[],ms);
+
+function createPlaytestPlan(){
+  return {visits:new Map(),areas:new Set(),attempts:new Map(),goal:null,focus:0};
 }
 
-function chooseAction(state, visits, strategy = 'weiter') {
-  const { player, weapon, shrine, foes, exits } = state;
-  const foe = [...foes].sort((a, b) => playtestDistance(a, player) - playtestDistance(b, player))[0];
-  const gap = foe ? playtestDistance(foe, player) : Infinity;
-  const unsafe = foe && gap < 4.1 && (foe.ready || foe.windup > 0);
-  if (state.menu) return { name: 'Menü schließen', keys: ['Escape'], ms: 100 };
-  if (player.potion || player.recovery > 0) return { name: 'Animation abwarten', keys: [], ms: 130 };
-  if (foe && gap < 3.1 && (foe.lunge || foe.windup > 0 && foe.windup < .28) && player.stamina >= 27) {
-    return move(state, { x: 2 * player.x - foe.x, y: 2 * player.y - foe.y }, visits, 'Gegnerischem Hieb ausweichen', [' ']);
+function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
+  const {player}=state;
+  const point=target.navigation?.step??target;
+  const angle=Math.atan2(point.y-player.y,point.x-player.x);
+  const penalty=direction=>{
+    const x=Math.round(player.x+Math.cos(direction.angle)*.8);
+    const y=Math.round(player.y+Math.sin(direction.angle)*.8);
+    return Math.min(.95,(plan.visits.get(state.area+'/'+x+'/'+y)??0)*.13);
+  };
+  const ranked=state.directions.filter(direction=>direction.free).map(direction=>({
+    direction,cost:playtestAngleDelta(direction.angle,angle)+(precise||target.navigation?.step?0:penalty(direction))
+  })).sort((a,b)=>a.cost-b.cost);
+  const chosen=ranked[0]?.direction;
+  if(!chosen) return playtestWaitAction('Kein freier Schritt im Nahbereich',145);
+  return playtestPress(name,[...chosen.keys,...keys],ms);
+}
+
+function playtestMenu(state){
+  const {menu,menuOptions:options,upgrades,weapon}=state;
+  const tab=id=>playtestClick('Register '+id+' öffnen','[data-tab="'+id+'"]');
+  const select=id=>playtestClick('Gegenstand ansehen','[data-inventory-item="'+id+'"]');
+  if(menu==='merchant'){
+    if(options.confirm) return playtestWaitAction();
+    if(options.quests.includes('start'))
+      return playtestClick('Mara Hilfe anbieten','[data-delivery-action="start"]','quest','start');
+    if(options.quests.includes('return'))
+      return playtestClick('Maras Lieferung zurückgeben','[data-delivery-action="return"]','quest','return');
+    const order=options.merchant==='kessel-ivo' && upgrades.weapon!=='kesselrapier'
+      ?['kesselrapier','watchshield','watchrapier']:['heal'];
+    const item=order.find(id=>options.trades.includes(id) && (id!=='heal' || state.stock.heal<2));
+    if(item) return playtestClick('Beim Händler kaufen','[data-trade-item="'+item+'"]','shop',item);
+    if(options.merchant==='kessel-mara' && ['idle','found'].includes(state.delivery) && options.selectedTab!=='delivery')
+      return tab('delivery');
   }
-  if (state.healing && player.hp < player.hpMax * .48 && (!unsafe || gap >= 2.8)) {
-    return { name: 'Heiltrank nutzen', keys: ['x'], ms: 320 };
-  }
-  if ((!shrine.active || strategy === 'rasten' && player.hp < player.hpMax * .68) && !unsafe) {
-    if (playtestDistance(player, shrine) < 1.24 && state.prompt.includes('Rast')) {
-      return { name: 'Am Rastschrein interagieren', keys: ['e'], ms: 160 };
+  if(menu==='bag'){
+    const armor=upgrades.armor[0];
+    const id=armor??(upgrades.weapon!==weapon.id?upgrades.weapon:null);
+    if(id){
+      if(!options.items.includes(id)) return tab(armor?'armor':'weapons');
+      if(options.selected!==id) return select(id);
+      if(options.equip) return playtestClick('Ausrüstung anlegen','[data-action="equip"]','equip',id);
     }
-    if (playtestDistance(player, shrine) >= 1.02) return move(state, shrine, visits, 'Rastschrein suchen');
   }
-  if (foe && (gap < 2.01 || strategy === 'kämpfen' && gap < 5.2)) {
-    const angle = Math.atan2(foe.y - player.y, foe.x - player.x);
-    if (gap < weapon.reach - .10 && player.stamina >= weapon.cost && angleDistance(angle, player.aim) < .76) {
-      return { name: 'Gegner angreifen', keys: ['j'], ms: 230 };
+  if(menu==='skills'){
+    const skill=['edge','rift','vigor','breath','celerity','tonic','ward','renewal','momentum','tumble','dual','pulse']
+      .find(id=>options.skills.includes(id));
+    if(skill) return playtestClick('Talent lernen','[data-skill="'+skill+'"]','talent',skill);
+  }
+  if(menu==='finale'){
+    if(options.confirm) return playtestClick('Entscheidung bestätigen','[data-ending-confirm]','ending','share');
+    if(options.choices.includes('share'))
+      return playtestClick('Das Licht nach Kesselstadt leiten','[data-ending-choice="share"]','ending','share');
+  }
+  return playtestPress('Menü schließen',['Escape'],100);
+}
+
+function playtestCombat(state,plan,nearest,threat){
+  const {player,weapon,talents,abilities}=state;
+  const gap=playtestDistance(nearest,player);
+  const planned=nearest.boss?'Boss':'Gegner';
+  const face=Math.atan2(nearest.y-player.y,nearest.x-player.x);
+  const faced=playtestAngleDelta(face,player.aim)<.70;
+  const rollCost=talents.includes('tumble')?20:27;
+  if(threat){
+    const toward=Math.atan2(threat.y-player.y,threat.x-player.x);
+    if(weapon.shield && player.stamina>=32 && playtestAngleDelta(toward,player.aim)<.95)
+      return playtestPress('Schild gegen angekündigten Angriff halten',['c'],Math.max(180,(threat.windup+.07)*1000));
+    if(player.stamina>=rollCost){
+      const angle=toward+(plan.focus%2?.84:-.84)*Math.PI;
+      plan.focus++;
+      return playtestMove(state,{x:player.x+Math.cos(angle)*2,y:player.y+Math.sin(angle)*2},plan,
+        'Angriff seitlich ausrollen',{keys:[' '],ms:350,precise:true});
     }
-    if (gap >= weapon.reach - .10 || angleDistance(angle, player.aim) >= .76) {
-      const alignment = move(state, foe, visits, 'Auf Gegner ausrichten');
-      return { ...alignment, ms: gap < 1.3 ? 45 : alignment.ms };
+    return playtestMove(state,{x:2*player.x-threat.x,y:2*player.y-threat.y},plan,'Abstand gewinnen und Ausdauer erholen');
+  }
+  if(talents.includes('ward') && !state.ward && abilities.ward===0 && player.hp<player.hpMax*.57 &&
+     player.stamina>=42 && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
+  if(talents.includes('rift') && abilities.rift===0 && player.stamina>=56 && (gap>3.1 || nearest.opening>.73) &&
+     (nearest.boss || state.foes.filter(foe=>foe.ready).length>=2))
+    return playtestPress('Glutriss bis zum Auslösen halten',['3'],610);
+  if(talents.includes('pulse') && abilities.pulse===0 && player.stamina>=50 && gap<2.6 &&
+     state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
+    return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
+  const reserve=nearest.windup||nearest.boss?rollCost:12;
+  if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+(nearest.opening>0?0:reserve))
+    return playtestPress(nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],150);
+  if(player.stamina<weapon.cost+reserve && gap<3.1)
+    return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Ausdauer mit Abstand erholen');
+  return playtestMove(state,nearest,plan,planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
+}
+
+function playtestTarget(state,plan,target,name,near,interaction){
+  if(!target) return null;
+  const id=state.area+'/'+(target.id??target.destination??name);
+  if(plan.goal?.id!==id) plan.goal={id,x:state.player.x,y:state.player.y,stalls:0};
+  const moved=Math.hypot(plan.goal.x-state.player.x,plan.goal.y-state.player.y)>.15;
+  if(moved) Object.assign(plan.goal,{x:state.player.x,y:state.player.y,stalls:0});
+  else if(++plan.goal.stalls>12) return null;
+  if(near){
+    if((plan.attempts.get(id)??0)>=7 && interaction!=='travel') return null;
+    plan.attempts.set(id,(plan.attempts.get(id)??0)+1);
+    return playtestPress(name,['e'],interaction==='travel'?340:155,interaction,target.id);
+  }
+  if(target.navigation?.reachable===false) return null;
+  return playtestMove(state,target,plan,name,{ms:playtestDistance(state.player,target)<1.9?120:190});
+}
+
+function chooseAction(state,plan,strategy='weiter'){
+  const {player,weapon,shrine,foes,exits,sites,chests,arena}=state;
+  plan.areas.add(state.area);
+  const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
+  plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
+  if(state.menu) return playtestMenu(state);
+  if(player.potion || player.recovery>0) return playtestWaitAction();
+  if(state.danger){
+    if(state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
+      return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
+    const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
+      .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
+    if(safe) return playtestMove(state,safe,plan,'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
+  }
+
+  const ranked=[...foes].sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player));
+  const nearest=ranked[0];
+  const gap=nearest?playtestDistance(nearest,player):Infinity;
+  const threat=ranked.find(foe=>playtestDistance(foe,player)<(foe.boss?4.7:3.0) &&
+    (foe.lunge || foe.windup>0 && foe.windup<.29));
+  const dangerous=Boolean(nearest && gap<3.8 && (nearest.ready||nearest.windup));
+  const healNeeded=player.hp<player.hpMax-(dangerous?41:27);
+  if(healNeeded && state.stock.heal && !threat){
+    if(!dangerous || gap>2.65 && nearest.opening>.50){
+      if(state.potion!=='heal') return playtestPress('Heiltrank in den Schnellslot wechseln',['f'],130);
+      return playtestPress('Heiltrank trinken',['x'],350);
+    }
+    if(player.hp<player.hpMax*.5)
+      return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Zum Heilen aus dem Nahkampf lösen');
+  }
+  if(!dangerous && state.stock.focus && player.stamina<player.staminaMax*.35){
+    if(state.potion!=='focus') return playtestPress('Ausdauertrank in den Schnellslot wechseln',['f'],130);
+    return playtestPress('Ausdauertrank trinken',['x'],350);
+  }
+  if(!dangerous && state.pet?.hp>0 && state.pet.hp<state.pet.maxHp*.62 && state.stock.heal>1 &&
+     !healNeeded && playtestDistance(player,state.pet)<2.25)
+    return playtestPress('Kohlenfuchs mit Heiltrank versorgen',['g'],350);
+  if(nearest && (threat || dangerous || gap<2.35 || arena?.inside || strategy==='kämpfen' && gap<5.2))
+    return playtestCombat(state,plan,nearest,threat);
+  if(state.points>0) return playtestPress('Talentbaum öffnen',['k']);
+  if(state.upgrades.armor.length || state.upgrades.weapon!==weapon.id) return playtestPress('Ausrüstung vergleichen',['i']);
+
+  if(state.echo && playtestDistance(player,state.echo)<7){
+    const recover=playtestTarget(state,plan,state.echo,'XP-Echo bergen',state.nearby.echo,'echo');
+    if(recover) return recover;
+  }
+
+  if(!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:.62) &&
+     (playtestDistance(shrine,player)<6.5 || !state.stock.heal && !arena?.inside)){
+    const rest=playtestTarget(state,plan,shrine,'Am Rastschrein rasten',state.nearby.shrine,'shrine');
+    if(rest) return rest;
+  }
+
+  const town=state.area==='kessel';
+  const isReturn=state.delivery==='found';
+  const candidates=[
+    ...sites.filter(site=>site.npc && (!site.known || isReturn && site.id==='kessel-mara')),
+    ...sites.filter(site=>!site.known && (site.quest || site.finale || site.companion)),
+    ...chests.filter(chest=>state.collected.filter(id=>id.startsWith(state.area+'-')).length<3),
+    ...sites.filter(site=>!site.known && !site.npc && !site.quest && !site.finale && !site.companion &&
+      playtestDistance(site,player)<(town?0:2.6))
+  ].sort((a,b)=>Number(Boolean(b.npc||b.quest||b.finale))-Number(Boolean(a.npc||a.quest||a.finale)) ||
+    playtestDistance(player,a)-playtestDistance(player,b));
+  for(const candidate of candidates){
+    if(!town && !candidate.quest && !candidate.finale && !candidate.companion && playtestDistance(candidate,player)>7.8) continue;
+    const chest=Boolean(candidate.state);
+    const action=playtestTarget(state,plan,candidate,chest?(candidate.state==='open'?'Beute einsammeln':'Kiste öffnen'):
+      (candidate.npc?'Mit ':'Untersuchen · ')+candidate.name+(candidate.npc?' sprechen':''),
+      chest?state.nearby.chest===candidate.id:state.nearby.site===candidate.id,chest?'loot':'talk');
+    if(action) return action;
+  }
+
+  const enter=arena && !arena.inside && (state.area!=='ford'||state.delivery==='trace')
+    ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
+  if(enter) return enter;
+  const destinations={
+    meadow:'ford',ford:plan.areas.has('kessel')?(isReturn?'kessel':'sanctum'):'kessel',
+    kessel:'ford',sanctum:'heart',heart:'sanctum',cistern:'sluiceworks',
+    slag:'kessel',gorge:'aurora',aurora:'archive',archive:'ford',roots:'meadow'
+  };
+  const next=exits.find(exit=>exit.destination===destinations[state.area]);
+  const travel=playtestTarget(state,plan,next,'Übergang nach '+(next?.label??'außen'),next && playtestDistance(player,next)<.92,'travel');
+  return travel??playtestWaitAction('Weg suchen',200);
+}
+
+// src/playtest-navigation.js
+const pathStep=.36;
+const pathSide=Math.floor(2*mapLimit/pathStep)+1;
+const pathMoves=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+const pathTerrain=new WeakMap();
+const pathCell=value=>Math.max(0,Math.min(pathSide-1,Math.round((value+mapLimit)/pathStep)));
+const pathPoint=index=>({x:index%pathSide*pathStep-mapLimit,y:Math.floor(index/pathSide)*pathStep-mapLimit});
+
+function playtestNavigation(world,player) {
+  const {profile}=world.game;
+  const key=[world.areaVisit,world.arenaFight,profile.discoveries.length,profile.shortcuts.length].join('/');
+  let terrain=pathTerrain.get(world);
+  if(terrain?.key!==key){
+    const walls=Uint8Array.from({length:pathSide**2},(_,i)=>{
+      const {x,y}=pathPoint(i);
+      return Number(world.blocked(x,y));
+    });
+    terrain={key,walls};
+    pathTerrain.set(world,terrain);
+  }
+  const {walls}=terrain;
+  const start=pathCell(player.y)*pathSide+pathCell(player.x);
+  const links=new Int32Array(walls.length).fill(-1);
+  const cost=new Int32Array(walls.length).fill(-1);
+  const queue=new Int32Array(walls.length);
+  queue[0]=start;cost[start]=0;
+  let length=1;
+  for(let head=0;head<length;head++){
+    const current=queue[head],x=current%pathSide,y=Math.floor(current/pathSide);
+    for(const [dx,dy] of pathMoves){
+      const nx=x+dx,ny=y+dy,cell=ny*pathSide+nx;
+      if(nx<0 || nx>=pathSide || ny<0 || ny>=pathSide || walls[cell] || cost[cell]>=0) continue;
+      if(dx && dy && (walls[y*pathSide+nx] || walls[ny*pathSide+x])) continue;
+      links[cell]=current;cost[cell]=cost[current]+1;
+      queue[length++]=cell;
     }
   }
-  const next = exits.find(exit => exit.destination === (state.area === 'meadow' ? 'ford' : 'kessel'));
-  if (!next) return { name: 'Umgebung beobachten', keys: [], ms: 140 };
-  if (playtestDistance(player, next) < .9) return { name: 'Gebietsübergang benutzen', keys: ['e'], ms: 350 };
-  return move(state, next, visits, 'In Richtung ' + next.label + ' gehen');
+  return (goal,radius=.63)=>{
+    const ax=pathCell(goal.x),ay=pathCell(goal.y),neighborhood=Math.ceil(radius/pathStep);
+    let best=-1;
+    for(let y=Math.max(0,ay-neighborhood);y<=Math.min(pathSide-1,ay+neighborhood);y++){
+      for(let x=Math.max(0,ax-neighborhood);x<=Math.min(pathSide-1,ax+neighborhood);x++){
+        const cell=y*pathSide+x,point=pathPoint(cell);
+        if(cost[cell]<0 || Math.hypot(point.x-goal.x,point.y-goal.y)>radius) continue;
+        if(best<0 || cost[cell]<cost[best]) best=cell;
+      }
+    }
+    if(best<0) return {reachable:false};
+    if(cost[best]<2) return {reachable:true,step:goal};
+    while(cost[best]>2) best=links[best];
+    return {reachable:true,step:pathPoint(best)};
+  };
 }
 
 // src/playtest-state.js
-const round = value => Math.round(value * 100) / 100;
-const point = ({ x, y }) => ({ x: round(x), y: round(y) });
-const directions = [
-  ['ds', 0], ['s', Math.PI / 4], ['as', Math.PI / 2], ['a', 3 * Math.PI / 4],
-  ['aw', Math.PI], ['w', -3 * Math.PI / 4], ['dw', -Math.PI / 2], ['d', -Math.PI / 4]
+const playtestRound=value=>Math.round(value*100)/100;
+const playtestPoint=({x,y})=>({x:playtestRound(x),y:playtestRound(y)});
+const playtestDirections=[
+  ['ds',0],['s',Math.PI/4],['as',Math.PI/2],['a',3*Math.PI/4],
+  ['aw',Math.PI],['w',-3*Math.PI/4],['dw',-Math.PI/2],['d',-Math.PI/4]
 ];
 
-function readPlaytestState(game, ms = Math.round(game.time * 1000)) {
-  const { world, player, profile } = game;
-  const text = selector => {
-    const node = document.querySelector(selector);
-    return node && !node.closest('[hidden]') ? node.textContent.trim() : '';
+function readPlaytestState(game,ms=Math.round(game.time*1000)){
+  const {world,player,profile,sceneRenderer}=game;
+  const text=selector=>{
+    const node=document.querySelector(selector);
+    return node && !node.closest('[hidden]')?node.textContent.trim():'';
   };
+  const enabled=selector=>[...document.querySelectorAll(selector)].filter(node=>!node.disabled&&!node.closest('[hidden]'));
+  const options=attribute=>enabled('#menuContent ['+attribute+']').map(button=>button.getAttribute(attribute));
+  const visible=(actor,reach=12)=>Math.hypot(actor.x-player.x,actor.y-player.y)<reach &&
+    sceneRenderer.worldReveal.visibility(actor.x,actor.y)>.16;
+  const navigation=playtestNavigation(world,player);
+  const target=(actor,radius)=>({...playtestPoint(actor),navigation:navigation(actor,radius)});
+  const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
+    .filter(id=>armorItems[id].slot===slot)
+    .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
+  const preferred=['frostfang','glasssabre','kesselrapier','mistblade','bellhook','rivensabre','ember','spear','watchrapier','watchshield','blade','axe'];
+  const bestWeapon=preferred.find(id=>profile.unlocked.includes(id))??profile.weapon;
+  const room=world.arena();
+  const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss)
+    ?room:null;
+  const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
+  const nearbyChest=world.nearbyChest();
+  const nearbySite=world.nearbySite();
+  const foyer=game.ui.menuType==='merchant'?game.ui.merchant:null;
+  const companion=game.combat.companion.actor;
+  const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;
+  const eye=game.combat.eyeEncounter.tell;
+  const danger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
+    {remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
   return {
-    ms, active: game.active, area: game.area().id, region: game.area().name,
-    menu: game.ui.menuType, result: text('#resultTitle'),
-    player: { ...point(player), hp: round(player.hp), hpMax: game.maxLife(), stamina: round(game.stamina),
-      aim: round(game.aim), recovery: round(Math.max(game.attack, game.roll)), potion: Boolean(game.combat.usingItem) },
-    weapon: { name: game.equipped().name, reach: game.equipped().reach, cost: game.equipped().cost },
-    healing: profile.stock.heal, shrine: { ...point(game.area().shrine), active: profile.shrines.includes(game.area().id) },
-    exits: world.exits().filter(exit => !world.isShortcutLocked(exit)).map(exit => ({
-      ...point(exit), destination: areas[exit.index].id, label: exit.label ?? areas[exit.index].name
+    ms,active:game.active,area:game.area().id,region:game.area().name,
+    menu:game.ui.menuType,result:text('#resultTitle'),
+    player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
+      staminaMax:game.maxEnergy(),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
+      potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
+    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,
+      shield:Boolean(game.equipped().block)},
+    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon},
+    coins:profile.coins,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
+    ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
+    shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
+      checkpoint:profile.checkpoint===game.area().id},
+    exits:world.exits().filter(exit=>!world.isShortcutLocked(exit)).map(exit=>({
+      ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name
     })),
-    foes: game.foes.filter(foe => foe.hp > 0 && world.sameCombatSpace(foe) &&
-        Math.hypot(foe.x - player.x, foe.y - player.y) < 7 &&
-        game.sceneRenderer.worldReveal.visibility(foe.x, foe.y) > 0.2)
-      .map(foe => ({ ...point(foe), hp: foe.hp, boss: foe.name ?? null, ready: Boolean(foe.alert),
-        windup: round(foe.intent ? foe.intent.duration - foe.intent.age : foe.windup ?? 0),
-        lunge: Boolean(foe.lunge) })),
-    directions: directions.map(([keys, angle]) => ({
-      keys, angle, free: [0.20, 0.40, 0.67].every(step => !world.blocked(player.x + Math.cos(angle) * step,
-        player.y + Math.sin(angle) * step))
+    chests:world.chests.filter(chest=>chest.state!=='empty' && world.chestVisible(chest) &&
+      (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) && visible(chest))
+      .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
+    sites:game.area().sites.filter(site=>world.siteVisible(site) && visible(site))
+      .map(site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
+        quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)})),
+    pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
+    echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
+    arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.insideArena(player,arena,.28),
+      boss:bossIndex[arena.boss].foe.name}:null,
+    danger,
+    nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),echo:Boolean(world.nearbyEcho())},
+    foes:game.foes.filter(foe=>foe.hp>0 && world.sameCombatSpace(foe) && visible(foe,9))
+      .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
+        windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
+        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge)})),
+    directions:playtestDirections.map(([keys,angle])=>({
+      keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),
-    prompt: text('#interact'), notice: text('#notice'), goal: text('#beginnerGoal'),
-    mapLabel: text('#menuTitle'),
-    charted: (profile.charted[game.area().id] ?? []).length,
-    known: profile.discoveries.length, defeated: [...profile.defeatedBosses]
+    menuOptions:{
+      merchant:foyer?.id,tabs:options('data-tab'),trades:options('data-trade-item'),
+      selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
+      quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
+      choices:options('data-ending-choice'),confirm:Boolean(enabled('#menuContent [data-ending-confirm]').length),
+      equip:Boolean(enabled('#menuContent [data-action="equip"]').length),
+      selected:document.querySelector('#menuContent [data-inventory-item][data-equipped]')?.dataset.inventoryItem,
+      dialogue:foyer || game.ui.menuType==='finale'
+        ?[...document.querySelectorAll('#menuContent > p')].map(p=>p.textContent.trim()).filter(Boolean):[]
+    },
+    delivery:profile.delivery,ending:profile.ending?.choice,
+    loot:[...document.querySelectorAll('#findPreview:not([hidden]) figcaption')].map(node=>node.textContent.trim()).join(' · '),
+    collected:[...profile.collected],
+    prompt:text('#interact'),notice:text('#notice'),goal:text('#beginnerGoal'),mapLabel:text('#menuTitle'),
+    charted:(profile.charted[game.area().id]??[]).length,known:profile.discoveries.length,
+    defeated:[...profile.defeatedBosses]
   };
+}
+
+function playtestConsequences(before,after,action){
+  const events=[];
+  const describe=(type,message,detail={})=>events.push({type,message,...detail});
+  for(const [id,title] of [['heal','Heiltrank'],['focus','Ausdauertrank']]){
+    if(before.stock[id]>after.stock[id] && before.area===after.area && !action.click){
+      const life=Math.max(0,Math.round(after.player.hp-before.player.hp));
+      const companion=before.player.recipient==='companion';
+      describe('potion',title+(companion?' für den Kohlenfuchs':'')+' verbraucht',{item:id,life,stock:after.stock[id]});
+    }
+  }
+  if(before.echo && !after.echo && action.interaction==='echo') describe('loot',before.echo.xp+' XP aus dem Echo geborgen');
+  if(!before.pet && after.pet) describe('companion','Kohlenfuchs hat sich dem Agenten angeschlossen');
+  if(action.interaction==='shrine' && after.player.hp>before.player.hp)
+    describe('rest','Am Rastschrein geheilt',{life:Math.round(after.player.hp-before.player.hp)});
+  for(const item of after.collected.filter(id=>!before.collected.includes(id))) describe('loot',after.loot||'Beute eingesammelt',{item});
+  if(action.interaction==='talk' && (after.menuOptions.merchant || after.known>before.known || after.delivery!==before.delivery)){
+    const lines=after.menuOptions.dialogue.length?after.menuOptions.dialogue:
+      [after.notice].filter(line=>line&&line!==before.notice);
+    describe('dialogue',action.name,{speaker:action.target,lines});
+  }
+  if(action.interaction==='shop' && after.coins<before.coins)
+    describe('purchase',lootItemName(action.target)+' gekauft',{price:before.coins-after.coins});
+  if(after.delivery!==before.delivery){
+    const progress={search:'Suche angenommen',trace:'Spuren gefunden',found:'Warenballen geborgen',
+      returned:'Warenballen zurückgegeben',kept:'Warenballen behalten'};
+    describe('quest','Maras Lieferung · '+(progress[after.delivery]??after.delivery),{lines:after.menuOptions.dialogue});
+  }
+  for(const talent of after.talents.filter(id=>!before.talents.includes(id)))
+    describe('talent',talents[talent].name+' gelernt',{talent});
+  if(after.weapon.id!==before.weapon.id) describe('equip',after.weapon.name+' ausgerüstet');
+  for(const id of Object.values(after.armor).filter(id=>id&&!Object.values(before.armor).includes(id)))
+    describe('equip',lootItemName(id)+' angelegt');
+  for(const boss of after.defeated.filter(id=>!before.defeated.includes(id)))
+    describe('boss',bossIndex[boss]?.foe.name+' besiegt');
+  if(after.ending && !before.ending) describe('ending',after.ending==='share'?
+    'Das Licht nach Kesselstadt geleitet':'Das Restlicht freigegeben',{choice:after.ending});
+  return events;
+}
+
+function playtestLogState(state){
+  const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
+    prompt,notice,goal,charted,known,defeated}=state;
+  return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
+    prompt,notice,goal,charted,known,defeated};
 }
 
 // src/playtest-runner.js
@@ -12639,7 +12945,7 @@ async function playtestKeys(keys,ms){
 
 async function runPlaytestFrame(game,token){
   const emit=(kind,payload={})=>window.parent.postMessage({channel:'codesoul-playtest',token,kind,...payload},location.origin);
-  const event=(type,details)=>emit('event',{event:{type,...details}});
+  const event=(type,{state,...details})=>emit('event',{event:{type,...details,state:state&&playtestLogState(state)}});
   const observe=()=>readPlaytestState(game);
   const errors=[];
   window.addEventListener('error',e=>{
@@ -12669,32 +12975,37 @@ async function runPlaytestFrame(game,token){
     event('map',{success:game.ui.menuType==='map',state:observe()});
     await playtestKeys(['Escape'],60);
 
-    const visits=new Map();
+    const plan=createPlaytestPlan();
     let state=observe(),deaths=0;
     event('start',{state});
-    for(let turn=0;turn<125;turn++){
+    for(let turn=0;turn<820;turn++){
       if(!state.active){
         await playtestWait(850);
         state=observe();
         if(!state.result || state.active) break;
         event('death',{state});
-        if(++deaths>=2) break;
+        if(++deaths>=3) break;
         click('#result .primary');
         await playtestWait(170);
         state=observe();
         continue;
       }
-      const tile=state.area+'/'+Math.round(state.player.x)+'/'+Math.round(state.player.y);
-      visits.set(tile,(visits.get(tile)??0)+1);
-      const action=chooseAction(state,visits);
+      const action=chooseAction(state,plan);
       const previous=state;
-      await playtestKeys(action.keys,action.ms);
+      if(action.click){
+        const button=document.querySelector('#menuContent '+action.click);
+        if(button && !button.disabled && !button.closest('[hidden]')) button.click();
+        else event('action-unavailable',{message:action.name,state});
+        await playtestWait(action.ms);
+      }else await playtestKeys(action.keys,action.ms);
       state=observe();
       event('action',{action,state,damage:Math.max(0,previous.player.hp-state.player.hp)});
+      for(const effect of playtestConsequences(previous,state,action)) emit('event',{event:effect});
       if(previous.area!==state.area) event('region',{from:previous.region,to:state.region,state});
       if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
-      if(state.area==='kessel') break;
+      if(state.ending && state.menu==='epilogue') break;
     }
+    event('end',{state});
     emit('finish',{status:'done'});
   }catch(error){
     event('error',{message:error.message,state:observe()});
