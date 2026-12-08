@@ -6,7 +6,7 @@ import { chooseAction, createPlaytestPlan, modelStrategy } from './policy.mjs';
 import { playtestConsequences, playtestLogState } from '../../src/playtest-state.js';
 
 const { values } = parseArgs({ options: {
-  steps: { type: 'string', default: '820' },
+  steps: { type: 'string', default: '9000' },
   output: { type: 'string' },
   chromium: { type: 'string', default: process.env.CHROMIUM_BIN ?? 'chromium' },
   'no-sandbox': { type: 'boolean', default: false },
@@ -15,11 +15,11 @@ const { values } = parseArgs({ options: {
   help: { type: 'boolean', default: false }
 } });
 if (values.help) {
-  console.log('node scripts/playtest/run.mjs [--steps 820] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
+  console.log('node scripts/playtest/run.mjs [--steps 9000] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
   process.exit(0);
 }
 const steps = Number(values.steps);
-if (!Number.isInteger(steps) || steps < 1 || steps > 900) throw new Error('--steps muss zwischen 1 und 900 liegen.');
+if (!Number.isInteger(steps) || steps < 1 || steps > 20000) throw new Error('--steps muss zwischen 1 und 20000 liegen.');
 if (values.model && !process.env.OPENAI_API_KEY) throw new Error('--model benötigt OPENAI_API_KEY.');
 const started = new Date();
 const out = resolve(values.output ?? join('playtest-results', started.toISOString().replaceAll(':', '-')));
@@ -105,13 +105,23 @@ try {
         }
       }
       const action = chooseAction(state, plan, strategy);
+      for (const { type, ...stuck } of plan.events.splice(0)) log(type, stuck);
       const previous = state;
       attacks += Number(action.keys.includes('j'));
       dodges += Number(action.keys.includes(' '));
+      try{
       if(action.click){
         await page.click('#menuContent '+action.click);
         state=await page.advance(action.ms);
       }else state = await page.keys(action.keys, action.ms);
+      }catch(error){
+        const crash = log('crash', { action, area: previous.area, error: error.message, errors: [...page.errors] });
+        bugs.push({ title: 'Spiel stürzt in ' + previous.region + ' ab',
+          reproduction: 'Freier Lauf · letzte Aktion: ' + action.name + ' in ' + previous.region + '.',
+          expected: 'Das Spiel läuft weiter.', actual: error.message.split('\n')[0], refs: [crash.id] });
+        state = previous;
+        break;
+      }
       damage += Math.max(0, previous.player.hp - state.player.hp);
       const event = log('action', { action, state:playtestLogState(state) });
       for(const {type,...effect} of playtestConsequences(previous,state,action)) log(type,effect);
@@ -123,10 +133,19 @@ try {
       }
       if (state.ending && state.menu === 'epilogue') break;
     }
+    const stuck = events.filter(event => event.type === 'stuck');
+    for (const [region, entries] of Object.entries(Object.groupBy(stuck, event => event.region)))
+      observations.push({ title: 'Hänger in ' + region,
+        text: entries.map(event => event.message + ' (' + event.reason + (event.notice ? ' · Hinweis: „' + event.notice + '“' : '') + ')').join(' · '),
+        refs: entries.map(event => event.id) });
+    const overlaps = events.filter(event => event.type === 'overlap');
+    if (overlaps.length) observations.push({ title: 'Überlappende Interaktionen',
+      text: overlaps.map(event => event.region + ': „' + event.prompt + '“ statt ' + event.message).join(' · '),
+      refs: overlaps.map(event => event.id) });
     const last = log('last', { state, screenshot: await screenshot(page, 'spielende.png'), errors: page.errors });
     if (page.errors.length) observations.push({ title: 'JavaScript-Fehler im freien Lauf',
       text: page.errors.join(' | '), refs: [last.id] });
-    summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage };
+    summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage, coverage: state.coverage };
     if (mapEvent.success) observations.push({ title: 'Karte erreichbar',
       text: 'Der Agent konnte die Karte über M öffnen und danach die Erkundung fortsetzen.', refs: [mapEvent.id] });
     if (shrineEvent) observations.push({ title: 'Erster Rastschrein erreichbar',
@@ -172,6 +191,12 @@ const markdown = [
     'Ende in **' + summary.area + '** nach ' + (summary.ms / 1000).toFixed(1) + ' Spielsekunden. ' +
     summary.areas.length + ' Gebiete, ' + summary.attacks + ' Angriffsversuche, ' + summary.dodges +
     ' Rollversuche, ' + summary.deaths + ' Tode, ' + Math.round(summary.damage) + ' verlorene LP.', '',
+  ...(summary.coverage ? ['## Abdeckung', '',
+    '- Gebiete — ' + summary.coverage.areas + ' / ' + summary.coverage.areasTotal +
+      (summary.coverage.missing.length ? ' · fehlt: ' + summary.coverage.missing.join(', ') : ''),
+    '- Bosse — ' + summary.coverage.bosses + ' / ' + summary.coverage.bossesTotal,
+    '- Offene Orte — ' + (summary.coverage.open.join(', ') || 'keine'),
+    '- Offene Kisten — ' + (summary.coverage.loot.join(', ') || 'keine'), ''] : []),
   '## Reproduzierte Bugs', '',
   bugs.length ? bugs.map(bug => [
     '### ' + bug.title, '',

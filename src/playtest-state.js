@@ -1,12 +1,35 @@
-import { areas, armorItems, bossIndex, lootItemName, talents } from './data.js';
+import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
 
 const playtestRound=value=>Math.round(value*100)/100;
 const playtestPoint=({x,y})=>({x:playtestRound(x),y:playtestRound(y)});
+const chartStep=2,chartSize=mapRadius*2/chartStep;
 const playtestDirections=[
   ['ds',0],['s',Math.PI/4],['as',Math.PI/2],['a',3*Math.PI/4],
   ['aw',Math.PI],['w',-3*Math.PI/4],['dw',-Math.PI/2],['d',-Math.PI/4]
 ];
+
+function playtestPassable(world,exit){
+  if(!world.isShortcutLocked(exit)) return true;
+  const {profile}=world.game;
+  return Boolean(exit.shortcut && exit.canUnlock && !exit.requires?.some(id=>!profile.discoveries.includes(id)) &&
+    (!exit.boss || profile.defeatedBosses.includes(exit.boss)));
+}
+
+export function playtestCoverage(game){
+  const {world,profile}=game;
+  const playable=areas.filter(area=>!area.sites.some(site=>site.finale));
+  const open=playable.flatMap(area=>area.sites.filter(site=>!site.delivery && world.siteVisible(site) &&
+    !profile.discoveries.includes(site.id)).map(site=>area.id+'/'+site.id));
+  const loot=playable.flatMap(area=>(area.treasure??[]).map((chest,i)=>({...chest,id:area.id+'-'+(chest.id||i)}))
+    .filter(chest=>!profile.collected.includes(chest.id) &&
+      (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) &&
+      (!chest.requiresDiscovery || profile.discoveries.includes(chest.requiresDiscovery))).map(chest=>chest.id));
+  const bosses=Object.values(bossRooms).map(room=>room.boss);
+  return {areas:playable.filter(area=>Object.hasOwn(profile.charted,area.id)).length,areasTotal:playable.length,
+    bosses:bosses.filter(id=>profile.defeatedBosses.includes(id)).length,bossesTotal:bosses.length,open,loot,
+    missing:playable.filter(area=>!Object.hasOwn(profile.charted,area.id)).map(area=>area.id)};
+}
 
 export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const {world,player,profile,sceneRenderer}=game;
@@ -19,6 +42,12 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const visible=(actor,reach=12)=>Math.hypot(actor.x-player.x,actor.y-player.y)<reach &&
     sceneRenderer.worldReveal.visibility(actor.x,actor.y)>.16;
   const navigation=playtestNavigation(world,player);
+  const charted=new Set(profile.charted[game.area().id]??[]);
+  const cell=value=>Math.max(0,Math.min(chartSize-1,Math.floor((value+mapRadius)/chartStep)));
+  const seen=point=>[-1,0,1].some(dy=>[-1,0,1].some(dx=>{
+    const column=cell(point.x)+dx,row=cell(point.y)+dy;
+    return column>=0 && row>=0 && column<chartSize && row<chartSize && charted.has(row*chartSize+column);
+  }));
   const target=(actor,radius)=>({...playtestPoint(actor),navigation:navigation(actor,radius)});
   const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
     .filter(id=>armorItems[id].slot===slot)
@@ -50,9 +79,13 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
-    exits:world.exits().filter(exit=>!world.isShortcutLocked(exit)).map(exit=>({
-      ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name
+    exits:world.exits().filter(exit=>playtestPassable(world,exit) && seen(exit)).map(exit=>({
+      ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
+      locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
     })),
+    frontier:Array.from({length:chartSize**2},(_,cell)=>cell).filter(cell=>!charted.has(cell))
+      .map(cell=>({x:(cell%chartSize+.5)*chartStep-mapRadius,y:(Math.floor(cell/chartSize)+.5)*chartStep-mapRadius,id:'nebel-'+cell}))
+      .map(point=>({...point,navigation:navigation(point,.9)})).filter(point=>point.navigation.reachable),
     chests:world.chests.filter(chest=>chest.state!=='empty' && world.chestVisible(chest) &&
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) && visible(chest))
       .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
@@ -87,7 +120,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     collected:[...profile.collected],
     prompt:text('#interact'),notice:text('#notice'),goal:text('#beginnerGoal'),mapLabel:text('#menuTitle'),
     charted:(profile.charted[game.area().id]??[]).length,known:profile.discoveries.length,
-    defeated:[...profile.defeatedBosses]
+    defeated:[...profile.defeatedBosses],
+    coverage:playtestCoverage(game)
   };
 }
 

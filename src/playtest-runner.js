@@ -44,7 +44,7 @@ export async function runPlaytestFrame(game,token){
     const plan=createPlaytestPlan();
     let state=observe(),deaths=0;
     event('start',{state});
-    for(let turn=0;turn<820;turn++){
+    for(let turn=0;turn<9000;turn++){
       if(!state.active){
         await playtestWait(850);
         state=observe();
@@ -57,6 +57,7 @@ export async function runPlaytestFrame(game,token){
         continue;
       }
       const action=chooseAction(state,plan);
+      for(const effect of plan.events.splice(0)) emit('event',{event:effect});
       const previous=state;
       if(action.click){
         const button=document.querySelector('#menuContent '+action.click);

@@ -6,7 +6,8 @@ const playtestClick=(name,click,interaction,target)=>({name,click,keys:[],ms:115
 const playtestWaitAction=(name='Animation abwarten',ms=130)=>playtestPress(name,[],ms);
 
 export function createPlaytestPlan(){
-  return {visits:new Map(),areas:new Set(),attempts:new Map(),goal:null,focus:0};
+  return {visits:new Map(),areas:new Set(),attempts:new Map(),goal:null,focus:0,
+    map:new Map(),done:new Set(),spent:new Map(),progress:'',stuck:new Set(),events:[]};
 }
 
 function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
@@ -26,7 +27,7 @@ function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
   return playtestPress(name,[...chosen.keys,...keys],ms);
 }
 
-function playtestMenu(state){
+function playtestMenu(state,plan){
   const {menu,menuOptions:options,upgrades,weapon}=state;
   const tab=id=>playtestClick('Register '+id+' öffnen','[data-tab="'+id+'"]');
   const select=id=>playtestClick('Gegenstand ansehen','[data-inventory-item="'+id+'"]');
@@ -51,11 +52,13 @@ function playtestMenu(state){
       if(options.selected!==id) return select(id);
       if(options.equip) return playtestClick('Ausrüstung anlegen','[data-action="equip"]','equip',id);
     }
+    plan.bagBlocked=JSON.stringify(upgrades);
   }
   if(menu==='skills'){
     const skill=['edge','rift','vigor','breath','celerity','tonic','ward','renewal','momentum','tumble','dual','pulse']
       .find(id=>options.skills.includes(id));
     if(skill) return playtestClick('Talent lernen','[data-skill="'+skill+'"]','talent',skill);
+    plan.skillsBlocked=state.points;
   }
   if(menu==='finale'){
     if(options.confirm) return playtestClick('Entscheidung bestätigen','[data-ending-confirm]','ending','share');
@@ -100,15 +103,35 @@ function playtestCombat(state,plan,nearest,threat){
   return playtestMove(state,nearest,plan,planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
 }
 
+function playtestGiveUp(state,plan,id,name,reason){
+  if(plan.stuck.has(id)) return null;
+  plan.stuck.add(id);
+  plan.events.push({type:'stuck',message:name,area:state.area,region:state.region,reason,
+    notice:state.notice,prompt:state.prompt,player:{x:state.player.x,y:state.player.y}});
+  return null;
+}
+
 function playtestTarget(state,plan,target,name,near,interaction){
   if(!target) return null;
   const id=state.area+'/'+(target.id??target.destination??name);
+  const spent=(plan.spent.get(id)??0)+1;
+  plan.spent.set(id,spent);
+  if(spent>180) return playtestGiveUp(state,plan,id,name,'Ziel nach vielen Versuchen nicht erreicht');
   if(plan.goal?.id!==id) plan.goal={id,x:state.player.x,y:state.player.y,stalls:0};
   const moved=Math.hypot(plan.goal.x-state.player.x,plan.goal.y-state.player.y)>.15;
   if(moved) Object.assign(plan.goal,{x:state.player.x,y:state.player.y,stalls:0});
-  else if(++plan.goal.stalls>12) return null;
+  else if(++plan.goal.stalls>12) return playtestGiveUp(state,plan,id,name,'Kein Vorankommen');
+  const other=state.sites.find(site=>site.id===state.nearby.site);
+  if((near || playtestDistance(state.player,target)<1.1) && other && other.id!==target.id && ['talk','travel'].includes(interaction)){
+    if(!plan.stuck.has('overlap/'+id)){
+      plan.stuck.add('overlap/'+id);
+      plan.events.push({type:'overlap',message:name,area:state.area,region:state.region,blocker:other.name,prompt:state.prompt});
+    }
+    const dx=target.x-other.x,dy=target.y-other.y,length=Math.hypot(dx,dy)||1;
+    return playtestMove(state,{x:target.x+dx/length*.7,y:target.y+dy/length*.7},plan,name,{ms:120,precise:true});
+  }
   if(near){
-    if((plan.attempts.get(id)??0)>=7 && interaction!=='travel') return null;
+    if((plan.attempts.get(id)??0)>=7 && interaction!=='travel') return playtestGiveUp(state,plan,id,name,'Interaktion ohne Wirkung');
     plan.attempts.set(id,(plan.attempts.get(id)??0)+1);
     return playtestPress(name,['e'],interaction==='travel'?340:155,interaction,target.id);
   }
@@ -121,7 +144,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   plan.areas.add(state.area);
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
-  if(state.menu) return playtestMenu(state);
+  if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
   if(state.danger){
     if(state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
@@ -131,6 +154,11 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(safe) return playtestMove(state,safe,plan,'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
   }
 
+  const hint=/mit (\d)\b/.exec(state.notice);
+  if(hint && !foes.length && state.ms-(plan.hintAt??-Infinity)>3000){
+    plan.hintAt=state.ms;
+    return playtestPress('Hinweis befolgen · Taste '+hint[1],[hint[1]]);
+  }
   const ranked=[...foes].sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player));
   const nearest=ranked[0];
   const gap=nearest?playtestDistance(nearest,player):Infinity;
@@ -155,8 +183,8 @@ export function chooseAction(state,plan,strategy='weiter'){
     return playtestPress('Kohlenfuchs mit Heiltrank versorgen',['g'],350);
   if(nearest && (threat || dangerous || gap<2.35 || arena?.inside || strategy==='kämpfen' && gap<5.2))
     return playtestCombat(state,plan,nearest,threat);
-  if(state.points>0) return playtestPress('Talentbaum öffnen',['k']);
-  if(state.upgrades.armor.length || state.upgrades.weapon!==weapon.id) return playtestPress('Ausrüstung vergleichen',['i']);
+  if(state.points>0 && plan.skillsBlocked!==state.points) return playtestPress('Talentbaum öffnen',['k']);
+  if((state.upgrades.armor.length || state.upgrades.weapon!==weapon.id) && plan.bagBlocked!==JSON.stringify(state.upgrades)) return playtestPress('Ausrüstung vergleichen',['i']);
 
   if(state.echo && playtestDistance(player,state.echo)<7){
     const recover=playtestTarget(state,plan,state.echo,'XP-Echo bergen',state.nearby.echo,'echo');
@@ -171,16 +199,27 @@ export function chooseAction(state,plan,strategy='weiter'){
 
   const town=state.area==='kessel';
   const isReturn=state.delivery==='found';
+  const progress=[state.known,state.defeated.length,state.collected.length,state.delivery,state.talents.length].join('/');
+  if(plan.progress!==progress){
+    if(plan.bosses!==state.defeated.length || plan.quest!==state.delivery) plan.done.clear();
+    else plan.done.delete(state.area);
+    Object.assign(plan,{progress,bosses:state.defeated.length,quest:state.delivery});
+    plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
+  }
+  const memory=plan.map.get(state.area)??{exits:new Set()};
+  plan.map.set(state.area,memory);
+  plan.finale??=new Set();
+  if(sites.some(site=>site.finale)) plan.finale.add(state.area);
+  for(const exit of exits) memory.exits.add(exit.destination);
+  const complete=playtestComplete(state,plan);
   const candidates=[
     ...sites.filter(site=>site.npc && (!site.known || isReturn && site.id==='kessel-mara')),
-    ...sites.filter(site=>!site.known && (site.quest || site.finale || site.companion)),
-    ...chests.filter(chest=>state.collected.filter(id=>id.startsWith(state.area+'-')).length<3),
-    ...sites.filter(site=>!site.known && !site.npc && !site.quest && !site.finale && !site.companion &&
-      playtestDistance(site,player)<(town?0:2.6))
+    ...sites.filter(site=>!site.known && (site.quest || site.companion || site.finale && complete)),
+    ...chests,
+    ...sites.filter(site=>!site.known && !site.npc && !site.quest && !site.finale && !site.companion)
   ].sort((a,b)=>Number(Boolean(b.npc||b.quest||b.finale))-Number(Boolean(a.npc||a.quest||a.finale)) ||
     playtestDistance(player,a)-playtestDistance(player,b));
   for(const candidate of candidates){
-    if(!town && !candidate.quest && !candidate.finale && !candidate.companion && playtestDistance(candidate,player)>7.8) continue;
     const chest=Boolean(candidate.state);
     const action=playtestTarget(state,plan,candidate,chest?(candidate.state==='open'?'Beute einsammeln':'Kiste öffnen'):
       (candidate.npc?'Mit ':'Untersuchen · ')+candidate.name+(candidate.npc?' sprechen':''),
@@ -188,15 +227,40 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  const enter=arena && !arena.inside && (state.area!=='ford'||state.delivery==='trace')
-    ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
+  const enter=arena && !arena.inside?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
-  const destinations={
-    meadow:'ford',ford:plan.areas.has('kessel')?(isReturn?'kessel':'sanctum'):'kessel',
-    kessel:'ford',sanctum:'heart',heart:'sanctum',cistern:'sluiceworks',
-    slag:'kessel',gorge:'aurora',aurora:'archive',archive:'ford',roots:'meadow'
-  };
-  const next=exits.find(exit=>exit.destination===destinations[state.area]);
+  const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  for(const point of fog.filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
+    const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
+    if(explore) return explore;
+  }
+  plan.done.add(state.area);
+  const hop=playtestRoute(state,plan,complete);
+  const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
+    .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
+  if(next?.walk && !next.locked && playtestDistance(player,next)<.92)
+    return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true});
   const travel=playtestTarget(state,plan,next,'Übergang nach '+(next?.label??'außen'),next && playtestDistance(player,next)<.92,'travel');
   return travel??playtestWaitAction('Weg suchen',200);
 }
+
+function playtestComplete(state,plan){
+  const known=[...plan.map.values()].flatMap(memory=>[...memory.exits]);
+  return known.every(id=>plan.map.has(id) && plan.done.has(id));
+}
+
+function playtestRoute(state,plan,complete){
+  const open=id=>id!==state.area && (!plan.map.has(id) || !plan.done.has(id) || id==='kessel' && state.delivery==='found');
+  const finale=id=>id!==state.area && plan.map.has(id) && plan.finale?.has(id);
+  const first=new Map(),queue=[state.area];
+  for(let head=0;head<queue.length;head++){
+    for(const to of plan.map.get(queue[head])?.exits??[]){
+      if(to===state.area || first.has(to)) continue;
+      first.set(to,head?first.get(queue[head]):to);
+      queue.push(to);
+    }
+  }
+  const goal=queue.slice(1).find(complete?finale:open)??queue.slice(1).find(id=>!plan.done.has(id))??queue[1];
+  return goal?first.get(goal):null;
+}
+
