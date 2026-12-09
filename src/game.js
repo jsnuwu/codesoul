@@ -159,7 +159,7 @@ export class Game {
     if(this.saveStore.slot!==slot){
       if(!this.saveStore.activate(slot)) return false;
     }
-    this.combat.finishPractice();
+    this.combat.finishWorkshop();
     this.profile=this.saveStore.load();
     this.world.visited.clear();
     this.world.chartCell=null;

@@ -1235,9 +1235,10 @@ export class GameInterface {
     const returning=roaming && world.nearbyHomecoming();
     const machine=roaming && !combat.usingItem && world.nearbyMachine();
     const chest=roaming && world.nearbyChest();
-    const site=roaming && !combat.usingItem && world.nearbySite();
+    const nearby=roaming?world.nearbySiteOrExit():{};
+    const site=!combat.usingItem && nearby.site;
+    const exit=nearby.exit;
     const shrine=roaming && world.nearbyShrine();
-    const exit=roaming && world.nearbyExit();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const prompt=combat.workshop?'':echo?'[E] '+echo.xp+' XP bergen':
       returning?(returning.type==='wagon'?'[E] Karren anfahren':'[E] Laterne entzünden'):

@@ -123,10 +123,6 @@ function playtestTarget(state,plan,target,name,near,interaction){
   else if(++plan.goal.stalls>12) return playtestGiveUp(state,plan,id,name,'Kein Vorankommen');
   const other=state.sites.find(site=>site.id===state.nearby.site);
   if((near || playtestDistance(state.player,target)<1.1) && other && other.id!==target.id && ['talk','travel'].includes(interaction)){
-    if(!plan.stuck.has('overlap/'+id)){
-      plan.stuck.add('overlap/'+id);
-      plan.events.push({type:'overlap',message:name,area:state.area,region:state.region,blocker:other.name,prompt:state.prompt});
-    }
     const dx=target.x-other.x,dy=target.y-other.y,length=Math.hypot(dx,dy)||1;
     return playtestMove(state,{x:target.x+dx/length*.7,y:target.y+dy/length*.7},plan,name,{ms:120,precise:true});
   }

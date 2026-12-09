@@ -59,7 +59,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ?room:null;
   const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
   const nearbyChest=world.nearbyChest();
-  const nearbySite=world.nearbySite();
+  const nearbySite=world.nearbySiteOrExit().site;
   const foyer=game.ui.menuType==='merchant'?game.ui.merchant:null;
   const companion=game.combat.companion.actor;
   const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;

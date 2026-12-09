@@ -225,8 +225,19 @@ export class World {
 
   nearbySite() {
     const {player}=this.game;
-    return this.game.area().sites?.find(site=>this.siteVisible(site) && distance(site,player)<1.42 &&
-      (!site.fieldValve || this.insidePocket(hotPassage,player)));
+    let closest=null,best=1.42;
+    for(const site of this.game.area().sites??[]){
+      const gap=distance(site,player);
+      if(gap<best && this.siteVisible(site) && (!site.fieldValve || this.insidePocket(hotPassage,player))){closest=site;best=gap;}
+    }
+    return closest;
+  }
+
+  nearbySiteOrExit() {
+    const {player}=this.game;
+    const site=this.nearbySite(),exit=this.nearbyExit();
+    if(site && exit && distance(exit,player)<distance(site,player)) return {site:null,exit};
+    return {site,exit:site?null:exit};
   }
 
   chart(dt) {
@@ -905,13 +916,10 @@ export class World {
     }
     const chest=world.nearbyChest();
     if(!chest){
-      const site=world.nearbySite();
+      const {site,exit}=world.nearbySiteOrExit();
       if(site){world.inspectSite(site);return;}
       if(world.nearbyShrine()) world.restAtShrine();
-      else {
-        const exit=world.nearbyExit();
-        if(exit) world.useExit(exit);
-      }
+      else if(exit) world.useExit(exit);
       return;
     }
     if(chest.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss)){

@@ -482,20 +482,6 @@ export class Combat {
         game.ui.notify('Steinkonter');
       }
       game.audio.play(counter?'wardCounter':'pulse');
-      if(lesson){
-        if(counter && distance(game.player,lesson.foe)<radius){
-          game.profile.counterPractice=true;
-          combat.finishPractice();
-          game.saveProfile();
-          ui.notify('Übung bestanden · Folge der Furt nach Kesselstadt');
-        }else{
-          combat.cooldowns.pulse=0;
-          combat.cooldowns.ward=0;
-          game.stamina=game.maxEnergy();
-          ui.notify('Erst Steinhaut mit 2, dann im Moment des Treffers mit 1 kontern');
-        }
-        return;
-      }
       game.world.revealMistBridge(combat.pulseWave);
       game.world.revealHollow(combat.pulseWave);
       for(const foe of game.foes){

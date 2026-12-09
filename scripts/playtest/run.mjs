@@ -138,10 +138,6 @@ try {
       observations.push({ title: 'Hänger in ' + region,
         text: entries.map(event => event.message + ' (' + event.reason + (event.notice ? ' · Hinweis: „' + event.notice + '“' : '') + ')').join(' · '),
         refs: entries.map(event => event.id) });
-    const overlaps = events.filter(event => event.type === 'overlap');
-    if (overlaps.length) observations.push({ title: 'Überlappende Interaktionen',
-      text: overlaps.map(event => event.region + ': „' + event.prompt + '“ statt ' + event.message).join(' · '),
-      refs: overlaps.map(event => event.id) });
     const last = log('last', { state, screenshot: await screenshot(page, 'spielende.png'), errors: page.errors });
     if (page.errors.length) observations.push({ title: 'JavaScript-Fehler im freien Lauf',
       text: page.errors.join(' | '), refs: [last.id] });
