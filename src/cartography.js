@@ -2,8 +2,8 @@ import { areas, mapRadius, wagonRoute, returnLamps } from "./data.js";
 import { clamp } from "./math.js";
 import { landscapes } from "./landscape.js";
 
-const chartStep=2;
-const chartSize=mapRadius*2/chartStep;
+export const chartStep=2;
+export const chartSize=mapRadius*2/chartStep;
 
 function chartIndex(x,y){
   const column=clamp(Math.floor((x+mapRadius)/chartStep),0,chartSize-1);

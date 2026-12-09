@@ -1,9 +1,10 @@
 import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
+import { chartSize, chartStep } from './cartography.js';
 
 const playtestRound=value=>Math.round(value*100)/100;
 const playtestPoint=({x,y})=>({x:playtestRound(x),y:playtestRound(y)});
-const chartStep=2,chartSize=mapRadius*2/chartStep;
+
 const playtestDirections=[
   ['ds',0],['s',Math.PI/4],['as',Math.PI/2],['a',3*Math.PI/4],
   ['aw',Math.PI],['w',-3*Math.PI/4],['dw',-Math.PI/2],['d',-Math.PI/4]
