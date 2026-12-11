@@ -302,8 +302,12 @@ export class WorldScenery {
       terrain.block(u-.22,v-.22,z,.44,.44,1.58,colors);
       terrain.block(u-.27,v-.27,z+1.57,.54,.54,.12,[room.ink,colors[0],colors[1]]);
     }
-    r.polygon([at(-1.28,1.49),at(-.68,1.97),at(.68,1.97),at(1.28,1.49),at(.82,1.55),at(.51,1.74),
-      at(-.51,1.74),at(-.82,1.55)],colors[0]);
+    const arch=(angle,rad)=>at(Math.cos(angle)*rad,1.46+Math.sin(angle)*rad*.56);
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI+.012,b=(i+1)/10*Math.PI-.012;
+      r.polygon([arch(a,1.03),arch(b,1.03),arch(b,1.33),arch(a,1.33)],colors[i%4===0?1:0]);
+    }
+    r.polygon([at(-.14,2.025),at(.14,2.025),at(.10,2.21),at(-.10,2.21)],room.ink);
     ctx.save();
     ctx.strokeStyle=closed?room.ink:colors[1];
     ctx.lineWidth=Math.max(.9,scale*.057);
@@ -688,61 +692,135 @@ export class WorldScenery {
     return {...dummy,shadowRadius:.46,draw:()=>this.workshopDummy(dummy,workshop)};
   }
 
+  facadeOpening(at,u,base,width,height,lit=false){
+    const {sceneRenderer:r}=this.game,{ctx,scale}=r;
+    const opening=(inset,raise)=>{
+      const half=width*.5-inset;
+      const bottom=base+raise,shoulder=base+height-width*.47;
+      return [at(u-half,bottom),at(u+half,bottom),...Array.from({length:9},(_,i)=>{
+        const angle=i*Math.PI/8;
+        return at(u+Math.cos(angle)*half,shoulder+Math.sin(angle)*half);
+      })];
+    };
+    r.polygon(opening(-.075,-.02),lit?'#b49a78':'#847564');
+    r.polygon(opening(-.025,.007),'#493a34');
+    const inside=opening(.025,.027);
+    if(lit){
+      const [x,y]=at(u,base+height*.68);
+      const gold=ctx.createRadialGradient(x,y,0,x,y,Math.max(1,width*scale*.9));
+      gold.addColorStop(0,'#ffe1a3');
+      gold.addColorStop(.52,'#dca877');
+      gold.addColorStop(1,'#75564e');
+      r.polygon(inside,gold);
+      ctx.strokeStyle='#533d34';
+      ctx.lineWidth=Math.max(.65,scale*.034);
+      ctx.beginPath();
+      ctx.moveTo(...at(u,base+.04));
+      ctx.lineTo(...at(u,base+height-.06));
+      ctx.moveTo(...at(u-width*.41,base+height*.44));
+      ctx.lineTo(...at(u+width*.41,base+height*.44));
+      ctx.stroke();
+    }else{
+      r.polygon(inside,'#262929');
+      r.polygon([at(u-width*.30,base+.035),at(u+width*.35,base+.035),at(u+width*.27,base+height*.78),
+        at(u-width*.28,base+height*.86)],'#473d35');
+      ctx.strokeStyle='#6c5544';
+      ctx.lineWidth=Math.max(.65,scale*.018);
+      ctx.beginPath();
+      for(const slot of [-.18,.06,.24]){
+        ctx.moveTo(...at(u+width*slot,base+.05));
+        ctx.lineTo(...at(u+width*slot,base+height*.73));
+      }
+      ctx.stroke();
+    }
+  }
+
   house(house,seed){
     const {game}=this,{terrain,sceneRenderer:r,world,time}=game,{ctx,scale}=r;
     const {x,y,w,d,kind}=house;
     const z=world.groundHeight(x,y)-.055;
-    const peek=kind==='market'?1.42:kind==='smith'?2.15:1.78+seed%3*.13;
+    const smith=kind==='smith',market=kind==='market';
+    const peek=market?1.39:smith?2.16:1.75+seed%3*.14;
     const p=(u,v,h)=>r.project(x+u,y+v,z+h);
-    const wall=['#a09985','#786957','#574f49'];
-    const near=kind==='smith'?'#6c5348':'#7b6254';
-    const far=kind==='market'?'#786652':'#57555b';
-    terrain.block(x-w*.5,y-d*.5,z,w,d,.19,wall);
-    terrain.block(x-w*.46,y-d*.43,z+.19,w*.92,d*.88,peek-.15,wall);
-    const apex=peek+.62;
-    const full=w*.54,wide=d*.55;
-    r.polygon([p(-full,-wide,peek),p(full,-wide,peek),p(full,0,apex),p(-full,0,apex)],far);
-    r.polygon([p(-full,0,apex),p(full,0,apex),p(full,wide,peek),p(-full,wide,peek)],near);
-    r.polygon([p(full,wide,peek),p(full,0,apex),p(full,-wide,peek)],'#51474a');
-    ctx.strokeStyle='#bb997c75';
-    ctx.lineWidth=Math.max(.56,scale*.016);
-    ctx.beginPath();
-    for(let i=0;i<9;i++){
-      const u=-full+.12+i*w/9;
-      ctx.moveTo(...p(u,-.007,apex));
-      ctx.lineTo(...p(u+.012,wide,peek+.015));
-    }
-    ctx.stroke();
+    const masonry=smith?['#a18c78','#77685c','#54494a']:['#bcb095','#8e7d66','#65594e'];
+    const roof=smith?['#453c44','#77554d','#b48162']:market?['#4a544b','#65715b','#9ca17a']:
+      seed%2?['#4c4548','#755d52','#a77f68']:['#454750','#5f666b','#99958f'];
+    const full=w*.54,wide=d*.54;
+    const ridge=peek+(market?.54:.73);
+    const curve=t=>peek+(ridge-peek)*(1-t**1.25)+Math.sin(t*Math.PI)*.105;
+    terrain.block(x-w*.5,y-d*.5,z,w,d,.19,masonry);
+    terrain.block(x-w*.46,y-d*.43,z+.19,w*.92,d*.88,peek-.13,masonry);
     const front=d*.455;
-    r.polygon([p(-.22,front,.18),p(.18,front,.18),p(.18,front,1.06),p(-.22,front,1.06)],'#312c2e');
-    for(const side of [-.67,.66]){
-      r.polygon([p(side-.14,front,.67),p(side+.13,front,.67),p(side+.13,front,1.03),
-        p(side-.14,front,1.03)],kind==='smith'?'#d18a52':'#b2966d');
-      ctx.strokeStyle='#302a2b';
-      ctx.lineWidth=Math.max(1,scale*.03);
-      ctx.beginPath();
-      ctx.moveTo(...p(side,front,.68));
-      ctx.lineTo(...p(side,front,1.02));
-      ctx.stroke();
-    }
-    if(kind==='market'){
-      const cloth=['#a27154','#c29b70'];
-      for(let i=0;i<7;i++){
-        const u=(i-3)*.25;
-        r.polygon([p(u,front,1.26),p(u+.245,front,1.26),p(u+.245,front+.51,1.02),
-          p(u,front+.51,1.02)],cloth[i%2]);
+    const facade=(u,h)=>p(u,front,h);
+    const frontPaint=ctx.createLinearGradient(...facade(0,peek),...facade(0,.15));
+    frontPaint.addColorStop(0,'#bdae8f');
+    frontPaint.addColorStop(.45,masonry[1]);
+    frontPaint.addColorStop(1,masonry[2]);
+    r.polygon([facade(-w*.455,.20),facade(w*.455,.20),facade(w*.455,peek-.03),facade(-w*.455,peek-.03)],frontPaint);
+    const [upperA,upperB]=[facade(-w*.45,peek-.13),facade(w*.45,peek-.13)];
+    ctx.strokeStyle='#41362e80';
+    ctx.lineWidth=Math.max(.65,scale*.024);
+    ctx.beginPath();
+    for(let i=0;i<5;i++){
+      const level=.36+i*.155;
+      ctx.moveTo(...facade(-w*.451,level));ctx.lineTo(...facade(w*.451,level));
+      for(let j=0;j<5;j++){
+        const u=(j-2.25+(i%2)*.49)*w/6;
+        ctx.moveTo(...facade(u,level));ctx.lineTo(...facade(u,level+.155));
       }
     }
-    if(kind==='smith' || seed%3===0){
-      terrain.block(x-w*.28,y+d*.17,z+peek+.25,.32,.30,.71,['#8d7a68','#66564d','#4b4442']);
+    ctx.moveTo(...upperA);ctx.lineTo(...upperB);ctx.stroke();
+    this.facadeOpening(facade,.06,.20,w*.285,Math.min(peek-.27,1.14));
+    for(const side of [-1,1]) this.facadeOpening(facade,side*w*.32,.64,w*.146,smith?.63:.53,true);
+    if(smith) this.facadeOpening(facade,-w*.22,1.42,w*.145,.44,true);
+    if(market){
+      for(let i=0;i<8;i++){
+        const u=w*((i+.10)/8-.52),v=u+w*.12;
+        r.polygon([p(u,front,1.28),p(v,front,1.28),p(v,front+.52,1.035),
+          p(u,front+.52,1.035),p(u,front+.49,1.12)],i%2?'#b89a6d':'#7d514d');
+      }
+    }
+    const panels=5;
+    for(const side of [-1,1]){
+      const gradient=ctx.createLinearGradient(...p(0,0,ridge),...p(0,side*wide,peek));
+      gradient.addColorStop(0,roof[2]);
+      gradient.addColorStop(.45,roof[1]);
+      gradient.addColorStop(1,roof[0]);
+      const rows=Array.from({length:panels+1},(_,i)=>i/panels);
+      const edge=rows.map(t=>p(full,side*wide*t,curve(t)));
+      for(let i=panels-1;i>=0;i--){
+        const t=rows[i],q=rows[i+1];
+        r.polygon([p(-full,side*wide*t,curve(t)),edge[i],edge[i+1],p(-full,side*wide*q,curve(q))],
+          side===1?gradient:roof[1]);
+      }
+      r.polygon([...edge,p(full,side*wide,peek-.12),p(full,0,peek-.12)],roof[0]);
+      ctx.strokeStyle=side===1?'#392d32a6':'#b0a09070';
+      ctx.lineWidth=Math.max(.65,scale*.023);
+      ctx.beginPath();
+      for(let i=1;i<rows.length;i++){
+        const t=rows[i],prev=rows[i-1];
+        ctx.moveTo(...p(-full,side*wide*t,curve(t)+.008));ctx.lineTo(...p(full,side*wide*t,curve(t)+.008));
+        const count=scale>30?10:6;
+        for(let tile=1;tile<count;tile++){
+          const u=-full+2*full*(tile-(i%2)*.33)/count;
+          ctx.moveTo(...p(u,side*wide*t,curve(t)+.015));ctx.lineTo(...p(u,side*wide*prev,curve(prev)+.015));
+        }
+      }
+      ctx.stroke();
+    }
+    terrain.block(x-full,y-.05,z+ridge-.015,full*2,.10,.08,[roof[2],roof[1],roof[0]]);
+    if(smith || seed%3===0){
+      const u=-w*.25,v=d*.16;
+      terrain.block(x+u-.16,y+v-.14,z+peek+.27,.32,.28,.61,masonry);
+      terrain.block(x+u-.20,y+v-.18,z+peek+.85,.40,.36,.11,[roof[2],roof[1],roof[0]]);
       if(!stillWorld?.matches){
         const alpha=ctx.globalAlpha;
         for(let i=0;i<6;i++){
           const age=(time*.37+i*.17)%1;
-          const [sx,sy]=p(-w*.26+age*.9,d*.22+age*.3,peek+.94+age*1.6);
+          const [sx,sy]=p(u+age*.9,v+age*.3,peek+.99+age*1.6);
           const size=Math.max(3,scale*(.065+.17*age));
-          ctx.globalAlpha=alpha*(1-age)*.23;
-          ctx.fillStyle=kind==='smith'?'#d5a180':'#b3a091';
+          ctx.globalAlpha=alpha*(1-age)*.20;
+          ctx.fillStyle=smith?'#d8a78d':'#b5b4ab';
           ctx.beginPath();ctx.ellipse(sx,sy,size,size*.62,.4,0,Math.PI*2);ctx.fill();
         }
         ctx.globalAlpha=alpha;
@@ -751,17 +829,33 @@ export class WorldScenery {
   }
 
   well(x,y){
-    const {game}=this,{terrain,sceneRenderer:r}=game;
+    const {game}=this,{terrain,sceneRenderer:r}=game,{ctx,scale}=r;
     const z=game.world.groundHeight(x,y);
-    const stone=['#aa9580','#766457','#5b5048'];
-    terrain.block(x-.68,y-.68,z,1.36,1.36,.16,stone);
-    terrain.block(x-.54,y-.49,z+.16,1.08,.98,.44,stone);
+    const stone=['#b5a389','#81715f','#554d46'];
     const at=(u,v,h)=>r.project(x+u,y+v,z+h);
-    r.polygon([at(-.38,-.31,.611),at(.37,-.31,.611),at(.38,.34,.611),at(-.36,.34,.611)],'#304547');
-    for(const sign of [-1,1]) terrain.block(x+sign*.49-.045,y-.045,z+.12,.09,.09,1.70,
-      ['#876e58','#5d4e42','#473b36']);
-    terrain.block(x-.61,y-.068,z+1.79,1.2,.14,.13,['#a3886a','#5d4b40','#493e3a']);
-    r.glyph(x,y,z+.64,4,'#a9cbba',Math.max(7,r.scale*.16));
+    const ring=(angle,radius,h)=>at(Math.cos(angle)*radius,Math.sin(angle)*radius,h);
+    const count=16;
+    const angles=Array.from({length:count},(_,i)=>i/count*Math.PI*2);
+    r.polygon(angles.map(a=>ring(a,.84,.12)),'#6f6859');
+    r.polygon(angles.map(a=>ring(a,.59,.22)),'#263f45');
+    for(let i=0;i<count;i++){
+      const a=angles[i]+.014,b=angles[(i+1)%count]-.014+(!angles[(i+1)%count]?Math.PI*2:0);
+      if(Math.cos(a)+Math.sin(a)>-.17){
+        r.polygon([ring(a,.67,.16),ring(b,.67,.16),ring(b,.67,.61),ring(a,.67,.61)],
+          i%3?stone[1]:stone[2]);
+      }
+      r.polygon([ring(a,.49,.61),ring(a,.72,.61),ring(b,.72,.61),ring(b,.49,.61)],
+        i%3?stone[0]:'#9b917a');
+    }
+    for(const side of [-1,1]){
+      terrain.block(x+side*.54-.075,y-.072,z+.13,.15,.15,1.62,['#ac936c','#786350','#4e453c']);
+      terrain.block(x+side*.54-.098,y-.095,z+1.66,.196,.19,.12,['#cbb193','#9b7c61','#604f45']);
+    }
+    terrain.block(x-.66,y-.071,z+1.70,1.32,.14,.12,['#b89a72','#83674f','#5b463e']);
+    ctx.beginPath();
+    ctx.moveTo(...at(0,.025,1.72));ctx.lineTo(...at(0,.025,.79));
+    ctx.strokeStyle='#d3b88a';ctx.lineWidth=Math.max(1,scale*.025);ctx.stroke();
+    r.polygon([at(-.12,-.05,.86),at(.12,-.05,.86),at(.09,.08,.67),at(-.08,.08,.67)],'#a98b69');
   }
 
   furnace(x,y){
@@ -775,8 +869,7 @@ export class WorldScenery {
     }
     r.lighting.groundGlow(x,y+.65,z+.035,1.47,'#e68b54',.47);
     const at=(u,v,h)=>r.project(x+u,y+v,z+h);
-    r.polygon([at(-.29,.53,.26),at(.27,.53,.26),at(.22,.53,.81),at(-.18,.53,.84)],'#482e2c');
-    r.polygon([at(-.20,.56,.27),at(.19,.56,.27),at(.14,.56,.58),at(-.09,.56,.66)],'#e4a267');
+    this.facadeOpening((u,h)=>at(u,.56,h),-.045,.24,.56,.66,true);
     for(let i=0;i<8;i++){
       const t=stillWorld?.matches?i/8:(time*.62+i*.151)%1;
       r.glyph(x+.18*t-i%3*.12,y+.65,z+.43+t*.78,i,'#f1bc86',Math.max(7,r.scale*.18));
@@ -970,7 +1063,9 @@ export class WorldScenery {
     const front=[back[3],back[2],p(.64,.83,1.74),p(-1.29,.83,1.74)];
     r.polygon(back,'#656960');
     r.polygon(front,'#52483e');
-    r.polygon([p(-.89,.71,.37),p(-.52,.71,.37),p(-.52,.71,1.08),p(-.89,.71,1.08)],'#211f20');
+    const millFace=(u,h)=>p(u,.71,h);
+    this.facadeOpening(millFace,-.71,.37,.45,.79);
+    this.facadeOpening(millFace,.19,.93,.35,.47,true);
     const {ctx,scale}=r;
     const alpha=ctx.globalAlpha;
     for(let i=0;i<8;i++){

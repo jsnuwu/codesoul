@@ -1,3 +1,12 @@
+const sceneGrades={
+  meadow:['#ffe2a93e','#142a315a'],ford:['#d8dfb136','#1121337d'],
+  sanctum:['#fab68e29','#28132996'],archive:['#c1dfab29','#0c26338b'],
+  gorge:['#bfd9f635','#141e328e'],aurora:['#93eddd45','#111b3c7c'],
+  roots:['#d0e98f28','#111d268a'],kessel:['#ffd8a844','#231b298f'],
+  slag:['#fdb4863f','#2914208c'],heart:['#e1b5f435','#2116348e'],
+  cistern:['#a8e7d235','#0a203d96'],sluiceworks:['#94d4df2e','#14223b9b']
+};
+
 export class SceneLighting {
   constructor(renderer) {
     this.renderer = renderer;
@@ -41,8 +50,7 @@ export class SceneLighting {
   finish(area,time) {
     const {ctx,width,height}=this.renderer;
     const radius=Math.max(width,height)*.78;
-    const dusk=area==='sanctum'||area==='gorge';
-    const lightColor=area==='aurora'?'#86e4c522':dusk?'#dca48218':'#f3d9a51f';
+    const [lightColor,shadowColor]=sceneGrades[area];
     const light=ctx.createRadialGradient(width*.35,height*.30,0,width*.37,height*.37,radius*.7);
     light.addColorStop(0,lightColor);
     light.addColorStop(.64,lightColor.slice(0,7)+'0a');
@@ -52,7 +60,7 @@ export class SceneLighting {
     const air=ctx.createRadialGradient(width*.54,height*.49,radius*.15,width*.52,height*.48,radius);
     air.addColorStop(0,'#0e142100');
     air.addColorStop(.57,'#1017220c');
-    air.addColorStop(1,dusk?'#1a111db7':'#09182396');
+    air.addColorStop(1,shadowColor);
     ctx.fillStyle=air;
     ctx.fillRect(0,0,width,height);
 

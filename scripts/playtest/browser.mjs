@@ -107,7 +107,7 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
         await call('Page.navigate', { url });
         let ready = false;
         for (let attempt = 0; attempt < 75 && !ready; attempt++) {
-          ready = await evaluate(build ? () => Boolean(document.querySelector('#result .primary')) :
+          ready = await evaluate(build ? () => Boolean(document.querySelector('#result:not([hidden]) .primary[data-wake]')) :
             () => Boolean(window.playtest)).catch(() => false);
           if (!ready) await new Promise(resolve => setTimeout(resolve, 40));
         }

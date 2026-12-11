@@ -3,18 +3,18 @@ import { clamp } from "./math.js";
 import { trailCoverage } from "./landscape.js";
 
 const surfacePalettes={
-  meadow:[[46,55,42],[89,101,64],[118,98,72],[31,61,65]],
-  ford:[[47,56,52],[72,89,70],[115,101,77],[19,54,67]],
-  sanctum:[[58,47,51],[83,73,71],[115,93,78],[27,45,62]],
-  archive:[[42,54,49],[76,93,70],[104,96,72],[22,55,62]],
-  gorge:[[48,45,52],[76,71,68],[112,92,78],[24,49,65]],
-  aurora:[[48,64,76],[94,119,119],[127,142,134],[22,65,79]],
-  roots:[[40,43,35],[74,80,54],[99,92,66],[20,44,46]],
-  kessel:[[68,60,54],[106,90,75],[130,114,97],[36,54,60]],
-  slag:[[54,41,44],[91,66,59],[125,95,71],[44,52,61]],
-  heart:[[42,36,47],[71,57,65],[91,75,77],[36,54,60]],
-  cistern:[[32,48,54],[66,86,84],[97,109,91],[13,62,72]],
-  sluiceworks:[[29,42,49],[57,76,80],[98,105,93],[12,52,68]]
+  meadow:[[38,53,43],[85,106,65],[128,108,76],[29,68,70]],
+  ford:[[42,58,50],[79,98,73],[122,108,77],[19,60,78]],
+  sanctum:[[48,40,52],[87,73,81],[116,97,86],[23,47,65]],
+  archive:[[33,50,48],[73,96,79],[107,102,77],[21,66,74]],
+  gorge:[[40,45,53],[77,78,78],[118,103,87],[24,56,71]],
+  aurora:[[40,63,79],[99,127,129],[139,155,147],[22,76,88]],
+  roots:[[32,42,37],[69,89,61],[105,100,72],[18,57,51]],
+  kessel:[[63,55,52],[108,97,82],[147,127,104],[36,54,60]],
+  slag:[[54,38,43],[98,60,55],[135,93,69],[44,52,61]],
+  heart:[[39,33,51],[76,54,80],[104,76,87],[36,54,60]],
+  cistern:[[28,48,57],[65,96,93],[99,114,103],[13,66,82]],
+  sluiceworks:[[25,43,59],[52,77,85],[98,108,99],[13,59,80]]
 };
 const pixelsPerUnit=34;
 const fieldResolution=5;
@@ -101,13 +101,16 @@ export class TerrainSurface {
           Math.sin((x*.55+y)*11+patches*3):Math.sin((x+y*.52)*8.5+grains*3.8);
         const vein=grainLine*(1.9+grains*2.7);
         const grit=(speck-.5)*(moist>.6?5:13)+(grains-.5)*18+vein;
-        const shore=Math.sin(moist*Math.PI)*(5+grains*8);
+        const shore=Math.sin(moist*Math.PI)*(6+grains*9);
+        const paving=area==='kessel' && trail>.37;
+        const mortar=paving && (Math.abs((y+.17)% .36)<.026 ||
+          Math.abs((x+Math.floor(y/.36)*.19)% .53)<.022)?trail*14:0;
         const shimmer=moist*(Math.sin(y*13+x*4+grains*4)*3+patches*13);
         const offset=(j*resolution+i)*4;
         for(let channel=0;channel<3;channel++){
           const earth=mix(palette[0][channel],palette[1][channel],moss);
           const track=mix(earth,palette[2][channel],trail*(.74+grains*.26));
-          data.data[offset+channel]=mix(track,palette[3][channel],moist)+grit+shore+shimmer;
+          data.data[offset+channel]=mix(track,palette[3][channel],moist)+grit+shore+shimmer-mortar;
         }
         data.data[offset+3]=255;
       }

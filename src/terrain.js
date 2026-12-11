@@ -167,13 +167,30 @@ export class TerrainRenderer {
     }
   }
 
-  block(x, y, z, w, d, h, colors) {
-    const game = this.game;
-    const sceneRenderer = game.sceneRenderer;
-    const a=sceneRenderer.project(x,y,z+h),b=sceneRenderer.project(x+w,y,z+h),c=sceneRenderer.project(x+w,y+d,z+h),f=sceneRenderer.project(x,y+d,z+h);
-    sceneRenderer.polygon([f,c,sceneRenderer.project(x+w,y+d,z),sceneRenderer.project(x,y+d,z)],colors[1]);
-    sceneRenderer.polygon([b,c,sceneRenderer.project(x+w,y+d,z),sceneRenderer.project(x+w,y,z)],colors[2]);
-    sceneRenderer.polygon([a,b,c,f],colors[0]);
+  block(x,y,z,w,d,h,colors){
+    const r=this.game.sceneRenderer;
+    const at=(u,v,e)=>r.project(x+u,y+v,z+e);
+    const corner=Math.min(w,d)*.13;
+    const chamfer=Math.min(h*.32,corner,.09);
+    if(chamfer<.018 || r.scale*Math.min(w,d)<12){
+      const high=[at(0,0,h),at(w,0,h),at(w,d,h),at(0,d,h)];
+      const front=at(0,d,0),joint=at(w,d,0);
+      r.polygon([high[3],high[2],joint,front],colors[1]);
+      r.polygon([high[1],high[2],joint,at(w,0,0)],colors[2]);
+      r.polygon(high,colors[0]);
+      return;
+    }
+    const footprint=[[corner,0],[w-corner,0],[w,corner],[w,d-corner],[w-corner,d],
+      [corner,d],[0,d-corner],[0,corner]];
+    const base=footprint.map(([u,v])=>at(u,v,0));
+    const shoulder=footprint.map(([u,v])=>at(u,v,h-chamfer));
+    const crown=footprint.map(([u,v])=>at(u+(w*.5-u)*chamfer/w,v+(d*.5-v)*chamfer/d,h));
+    for(const i of [2,3,4,5]){
+      const n=i+1;
+      r.polygon([base[i],base[n],shoulder[n],shoulder[i]],i<4?colors[2]:colors[1]);
+      r.polygon([shoulder[i],shoulder[n],crown[n],crown[i]],i===4?colors[0]:colors[1]);
+    }
+    r.polygon(crown,colors[0]);
   }
 
   hill() {
@@ -204,7 +221,7 @@ export class TerrainRenderer {
   outcrop(x, y, z, rx, ry, height, seed) {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
-    const count=8;
+    const count=height>.72?11:8;
     const rings=[[],[],[]];
     for(let i=0;i<count;i++){
       const angle=(i+seed*.1)*Math.PI*2/count;
@@ -252,7 +269,8 @@ export class TerrainRenderer {
   tree(x, y) {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
-    const [baseX,baseY]=sceneRenderer.project(x,y,0);
+    const ground=game.world.groundHeight(x,y);
+    const [baseX,baseY]=sceneRenderer.project(x,y,ground);
     sceneRenderer.ctx.fillStyle='#111f1a61';
     sceneRenderer.ctx.beginPath();
     sceneRenderer.ctx.ellipse(baseX+sceneRenderer.scale*.23,baseY+sceneRenderer.scale*.08,sceneRenderer.scale*.54,sceneRenderer.scale*.24,-.08,0,Math.PI*2);
@@ -269,7 +287,7 @@ export class TerrainRenderer {
     ];
     sceneRenderer.ctx.lineCap='round';
     for(const [a,b,z,c,d,v,w] of branches){
-      const from=sceneRenderer.project(a,b,z),to=sceneRenderer.project(c,d,v);
+      const from=sceneRenderer.project(a,b,z+ground),to=sceneRenderer.project(c,d,v+ground);
       sceneRenderer.ctx.strokeStyle='#59463a';
       sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*w);
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(...from);sceneRenderer.ctx.lineTo(...to);sceneRenderer.ctx.stroke();
@@ -285,7 +303,7 @@ export class TerrainRenderer {
     ];
     leaves.forEach(([u,v,z,rx,ry],i)=>{
       const breeze=Math.sin(game.time*1.25+i*.61)*.038;
-      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v,z);
+      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v,z+ground);
       const points=[];
       for(let n=0;n<14;n++){
         const a=n*Math.PI/7;
@@ -293,10 +311,20 @@ export class TerrainRenderer {
         points.push([cx+Math.cos(a)*rx*sceneRenderer.scale*rough,cy+Math.sin(a)*ry*sceneRenderer.scale*rough]);
       }
       const shade=sceneRenderer.ctx.createLinearGradient(cx,cy-ry*sceneRenderer.scale,cx,cy+ry*sceneRenderer.scale);
-      shade.addColorStop(0,i%2?'#627359':'#6a785e');
-      shade.addColorStop(.52,'#465b46');
-      shade.addColorStop(1,'#2d4135');
-      sceneRenderer.polygon(points,shade);
+      shade.addColorStop(0,i%2?'#7e8961':'#929572');
+      shade.addColorStop(.46,'#506c4e');
+      shade.addColorStop(1,'#2a423b');
+      const crown=sceneRenderer.ctx;
+      crown.fillStyle=shade;
+      crown.beginPath();
+      const last=points.at(-1),first=points[0];
+      crown.moveTo((last[0]+first[0])*.5,(last[1]+first[1])*.5);
+      points.forEach(([px,py],index)=>{
+        const next=points[(index+1)%points.length];
+        crown.quadraticCurveTo(px,py,(px+next[0])*.5,(py+next[1])*.5);
+      });
+      crown.closePath();
+      crown.fill();
       const {ctx,scale}=sceneRenderer;
       for(let tone=0;tone<3;tone++){
         ctx.fillStyle=['#a4a97969','#6680568c','#2039237b'][tone];
@@ -315,37 +343,54 @@ export class TerrainRenderer {
     });
   }
 
-  crate(chest) {
-    const game = this.game;
-    const terrain = this;
-    const sceneRenderer = game.sceneRenderer;
+  crate(chest){
+    const {game}=this,{sceneRenderer:r}=game,{ctx,scale}=r;
     const {x,y,z,state}=chest;
-    const area=game.area().id;
-    const oak=area==='aurora'?['#959d93','#52676c','#66797a']:
-      area==='roots'||area==='archive'?['#858067','#4e5143','#616653']:
-      area==='sanctum'?['#938276','#5f4f4d','#705e5b']:['#9d8159','#635045','#7a624b'];
-    const trim=area==='aurora'?['#bacaaf','#505d64','#697977']:['#b8a790','#4b4846','#595955'];
-    terrain.block(x,y,z,1.05,.74,.46,oak);
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const frost=game.area().id==='aurora';
+    const timber=frost?['#c4bfab','#657478','#495f65']:['#b28b60','#765543','#4e4038'];
+    const brass=frost?['#c1d9cb','#7a9c92','#426a69']:['#d7b78a','#987456','#634f47'];
+    this.block(x,y,z,1.05,.74,.45,timber);
     if(state==='closed'){
-      terrain.block(x,y,z+.45,1.05,.74,.23,oak);
-      terrain.block(x+.46,y+.73,z+.39,.13,.035,.15,trim);
-    } else {
-      terrain.block(x,y,z+.46,1.05,.09,.43,oak);
-      terrain.block(x+.1,y+.14,z+.44,.85,.46,.017,['#2d241d','#372722','#30251c']);
+      const depth=.35,base=.40;
+      const lid=(u,angle)=>at(u,.37+Math.cos(angle)*depth,base+Math.sin(angle)*.235);
+      for(let i=0;i<8;i++){
+        const a=i/8*Math.PI,b=(i+1)/8*Math.PI;
+        const shade=['#5a4438','#745342','#967355','#b78d61','#c3a475','#a58160','#866954','#6e5649'][i];
+        r.polygon([lid(0,a),lid(1.05,a),lid(1.05,b),lid(0,b)],frost?timber[i<2?2:i<5?0:1]:shade);
+        r.polygon([lid(1.05,a),lid(1.05,b),at(1.05,.37,base)],timber[2]);
+        for(const strip of [.135,.87])
+          r.polygon([lid(strip,a),lid(strip+.078,a),lid(strip+.078,b),lid(strip,b)],brass[i>2&&i<6?0:1]);
+      }
+    }else{
+      this.block(x+.03,y+.015,z+.42,.99,.083,.50,timber);
+      this.block(x+.12,y+.12,z+.442,.81,.50,.017,['#2d2925','#392b22','#292424']);
       if(state==='open'){
         const lift=.12+Math.sin(game.time*4)*.06;
-        sceneRenderer.glyph(x+.46,y+.32,z+.64+lift,0,'#ffde92',Math.max(14,sceneRenderer.scale*.42));
+        r.lighting.groundGlow(x+.52,y+.36,z+.5,.43,'#ffcb80',.55);
+        r.glyph(x+.46,y+.32,z+.64+lift,0,'#ffde92',Math.max(14,scale*.42));
       }
     }
-    const frontY=y+.756;
-    for(const height of [.13,.27,.39]){
-      sceneRenderer.polygon([sceneRenderer.project(x+.035,frontY,z+height),
-        sceneRenderer.project(x+1.01,frontY,z+height-.008),
-        sceneRenderer.project(x+1.01,frontY,z+height+.012),
-        sceneRenderer.project(x+.035,frontY,z+height+.018)],'#43372f');
+    for(const h of [.11,.24,.355]){
+      ctx.beginPath();
+      ctx.moveTo(...at(.06,.746,h));
+      ctx.lineTo(...at(1.0,.746,h+.012));
+      ctx.strokeStyle='#352920a6';
+      ctx.lineWidth=Math.max(.65,scale*.026);
+      ctx.stroke();
     }
-    for(const offset of [.13,.79]){
-      terrain.block(x+offset,y+.725,z+.03,.12,.035,state==='closed'?.65:.40,trim);
+    for(const strip of [.135,.87]){
+      this.block(x+strip,y+.725,z+.037,.078,.031,.376,brass);
+      for(const h of [.085,.29]) r.polygon([at(strip+.018,.758,h),at(strip+.056,.758,h),
+        at(strip+.052,.758,h+.034),at(strip+.014,.758,h+.034)],brass[0]);
+    }
+    if(state==='closed'){
+      this.block(x+.465,y+.721,z+.316,.115,.049,.166,brass);
+      const [px,py]=at(.521,.778,.377);
+      ctx.fillStyle='#382a24';
+      ctx.beginPath();
+      ctx.ellipse(px,py,Math.max(1,scale*.017),Math.max(1,scale*.03),.05,0,Math.PI*2);
+      ctx.fill();
     }
   }
 
@@ -618,9 +663,23 @@ export class TerrainRenderer {
     const {sceneRenderer,world,time}=this.game;
     const {x,y}=shrine;
     const z=world.groundHeight(x,y);
-    this.outcrop(x,y,z,.45,.43,.27,12);
-    this.outcrop(x-.05,y-.04,z+.16,.32,.27,.54,3);
-    const [px,py]=sceneRenderer.project(x-.06,y-.06,z+.75);
+    const r=sceneRenderer;
+    const marble=['#8b947e','#56675e','#374951'];
+    this.block(x-.55,y-.46,z,.99,.90,.16,marble);
+    this.block(x-.46,y-.38,z+.15,.83,.76,.13,marble);
+    const at=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const stone=(u,v,h)=>at(-.08+u,v,h+.28);
+    for(const side of [-1,1]){
+      this.block(x+side*.27-.17,y-.17,z+.26,.17,.35,.55,marble);
+      for(const h of [.34,.57,.72]) this.block(x+side*.27-.183,y-.20,z+h,.19,.41,.035,marble);
+    }
+    for(let i=0;i<9;i++){
+      const a=i/9*Math.PI,b=(i+1)/9*Math.PI;
+      const ring=(angle,rad)=>stone(Math.cos(angle)*rad,.23,.49+Math.sin(angle)*rad);
+      r.polygon([ring(a,.239),ring(b,.239),ring(b,.366),ring(a,.366)],
+        ['#adb298','#788b7e','#929e87'][i%3]);
+    }
+    const [px,py]=r.project(x-.06,y-.06,z+.69);
     const ctx=sceneRenderer.ctx;
     const radius=Math.max(2,sceneRenderer.scale*(lit?.29:.21));
     const halo=ctx.createRadialGradient(px,py,0,px,py,radius);
