@@ -266,7 +266,8 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .start-saves:hover,.start-saves:focus-visible{background:#324047;color:#fff9e9}
 .start-playtest{display:block;margin:10px auto 0;min-height:44px;padding:8px 17px;border:1px solid #79988b;background:#223834;color:#e5f5e5}
 .start-playtest:hover{background:#344f48}
-.playtest-frame{display:block;width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
+#menuContent.playtest-panel{grid-template-columns:minmax(0,1fr)}
+.playtest-frame{display:block;width:100%;max-width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
 .playtest-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
 .playtest-report h3{margin:12px 0 4px;color:#edcf9f;font-size:15px}
 .playtest-report ul{margin:0 0 11px;padding-left:22px;color:#e0e7dd;overflow-wrap:anywhere}
