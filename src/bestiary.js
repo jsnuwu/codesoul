@@ -22,6 +22,7 @@ const foundryChannels=[
 ];
 const channelWidth=.38;
 const foundryWarmup=.95;
+export const founderReleaseCue=.30;
 const lesserKinds=new Set(['mite','newt']);
 const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -55,7 +56,10 @@ export function updateHuntBoss(combat,foe,dt){
   }
   if(foe.intent){
     const intent=foe.intent;
+    const remaining=intent.duration-intent.age;
     intent.age+=dt;
+    if(foe.kind==='founder' && remaining>founderReleaseCue && intent.duration-intent.age<=founderReleaseCue)
+      game.audio.play('bellRelease');
     if(intent.age<intent.duration) return;
     foe.intent=null;
     foe.burst={...intent,age:0};
@@ -268,17 +272,18 @@ export function drawHuntTell(game,foe){
   const opacity=ctx.globalAlpha;
   const active=!!foe.intent;
   const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
-  const color=huntPatterns[foe.kind].color;
+  const releasing=active && foe.kind==='founder' && move.duration-move.age<=founderReleaseCue;
+  const color=releasing?'#ffd293':huntPatterns[foe.kind].color;
   const at=(x,y,z=0)=>r.project(x,y,game.world.groundHeight(x,y)+.035+z);
   const offset=(u,v)=>at(move.x+Math.cos(move.angle)*u-Math.sin(move.angle)*v,
     move.y+Math.sin(move.angle)*u+Math.cos(move.angle)*v);
   const surface=(points)=>{
-    ctx.globalAlpha=opacity*(active?.13+.15*stage:.59*stage);
+    ctx.globalAlpha=opacity*(active?(releasing?.39:.18+.12*stage):.59*stage);
     r.polygon(points,color);
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.85,scale*.025);
     ctx.globalAlpha=opacity*(active?.74+.26*stage:stage*.8);
-    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    if(active) r.threatStroke(releasing?'#fff5d5':'#ffb780',ctx.lineWidth*(releasing?1.45:1));
     else ctx.stroke();
   };
   ctx.save();
@@ -310,12 +315,12 @@ export function drawHuntTell(game,foe){
       ctx.closePath();
     }
     ctx.fillStyle=color;
-    ctx.globalAlpha=opacity*(active?.13+.15*stage:.59*stage);
+    ctx.globalAlpha=opacity*(active?(releasing?.39:.18+.12*stage):.59*stage);
     ctx.fill('evenodd');
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.9,scale*.029);
     ctx.globalAlpha=opacity*(active?.75+stage*.25:.44+stage*.4);
-    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    if(active) r.threatStroke(releasing?'#fff5d5':'#ffb780',ctx.lineWidth*(releasing?1.45:1));
     else ctx.stroke();
   }else if(move.kind==='fan'){
     const rim=Array.from({length:16},(_,i)=>{
@@ -344,8 +349,8 @@ export function drawHuntTell(game,foe){
     ctx.lineWidth=3.5;
     ctx.strokeStyle='#1d151a';
     ctx.fillStyle='#ffe2a8';
-    const label=move.timing==='held'?(stage<.76?'Der Hammer hält oben':'Jetzt ausweichen'):
-      move.timing==='quick'?'Schneller Schwung':move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
+    const label=move.timing==='held'?(releasing?'Jetzt zur Seite':'Der Hammer hält oben'):
+      move.timing==='quick'?'Raus aus der Schlagbahn':move.kind==='core'?'Raus aus dem Lichtkreis':'In den freien Innenkreis';
     ctx.strokeText(label,x,y);
     ctx.fillText(label,x,y);
   }
@@ -406,7 +411,8 @@ export function drawHuntBoss(game,foe){
   }else if(founder){
     const side=far===1?-1:1;
     const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
-      intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:action*.83;
+      intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:
+      intent?.kind==='core'?Math.min(1,action/.58)*1.3:action*.83;
     const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):lifted;
     for(const sign of [-1,1]){
       line([[-.17,sign*.25,.57],[-.10,sign*.32,.23],[.11,sign*.37,.04]],'#473544',.23);

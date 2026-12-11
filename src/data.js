@@ -264,7 +264,7 @@ export const areas = [
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
         text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'},
       {id:'gorge-bridge-hint',name:'Geritzter Wegstein',x:-4.8,y:6.4,
-        text:'Zwischen den zwei Pfosten am Ufer schweigt ein Steg. Ein Runenstoß lässt seine Bohlen aus dem Nebel treten.'},
+        text:'Zwischen den zwei Pfosten verschwinden die Seile im Nebel. Drüben brennt noch die Laterne der Kartografin. Stell dich zwischen die Pfosten und löse einen Runenstoß aus.'},
       {id:'gorge-mistbridge',name:'Insel der Kartografin',x:.57,y:5.86,
         text:'Der Nebelsteg führt vom westlichen Ufer zu dieser Insel. Nach dem ersten Runenstoß trägt er auch im Nebel.'},
       {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,

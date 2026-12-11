@@ -22,6 +22,8 @@ export function drawMistBridge(game){
   const {start,end,y,halfWidth,island,duration}=mistBridge;
   const seen=r.worldReveal.visibility(island.x,island.y);
   const shore=r.worldReveal.visibility(start,y);
+  const discovered=game.profile.discoveries.includes(mistBridge.discovery);
+  const lantern=Math.max(seen,shore*.58);
   const age=world.bridgeAge;
   const still=gentlePassageMotion?.matches;
   if(seen<.015 && shore<.015 && age===null) return;
@@ -47,7 +49,30 @@ export function drawMistBridge(game){
     terrain.outcrop(start-.03,y+side*.68,.03,.24,.21,.63,side+7);
     r.glyph(start-.03,y+side*.68,.69,side+2,'#9bafaa',Math.max(7,scale*.18));
   }
-  if(age===null || age<0){
+  if(lantern>.025){
+    const lx=end+.21,ly=y-.57,lz=.83;
+    const [px,py]=r.project(lx,ly,lz);
+    const size=Math.max(9,scale*1.04);
+    const light=ctx.createRadialGradient(px,py,0,px,py,size);
+    light.addColorStop(0,'#ffdea6b5');
+    light.addColorStop(.24,'#efb66c73');
+    light.addColorStop(1,'#efb66c00');
+    ctx.globalAlpha=lantern*(still?.88:.85+Math.sin(time*2.7)*.09);
+    ctx.fillStyle=light;
+    ctx.fillRect(px-size,py-size,size*2,size*2);
+    passageStroke(ctx,[r.project(lx,ly,.13),r.project(lx,ly,1.04)],'#41392f',Math.max(1.5,scale*.055),lantern);
+    ctx.globalAlpha=lantern;
+    r.polygon([[px-3,py-4],[px+3,py-4],[px+4,py+4],[px-4,py+4]],'#ffe0a2');
+  }
+  if(!discovered && shore>.06){
+    const drift=still?.3:(time*.32)%1;
+    for(const side of [-1,1]){
+      const x=start+.12+drift*.64;
+      passageStroke(ctx,[at(start-.09,side*.67,.51),at(x,side*.55,.36),at(x+.30,side*.53,.29)],
+        '#c1cbbd',Math.max(.7,scale*.025),shore*(1-drift)*.78);
+    }
+  }
+  if(!discovered && (age===null || age<0)){
     ctx.restore();
     return;
   }
@@ -57,9 +82,11 @@ export function drawMistBridge(game){
   const boards=Array.from({length:count},(_,i)=>{
     const order=world.bridgeFromEast?count-1-i:i;
     const x=start+i*width;
-    const reveal=clamp((age-order*.046)/.34,0,1);
-    const cover=clamp((duration-age-(count-1-order)*.038)/.63,0,1);
-    const opacity=reveal*reveal*(3-2*reveal)*cover;
+    const reveal=age===null?1:clamp((age-order*.046)/.34,0,1);
+    const settling=age===null?1:clamp((age-duration+.67)/.67,0,1);
+    const visibility=r.worldReveal.visibility(x+width*.5,y);
+    const cover=1-settling*.37;
+    const opacity=(reveal*reveal*(3-2*reveal)*cover)*Math.max(visibility,age===null?0:Math.min(.7,shore));
     const load=still?0:Math.max(0,1-Math.hypot(game.player.x-x-width*.5,game.player.y-y)*2);
     const z=.082-.034*load-(still?0:(1-reveal)**2*.14);
     return {i,x,z,opacity,reveal,cover,half:halfWidth+(scenicHash(i,9)-.5)*.11};
@@ -121,7 +148,7 @@ export function drawMistBridge(game){
       ctx.globalAlpha=opacity*(.24+(1-reveal)*.5);
       r.glyph(x+width*.50,y+.02,z+.035,i,'#b9ead6',Math.max(7,scale*.19));
     }
-    if(!still && (reveal<.98 || cover<.98)){
+    if(age!==null && !still && (reveal<.98 || cover<.98)){
       const [px,py]=at(x+width*.47,.39,.19+(1-cover)*.28);
       const size=Math.max(4,scale*.65);
       const fog=ctx.createRadialGradient(px,py,0,px,py,size);

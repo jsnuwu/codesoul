@@ -39,7 +39,8 @@ function playtestReport(events){
     if(error.message && error.message!==save?.message && !bugs.some(bug=>bug.text===error.message))
       bugs.push({text:error.message,refs:[error.id]});
   }
-  const coverage=events.findLast(event=>event.type==='end')?.coverage;
+  const end=events.findLast(event=>event.type==='end');
+  const coverage=end?.coverage;
   if(coverage) experience.push({text:coverage.areas+' / '+coverage.areasTotal+' Gebiete · '+
     coverage.bosses+' / '+coverage.bossesTotal+' Bosse.',refs:[]});
   for(const stuck of events.filter(event=>event.type==='stuck'))
@@ -62,6 +63,8 @@ function playtestReport(events){
     const line=dialogue.lines?.filter(value=>typeof value==='string').join(' ');
     experience.push({text:dialogue.message+(line?' · '+line:''),refs:[dialogue.id]});
   }
+  for(const death of deaths) if(death.state?.fatalAttack)
+    experience.push({text:death.state.region+' · Tödlicher Treffer: '+death.state.fatalAttack,refs:[death.id]});
   if(action.length) experience.push({text:action.length+' Entscheidungen · '+deaths.length+' Tode · '+Math.round(lost)+' verlorene LP.',
     refs:[action.at(-1).id]});
   if(shrine && !crossings.length) ideas.push({text:'Mit weiteren Läufen prüfen, ob Wegweiser vom ersten Schrein die Orientierung zur Furt verbessern.',refs:[shrine.id]});
@@ -69,7 +72,15 @@ function playtestReport(events){
   if(hit) ideas.push({text:'Den ersten Gegentreffer ansehen und mit menschlichen Spielern prüfen, ob die Vorwarnung deutlich genug war.',refs:[hit.id]});
   const healing=events.find(event=>event.type==='potion' && event.item==='heal');
   if(healing) ideas.push({text:'Die Heilpause und den Heilvorrat vor dem nächsten Boss mit einem menschlichen Testlauf vergleichen.',refs:[healing.id]});
-  return {bugs,experience,ideas};
+  const status={done:'Gefunden',blocked:'Versucht, offen geblieben',noticed:'Bemerkt, offen geblieben',unseen:'Nicht bemerkt'};
+  const survey=end?.survey??events.findLast(event=>event.type==='survey')?.survey;
+  const exploration=Array.isArray(survey)?survey.filter(entry=>entry && Object.hasOwn(status,entry.status)).map(entry=>({
+    text:entry.area+' · '+entry.name+' · '+status[entry.status],
+    refs:[...new Set([events.find(event=>event.type==='survey-seen' && [entry.id,entry.clue].includes(event.target))?.id,
+      events.findLast(event=>event.action?.target===entry.id || event.item===entry.id || event.target===entry.id)?.id]
+      .filter(Boolean))]
+  })):[];
+  return {bugs,experience,ideas,exploration};
 }
 
 const playtestStatus={running:'Läuft',done:'Abgeschlossen',incomplete:'Epilog nicht erreicht',stopped:'Gestoppt',error:'Mit Fehler beendet'};
@@ -102,18 +113,21 @@ export class PlaytestPanel {
     this.stage=document.createElement('div');
     const actions=document.createElement('div');
     actions.className='playtest-actions';
-    const start=ui.menuButton('Agent starten','Erkundet, sammelt Beute und redet mit NPCs im eigenen Testspielstand',()=>this.start());
+    const start=ui.menuButton('Hauptpfad testen','Spielt die Geschichte bis zum Epilog im eigenen Testspielstand',()=>this.start());
     start.dataset.playtestStart='';
+    const explore=ui.menuButton('Erkundungslauf starten','Sucht zusätzlich Hinweise, versteckte Wege und Truhen',()=>this.start('explore'));
+    explore.dataset.playtestExplore='';
     const stop=ui.menuButton('Lauf stoppen','Bisherigen Bericht behalten',()=>this.finish('stopped'));
     stop.dataset.playtestStop='';
     this.startButton=start;
+    this.exploreButton=explore;
     this.stopButton=stop;
     stop.hidden=true;
     const input=document.createElement('input');
     input.type='file';input.accept='.json,application/json';input.hidden=true;
     input.dataset.playtestImport='';
     const importButton=ui.menuButton('Bericht importieren','Eine exportierte JSON-Datei im Archiv öffnen',()=>input.click());
-    actions.append(start,stop,importButton);
+    actions.append(start,explore,stop,importButton);
     input.onchange=async()=>{
       try{
         const file=input.files[0];
@@ -123,7 +137,7 @@ export class PlaytestPanel {
            typeof data.id!=='string' || typeof data.started!=='string' || !Number.isFinite(Date.parse(data.started)) ||
            !Object.hasOwn(playtestStatus,data.status) || data.events.some(event=>!event || typeof event.type!=='string' ||
              !Number.isInteger(event.id) || event.state && typeof event.state.region!=='string')) throw Error();
-        const run={id:data.id,started:data.started,status:data.status,events:data.events};
+        const run={id:data.id,started:data.started,status:data.status,events:data.events,mode:data.mode==='explore'?'explore':'campaign'};
         playtestReport(run.events);
         const existing=this.runs.get(run.id)??await playtestTransaction('readonly',store=>store.get(run.id));
         if(!existing) await playtestTransaction('readwrite', store=>store.add(run));
@@ -144,18 +158,19 @@ export class PlaytestPanel {
     });
   }
 
-  start(){
+  start(mode='campaign'){
     if(this.current) return;
-    const run={id:crypto.randomUUID(),started:new Date().toISOString(),status:'running',events:[]};
+    const run={id:crypto.randomUUID(),started:new Date().toISOString(),status:'running',events:[],mode};
     this.current=run;
     this.runs.set(run.id,run);
     this.selected=run.id;
     this.persist(run);
-    this.startButton.disabled=true;
+    this.startButton.disabled=this.exploreButton.disabled=true;
     this.stopButton.hidden=false;
     const frame=document.createElement('iframe');
     const url=new URL(location.href);
     url.searchParams.set('playtest-frame',run.id);
+    url.searchParams.set('playtest-mode',mode);
     url.hash='';
     frame.src=url.href;
     frame.title='Live-Ansicht des Spielagenten';
@@ -205,7 +220,7 @@ export class PlaytestPanel {
     this.persist(run);
     if(!this.startButton.isConnected) return;
     this.status.textContent=playtestStatus[status]+' · '+run.events.length+' Ereignisse';
-    this.startButton.disabled=false;
+    this.startButton.disabled=this.exploreButton.disabled=false;
     this.stopButton.hidden=true;
     this.refresh();
   }
@@ -219,7 +234,7 @@ export class PlaytestPanel {
     select.dataset.playtestHistory='';
     for(const run of runs){
       const label=run.status==='running' && run!==this.current?'Zwischenstand':playtestStatus[run.status];
-      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+label,run.id));
+      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+(run.mode==='explore'?'Erkundung · ':'')+label,run.id));
     }
     if(!runs.length) select.append(new Option('Noch keine Testläufe',''));
     select.disabled=!runs.length;
@@ -234,8 +249,9 @@ export class PlaytestPanel {
     this.detail.replaceChildren();
     const run=this.runs.get(this.selected);
     if(!run) return;
-    const {bugs,experience,ideas}=playtestReport(run.events);
+    const {bugs,experience,ideas,exploration}=playtestReport(run.events);
     const groups=[['Fehler',bugs],['Spielerfahrung',experience],['Verbesserungsmöglichkeiten',ideas]];
+    if(exploration.length) groups.push(['Erkundung',exploration]);
     for(const [name,items] of groups){
       const heading=document.createElement('h3');
       heading.textContent=name;

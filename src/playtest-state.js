@@ -1,4 +1,4 @@
-import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes } from './data.js';
+import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -31,6 +31,38 @@ export function playtestCoverage(game){
   return {areas:playable.filter(area=>profile.charted[area.id]?.length).length,areasTotal:playable.length,
     bosses:bosses.filter(id=>profile.defeatedBosses.includes(id)).length,bossesTotal:bosses.length,open,loot,
     missing:playable.filter(area=>!profile.charted[area.id]?.length).map(area=>area.id)};
+}
+
+const playtestSecrets=[
+  {area:'gorge',id:mistBridge.discovery,clue:'gorge-bridge-hint',name:'Nebelsteg',ability:'pulse',
+    x:mistBridge.start-.44,y:mistBridge.y},
+  {area:'archive',id:hollowWall.discovery,clue:'archive-tapping',name:'Hohle Wand',ability:'pulse',
+    x:hollowWall.x,y:hollowWall.y+1.5},
+  {area:'slag',id:hotPassage.discovery,clue:'slag-hot-sign',name:'Kühlgang',ability:'ward',
+    x:hotPassage.x,y:hotPassage.y-.28}
+];
+
+const playtestSurveyCatalog=[
+  ...areas.flatMap(area=>area.sites.filter(site=>!site.delivery && !site.finale && !site.companion && !site.reflection &&
+    !playtestSecrets.some(secret=>secret.id===site.id)).map(site=>({
+      id:site.id,name:site.name,area:area.name,kind:'site'
+    }))),
+  ...playtestSecrets.map(entry=>({id:entry.id,name:entry.name,area:areas.find(area=>area.id===entry.area).name,
+    clue:entry.clue,kind:'secret'})),
+  ...areas.flatMap(area=>(area.treasure??[]).map((chest,i)=>({
+    id:area.id+'-'+(chest.id||i),name:Object.keys(chest.loot).map(lootItemName).join(' · '),area:area.name,kind:'chest'
+  })))
+];
+
+export function playtestExplorationReport(state,plan){
+  if(plan.mode!=='explore') return undefined;
+  const {seen,attempted}=plan.survey;
+  return playtestSurveyCatalog.map(entry=>{
+    const done=(entry.kind==='chest'?state.collected:state.discoveries).includes(entry.id);
+    const noticed=seen.has(entry.id) || seen.has(entry.clue);
+    const status=done?'done':attempted.has(entry.id)?'blocked':noticed?'noticed':'unseen';
+    return {...entry,status};
+  });
 }
 
 export function readPlaytestState(game,ms=Math.round(game.time*1000)){
@@ -70,13 +102,16 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const nearbySite=world.nearbySiteOrExit().site;
   const foyer=game.ui.menuType==='merchant'?game.ui.merchant:null;
   const companion=game.combat.companion.actor;
+  const secret=playtestSecrets.find(entry=>entry.area===game.area().id);
+  const clue=secret&&game.area().sites.find(site=>site.id===secret.clue);
+  const search=clue&&target(clue,1.15);
   const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;
   const eye=game.combat.eyeEncounter.tell;
   const danger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
     {remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
-    menu:game.ui.menuType,result:text('#resultTitle'),
+    menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
       staminaMax:game.maxEnergy(),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
@@ -106,10 +141,14 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     danger,
+    secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
+      clueRead:profile.discoveries.includes(secret.clue),search,inside:secret.ability==='ward'&&world.insidePocket(hotPassage,player),
+      cooldown:game.combat.cooldowns[secret.ability]}:null,
     nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),echo:Boolean(world.nearbyEcho())},
     foes:game.foes.filter(foe=>foe.hp>0 && world.sameCombatSpace(foe) && visible(foe,9))
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
+        attack:foe.intent?.name,
         opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
@@ -149,6 +188,8 @@ export function playtestConsequences(before,after,action){
   if(!before.pet && after.pet) describe('companion','Kohlenfuchs hat sich dem Agenten angeschlossen');
   if(action.interaction==='shrine' && after.player.hp>before.player.hp)
     describe('rest','Am Rastschrein geheilt',{life:Math.round(after.player.hp-before.player.hp)});
+  if(action.interaction==='secret' && !before.discoveries.includes(action.target) && after.discoveries.includes(action.target))
+    describe('secret',action.name+' · Zugang geöffnet',{target:action.target});
   for(const item of after.collected.filter(id=>!before.collected.includes(id))) describe('loot',after.loot||'Beute eingesammelt',{item});
   if(action.interaction==='talk' && (after.menuOptions.merchant || after.known>before.known || after.delivery!==before.delivery)){
     const lines=after.menuOptions.dialogue.length?after.menuOptions.dialogue:
@@ -176,7 +217,7 @@ export function playtestConsequences(before,after,action){
 
 export function playtestLogState(state){
   const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated}=state;
+    prompt,notice,goal,charted,known,defeated,fatalAttack}=state;
   return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated};
+    prompt,notice,goal,charted,known,defeated,fatalAttack};
 }

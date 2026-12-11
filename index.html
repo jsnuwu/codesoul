@@ -673,7 +673,7 @@ const areas = [
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
         text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'},
       {id:'gorge-bridge-hint',name:'Geritzter Wegstein',x:-4.8,y:6.4,
-        text:'Zwischen den zwei Pfosten am Ufer schweigt ein Steg. Ein Runenstoß lässt seine Bohlen aus dem Nebel treten.'},
+        text:'Zwischen den zwei Pfosten verschwinden die Seile im Nebel. Drüben brennt noch die Laterne der Kartografin. Stell dich zwischen die Pfosten und löse einen Runenstoß aus.'},
       {id:'gorge-mistbridge',name:'Insel der Kartografin',x:.57,y:5.86,
         text:'Der Nebelsteg führt vom westlichen Ufer zu dieser Insel. Nach dem ersten Runenstoß trägt er auch im Nebel.'},
       {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,
@@ -1970,6 +1970,7 @@ const soundVoices={
   bellIn:[['sine',260,199,.62,.22],['triangle',392,261,.66,.15],['sine',196,147,.61,.20,.21]],
   bellAway:[['triangle',520,840,.86,.20],['sine',1040,1370,.58,.14,.08]],
   foundryOpen:[['noise',580,1630,.91,.26],['sine',63,34,.97,.30],['noise',2200,620,.58,.17,.34]],
+  bellRelease:[['triangle',820,475,.18,.20],['sine',1180,720,.15,.13,.04]],
   bellSlam:[['noise',2150,265,.52,.31],['triangle',147,40,.44,.28],['sine',380,241,.51,.14,.08]],
   eyeGate:[['triangle',105,42,.61,.12],['noise',840,280,.82,.22,.11],
     ['noise',2830,740,.25,.13,.43],['triangle',144,48,.23,.21,.89]],
@@ -4068,6 +4069,7 @@ const foundryChannels=[
 ];
 const channelWidth=.38;
 const foundryWarmup=.95;
+const founderReleaseCue=.30;
 const lesserKinds=new Set(['mite','newt']);
 const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -4101,7 +4103,10 @@ function updateHuntBoss(combat,foe,dt){
   }
   if(foe.intent){
     const intent=foe.intent;
+    const remaining=intent.duration-intent.age;
     intent.age+=dt;
+    if(foe.kind==='founder' && remaining>founderReleaseCue && intent.duration-intent.age<=founderReleaseCue)
+      game.audio.play('bellRelease');
     if(intent.age<intent.duration) return;
     foe.intent=null;
     foe.burst={...intent,age:0};
@@ -4314,17 +4319,18 @@ function drawHuntTell(game,foe){
   const opacity=ctx.globalAlpha;
   const active=!!foe.intent;
   const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
-  const color=huntPatterns[foe.kind].color;
+  const releasing=active && foe.kind==='founder' && move.duration-move.age<=founderReleaseCue;
+  const color=releasing?'#ffd293':huntPatterns[foe.kind].color;
   const at=(x,y,z=0)=>r.project(x,y,game.world.groundHeight(x,y)+.035+z);
   const offset=(u,v)=>at(move.x+Math.cos(move.angle)*u-Math.sin(move.angle)*v,
     move.y+Math.sin(move.angle)*u+Math.cos(move.angle)*v);
   const surface=(points)=>{
-    ctx.globalAlpha=opacity*(active?.13+.15*stage:.59*stage);
+    ctx.globalAlpha=opacity*(active?(releasing?.39:.18+.12*stage):.59*stage);
     r.polygon(points,color);
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.85,scale*.025);
     ctx.globalAlpha=opacity*(active?.74+.26*stage:stage*.8);
-    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    if(active) r.threatStroke(releasing?'#fff5d5':'#ffb780',ctx.lineWidth*(releasing?1.45:1));
     else ctx.stroke();
   };
   ctx.save();
@@ -4356,12 +4362,12 @@ function drawHuntTell(game,foe){
       ctx.closePath();
     }
     ctx.fillStyle=color;
-    ctx.globalAlpha=opacity*(active?.13+.15*stage:.59*stage);
+    ctx.globalAlpha=opacity*(active?(releasing?.39:.18+.12*stage):.59*stage);
     ctx.fill('evenodd');
     ctx.strokeStyle=color;
     ctx.lineWidth=Math.max(.9,scale*.029);
     ctx.globalAlpha=opacity*(active?.75+stage*.25:.44+stage*.4);
-    if(active) r.threatStroke('#ffdbab',ctx.lineWidth);
+    if(active) r.threatStroke(releasing?'#fff5d5':'#ffb780',ctx.lineWidth*(releasing?1.45:1));
     else ctx.stroke();
   }else if(move.kind==='fan'){
     const rim=Array.from({length:16},(_,i)=>{
@@ -4390,8 +4396,8 @@ function drawHuntTell(game,foe){
     ctx.lineWidth=3.5;
     ctx.strokeStyle='#1d151a';
     ctx.fillStyle='#ffe2a8';
-    const label=move.timing==='held'?(stage<.76?'Der Hammer hält oben':'Jetzt ausweichen'):
-      move.timing==='quick'?'Schneller Schwung':move.kind==='core'?'Abstand nehmen':'In den Innenkreis';
+    const label=move.timing==='held'?(releasing?'Jetzt zur Seite':'Der Hammer hält oben'):
+      move.timing==='quick'?'Raus aus der Schlagbahn':move.kind==='core'?'Raus aus dem Lichtkreis':'In den freien Innenkreis';
     ctx.strokeText(label,x,y);
     ctx.fillText(label,x,y);
   }
@@ -4452,7 +4458,8 @@ function drawHuntBoss(game,foe){
   }else if(founder){
     const side=far===1?-1:1;
     const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
-      intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:action*.83;
+      intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:
+      intent?.kind==='core'?Math.min(1,action/.58)*1.3:action*.83;
     const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):lifted;
     for(const sign of [-1,1]){
       line([[-.17,sign*.25,.57],[-.10,sign*.32,.23],[.11,sign*.37,.04]],'#473544',.23);
@@ -5964,7 +5971,8 @@ function playtestReport(events){
     if(error.message && error.message!==save?.message && !bugs.some(bug=>bug.text===error.message))
       bugs.push({text:error.message,refs:[error.id]});
   }
-  const coverage=events.findLast(event=>event.type==='end')?.coverage;
+  const end=events.findLast(event=>event.type==='end');
+  const coverage=end?.coverage;
   if(coverage) experience.push({text:coverage.areas+' / '+coverage.areasTotal+' Gebiete · '+
     coverage.bosses+' / '+coverage.bossesTotal+' Bosse.',refs:[]});
   for(const stuck of events.filter(event=>event.type==='stuck'))
@@ -5987,6 +5995,8 @@ function playtestReport(events){
     const line=dialogue.lines?.filter(value=>typeof value==='string').join(' ');
     experience.push({text:dialogue.message+(line?' · '+line:''),refs:[dialogue.id]});
   }
+  for(const death of deaths) if(death.state?.fatalAttack)
+    experience.push({text:death.state.region+' · Tödlicher Treffer: '+death.state.fatalAttack,refs:[death.id]});
   if(action.length) experience.push({text:action.length+' Entscheidungen · '+deaths.length+' Tode · '+Math.round(lost)+' verlorene LP.',
     refs:[action.at(-1).id]});
   if(shrine && !crossings.length) ideas.push({text:'Mit weiteren Läufen prüfen, ob Wegweiser vom ersten Schrein die Orientierung zur Furt verbessern.',refs:[shrine.id]});
@@ -5994,7 +6004,15 @@ function playtestReport(events){
   if(hit) ideas.push({text:'Den ersten Gegentreffer ansehen und mit menschlichen Spielern prüfen, ob die Vorwarnung deutlich genug war.',refs:[hit.id]});
   const healing=events.find(event=>event.type==='potion' && event.item==='heal');
   if(healing) ideas.push({text:'Die Heilpause und den Heilvorrat vor dem nächsten Boss mit einem menschlichen Testlauf vergleichen.',refs:[healing.id]});
-  return {bugs,experience,ideas};
+  const status={done:'Gefunden',blocked:'Versucht, offen geblieben',noticed:'Bemerkt, offen geblieben',unseen:'Nicht bemerkt'};
+  const survey=end?.survey??events.findLast(event=>event.type==='survey')?.survey;
+  const exploration=Array.isArray(survey)?survey.filter(entry=>entry && Object.hasOwn(status,entry.status)).map(entry=>({
+    text:entry.area+' · '+entry.name+' · '+status[entry.status],
+    refs:[...new Set([events.find(event=>event.type==='survey-seen' && [entry.id,entry.clue].includes(event.target))?.id,
+      events.findLast(event=>event.action?.target===entry.id || event.item===entry.id || event.target===entry.id)?.id]
+      .filter(Boolean))]
+  })):[];
+  return {bugs,experience,ideas,exploration};
 }
 
 const playtestStatus={running:'Läuft',done:'Abgeschlossen',incomplete:'Epilog nicht erreicht',stopped:'Gestoppt',error:'Mit Fehler beendet'};
@@ -6027,18 +6045,21 @@ class PlaytestPanel {
     this.stage=document.createElement('div');
     const actions=document.createElement('div');
     actions.className='playtest-actions';
-    const start=ui.menuButton('Agent starten','Erkundet, sammelt Beute und redet mit NPCs im eigenen Testspielstand',()=>this.start());
+    const start=ui.menuButton('Hauptpfad testen','Spielt die Geschichte bis zum Epilog im eigenen Testspielstand',()=>this.start());
     start.dataset.playtestStart='';
+    const explore=ui.menuButton('Erkundungslauf starten','Sucht zusätzlich Hinweise, versteckte Wege und Truhen',()=>this.start('explore'));
+    explore.dataset.playtestExplore='';
     const stop=ui.menuButton('Lauf stoppen','Bisherigen Bericht behalten',()=>this.finish('stopped'));
     stop.dataset.playtestStop='';
     this.startButton=start;
+    this.exploreButton=explore;
     this.stopButton=stop;
     stop.hidden=true;
     const input=document.createElement('input');
     input.type='file';input.accept='.json,application/json';input.hidden=true;
     input.dataset.playtestImport='';
     const importButton=ui.menuButton('Bericht importieren','Eine exportierte JSON-Datei im Archiv öffnen',()=>input.click());
-    actions.append(start,stop,importButton);
+    actions.append(start,explore,stop,importButton);
     input.onchange=async()=>{
       try{
         const file=input.files[0];
@@ -6048,7 +6069,7 @@ class PlaytestPanel {
            typeof data.id!=='string' || typeof data.started!=='string' || !Number.isFinite(Date.parse(data.started)) ||
            !Object.hasOwn(playtestStatus,data.status) || data.events.some(event=>!event || typeof event.type!=='string' ||
              !Number.isInteger(event.id) || event.state && typeof event.state.region!=='string')) throw Error();
-        const run={id:data.id,started:data.started,status:data.status,events:data.events};
+        const run={id:data.id,started:data.started,status:data.status,events:data.events,mode:data.mode==='explore'?'explore':'campaign'};
         playtestReport(run.events);
         const existing=this.runs.get(run.id)??await playtestTransaction('readonly',store=>store.get(run.id));
         if(!existing) await playtestTransaction('readwrite', store=>store.add(run));
@@ -6069,18 +6090,19 @@ class PlaytestPanel {
     });
   }
 
-  start(){
+  start(mode='campaign'){
     if(this.current) return;
-    const run={id:crypto.randomUUID(),started:new Date().toISOString(),status:'running',events:[]};
+    const run={id:crypto.randomUUID(),started:new Date().toISOString(),status:'running',events:[],mode};
     this.current=run;
     this.runs.set(run.id,run);
     this.selected=run.id;
     this.persist(run);
-    this.startButton.disabled=true;
+    this.startButton.disabled=this.exploreButton.disabled=true;
     this.stopButton.hidden=false;
     const frame=document.createElement('iframe');
     const url=new URL(location.href);
     url.searchParams.set('playtest-frame',run.id);
+    url.searchParams.set('playtest-mode',mode);
     url.hash='';
     frame.src=url.href;
     frame.title='Live-Ansicht des Spielagenten';
@@ -6130,7 +6152,7 @@ class PlaytestPanel {
     this.persist(run);
     if(!this.startButton.isConnected) return;
     this.status.textContent=playtestStatus[status]+' · '+run.events.length+' Ereignisse';
-    this.startButton.disabled=false;
+    this.startButton.disabled=this.exploreButton.disabled=false;
     this.stopButton.hidden=true;
     this.refresh();
   }
@@ -6144,7 +6166,7 @@ class PlaytestPanel {
     select.dataset.playtestHistory='';
     for(const run of runs){
       const label=run.status==='running' && run!==this.current?'Zwischenstand':playtestStatus[run.status];
-      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+label,run.id));
+      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+(run.mode==='explore'?'Erkundung · ':'')+label,run.id));
     }
     if(!runs.length) select.append(new Option('Noch keine Testläufe',''));
     select.disabled=!runs.length;
@@ -6159,8 +6181,9 @@ class PlaytestPanel {
     this.detail.replaceChildren();
     const run=this.runs.get(this.selected);
     if(!run) return;
-    const {bugs,experience,ideas}=playtestReport(run.events);
+    const {bugs,experience,ideas,exploration}=playtestReport(run.events);
     const groups=[['Fehler',bugs],['Spielerfahrung',experience],['Verbesserungsmöglichkeiten',ideas]];
+    if(exploration.length) groups.push(['Erkundung',exploration]);
     for(const [name,items] of groups){
       const heading=document.createElement('h3');
       heading.textContent=name;
@@ -6303,7 +6326,14 @@ class GameInterface {
     const checkpoint=areas.find(area=>area.id===game.profile.checkpoint);
     this.result.toggleAttribute('data-death',true);
     this.deathPlace.textContent=place;
-    this.deathCause.textContent=attack?'Letzter Treffer · '+attack:'';
+    const foundryTips={
+      Glockenschlag:'Verlasse den hell markierten Kreis vor dem Einschlag.',
+      Glockenring:'Der Innenkreis bleibt frei. Weiche nach innen oder ganz aus dem Ring aus.',
+      'Verzögerter Hammerhieb':'Der Hammer hält oben. Verlasse die Schlagbahn seitlich, bevor der kurze Ton erklingt.',
+      'Schneller Hammerschwung':'Raus aus der Schlagbahn, sobald sie auf dem Boden erscheint.'
+    };
+    const tip=Object.hasOwn(foundryTips,attack)?foundryTips[attack]:'';
+    this.deathCause.textContent=attack?'Letzter Treffer · '+attack+(tip?' · '+tip:''):'';
     this.deathCause.hidden=!attack;
     this.result.querySelector('h2').textContent='Du bist gefallen';
     this.resultNote.textContent=lost>0
@@ -8344,6 +8374,8 @@ function drawMistBridge(game){
   const {start,end,y,halfWidth,island,duration}=mistBridge;
   const seen=r.worldReveal.visibility(island.x,island.y);
   const shore=r.worldReveal.visibility(start,y);
+  const discovered=game.profile.discoveries.includes(mistBridge.discovery);
+  const lantern=Math.max(seen,shore*.58);
   const age=world.bridgeAge;
   const still=gentlePassageMotion?.matches;
   if(seen<.015 && shore<.015 && age===null) return;
@@ -8369,7 +8401,30 @@ function drawMistBridge(game){
     terrain.outcrop(start-.03,y+side*.68,.03,.24,.21,.63,side+7);
     r.glyph(start-.03,y+side*.68,.69,side+2,'#9bafaa',Math.max(7,scale*.18));
   }
-  if(age===null || age<0){
+  if(lantern>.025){
+    const lx=end+.21,ly=y-.57,lz=.83;
+    const [px,py]=r.project(lx,ly,lz);
+    const size=Math.max(9,scale*1.04);
+    const light=ctx.createRadialGradient(px,py,0,px,py,size);
+    light.addColorStop(0,'#ffdea6b5');
+    light.addColorStop(.24,'#efb66c73');
+    light.addColorStop(1,'#efb66c00');
+    ctx.globalAlpha=lantern*(still?.88:.85+Math.sin(time*2.7)*.09);
+    ctx.fillStyle=light;
+    ctx.fillRect(px-size,py-size,size*2,size*2);
+    passageStroke(ctx,[r.project(lx,ly,.13),r.project(lx,ly,1.04)],'#41392f',Math.max(1.5,scale*.055),lantern);
+    ctx.globalAlpha=lantern;
+    r.polygon([[px-3,py-4],[px+3,py-4],[px+4,py+4],[px-4,py+4]],'#ffe0a2');
+  }
+  if(!discovered && shore>.06){
+    const drift=still?.3:(time*.32)%1;
+    for(const side of [-1,1]){
+      const x=start+.12+drift*.64;
+      passageStroke(ctx,[at(start-.09,side*.67,.51),at(x,side*.55,.36),at(x+.30,side*.53,.29)],
+        '#c1cbbd',Math.max(.7,scale*.025),shore*(1-drift)*.78);
+    }
+  }
+  if(!discovered && (age===null || age<0)){
     ctx.restore();
     return;
   }
@@ -8379,9 +8434,11 @@ function drawMistBridge(game){
   const boards=Array.from({length:count},(_,i)=>{
     const order=world.bridgeFromEast?count-1-i:i;
     const x=start+i*width;
-    const reveal=clamp((age-order*.046)/.34,0,1);
-    const cover=clamp((duration-age-(count-1-order)*.038)/.63,0,1);
-    const opacity=reveal*reveal*(3-2*reveal)*cover;
+    const reveal=age===null?1:clamp((age-order*.046)/.34,0,1);
+    const settling=age===null?1:clamp((age-duration+.67)/.67,0,1);
+    const visibility=r.worldReveal.visibility(x+width*.5,y);
+    const cover=1-settling*.37;
+    const opacity=(reveal*reveal*(3-2*reveal)*cover)*Math.max(visibility,age===null?0:Math.min(.7,shore));
     const load=still?0:Math.max(0,1-Math.hypot(game.player.x-x-width*.5,game.player.y-y)*2);
     const z=.082-.034*load-(still?0:(1-reveal)**2*.14);
     return {i,x,z,opacity,reveal,cover,half:halfWidth+(scenicHash(i,9)-.5)*.11};
@@ -8443,7 +8500,7 @@ function drawMistBridge(game){
       ctx.globalAlpha=opacity*(.24+(1-reveal)*.5);
       r.glyph(x+width*.50,y+.02,z+.035,i,'#b9ead6',Math.max(7,scale*.19));
     }
-    if(!still && (reveal<.98 || cover<.98)){
+    if(age!==null && !still && (reveal<.98 || cover<.98)){
       const [px,py]=at(x+width*.47,.39,.19+(1-cover)*.28);
       const size=Math.max(4,scale*.65);
       const fog=ctx.createRadialGradient(px,py,0,px,py,size);
@@ -12620,11 +12677,13 @@ const playtestStyles={
   speedrun:{name:'Speedrun',heal:27,healDanger:41,rest:.5,engage:2.0,rush:true}
 };
 const playtestEndings=['share','release'];
+const playtestModes=['campaign','explore'];
 
-function createPlaytestPlan({style='entdecker',ending='share'}={}){
+function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey}={}){
   if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
-  return {visits:new Map(),attempts:new Map(),goal:null,focus:0,
+  if(!playtestModes.includes(mode)) throw new Error('Unbekannter Testmodus: '+mode);
+  return {mode,survey:survey??{seen:new Set(),attempted:new Set(),spent:new Map()},visits:new Map(),attempts:new Map(),goal:null,focus:0,
     spent:new Map(),progress:'',stuck:new Set(),events:[],
     style,ending,tuning:playtestStyles[style]};
 }
@@ -12674,7 +12733,9 @@ function playtestMenu(state,plan){
     plan.bagBlocked=JSON.stringify(upgrades);
   }
   if(menu==='skills'){
-    const skill=['edge','rift','vigor','breath','celerity','tonic','ward','renewal','momentum','tumble','dual','pulse']
+    const order=plan.mode==='explore'?['edge','rift','vigor','breath','dual','pulse','tonic','ward','celerity','renewal','momentum','tumble']:
+      ['edge','rift','vigor','breath','celerity','tonic','ward','renewal','momentum','tumble','dual','pulse'];
+    const skill=order
       .find(id=>options.skills.includes(id));
     if(skill) return playtestClick('Talent lernen','[data-skill="'+skill+'"]','talent',skill);
     plan.skillsBlocked=state.points;
@@ -12749,6 +12810,7 @@ function playtestTarget(state,plan,target,name,near,interaction){
   if(near){
     if((plan.attempts.get(id)??0)>=7 && interaction!=='travel') return playtestGiveUp(state,plan,id,name,'Interaktion ohne Wirkung');
     plan.attempts.set(id,(plan.attempts.get(id)??0)+1);
+    if(plan.mode==='explore' && ['talk','loot'].includes(interaction)) plan.survey.attempted.add(target.id);
     return playtestPress(name,['e'],interaction==='travel'?340:155,interaction,target.id);
   }
   if(target.navigation?.reachable===false) return null;
@@ -12765,6 +12827,13 @@ function playtestTarget(state,plan,target,name,near,interaction){
 
 function chooseAction(state,plan,strategy='weiter'){
   const {player,weapon,shrine,foes,exits,sites,chests,arena}=state;
+  if(plan.mode==='explore'){
+    for(const entry of [...sites,...chests]){
+      if(plan.survey.seen.has(entry.id)) continue;
+      plan.survey.seen.add(entry.id);
+      plan.events.push({type:'survey-seen',target:entry.id,area:state.area,region:state.region});
+    }
+  }
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
@@ -12827,11 +12896,17 @@ function chooseAction(state,plan,strategy='weiter'){
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
   const destination=playtestExpedition(state);
+  const solving=plan.mode==='explore'?playtestSolveSecret(state,plan):null;
+  if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
-  const candidates=[...essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)),
-    ...(tuning.rush?[]:[...chests,...sites.filter(site=>!site.known&&!essential.some(goal=>goal.id===site.id)&&
-      !site.finale && !site.quest)].filter(point=>destination===state.area || playtestDistance(player,point)<4.4)
-      .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)))];
+  essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
+    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest)]
+    .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
+    .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  const candidates=plan.mode==='explore'
+    ?[...essential.filter(site=>!site.finale),...optional,...essential.filter(site=>site.finale)]
+    :[...essential,...optional];
   for(const candidate of candidates){
     const chest=Boolean(candidate.state);
     const action=playtestTarget(state,plan,candidate,chest?(candidate.state==='open'?'Beute einsammeln':'Kiste öffnen'):
@@ -12843,6 +12918,17 @@ function chooseAction(state,plan,strategy='weiter'){
   const enter=arena && !arena.inside && (arena.id!=='ford-raider' || state.delivery==='trace')
     ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
+  if(plan.mode==='explore' && !arena && !state.secret?.inside){
+    const budget=state.secret&&!state.secret.known?130:85;
+    const steps=plan.survey.spent.get(state.area)??0;
+    if(steps<budget){
+      const scout=playtestScout(state,plan);
+      if(scout){
+        plan.survey.spent.set(state.area,steps+1);
+        return scout;
+      }
+    }
+  }
   const hop=playtestRoute(state,plan,destination);
   const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
@@ -12853,12 +12939,51 @@ function chooseAction(state,plan,strategy='weiter'){
   const bearing=state.bearings.find(exit=>exit.destination===hop && exit.navigation.reachable);
   const approach=playtestTarget(state,plan,bearing,'Weg nach '+(bearing?.label??'außen')+' erkunden',false,'explore');
   if(approach) return approach;
+  return playtestScout(state,plan)??playtestWaitAction('Weg suchen',200);
+}
+
+function playtestScout(state,plan){
+  const {player}=state;
   const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   for(const point of fog.filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
     const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
     if(explore) return explore;
   }
-  return playtestWaitAction('Weg suchen',200);
+  return null;
+}
+
+function playtestSolveSecret(state,plan){
+  const {secret,player,talents,ward}=state;
+  if(!secret || secret.known || !talents.includes(secret.ability)) return null;
+  if(!secret.clueRead){
+    const clue=state.sites.find(site=>site.id===secret.clue);
+    if(clue && playtestDistance(player,clue)<5)
+      return playtestTarget(state,plan,clue,'Untersuchen · '+clue.name,state.nearby.site===clue.id,'talk');
+    if(!state.arena && secret.search?.navigation.reachable && playtestDistance(player,secret.search)>1.4)
+      return playtestTarget(state,plan,{...secret.search,id:secret.clue+'-umgebung'},
+        'Umgebung absuchen · '+state.region,false,'explore');
+    return null;
+  }
+  const id=state.area+'/'+secret.id+'-ansatz';
+  if(plan.stuck.has(id)) return null;
+  if(secret.ability==='ward' && (ward || secret.inside)){
+    const valve=state.sites.find(site=>site.id===secret.id);
+    if(valve && state.nearby.site===valve.id)
+      return playtestTarget(state,plan,valve,'Kühlrad öffnen',true,'talk');
+    return playtestMove(state,{x:secret.x+.58,y:secret.y+3.68},plan,'Unter Steinhaut den Kühlgang betreten',
+      {ms:175,precise:true});
+  }
+  if(playtestDistance(player,secret)>.78){
+    if(secret.navigation?.reachable===false) return null;
+    return playtestTarget(state,plan,{...secret,id:secret.id+'-ansatz'},'Hinweis prüfen · '+secret.name,false,'explore');
+  }
+  if(secret.cooldown>0 || player.stamina<35) return playtestWaitAction('Zur Kraft sammeln · '+secret.name,200);
+  plan.survey.attempted.add(secret.id);
+  const attempts=(plan.attempts.get(id)??0)+1;
+  plan.attempts.set(id,attempts);
+  if(attempts>3) return playtestGiveUp(state,plan,id,secret.name,'Fähigkeit hat den Zugang nicht geöffnet');
+  return playtestPress((secret.ability==='pulse'?'Runenstoß':'Steinhaut')+' · '+secret.name,
+    [secret.ability==='pulse'?'1':'2'],175,'secret',secret.id);
 }
 
 function playtestExpedition(state){
@@ -12990,6 +13115,38 @@ function playtestCoverage(game){
     missing:playable.filter(area=>!profile.charted[area.id]?.length).map(area=>area.id)};
 }
 
+const playtestSecrets=[
+  {area:'gorge',id:mistBridge.discovery,clue:'gorge-bridge-hint',name:'Nebelsteg',ability:'pulse',
+    x:mistBridge.start-.44,y:mistBridge.y},
+  {area:'archive',id:hollowWall.discovery,clue:'archive-tapping',name:'Hohle Wand',ability:'pulse',
+    x:hollowWall.x,y:hollowWall.y+1.5},
+  {area:'slag',id:hotPassage.discovery,clue:'slag-hot-sign',name:'Kühlgang',ability:'ward',
+    x:hotPassage.x,y:hotPassage.y-.28}
+];
+
+const playtestSurveyCatalog=[
+  ...areas.flatMap(area=>area.sites.filter(site=>!site.delivery && !site.finale && !site.companion && !site.reflection &&
+    !playtestSecrets.some(secret=>secret.id===site.id)).map(site=>({
+      id:site.id,name:site.name,area:area.name,kind:'site'
+    }))),
+  ...playtestSecrets.map(entry=>({id:entry.id,name:entry.name,area:areas.find(area=>area.id===entry.area).name,
+    clue:entry.clue,kind:'secret'})),
+  ...areas.flatMap(area=>(area.treasure??[]).map((chest,i)=>({
+    id:area.id+'-'+(chest.id||i),name:Object.keys(chest.loot).map(lootItemName).join(' · '),area:area.name,kind:'chest'
+  })))
+];
+
+function playtestExplorationReport(state,plan){
+  if(plan.mode!=='explore') return undefined;
+  const {seen,attempted}=plan.survey;
+  return playtestSurveyCatalog.map(entry=>{
+    const done=(entry.kind==='chest'?state.collected:state.discoveries).includes(entry.id);
+    const noticed=seen.has(entry.id) || seen.has(entry.clue);
+    const status=done?'done':attempted.has(entry.id)?'blocked':noticed?'noticed':'unseen';
+    return {...entry,status};
+  });
+}
+
 function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const {world,player,profile,sceneRenderer}=game;
   const text=selector=>{
@@ -13027,13 +13184,16 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const nearbySite=world.nearbySiteOrExit().site;
   const foyer=game.ui.menuType==='merchant'?game.ui.merchant:null;
   const companion=game.combat.companion.actor;
+  const secret=playtestSecrets.find(entry=>entry.area===game.area().id);
+  const clue=secret&&game.area().sites.find(site=>site.id===secret.clue);
+  const search=clue&&target(clue,1.15);
   const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;
   const eye=game.combat.eyeEncounter.tell;
   const danger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
     {remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
-    menu:game.ui.menuType,result:text('#resultTitle'),
+    menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
       staminaMax:game.maxEnergy(),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
@@ -13063,10 +13223,14 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     danger,
+    secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
+      clueRead:profile.discoveries.includes(secret.clue),search,inside:secret.ability==='ward'&&world.insidePocket(hotPassage,player),
+      cooldown:game.combat.cooldowns[secret.ability]}:null,
     nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),echo:Boolean(world.nearbyEcho())},
     foes:game.foes.filter(foe=>foe.hp>0 && world.sameCombatSpace(foe) && visible(foe,9))
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
+        attack:foe.intent?.name,
         opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
@@ -13106,6 +13270,8 @@ function playtestConsequences(before,after,action){
   if(!before.pet && after.pet) describe('companion','Kohlenfuchs hat sich dem Agenten angeschlossen');
   if(action.interaction==='shrine' && after.player.hp>before.player.hp)
     describe('rest','Am Rastschrein geheilt',{life:Math.round(after.player.hp-before.player.hp)});
+  if(action.interaction==='secret' && !before.discoveries.includes(action.target) && after.discoveries.includes(action.target))
+    describe('secret',action.name+' · Zugang geöffnet',{target:action.target});
   for(const item of after.collected.filter(id=>!before.collected.includes(id))) describe('loot',after.loot||'Beute eingesammelt',{item});
   if(action.interaction==='talk' && (after.menuOptions.merchant || after.known>before.known || after.delivery!==before.delivery)){
     const lines=after.menuOptions.dialogue.length?after.menuOptions.dialogue:
@@ -13133,15 +13299,15 @@ function playtestConsequences(before,after,action){
 
 function playtestLogState(state){
   const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated}=state;
+    prompt,notice,goal,charted,known,defeated,fatalAttack}=state;
   return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated};
+    prompt,notice,goal,charted,known,defeated,fatalAttack};
 }
 
 // src/playtest-runner.js
 const playtestWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-async function runPlaytestFrame(game,token){
+async function runPlaytestFrame(game,token,mode){
   const renderer=game.sceneRenderer;
   let lastPresentation=-Infinity;
   async function advance(ms){
@@ -13194,7 +13360,7 @@ async function runPlaytestFrame(game,token){
     event('map',{success:game.ui.menuType==='map',state:observe()});
     await playKeys(['Escape'],60);
 
-    let plan=createPlaytestPlan(),state=observe(),deaths=0;
+    let plan=createPlaytestPlan({mode}),state=observe(),deaths=0;
     event('start',{state});
     for(let turn=0;turn<9000;turn++){
       if(!state.active){
@@ -13204,7 +13370,7 @@ async function runPlaytestFrame(game,token){
         if(++deaths>=3) break;
         click('#result .primary');
         state=await advance(170);
-        plan=createPlaytestPlan();
+        plan=createPlaytestPlan({mode,survey:plan.survey});
         continue;
       }
       const action=chooseAction(state,plan);
@@ -13219,10 +13385,12 @@ async function runPlaytestFrame(game,token){
       event('action',{action,state,damage:Math.max(0,previous.player.hp-state.player.hp)});
       for(const effect of playtestConsequences(previous,state,action)) emit('event',{event:effect});
       if(previous.area!==state.area) event('region',{from:previous.region,to:state.region,state});
+      if(mode==='explore' && (turn%125===0 || previous.area!==state.area))
+        event('survey',{survey:playtestExplorationReport(state,plan)});
       if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
       if(state.ending && state.menu==='epilogue') break;
     }
-    event('end',{state,coverage:state.coverage});
+    event('end',{state,coverage:state.coverage,survey:playtestExplorationReport(state,plan)});
     emit('finish',{status:state.ending && state.menu==='epilogue'?'done':'incomplete'});
   }catch(error){
     event('error',{message:error.message,state:observe()});
@@ -13231,12 +13399,13 @@ async function runPlaytestFrame(game,token){
 }
 
 // src/main.js
-const frameToken=window.parent!==window && new URLSearchParams(location.search).get('playtest-frame');
+const query=new URLSearchParams(location.search);
+const frameToken=window.parent!==window && query.get('playtest-frame');
 const frameStorage=frameToken?new Map():null;
 const storage=frameStorage?{getItem:key=>frameStorage.get(key)??null,setItem:(key,value)=>frameStorage.set(key,value)}:undefined;
 if(frameToken) document.body.dataset.playtestFrame='';
 const game = new Game(document.querySelector("canvas"),{storage});
 game.start({schedule:!frameToken});
-if(frameToken) runPlaytestFrame(game,frameToken);
+if(frameToken) runPlaytestFrame(game,frameToken,query.get('playtest-mode')==='explore'?'explore':'campaign');
 </script>
 </html>

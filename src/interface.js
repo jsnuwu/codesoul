@@ -114,7 +114,14 @@ export class GameInterface {
     const checkpoint=areas.find(area=>area.id===game.profile.checkpoint);
     this.result.toggleAttribute('data-death',true);
     this.deathPlace.textContent=place;
-    this.deathCause.textContent=attack?'Letzter Treffer · '+attack:'';
+    const foundryTips={
+      Glockenschlag:'Verlasse den hell markierten Kreis vor dem Einschlag.',
+      Glockenring:'Der Innenkreis bleibt frei. Weiche nach innen oder ganz aus dem Ring aus.',
+      'Verzögerter Hammerhieb':'Der Hammer hält oben. Verlasse die Schlagbahn seitlich, bevor der kurze Ton erklingt.',
+      'Schneller Hammerschwung':'Raus aus der Schlagbahn, sobald sie auf dem Boden erscheint.'
+    };
+    const tip=Object.hasOwn(foundryTips,attack)?foundryTips[attack]:'';
+    this.deathCause.textContent=attack?'Letzter Treffer · '+attack+(tip?' · '+tip:''):'';
     this.deathCause.hidden=!attack;
     this.result.querySelector('h2').textContent='Du bist gefallen';
     this.resultNote.textContent=lost>0

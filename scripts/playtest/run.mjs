@@ -2,8 +2,8 @@ import { mkdir, open, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openBrowser } from './browser.mjs';
-import { chooseAction, createPlaytestPlan, modelStrategy, playtestEndings, playtestStyles } from './policy.mjs';
-import { playtestConsequences, playtestLogState } from '../../src/playtest-state.js';
+import { chooseAction, createPlaytestPlan, modelStrategy, playtestEndings, playtestStyles, playtestModes } from './policy.mjs';
+import { playtestConsequences, playtestLogState, playtestExplorationReport } from '../../src/playtest-state.js';
 
 const { values } = parseArgs({ options: {
   steps: { type: 'string', default: '9000' },
@@ -13,13 +13,14 @@ const { values } = parseArgs({ options: {
   model: { type: 'string' },
   'fail-on-bug': { type: 'boolean', default: false },
   'require-completion': { type: 'boolean', default: false },
+  mode: { type: 'string', default: 'campaign' },
   style: { type: 'string', default: 'entdecker' },
   ending: { type: 'string', default: 'share' },
   'max-deaths': { type: 'string', default: '2' },
   help: { type: 'boolean', default: false }
 } });
 if (values.help) {
-  console.log('node scripts/playtest/run.mjs [--steps 9000] [--style ' + Object.keys(playtestStyles).join('|') + '] [--ending ' +
+  console.log('node scripts/playtest/run.mjs [--steps 9000] [--mode campaign|explore] [--style ' + Object.keys(playtestStyles).join('|') + '] [--ending ' +
     playtestEndings.join('|') + '] [--max-deaths 2] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug] [--require-completion]');
   process.exit(0);
 }
@@ -27,6 +28,7 @@ const steps = Number(values.steps);
 if (!Number.isInteger(steps) || steps < 1 || steps > 20000) throw new Error('--steps muss zwischen 1 und 20000 liegen.');
 const maxDeaths = Number(values['max-deaths']);
 if (!Number.isInteger(maxDeaths) || maxDeaths < 0) throw new Error('--max-deaths muss eine ganze Zahl ab 0 sein.');
+if (!playtestModes.includes(values.mode)) throw new Error('--mode muss campaign oder explore sein.');
 if (!playtestStyles[values.style]) throw new Error('--style muss einer von ' + Object.keys(playtestStyles).join(', ') + ' sein.');
 if (!playtestEndings.includes(values.ending)) throw new Error('--ending muss einer von ' + playtestEndings.join(', ') + ' sein.');
 if (values.model && !process.env.OPENAI_API_KEY) throw new Error('--model benötigt OPENAI_API_KEY.');
@@ -88,7 +90,7 @@ try {
     await page.click('#result .primary');
     const before = await page.advance(100);
     const explored = new Set([before.area]);
-    const planning = { style: values.style, ending: values.ending };
+    const planning = { style: values.style, ending: values.ending, mode: values.mode };
     let plan = createPlaytestPlan(planning);
     const areaTime = {}, areaDeaths = {}, fights = {};
     let potions = 0;
@@ -110,7 +112,7 @@ try {
         if (deaths > maxDeaths) break;
         await page.click('#result .primary');
         state = await page.advance(50);
-        plan = createPlaytestPlan(planning);
+        plan = createPlaytestPlan({ ...planning, survey: plan.survey });
         continue;
       }
       if (values.model && turn % 24 === 0 && modelRequests < 3) {
@@ -181,7 +183,9 @@ try {
       screenshot: last.screenshot
     });
     summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage, potions,
-      ending: state.ending ?? null, complete: Boolean(state.ending && state.menu === 'epilogue'), coverage: state.coverage, balancing: { areaTime, areaDeaths, fights } };
+      ending: state.ending ?? null, complete: Boolean(state.ending && state.menu === 'epilogue'), coverage: state.coverage, survey: playtestExplorationReport(state, plan), balancing: { areaTime, areaDeaths, fights } };
+    for (const death of events.filter(event=>event.type==='death' && event.state.fatalAttack))
+      observations.push({ title: 'Tödlicher Treffer in ' + death.state.region, text: death.state.fatalAttack, refs:[death.id] });
     if (mapEvent.success) observations.push({ title: 'Karte erreichbar',
       text: 'Der Agent konnte die Karte über M öffnen und danach die Erkundung fortsetzen.', refs: [mapEvent.id] });
     if (shrineEvent) observations.push({ title: 'Erster Rastschrein erreichbar',
@@ -236,7 +240,7 @@ const markdown = [
   values.model ? 'Strategie mit optionalem Modell ' + values.model + ' und lokaler Spielsteuerung.' :
     'Regelbasierte Spielsteuerung im isolierten Chromium.',
   'Der Agent nutzt Spieltelemetrie und bedient das Spiel über reguläre Eingaben. Die simulierte Spielzeit ist kein Leistungsbenchmark.',
-  'Spielstil **' + playtestStyles[values.style].name + '** · geplantes Ende **' + values.ending + '** · bis zu ' + maxDeaths + ' Neustarts nach einem Tod.', '',
+  'Modus **' + (values.mode==='explore'?'Erkundung':'Hauptpfad') + '** · Spielstil **' + playtestStyles[values.style].name + '** · geplantes Ende **' + values.ending + '** · bis zu ' + maxDeaths + ' Neustarts nach einem Tod.', '',
   failure ? '**Lauf abgebrochen.** ' + failure.message :
     'Ende in **' + summary.area + '** nach ' + (summary.ms / 1000).toFixed(1) + ' Spielsekunden. ' +
     summary.areas.length + ' Gebiete, ' + summary.attacks + ' Angriffsversuche, ' + summary.dodges +
@@ -247,6 +251,9 @@ const markdown = [
     '- Bosse — ' + summary.coverage.bosses + ' / ' + summary.coverage.bossesTotal,
     '- Offene Orte — ' + (summary.coverage.open.join(', ') || 'keine'),
     '- Offene Kisten — ' + (summary.coverage.loot.join(', ') || 'keine'), ''] : []),
+  ...(summary.survey ? ['## Erkundung', '',
+    ...summary.survey.map(item=>'- '+item.area+' · '+item.name+' · '+
+      ({done:'Gefunden',blocked:'Versucht, offen geblieben',noticed:'Bemerkt, offen geblieben',unseen:'Nicht bemerkt'}[item.status])), ''] : []),
   ...(summary.balancing ? balancingSection(summary) : []),
   '## Reproduzierte Bugs', '',
   bugs.length ? bugs.map(bug => [
@@ -264,7 +271,7 @@ const markdown = [
   ...(events.some(event => event.type === 'last') ? ['- [Letzter Spielbildschirm](spielende.png)'] : []), ''
 ].join('\n');
 await writeFile(join(out, 'bericht.md'), markdown);
-await writeFile(join(out, 'zusammenfassung.json'), JSON.stringify({ style: values.style, plannedEnding: values.ending,
+await writeFile(join(out, 'zusammenfassung.json'), JSON.stringify({ mode: values.mode, style: values.style, plannedEnding: values.ending,
   failure: failure?.message ?? null, bugs: bugs.map(bug => bug.title), ...summary }, null, 2) + '\n');
 await logWrites;
 await journal.close();

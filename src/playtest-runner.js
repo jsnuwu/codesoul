@@ -1,9 +1,9 @@
 import { chooseAction, createPlaytestPlan } from './playtest-policy.js';
-import { readPlaytestState, playtestConsequences, playtestLogState } from './playtest-state.js';
+import { readPlaytestState, playtestConsequences, playtestLogState, playtestExplorationReport } from './playtest-state.js';
 
 const playtestWait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-export async function runPlaytestFrame(game,token){
+export async function runPlaytestFrame(game,token,mode){
   const renderer=game.sceneRenderer;
   let lastPresentation=-Infinity;
   async function advance(ms){
@@ -56,7 +56,7 @@ export async function runPlaytestFrame(game,token){
     event('map',{success:game.ui.menuType==='map',state:observe()});
     await playKeys(['Escape'],60);
 
-    let plan=createPlaytestPlan(),state=observe(),deaths=0;
+    let plan=createPlaytestPlan({mode}),state=observe(),deaths=0;
     event('start',{state});
     for(let turn=0;turn<9000;turn++){
       if(!state.active){
@@ -66,7 +66,7 @@ export async function runPlaytestFrame(game,token){
         if(++deaths>=3) break;
         click('#result .primary');
         state=await advance(170);
-        plan=createPlaytestPlan();
+        plan=createPlaytestPlan({mode,survey:plan.survey});
         continue;
       }
       const action=chooseAction(state,plan);
@@ -81,10 +81,12 @@ export async function runPlaytestFrame(game,token){
       event('action',{action,state,damage:Math.max(0,previous.player.hp-state.player.hp)});
       for(const effect of playtestConsequences(previous,state,action)) emit('event',{event:effect});
       if(previous.area!==state.area) event('region',{from:previous.region,to:state.region,state});
+      if(mode==='explore' && (turn%125===0 || previous.area!==state.area))
+        event('survey',{survey:playtestExplorationReport(state,plan)});
       if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
       if(state.ending && state.menu==='epilogue') break;
     }
-    event('end',{state,coverage:state.coverage});
+    event('end',{state,coverage:state.coverage,survey:playtestExplorationReport(state,plan)});
     emit('finish',{status:state.ending && state.menu==='epilogue'?'done':'incomplete'});
   }catch(error){
     event('error',{message:error.message,state:observe()});

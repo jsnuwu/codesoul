@@ -12,11 +12,13 @@ export const playtestStyles={
   speedrun:{name:'Speedrun',heal:27,healDanger:41,rest:.5,engage:2.0,rush:true}
 };
 export const playtestEndings=['share','release'];
+export const playtestModes=['campaign','explore'];
 
-export function createPlaytestPlan({style='entdecker',ending='share'}={}){
+export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey}={}){
   if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
-  return {visits:new Map(),attempts:new Map(),goal:null,focus:0,
+  if(!playtestModes.includes(mode)) throw new Error('Unbekannter Testmodus: '+mode);
+  return {mode,survey:survey??{seen:new Set(),attempted:new Set(),spent:new Map()},visits:new Map(),attempts:new Map(),goal:null,focus:0,
     spent:new Map(),progress:'',stuck:new Set(),events:[],
     style,ending,tuning:playtestStyles[style]};
 }
@@ -66,7 +68,9 @@ function playtestMenu(state,plan){
     plan.bagBlocked=JSON.stringify(upgrades);
   }
   if(menu==='skills'){
-    const skill=['edge','rift','vigor','breath','celerity','tonic','ward','renewal','momentum','tumble','dual','pulse']
+    const order=plan.mode==='explore'?['edge','rift','vigor','breath','dual','pulse','tonic','ward','celerity','renewal','momentum','tumble']:
+      ['edge','rift','vigor','breath','celerity','tonic','ward','renewal','momentum','tumble','dual','pulse'];
+    const skill=order
       .find(id=>options.skills.includes(id));
     if(skill) return playtestClick('Talent lernen','[data-skill="'+skill+'"]','talent',skill);
     plan.skillsBlocked=state.points;
@@ -141,6 +145,7 @@ function playtestTarget(state,plan,target,name,near,interaction){
   if(near){
     if((plan.attempts.get(id)??0)>=7 && interaction!=='travel') return playtestGiveUp(state,plan,id,name,'Interaktion ohne Wirkung');
     plan.attempts.set(id,(plan.attempts.get(id)??0)+1);
+    if(plan.mode==='explore' && ['talk','loot'].includes(interaction)) plan.survey.attempted.add(target.id);
     return playtestPress(name,['e'],interaction==='travel'?340:155,interaction,target.id);
   }
   if(target.navigation?.reachable===false) return null;
@@ -157,6 +162,13 @@ function playtestTarget(state,plan,target,name,near,interaction){
 
 export function chooseAction(state,plan,strategy='weiter'){
   const {player,weapon,shrine,foes,exits,sites,chests,arena}=state;
+  if(plan.mode==='explore'){
+    for(const entry of [...sites,...chests]){
+      if(plan.survey.seen.has(entry.id)) continue;
+      plan.survey.seen.add(entry.id);
+      plan.events.push({type:'survey-seen',target:entry.id,area:state.area,region:state.region});
+    }
+  }
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
@@ -219,11 +231,17 @@ export function chooseAction(state,plan,strategy='weiter'){
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
   const destination=playtestExpedition(state);
+  const solving=plan.mode==='explore'?playtestSolveSecret(state,plan):null;
+  if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
-  const candidates=[...essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)),
-    ...(tuning.rush?[]:[...chests,...sites.filter(site=>!site.known&&!essential.some(goal=>goal.id===site.id)&&
-      !site.finale && !site.quest)].filter(point=>destination===state.area || playtestDistance(player,point)<4.4)
-      .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)))];
+  essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
+    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest)]
+    .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
+    .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  const candidates=plan.mode==='explore'
+    ?[...essential.filter(site=>!site.finale),...optional,...essential.filter(site=>site.finale)]
+    :[...essential,...optional];
   for(const candidate of candidates){
     const chest=Boolean(candidate.state);
     const action=playtestTarget(state,plan,candidate,chest?(candidate.state==='open'?'Beute einsammeln':'Kiste öffnen'):
@@ -235,6 +253,17 @@ export function chooseAction(state,plan,strategy='weiter'){
   const enter=arena && !arena.inside && (arena.id!=='ford-raider' || state.delivery==='trace')
     ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
+  if(plan.mode==='explore' && !arena && !state.secret?.inside){
+    const budget=state.secret&&!state.secret.known?130:85;
+    const steps=plan.survey.spent.get(state.area)??0;
+    if(steps<budget){
+      const scout=playtestScout(state,plan);
+      if(scout){
+        plan.survey.spent.set(state.area,steps+1);
+        return scout;
+      }
+    }
+  }
   const hop=playtestRoute(state,plan,destination);
   const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
@@ -245,12 +274,51 @@ export function chooseAction(state,plan,strategy='weiter'){
   const bearing=state.bearings.find(exit=>exit.destination===hop && exit.navigation.reachable);
   const approach=playtestTarget(state,plan,bearing,'Weg nach '+(bearing?.label??'außen')+' erkunden',false,'explore');
   if(approach) return approach;
+  return playtestScout(state,plan)??playtestWaitAction('Weg suchen',200);
+}
+
+function playtestScout(state,plan){
+  const {player}=state;
   const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   for(const point of fog.filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
     const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
     if(explore) return explore;
   }
-  return playtestWaitAction('Weg suchen',200);
+  return null;
+}
+
+function playtestSolveSecret(state,plan){
+  const {secret,player,talents,ward}=state;
+  if(!secret || secret.known || !talents.includes(secret.ability)) return null;
+  if(!secret.clueRead){
+    const clue=state.sites.find(site=>site.id===secret.clue);
+    if(clue && playtestDistance(player,clue)<5)
+      return playtestTarget(state,plan,clue,'Untersuchen · '+clue.name,state.nearby.site===clue.id,'talk');
+    if(!state.arena && secret.search?.navigation.reachable && playtestDistance(player,secret.search)>1.4)
+      return playtestTarget(state,plan,{...secret.search,id:secret.clue+'-umgebung'},
+        'Umgebung absuchen · '+state.region,false,'explore');
+    return null;
+  }
+  const id=state.area+'/'+secret.id+'-ansatz';
+  if(plan.stuck.has(id)) return null;
+  if(secret.ability==='ward' && (ward || secret.inside)){
+    const valve=state.sites.find(site=>site.id===secret.id);
+    if(valve && state.nearby.site===valve.id)
+      return playtestTarget(state,plan,valve,'Kühlrad öffnen',true,'talk');
+    return playtestMove(state,{x:secret.x+.58,y:secret.y+3.68},plan,'Unter Steinhaut den Kühlgang betreten',
+      {ms:175,precise:true});
+  }
+  if(playtestDistance(player,secret)>.78){
+    if(secret.navigation?.reachable===false) return null;
+    return playtestTarget(state,plan,{...secret,id:secret.id+'-ansatz'},'Hinweis prüfen · '+secret.name,false,'explore');
+  }
+  if(secret.cooldown>0 || player.stamina<35) return playtestWaitAction('Zur Kraft sammeln · '+secret.name,200);
+  plan.survey.attempted.add(secret.id);
+  const attempts=(plan.attempts.get(id)??0)+1;
+  plan.attempts.set(id,attempts);
+  if(attempts>3) return playtestGiveUp(state,plan,id,secret.name,'Fähigkeit hat den Zugang nicht geöffnet');
+  return playtestPress((secret.ability==='pulse'?'Runenstoß':'Steinhaut')+' · '+secret.name,
+    [secret.ability==='pulse'?'1':'2'],175,'secret',secret.id);
 }
 
 function playtestExpedition(state){
