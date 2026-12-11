@@ -309,7 +309,7 @@ export class SceneRenderer {
     if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
     const ford=game.area().id==='ford' && !world.memory;
-    if(ford && game.profile.defeatedBosses.includes('eye-keeper')) terrain.hiddenReflection(fordReflection);
+    if(ford && world.fordWaterlineRevealed()) terrain.hiddenReflection(fordReflection);
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps){

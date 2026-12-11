@@ -12,7 +12,7 @@ for (const entry of (await readdir(root, { withFileTypes: true })).filter(entry 
   const coverage = run.coverage ?? {};
   rows.push('| ' + run.style + ' | ' + run.plannedEnding + ' | ' + (run.ending ?? 'nicht erreicht') + ' | ' +
     (coverage.areas ?? '–') + ' / ' + (coverage.areasTotal ?? '–') + ' | ' + (coverage.bosses ?? '–') + ' / ' + (coverage.bossesTotal ?? '–') +
-    ' | ' + (run.deaths ?? '–') + ' | ' + (run.failure ?? (run.bugs?.length ? run.bugs.join(', ') : 'ok')) + ' |');
+    ' | ' + (run.deaths ?? '–') + ' | ' + (run.failure ?? (run.bugs?.length ? run.bugs.join(', ') : run.complete ? 'abgeschlossen' : 'Epilog nicht erreicht')) + ' |');
 }
 console.log(['## Nächtlicher Playtest', '', '| Stil | Geplantes Ende | Erreichtes Ende | Gebiete | Bosse | Tode | Ergebnis |',
   '|---|---|---|---:|---:|---:|---|', ...rows].join('\n'));

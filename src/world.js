@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -109,6 +109,26 @@ export class World {
     return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
 
+  eyePrerequisites(){
+    const {profile}=this.game;
+    if(profile.defeatedBosses.includes('eye-keeper')) return {areas:[],bosses:[]};
+    return {
+      areas:beforeEyeAreas.filter(id=>!profile.charted[id]?.length),
+      bosses:beforeEyeBosses.filter(id=>!profile.defeatedBosses.includes(id))
+    };
+  }
+
+  canAccessArea(id){
+    if(id!=='sanctum') return true;
+    const missing=this.eyePrerequisites();
+    return !missing.areas.length && !missing.bosses.length;
+  }
+
+  fordWaterlineRevealed(){
+    const {defeatedBosses}=this.game.profile;
+    return defeatedBosses.includes('founder') || defeatedBosses.includes('eye-keeper');
+  }
+
   exitAlong(angle) {
     const exit=this.nearbyExit();
     if(!exit || exit.eyeGate || exit.shaft || exit.finalGate || this.isShortcutLocked(exit)) return null;
@@ -132,7 +152,7 @@ export class World {
 
   isShortcutLocked(exit) {
     const {profile}=this.game;
-    return Boolean((exit.finalGate || exit.hiddenUntilOpen) && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
+    return !this.canAccessArea(areas[exit.index].id) || Boolean((exit.finalGate || exit.hiddenUntilOpen) && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
       exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
       exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
@@ -142,6 +162,7 @@ export class World {
   }
 
   exitPrompt(exit) {
+    if(!this.canAccessArea(areas[exit.index].id)) return '[E] Siegel zum Schrein prüfen';
     if(exit.finalGate) return this.isShortcutLocked(exit)?'[E] Versiegelte Treppe prüfen':'[E] '+(exit.label??exit.gate);
     if(exit.eyeGate){
       const {profile}=this.game;
@@ -161,6 +182,15 @@ export class World {
       return;
     }
     const {game}=this;
+    if(!this.canAccessArea(areas[exit.index].id)){
+      const missing=this.eyePrerequisites();
+      const detail=[
+        missing.areas.length?missing.areas.length+' Gebiete fehlen':'',
+        missing.bosses.length?'Offene Bosse: '+missing.bosses.map(id=>bossIndex[id].foe.name).join(', '):''
+      ].filter(Boolean).join(' · ');
+      game.ui.notify('Der Schrein des Auges öffnet sich zuletzt · '+detail);
+      return;
+    }
     if(exit.boss && !game.profile.defeatedBosses.includes(exit.boss)){
       game.ui.notify(exit.finalGate?'Die Treppe öffnet sich erst nach dem Sieg über das Auge':'Das Augentor ist an den Hüter gebunden');
       return;
@@ -263,7 +293,7 @@ export class World {
     const {profile}=this.game;
     if(site.requiresBoss && !profile.defeatedBosses.includes(site.requiresBoss)) return false;
     if(site.companion && profile.companion) return false;
-    if(site.reflection) return profile.defeatedBosses.includes('eye-keeper') && !profile.discoveries.includes(site.id);
+    if(site.reflection) return this.fordWaterlineRevealed() && !profile.discoveries.includes(site.id);
     if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
     if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
@@ -787,7 +817,8 @@ export class World {
     const {game}=this;
     const destination=areas[index];
     if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() ||
-       !destination || destination===game.area() || !game.profile.shrines.includes(destination.id)) return false;
+       !destination || destination===game.area() || !this.canAccessArea(destination.id) ||
+       !game.profile.shrines.includes(destination.id)) return false;
     this.visited.set(game.area().id,game.foes);
     game.ui.showMenu('');
     this.enterArea(index,destination.shrine,0);

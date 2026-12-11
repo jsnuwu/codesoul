@@ -14,10 +14,10 @@ export const playtestStyles={
 export const playtestEndings=['share','release'];
 
 export function createPlaytestPlan({style='entdecker',ending='share'}={}){
-  if(!playtestStyles[style]) throw new Error('Unbekannter Spielstil: '+style);
+  if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
-  return {visits:new Map(),areas:new Set(),attempts:new Map(),goal:null,focus:0,
-    map:new Map(),done:new Set(),spent:new Map(),progress:'',stuck:new Set(),events:[],
+  return {visits:new Map(),attempts:new Map(),goal:null,focus:0,
+    spent:new Map(),progress:'',stuck:new Set(),events:[],
     style,ending,tuning:playtestStyles[style]};
 }
 
@@ -125,6 +125,7 @@ function playtestGiveUp(state,plan,id,name,reason){
 function playtestTarget(state,plan,target,name,near,interaction){
   if(!target) return null;
   const id=state.area+'/'+(target.id??target.destination??name);
+  if(plan.stuck.has(id)) return null;
   const spent=(plan.spent.get(id)??0)+1;
   plan.spent.set(id,spent);
   if(spent>180) return playtestGiveUp(state,plan,id,name,'Ziel nach vielen Versuchen nicht erreicht');
@@ -156,7 +157,6 @@ function playtestTarget(state,plan,target,name,near,interaction){
 
 export function chooseAction(state,plan,strategy='weiter'){
   const {player,weapon,shrine,foes,exits,sites,chests,arena}=state;
-  plan.areas.add(state.area);
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
@@ -207,34 +207,23 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(recover) return recover;
   }
 
-  if(!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
-     (playtestDistance(shrine,player)<6.5 || !state.stock.heal && !arena?.inside)){
+  if(!arena?.inside && (!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
+     (playtestDistance(shrine,player)<6.5 || !state.stock.heal))){
     const rest=playtestTarget(state,plan,shrine,'Am Rastschrein rasten',state.nearby.shrine,'shrine');
     if(rest) return rest;
   }
 
-  const town=state.area==='kessel';
-  const isReturn=state.delivery==='found';
   const progress=[state.known,state.defeated.length,state.collected.length,state.delivery,state.talents.length].join('/');
   if(plan.progress!==progress){
-    if(plan.bosses!==state.defeated.length || plan.quest!==state.delivery) plan.done.clear();
-    else plan.done.delete(state.area);
-    Object.assign(plan,{progress,bosses:state.defeated.length,quest:state.delivery});
+    plan.progress=progress;
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
-  const memory=plan.map.get(state.area)??{exits:new Set()};
-  plan.map.set(state.area,memory);
-  plan.finale??=new Set();
-  if(sites.some(site=>site.finale)) plan.finale.add(state.area);
-  for(const exit of exits) memory.exits.add(exit.destination);
-  const complete=tuning.rush || playtestComplete(state,plan);
-  const candidates=tuning.rush?sites.filter(site=>site.finale):[
-    ...sites.filter(site=>site.npc && (!site.known || isReturn && site.id==='kessel-mara')),
-    ...sites.filter(site=>!site.known && (site.quest || site.companion || site.finale && complete)),
-    ...chests,
-    ...sites.filter(site=>!site.known && !site.npc && !site.quest && !site.finale && !site.companion)
-  ].sort((a,b)=>Number(Boolean(b.npc||b.quest||b.finale))-Number(Boolean(a.npc||a.quest||a.finale)) ||
-    playtestDistance(player,a)-playtestDistance(player,b));
+  const destination=playtestExpedition(state);
+  const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
+  const candidates=[...essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)),
+    ...(tuning.rush?[]:[...chests,...sites.filter(site=>!site.known&&!essential.some(goal=>goal.id===site.id)&&
+      !site.finale && !site.quest)].filter(point=>destination===state.area || playtestDistance(player,point)<4.4)
+      .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)))];
   for(const candidate of candidates){
     const chest=Boolean(candidate.state);
     const action=playtestTarget(state,plan,candidate,chest?(candidate.state==='open'?'Beute einsammeln':'Kiste öffnen'):
@@ -243,40 +232,67 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  const enter=arena && !arena.inside && (!tuning.rush || [...plan.map.values()].every(memory=>[...memory.exits].every(id=>plan.map.has(id))))?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
+  const enter=arena && !arena.inside && (arena.id!=='ford-raider' || state.delivery==='trace')
+    ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
-  const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
-  for(const point of (tuning.rush && exits.some(exit=>!plan.map.has(exit.destination))?[]:fog).filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
-    const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
-    if(explore) return explore;
-  }
-  plan.done.add(state.area);
-  const hop=playtestRoute(state,plan,complete);
+  const hop=playtestRoute(state,plan,destination);
   const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
   if(next?.walk && !next.locked && playtestDistance(player,next)<.92)
     return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true});
   const travel=playtestTarget(state,plan,next,'Übergang nach '+(next?.label??'außen'),next && playtestDistance(player,next)<.92,'travel');
-  return travel??playtestWaitAction('Weg suchen',200);
+  if(travel) return travel;
+  const bearing=state.bearings.find(exit=>exit.destination===hop && exit.navigation.reachable);
+  const approach=playtestTarget(state,plan,bearing,'Weg nach '+(bearing?.label??'außen')+' erkunden',false,'explore');
+  if(approach) return approach;
+  const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  for(const point of fog.filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
+    const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
+    if(explore) return explore;
+  }
+  return playtestWaitAction('Weg suchen',200);
 }
 
-function playtestComplete(state,plan){
-  const known=[...plan.map.values()].flatMap(memory=>[...memory.exits]);
-  return known.every(id=>plan.map.has(id) && plan.done.has(id));
+function playtestExpedition(state){
+  const {defeated,discoveries,delivery,eyeGate}=state;
+  if(delivery==='idle' || delivery==='found') return 'kessel';
+  if(delivery==='search' || delivery==='trace') return 'ford';
+  if(!defeated.includes('founder')) return 'slag';
+  if(!defeated.includes('sluice-warden')){
+    if(!discoveries.includes('ford-waterline')) return 'ford';
+    return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
+  }
+  if(!defeated.includes('archive-keeper')) return 'archive';
+  if(!defeated.includes('root-watcher')) return discoveries.includes('root-entrance')?'roots':'meadow';
+  if(!defeated.includes('frostwing')) return ['gorge-low','gorge-high'].every(id=>discoveries.includes(id))?'aurora':'gorge';
+  return eyeGate.areas[0]??(defeated.includes('eye-keeper')?'heart':'sanctum');
 }
 
-function playtestRoute(state,plan,complete){
-  const open=id=>id!==state.area && (!plan.map.has(id) || !plan.done.has(id) || id==='kessel' && state.delivery==='found');
-  const finale=id=>id!==state.area && plan.map.has(id) && plan.finale?.has(id);
+function playtestStorySite(state,site,destination){
+  if(site.companion) return true;
+  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara';
+  if(site.quest==='tracks') return state.delivery==='search';
+  if(site.quest==='crate') return state.delivery==='trace' && state.defeated.includes('ford-raider');
+  if(site.finale) return !site.known;
+  if(site.known || destination!==state.area) return false;
+  if(state.area==='ford') return site.id==='ford-waterline';
+  if(state.area==='meadow') return site.id==='root-entrance';
+  if(state.area==='cistern') return ['cistern-ledger','cistern-drain'].includes(site.id);
+  return state.area==='gorge' && ['gorge-low','gorge-high'].includes(site.id);
+}
+
+function playtestRoute(state,plan,destination){
+  if(destination===state.area) return null;
   const first=new Map(),queue=[state.area];
   for(let head=0;head<queue.length;head++){
-    for(const to of plan.map.get(queue[head])?.exits??[]){
+    const links=head?state.regionLinks[queue[head]]:[...state.exits,...state.bearings]
+      .filter(exit=>exit.navigation.reachable && !plan.stuck.has(state.area+'/'+exit.destination)).map(exit=>exit.destination);
+    for(const to of links??[]){
       if(to===state.area || first.has(to)) continue;
       first.set(to,head?first.get(queue[head]):to);
       queue.push(to);
     }
   }
-  const goal=queue.slice(1).find(complete?finale:open)??queue.slice(1).find(id=>!plan.done.has(id))??queue[1];
-  return goal?first.get(goal):null;
+  return first.get(destination)??null;
 }
 

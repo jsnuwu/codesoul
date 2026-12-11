@@ -601,11 +601,12 @@ const areas = [
     {x:4.7,y:8.1,hp:33,damage:8,speed:2.32,kind:'mite'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
+    {id:'fox-den',name:'Kohlenfuchs',x:-8.48,y:3.60,companion:true,
+      text:'Am Ufer zittert der Kohlenfuchs unter einem Steinbogen. Du wartest, bis er herauskommt. Dann folgt er dir.'},
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
       text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.',
-      afterEye:'Am Nordteich ist das rote Flimmern verschwunden. Auf dem Wasser zieht sich der Schein einer Laterne bis ans nördliche Ufer.'},
+      text:'Die alte Furt biegt zwischen den beiden Teichen nach Osten. Die Leitung aus der Glockengießerei endet am Nordteich. Sobald sie stillsteht, zeigt ein Spiegelbild die alte Treppe.'},
     fordReflection,
     {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
       text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
@@ -627,8 +628,6 @@ const areas = [
     {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
-    {id:'fox-den',name:'Kohlenfuchs',x:-6.20,y:3.85,requiresBoss:'eye-keeper',companion:true,
-      text:'Seit der Blick verstummt ist, traut sich der Kohlenfuchs wieder aus seinem Versteck. Er schließt sich dir an.'},
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
   ],treasure:[
@@ -743,7 +742,7 @@ const areas = [
       smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
-        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Im Nordteich der Furt sehe ich wieder das Spiegelbild der alten Laterne. Die steht seit Jahren kalt am Ufer.“'}
+        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Selbst am Nordteich ist das rote Flimmern verschwunden.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
     shrine:{x:-7.9,y:.38},sites:[
@@ -803,6 +802,8 @@ const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
+const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart').map(area=>area.id);
+const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper');
 
 const bossRooms={
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
@@ -827,12 +828,12 @@ const routes=[
   [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:6,x:-4.25,y:east,dx:0,dy:1,gate:'Wurzeltür',requires:['root-entrance'],
       requiredText:'Lies die Kerben am Wegstein vor der Wurzeltür.'}],
-  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
+  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0,gate:'Tor zum Schrein des Auges'},
     {index:3,x:1.55,y:east,dx:0,dy:1},
     {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},
     {index:7,x:7.35,y:east,dx:0,dy:1},
     {index:10,x:fordReflection.x,y:fordReflection.y,dx:0,dy:-1,shaft:true,hiddenUntilOpen:true,
-      requires:[fordReflection.id],boss:'eye-keeper',label:'Treppe zur Versunkenen Zisterne'}],
+      requires:[fordReflection.id],label:'Treppe zur Versunkenen Zisterne'}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},
     {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',canUnlock:true},
@@ -2254,6 +2255,26 @@ class World {
     return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
   }
 
+  eyePrerequisites(){
+    const {profile}=this.game;
+    if(profile.defeatedBosses.includes('eye-keeper')) return {areas:[],bosses:[]};
+    return {
+      areas:beforeEyeAreas.filter(id=>!profile.charted[id]?.length),
+      bosses:beforeEyeBosses.filter(id=>!profile.defeatedBosses.includes(id))
+    };
+  }
+
+  canAccessArea(id){
+    if(id!=='sanctum') return true;
+    const missing=this.eyePrerequisites();
+    return !missing.areas.length && !missing.bosses.length;
+  }
+
+  fordWaterlineRevealed(){
+    const {defeatedBosses}=this.game.profile;
+    return defeatedBosses.includes('founder') || defeatedBosses.includes('eye-keeper');
+  }
+
   exitAlong(angle) {
     const exit=this.nearbyExit();
     if(!exit || exit.eyeGate || exit.shaft || exit.finalGate || this.isShortcutLocked(exit)) return null;
@@ -2277,7 +2298,7 @@ class World {
 
   isShortcutLocked(exit) {
     const {profile}=this.game;
-    return Boolean((exit.finalGate || exit.hiddenUntilOpen) && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
+    return !this.canAccessArea(areas[exit.index].id) || Boolean((exit.finalGate || exit.hiddenUntilOpen) && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
       exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
       exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
@@ -2287,6 +2308,7 @@ class World {
   }
 
   exitPrompt(exit) {
+    if(!this.canAccessArea(areas[exit.index].id)) return '[E] Siegel zum Schrein prüfen';
     if(exit.finalGate) return this.isShortcutLocked(exit)?'[E] Versiegelte Treppe prüfen':'[E] '+(exit.label??exit.gate);
     if(exit.eyeGate){
       const {profile}=this.game;
@@ -2306,6 +2328,15 @@ class World {
       return;
     }
     const {game}=this;
+    if(!this.canAccessArea(areas[exit.index].id)){
+      const missing=this.eyePrerequisites();
+      const detail=[
+        missing.areas.length?missing.areas.length+' Gebiete fehlen':'',
+        missing.bosses.length?'Offene Bosse: '+missing.bosses.map(id=>bossIndex[id].foe.name).join(', '):''
+      ].filter(Boolean).join(' · ');
+      game.ui.notify('Der Schrein des Auges öffnet sich zuletzt · '+detail);
+      return;
+    }
     if(exit.boss && !game.profile.defeatedBosses.includes(exit.boss)){
       game.ui.notify(exit.finalGate?'Die Treppe öffnet sich erst nach dem Sieg über das Auge':'Das Augentor ist an den Hüter gebunden');
       return;
@@ -2408,7 +2439,7 @@ class World {
     const {profile}=this.game;
     if(site.requiresBoss && !profile.defeatedBosses.includes(site.requiresBoss)) return false;
     if(site.companion && profile.companion) return false;
-    if(site.reflection) return profile.defeatedBosses.includes('eye-keeper') && !profile.discoveries.includes(site.id);
+    if(site.reflection) return this.fordWaterlineRevealed() && !profile.discoveries.includes(site.id);
     if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
     if(site.delivery==='tracks') return profile.delivery!=='idle';
     if(site.delivery==='crate') return ['trace','found','returned','kept'].includes(profile.delivery);
@@ -2932,7 +2963,8 @@ class World {
     const {game}=this;
     const destination=areas[index];
     if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() ||
-       !destination || destination===game.area() || !game.profile.shrines.includes(destination.id)) return false;
+       !destination || destination===game.area() || !this.canAccessArea(destination.id) ||
+       !game.profile.shrines.includes(destination.id)) return false;
     this.visited.set(game.area().id,game.foes);
     game.ui.showMenu('');
     this.enterArea(index,destination.shrine,0);
@@ -5914,7 +5946,7 @@ async function playtestTransaction(mode,operation){
 function playtestExport(run){
   const data={...run,report:playtestReport(run.events),format:'codesoul-playtest',version:1};
   const link=document.createElement('a');
-  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   link.href=url;
   link.download='codesoul-playtest-'+run.started.replaceAll(':','-')+'.json';
   link.click();
@@ -5931,6 +5963,11 @@ function playtestReport(events){
     if(error.message && error.message!==save?.message && !bugs.some(bug=>bug.text===error.message))
       bugs.push({text:error.message,refs:[error.id]});
   }
+  const coverage=events.findLast(event=>event.type==='end')?.coverage;
+  if(coverage) experience.push({text:coverage.areas+' / '+coverage.areasTotal+' Gebiete · '+
+    coverage.bosses+' / '+coverage.bossesTotal+' Bosse.',refs:[]});
+  for(const stuck of events.filter(event=>event.type==='stuck'))
+    experience.push({text:stuck.region+' · '+stuck.message+' · '+stuck.reason,refs:[stuck.id]});
   const action=events.filter(event=>event.type==='action');
   const crossings=events.filter(event=>event.type==='region');
   const shrine=events.find(event=>event.type==='shrine');
@@ -5959,7 +5996,7 @@ function playtestReport(events){
   return {bugs,experience,ideas};
 }
 
-const playtestStatus={running:'Läuft',done:'Abgeschlossen',stopped:'Gestoppt',error:'Mit Fehler beendet'};
+const playtestStatus={running:'Läuft',done:'Abgeschlossen',incomplete:'Epilog nicht erreicht',stopped:'Gestoppt',error:'Mit Fehler beendet'};
 
 class PlaytestPanel {
   constructor(ui){
@@ -6004,7 +6041,7 @@ class PlaytestPanel {
     input.onchange=async()=>{
       try{
         const file=input.files[0];
-        if(!file || file.size>2500000) throw Error();
+        if(!file || file.size>24*1024*1024) throw Error();
         const data=JSON.parse(await file.text());
         if(data.format!=='codesoul-playtest' || data.version!==1 || !Array.isArray(data.events) ||
            typeof data.id!=='string' || typeof data.started!=='string' || !Number.isFinite(Date.parse(data.started)) ||
@@ -6069,7 +6106,7 @@ class PlaytestPanel {
        data?.channel!=='codesoul-playtest' || data.token!==run.id) return;
     this.lastMessage=Date.now();
     if(data.kind==='event') this.addEvent(data.event);
-    if(data.kind==='finish' && ['done','error'].includes(data.status)) this.finish(data.status);
+    if(data.kind==='finish' && ['done','incomplete','error'].includes(data.status)) this.finish(data.status);
   }
 
   addEvent(event){
@@ -6077,10 +6114,8 @@ class PlaytestPanel {
     if(!run) return;
     run.events.push({...event,id:run.events.length+1});
     if(event.state?.region) this.status.textContent='Agent läuft · '+event.state.region+' · '+run.events.length+' Ereignisse';
-    if(event.type!=='action' || run.events.length%5===0){
-      this.persist(run);
-      this.updateReport();
-    }
+    if(run.events.length%100===0) this.persist(run);
+    if(event.type!=='action' || run.events.length%20===0) this.updateReport();
   }
 
   finish(status){
@@ -6140,7 +6175,10 @@ class PlaytestPanel {
     const summary=document.createElement('summary');
     summary.textContent='Ereignisprotokoll · '+run.events.length+' Einträge';
     const pre=document.createElement('pre');
-    const showLogs=()=>{if(logs.open) pre.textContent=run.events.map(event=>JSON.stringify(event)).join('\n');};
+    const showLogs=()=>{
+      if(logs.open) pre.textContent=(run.events.length>250?'Letzte 250 Einträge · Vollständiges Protokoll im Export\n':'')+
+        run.events.slice(-250).map(event=>JSON.stringify(event)).join('\n');
+    };
     logs.open=Boolean(keepLogsOpen);
     logs.ontoggle=showLogs;
     showLogs();
@@ -6835,6 +6873,25 @@ class GameInterface {
       });
       if(this.journalTab==='ending'){this.drawRunSummary();return;}
     }
+    if(profile.charted.ford?.length && !profile.defeatedBosses.includes('eye-keeper')){
+      const missing=game.world.eyePrerequisites();
+      const entry=document.createElement('article');
+      const title=document.createElement('h3');
+      const detail=document.createElement('p');
+      title.textContent='Das Siegel am Schrein des Auges';
+      detail.textContent=game.world.canAccessArea('sanctum')?'Das Tor am Ostufer der Versunkenen Furt steht offen.':
+        'Das Siegel öffnet sich, sobald du die übrigen Gebiete vor dem Schrein erkundet und ihre Bosse besiegt hast.';
+      entry.append(title,detail);
+      if(missing.areas.length || missing.bosses.length){
+        const open=document.createElement('p');
+        open.textContent=[
+          missing.areas.length?missing.areas.length+' Gebiete fehlen':'',
+          missing.bosses.length?'Offene Bosse · '+missing.bosses.map(id=>bossIndex[id].foe.name).join(', '):''
+        ].filter(Boolean).join(' · ');
+        entry.append(open);
+      }
+      this.menuContent.append(entry);
+    }
     const hints=[];
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -7094,7 +7151,7 @@ class GameInterface {
     note.setAttribute('role','status');
     this.menuContent.append(note);
     if(this.shrineTab==='travel'){
-      const destinations=areas.filter(area=>area!==game.area()&&profile.shrines.includes(area.id));
+      const destinations=areas.filter(area=>area!==game.area()&&profile.shrines.includes(area.id)&&world.canAccessArea(area.id));
       if(!destinations.length) note.textContent='Aktiviere einen weiteren Rastschrein mit E, um zwischen beiden zu reisen.';
       for(const area of destinations){
         const button=this.menuButton(area.name,'Am Rastschrein ankommen',()=>world.shrineTravel(areas.indexOf(area)));
@@ -10222,7 +10279,7 @@ class SceneRenderer {
     if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
     const ford=game.area().id==='ford' && !world.memory;
-    if(ford && game.profile.defeatedBosses.includes('eye-keeper')) terrain.hiddenReflection(fordReflection);
+    if(ford && world.fordWaterlineRevealed()) terrain.hiddenReflection(fordReflection);
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps){
@@ -12350,8 +12407,9 @@ class Game {
     const combat = this.combat;
     ui.showMenu('');
     combat.finishWorkshop();
+    if(!world.canAccessArea(this.area().id)) this.profile.area=areas.findIndex(area=>area.id==='ford');
     world.visited.delete(this.area().id);
-    const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
+    const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint && world.canAccessArea(area.id)):-1;
     if(checkpoint>=0){
       this.profile.area=checkpoint;
       world.visited.delete(this.area().id);
@@ -12559,10 +12617,10 @@ const playtestStyles={
 const playtestEndings=['share','release'];
 
 function createPlaytestPlan({style='entdecker',ending='share'}={}){
-  if(!playtestStyles[style]) throw new Error('Unbekannter Spielstil: '+style);
+  if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
-  return {visits:new Map(),areas:new Set(),attempts:new Map(),goal:null,focus:0,
-    map:new Map(),done:new Set(),spent:new Map(),progress:'',stuck:new Set(),events:[],
+  return {visits:new Map(),attempts:new Map(),goal:null,focus:0,
+    spent:new Map(),progress:'',stuck:new Set(),events:[],
     style,ending,tuning:playtestStyles[style]};
 }
 
@@ -12670,6 +12728,7 @@ function playtestGiveUp(state,plan,id,name,reason){
 function playtestTarget(state,plan,target,name,near,interaction){
   if(!target) return null;
   const id=state.area+'/'+(target.id??target.destination??name);
+  if(plan.stuck.has(id)) return null;
   const spent=(plan.spent.get(id)??0)+1;
   plan.spent.set(id,spent);
   if(spent>180) return playtestGiveUp(state,plan,id,name,'Ziel nach vielen Versuchen nicht erreicht');
@@ -12701,7 +12760,6 @@ function playtestTarget(state,plan,target,name,near,interaction){
 
 function chooseAction(state,plan,strategy='weiter'){
   const {player,weapon,shrine,foes,exits,sites,chests,arena}=state;
-  plan.areas.add(state.area);
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
@@ -12752,34 +12810,23 @@ function chooseAction(state,plan,strategy='weiter'){
     if(recover) return recover;
   }
 
-  if(!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
-     (playtestDistance(shrine,player)<6.5 || !state.stock.heal && !arena?.inside)){
+  if(!arena?.inside && (!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
+     (playtestDistance(shrine,player)<6.5 || !state.stock.heal))){
     const rest=playtestTarget(state,plan,shrine,'Am Rastschrein rasten',state.nearby.shrine,'shrine');
     if(rest) return rest;
   }
 
-  const town=state.area==='kessel';
-  const isReturn=state.delivery==='found';
   const progress=[state.known,state.defeated.length,state.collected.length,state.delivery,state.talents.length].join('/');
   if(plan.progress!==progress){
-    if(plan.bosses!==state.defeated.length || plan.quest!==state.delivery) plan.done.clear();
-    else plan.done.delete(state.area);
-    Object.assign(plan,{progress,bosses:state.defeated.length,quest:state.delivery});
+    plan.progress=progress;
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
-  const memory=plan.map.get(state.area)??{exits:new Set()};
-  plan.map.set(state.area,memory);
-  plan.finale??=new Set();
-  if(sites.some(site=>site.finale)) plan.finale.add(state.area);
-  for(const exit of exits) memory.exits.add(exit.destination);
-  const complete=tuning.rush || playtestComplete(state,plan);
-  const candidates=tuning.rush?sites.filter(site=>site.finale):[
-    ...sites.filter(site=>site.npc && (!site.known || isReturn && site.id==='kessel-mara')),
-    ...sites.filter(site=>!site.known && (site.quest || site.companion || site.finale && complete)),
-    ...chests,
-    ...sites.filter(site=>!site.known && !site.npc && !site.quest && !site.finale && !site.companion)
-  ].sort((a,b)=>Number(Boolean(b.npc||b.quest||b.finale))-Number(Boolean(a.npc||a.quest||a.finale)) ||
-    playtestDistance(player,a)-playtestDistance(player,b));
+  const destination=playtestExpedition(state);
+  const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
+  const candidates=[...essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)),
+    ...(tuning.rush?[]:[...chests,...sites.filter(site=>!site.known&&!essential.some(goal=>goal.id===site.id)&&
+      !site.finale && !site.quest)].filter(point=>destination===state.area || playtestDistance(player,point)<4.4)
+      .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b)))];
   for(const candidate of candidates){
     const chest=Boolean(candidate.state);
     const action=playtestTarget(state,plan,candidate,chest?(candidate.state==='open'?'Beute einsammeln':'Kiste öffnen'):
@@ -12788,41 +12835,68 @@ function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  const enter=arena && !arena.inside && (!tuning.rush || [...plan.map.values()].every(memory=>[...memory.exits].every(id=>plan.map.has(id))))?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
+  const enter=arena && !arena.inside && (arena.id!=='ford-raider' || state.delivery==='trace')
+    ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
-  const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
-  for(const point of (tuning.rush && exits.some(exit=>!plan.map.has(exit.destination))?[]:fog).filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
-    const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
-    if(explore) return explore;
-  }
-  plan.done.add(state.area);
-  const hop=playtestRoute(state,plan,complete);
+  const hop=playtestRoute(state,plan,destination);
   const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
   if(next?.walk && !next.locked && playtestDistance(player,next)<.92)
     return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true});
   const travel=playtestTarget(state,plan,next,'Übergang nach '+(next?.label??'außen'),next && playtestDistance(player,next)<.92,'travel');
-  return travel??playtestWaitAction('Weg suchen',200);
+  if(travel) return travel;
+  const bearing=state.bearings.find(exit=>exit.destination===hop && exit.navigation.reachable);
+  const approach=playtestTarget(state,plan,bearing,'Weg nach '+(bearing?.label??'außen')+' erkunden',false,'explore');
+  if(approach) return approach;
+  const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
+  for(const point of fog.filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
+    const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
+    if(explore) return explore;
+  }
+  return playtestWaitAction('Weg suchen',200);
 }
 
-function playtestComplete(state,plan){
-  const known=[...plan.map.values()].flatMap(memory=>[...memory.exits]);
-  return known.every(id=>plan.map.has(id) && plan.done.has(id));
+function playtestExpedition(state){
+  const {defeated,discoveries,delivery,eyeGate}=state;
+  if(delivery==='idle' || delivery==='found') return 'kessel';
+  if(delivery==='search' || delivery==='trace') return 'ford';
+  if(!defeated.includes('founder')) return 'slag';
+  if(!defeated.includes('sluice-warden')){
+    if(!discoveries.includes('ford-waterline')) return 'ford';
+    return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
+  }
+  if(!defeated.includes('archive-keeper')) return 'archive';
+  if(!defeated.includes('root-watcher')) return discoveries.includes('root-entrance')?'roots':'meadow';
+  if(!defeated.includes('frostwing')) return ['gorge-low','gorge-high'].every(id=>discoveries.includes(id))?'aurora':'gorge';
+  return eyeGate.areas[0]??(defeated.includes('eye-keeper')?'heart':'sanctum');
 }
 
-function playtestRoute(state,plan,complete){
-  const open=id=>id!==state.area && (!plan.map.has(id) || !plan.done.has(id) || id==='kessel' && state.delivery==='found');
-  const finale=id=>id!==state.area && plan.map.has(id) && plan.finale?.has(id);
+function playtestStorySite(state,site,destination){
+  if(site.companion) return true;
+  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara';
+  if(site.quest==='tracks') return state.delivery==='search';
+  if(site.quest==='crate') return state.delivery==='trace' && state.defeated.includes('ford-raider');
+  if(site.finale) return !site.known;
+  if(site.known || destination!==state.area) return false;
+  if(state.area==='ford') return site.id==='ford-waterline';
+  if(state.area==='meadow') return site.id==='root-entrance';
+  if(state.area==='cistern') return ['cistern-ledger','cistern-drain'].includes(site.id);
+  return state.area==='gorge' && ['gorge-low','gorge-high'].includes(site.id);
+}
+
+function playtestRoute(state,plan,destination){
+  if(destination===state.area) return null;
   const first=new Map(),queue=[state.area];
   for(let head=0;head<queue.length;head++){
-    for(const to of plan.map.get(queue[head])?.exits??[]){
+    const links=head?state.regionLinks[queue[head]]:[...state.exits,...state.bearings]
+      .filter(exit=>exit.navigation.reachable && !plan.stuck.has(state.area+'/'+exit.destination)).map(exit=>exit.destination);
+    for(const to of links??[]){
       if(to===state.area || first.has(to)) continue;
       first.set(to,head?first.get(queue[head]):to);
       queue.push(to);
     }
   }
-  const goal=queue.slice(1).find(complete?finale:open)??queue.slice(1).find(id=>!plan.done.has(id))??queue[1];
-  return goal?first.get(goal):null;
+  return first.get(destination)??null;
 }
 
 // src/playtest-navigation.js
@@ -12889,6 +12963,7 @@ const playtestDirections=[
 ];
 
 function playtestPassable(world,exit){
+  if(!world.canAccessArea(areas[exit.index].id)) return false;
   if(!world.isShortcutLocked(exit)) return true;
   const {profile}=world.game;
   return Boolean(exit.shortcut && exit.canUnlock && !exit.requires?.some(id=>!profile.discoveries.includes(id)) &&
@@ -12897,7 +12972,7 @@ function playtestPassable(world,exit){
 
 function playtestCoverage(game){
   const {world,profile}=game;
-  const playable=areas.filter(area=>!area.sites.some(site=>site.finale));
+  const playable=areas;
   const open=playable.flatMap(area=>area.sites.filter(site=>!site.delivery && world.siteVisible(site) &&
     !profile.discoveries.includes(site.id)).map(site=>area.id+'/'+site.id));
   const loot=playable.flatMap(area=>(area.treasure??[]).map((chest,i)=>({...chest,id:area.id+'-'+(chest.id||i)}))
@@ -12905,9 +12980,9 @@ function playtestCoverage(game){
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) &&
       (!chest.requiresDiscovery || profile.discoveries.includes(chest.requiresDiscovery))).map(chest=>chest.id));
   const bosses=Object.values(bossRooms).map(room=>room.boss);
-  return {areas:playable.filter(area=>Object.hasOwn(profile.charted,area.id)).length,areasTotal:playable.length,
+  return {areas:playable.filter(area=>profile.charted[area.id]?.length).length,areasTotal:playable.length,
     bosses:bosses.filter(id=>profile.defeatedBosses.includes(id)).length,bossesTotal:bosses.length,open,loot,
-    missing:playable.filter(area=>!Object.hasOwn(profile.charted,area.id)).map(area=>area.id)};
+    missing:playable.filter(area=>!profile.charted[area.id]?.length).map(area=>area.id)};
 }
 
 function readPlaytestState(game,ms=Math.round(game.time*1000)){
@@ -12928,6 +13003,12 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
     return column>=0 && row>=0 && column<chartSize && row<chartSize && charted.has(row*chartSize+column);
   }));
   const target=(actor,radius)=>({...playtestPoint(actor),navigation:navigation(actor,radius)});
+  const exitTarget=exit=>({
+    ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
+    locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
+  });
+  const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
+    quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
     .filter(id=>armorItems[id].slot===slot)
     .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
@@ -12958,22 +13039,23 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
-    exits:world.exits().filter(exit=>playtestPassable(world,exit) && seen(exit)).map(exit=>({
-      ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
-      locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
-    })),
+    exits:world.exits().filter(exit=>playtestPassable(world,exit) && seen(exit)).map(exitTarget),
+    regionLinks:Object.fromEntries(areas.map((area,i)=>[area.id,routes[i].filter(exit=>playtestPassable(world,exit))
+      .map(exit=>areas[exit.index].id)])),
+    bearings:world.exits().filter(exit=>playtestPassable(world,exit) && !seen(exit)).map(exitTarget),
     frontier:Array.from({length:chartSize**2},(_,cell)=>cell).filter(cell=>!charted.has(cell))
       .map(cell=>({x:(cell%chartSize+.5)*chartStep-mapRadius,y:(Math.floor(cell/chartSize)+.5)*chartStep-mapRadius,id:'nebel-'+cell}))
       .map(point=>({...point,navigation:navigation(point,.9)})).filter(point=>point.navigation.reachable),
     chests:world.chests.filter(chest=>chest.state!=='empty' && world.chestVisible(chest) &&
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) && visible(chest))
       .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
-    sites:game.area().sites.filter(site=>world.siteVisible(site) && visible(site))
-      .map(site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
-        quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)})),
+    sites:game.area().sites.filter(site=>world.siteVisible(site) && visible(site)).map(siteTarget),
+    storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
+      (site.delivery || site.companion || site.npc || site.finale || site.signal || site.reflection ||
+       ['root-entrance','cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
-    arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.insideArena(player,arena,.28),
+    arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     danger,
     nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),echo:Boolean(world.nearbyEcho())},
@@ -12994,7 +13076,8 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
       dialogue:foyer || game.ui.menuType==='finale'
         ?[...document.querySelectorAll('#menuContent > p')].map(p=>p.textContent.trim()).filter(Boolean):[]
     },
-    delivery:profile.delivery,ending:profile.ending?.choice,
+    delivery:profile.delivery,ending:profile.ending?.choice,discoveries:[...profile.discoveries],
+    eyeGate:world.eyePrerequisites(),
     loot:[...document.querySelectorAll('#findPreview:not([hidden]) figcaption')].map(node=>node.textContent.trim()).join(' · '),
     collected:[...profile.collected],
     prompt:text('#interact'),notice:text('#notice'),goal:text('#beginnerGoal'),mapLabel:text('#menuTitle'),
@@ -13037,7 +13120,7 @@ function playtestConsequences(before,after,action){
   for(const id of Object.values(after.armor).filter(id=>id&&!Object.values(before.armor).includes(id)))
     describe('equip',lootItemName(id)+' angelegt');
   for(const boss of after.defeated.filter(id=>!before.defeated.includes(id)))
-    describe('boss',bossIndex[boss]?.foe.name+' besiegt');
+    describe('boss',bossIndex[boss]?.foe.name+' besiegt',{boss});
   if(after.ending && !before.ending) describe('ending',after.ending==='share'?
     'Das Licht nach Kesselstadt geleitet':'Das Restlicht freigegeben',{choice:after.ending});
   return events;
@@ -13091,8 +13174,7 @@ async function runPlaytestFrame(game,token){
     event('map',{success:game.ui.menuType==='map',state:observe()});
     await playtestKeys(['Escape'],60);
 
-    const plan=createPlaytestPlan();
-    let state=observe(),deaths=0;
+    let plan=createPlaytestPlan(),state=observe(),deaths=0;
     event('start',{state});
     for(let turn=0;turn<9000;turn++){
       if(!state.active){
@@ -13104,6 +13186,7 @@ async function runPlaytestFrame(game,token){
         click('#result .primary');
         await playtestWait(170);
         state=observe();
+        plan=createPlaytestPlan();
         continue;
       }
       const action=chooseAction(state,plan);
@@ -13122,8 +13205,8 @@ async function runPlaytestFrame(game,token){
       if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
       if(state.ending && state.menu==='epilogue') break;
     }
-    event('end',{state});
-    emit('finish',{status:'done'});
+    event('end',{state,coverage:state.coverage});
+    emit('finish',{status:state.ending && state.menu==='epilogue'?'done':'incomplete'});
   }catch(error){
     event('error',{message:error.message,state:observe()});
     emit('finish',{status:'error'});

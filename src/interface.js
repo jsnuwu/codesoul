@@ -685,6 +685,25 @@ export class GameInterface {
       });
       if(this.journalTab==='ending'){this.drawRunSummary();return;}
     }
+    if(profile.charted.ford?.length && !profile.defeatedBosses.includes('eye-keeper')){
+      const missing=game.world.eyePrerequisites();
+      const entry=document.createElement('article');
+      const title=document.createElement('h3');
+      const detail=document.createElement('p');
+      title.textContent='Das Siegel am Schrein des Auges';
+      detail.textContent=game.world.canAccessArea('sanctum')?'Das Tor am Ostufer der Versunkenen Furt steht offen.':
+        'Das Siegel öffnet sich, sobald du die übrigen Gebiete vor dem Schrein erkundet und ihre Bosse besiegt hast.';
+      entry.append(title,detail);
+      if(missing.areas.length || missing.bosses.length){
+        const open=document.createElement('p');
+        open.textContent=[
+          missing.areas.length?missing.areas.length+' Gebiete fehlen':'',
+          missing.bosses.length?'Offene Bosse · '+missing.bosses.map(id=>bossIndex[id].foe.name).join(', '):''
+        ].filter(Boolean).join(' · ');
+        entry.append(open);
+      }
+      this.menuContent.append(entry);
+    }
     const hints=[];
     for(const area of areas){
       for(const site of area.sites||[]){
@@ -944,7 +963,7 @@ export class GameInterface {
     note.setAttribute('role','status');
     this.menuContent.append(note);
     if(this.shrineTab==='travel'){
-      const destinations=areas.filter(area=>area!==game.area()&&profile.shrines.includes(area.id));
+      const destinations=areas.filter(area=>area!==game.area()&&profile.shrines.includes(area.id)&&world.canAccessArea(area.id));
       if(!destinations.length) note.textContent='Aktiviere einen weiteren Rastschrein mit E, um zwischen beiden zu reisen.';
       for(const area of destinations){
         const button=this.menuButton(area.name,'Am Rastschrein ankommen',()=>world.shrineTravel(areas.indexOf(area)));

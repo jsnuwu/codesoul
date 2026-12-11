@@ -41,8 +41,7 @@ export async function runPlaytestFrame(game,token){
     event('map',{success:game.ui.menuType==='map',state:observe()});
     await playtestKeys(['Escape'],60);
 
-    const plan=createPlaytestPlan();
-    let state=observe(),deaths=0;
+    let plan=createPlaytestPlan(),state=observe(),deaths=0;
     event('start',{state});
     for(let turn=0;turn<9000;turn++){
       if(!state.active){
@@ -54,6 +53,7 @@ export async function runPlaytestFrame(game,token){
         click('#result .primary');
         await playtestWait(170);
         state=observe();
+        plan=createPlaytestPlan();
         continue;
       }
       const action=chooseAction(state,plan);
@@ -72,8 +72,8 @@ export async function runPlaytestFrame(game,token){
       if(previous.area===state.area && !previous.shrine.active && state.shrine.active) event('shrine',{state});
       if(state.ending && state.menu==='epilogue') break;
     }
-    event('end',{state});
-    emit('finish',{status:'done'});
+    event('end',{state,coverage:state.coverage});
+    emit('finish',{status:state.ending && state.menu==='epilogue'?'done':'incomplete'});
   }catch(error){
     event('error',{message:error.message,state:observe()});
     emit('finish',{status:'error'});

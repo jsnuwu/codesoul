@@ -193,11 +193,12 @@ export const areas = [
     {x:4.7,y:8.1,hp:33,damage:8,speed:2.32,kind:'mite'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
+    {id:'fox-den',name:'Kohlenfuchs',x:-8.48,y:3.60,companion:true,
+      text:'Am Ufer zittert der Kohlenfuchs unter einem Steinbogen. Du wartest, bis er herauskommt. Dann folgt er dir.'},
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
       text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die tiefsten Stellen erkennt man am langen Spiegel des Wassers. Die alte Furt biegt zwischen den beiden Teichen nach Osten.',
-      afterEye:'Am Nordteich ist das rote Flimmern verschwunden. Auf dem Wasser zieht sich der Schein einer Laterne bis ans nördliche Ufer.'},
+      text:'Die alte Furt biegt zwischen den beiden Teichen nach Osten. Die Leitung aus der Glockengießerei endet am Nordteich. Sobald sie stillsteht, zeigt ein Spiegelbild die alte Treppe.'},
     fordReflection,
     {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
       text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
@@ -219,8 +220,6 @@ export const areas = [
     {x:8.0,y:-4.1,hp:37,damage:9,speed:2.36,kind:'newt'}
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
-    {id:'fox-den',name:'Kohlenfuchs',x:-6.20,y:3.85,requiresBoss:'eye-keeper',companion:true,
-      text:'Seit der Blick verstummt ist, traut sich der Kohlenfuchs wieder aus seinem Versteck. Er schließt sich dir an.'},
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
   ],treasure:[
@@ -335,7 +334,7 @@ export const areas = [
       smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
-        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Im Nordteich der Furt sehe ich wieder das Spiegelbild der alten Laterne. Die steht seit Jahren kalt am Ufer.“'}
+        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Selbst am Nordteich ist das rote Flimmern verschwunden.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
     shrine:{x:-7.9,y:.38},sites:[
@@ -395,6 +394,8 @@ export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
+export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart').map(area=>area.id);
+export const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper');
 
 export const bossRooms={
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
@@ -419,12 +420,12 @@ export const routes=[
   [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:6,x:-4.25,y:east,dx:0,dy:1,gate:'Wurzeltür',requires:['root-entrance'],
       requiredText:'Lies die Kerben am Wegstein vor der Wurzeltür.'}],
-  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0},
+  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0,gate:'Tor zum Schrein des Auges'},
     {index:3,x:1.55,y:east,dx:0,dy:1},
     {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},
     {index:7,x:7.35,y:east,dx:0,dy:1},
     {index:10,x:fordReflection.x,y:fordReflection.y,dx:0,dy:-1,shaft:true,hiddenUntilOpen:true,
-      requires:[fordReflection.id],boss:'eye-keeper',label:'Treppe zur Versunkenen Zisterne'}],
+      requires:[fordReflection.id],label:'Treppe zur Versunkenen Zisterne'}],
   [{index:1,x:west,y:.55,dx:-1,dy:0},
     {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',canUnlock:true},

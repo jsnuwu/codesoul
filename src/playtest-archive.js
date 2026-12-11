@@ -22,7 +22,7 @@ async function playtestTransaction(mode,operation){
 function playtestExport(run){
   const data={...run,report:playtestReport(run.events),format:'codesoul-playtest',version:1};
   const link=document.createElement('a');
-  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   link.href=url;
   link.download='codesoul-playtest-'+run.started.replaceAll(':','-')+'.json';
   link.click();
@@ -39,6 +39,11 @@ function playtestReport(events){
     if(error.message && error.message!==save?.message && !bugs.some(bug=>bug.text===error.message))
       bugs.push({text:error.message,refs:[error.id]});
   }
+  const coverage=events.findLast(event=>event.type==='end')?.coverage;
+  if(coverage) experience.push({text:coverage.areas+' / '+coverage.areasTotal+' Gebiete · '+
+    coverage.bosses+' / '+coverage.bossesTotal+' Bosse.',refs:[]});
+  for(const stuck of events.filter(event=>event.type==='stuck'))
+    experience.push({text:stuck.region+' · '+stuck.message+' · '+stuck.reason,refs:[stuck.id]});
   const action=events.filter(event=>event.type==='action');
   const crossings=events.filter(event=>event.type==='region');
   const shrine=events.find(event=>event.type==='shrine');
@@ -67,7 +72,7 @@ function playtestReport(events){
   return {bugs,experience,ideas};
 }
 
-const playtestStatus={running:'Läuft',done:'Abgeschlossen',stopped:'Gestoppt',error:'Mit Fehler beendet'};
+const playtestStatus={running:'Läuft',done:'Abgeschlossen',incomplete:'Epilog nicht erreicht',stopped:'Gestoppt',error:'Mit Fehler beendet'};
 
 export class PlaytestPanel {
   constructor(ui){
@@ -112,7 +117,7 @@ export class PlaytestPanel {
     input.onchange=async()=>{
       try{
         const file=input.files[0];
-        if(!file || file.size>2500000) throw Error();
+        if(!file || file.size>24*1024*1024) throw Error();
         const data=JSON.parse(await file.text());
         if(data.format!=='codesoul-playtest' || data.version!==1 || !Array.isArray(data.events) ||
            typeof data.id!=='string' || typeof data.started!=='string' || !Number.isFinite(Date.parse(data.started)) ||
@@ -177,7 +182,7 @@ export class PlaytestPanel {
        data?.channel!=='codesoul-playtest' || data.token!==run.id) return;
     this.lastMessage=Date.now();
     if(data.kind==='event') this.addEvent(data.event);
-    if(data.kind==='finish' && ['done','error'].includes(data.status)) this.finish(data.status);
+    if(data.kind==='finish' && ['done','incomplete','error'].includes(data.status)) this.finish(data.status);
   }
 
   addEvent(event){
@@ -185,10 +190,8 @@ export class PlaytestPanel {
     if(!run) return;
     run.events.push({...event,id:run.events.length+1});
     if(event.state?.region) this.status.textContent='Agent läuft · '+event.state.region+' · '+run.events.length+' Ereignisse';
-    if(event.type!=='action' || run.events.length%5===0){
-      this.persist(run);
-      this.updateReport();
-    }
+    if(run.events.length%100===0) this.persist(run);
+    if(event.type!=='action' || run.events.length%20===0) this.updateReport();
   }
 
   finish(status){
@@ -248,7 +251,10 @@ export class PlaytestPanel {
     const summary=document.createElement('summary');
     summary.textContent='Ereignisprotokoll · '+run.events.length+' Einträge';
     const pre=document.createElement('pre');
-    const showLogs=()=>{if(logs.open) pre.textContent=run.events.map(event=>JSON.stringify(event)).join('\n');};
+    const showLogs=()=>{
+      if(logs.open) pre.textContent=(run.events.length>250?'Letzte 250 Einträge · Vollständiges Protokoll im Export\n':'')+
+        run.events.slice(-250).map(event=>JSON.stringify(event)).join('\n');
+    };
     logs.open=Boolean(keepLogsOpen);
     logs.ontoggle=showLogs;
     showLogs();

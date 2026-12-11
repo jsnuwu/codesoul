@@ -83,8 +83,9 @@ export class Game {
     const combat = this.combat;
     ui.showMenu('');
     combat.finishWorkshop();
+    if(!world.canAccessArea(this.area().id)) this.profile.area=areas.findIndex(area=>area.id==='ford');
     world.visited.delete(this.area().id);
-    const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint):-1;
+    const checkpoint=wake?areas.findIndex(area=>area.id===this.profile.checkpoint && world.canAccessArea(area.id)):-1;
     if(checkpoint>=0){
       this.profile.area=checkpoint;
       world.visited.delete(this.area().id);

@@ -1,4 +1,4 @@
-import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents } from './data.js';
+import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -11,6 +11,7 @@ const playtestDirections=[
 ];
 
 function playtestPassable(world,exit){
+  if(!world.canAccessArea(areas[exit.index].id)) return false;
   if(!world.isShortcutLocked(exit)) return true;
   const {profile}=world.game;
   return Boolean(exit.shortcut && exit.canUnlock && !exit.requires?.some(id=>!profile.discoveries.includes(id)) &&
@@ -19,7 +20,7 @@ function playtestPassable(world,exit){
 
 export function playtestCoverage(game){
   const {world,profile}=game;
-  const playable=areas.filter(area=>!area.sites.some(site=>site.finale));
+  const playable=areas;
   const open=playable.flatMap(area=>area.sites.filter(site=>!site.delivery && world.siteVisible(site) &&
     !profile.discoveries.includes(site.id)).map(site=>area.id+'/'+site.id));
   const loot=playable.flatMap(area=>(area.treasure??[]).map((chest,i)=>({...chest,id:area.id+'-'+(chest.id||i)}))
@@ -27,9 +28,9 @@ export function playtestCoverage(game){
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) &&
       (!chest.requiresDiscovery || profile.discoveries.includes(chest.requiresDiscovery))).map(chest=>chest.id));
   const bosses=Object.values(bossRooms).map(room=>room.boss);
-  return {areas:playable.filter(area=>Object.hasOwn(profile.charted,area.id)).length,areasTotal:playable.length,
+  return {areas:playable.filter(area=>profile.charted[area.id]?.length).length,areasTotal:playable.length,
     bosses:bosses.filter(id=>profile.defeatedBosses.includes(id)).length,bossesTotal:bosses.length,open,loot,
-    missing:playable.filter(area=>!Object.hasOwn(profile.charted,area.id)).map(area=>area.id)};
+    missing:playable.filter(area=>!profile.charted[area.id]?.length).map(area=>area.id)};
 }
 
 export function readPlaytestState(game,ms=Math.round(game.time*1000)){
@@ -50,6 +51,12 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     return column>=0 && row>=0 && column<chartSize && row<chartSize && charted.has(row*chartSize+column);
   }));
   const target=(actor,radius)=>({...playtestPoint(actor),navigation:navigation(actor,radius)});
+  const exitTarget=exit=>({
+    ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
+    locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
+  });
+  const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
+    quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
     .filter(id=>armorItems[id].slot===slot)
     .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
@@ -80,22 +87,23 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
-    exits:world.exits().filter(exit=>playtestPassable(world,exit) && seen(exit)).map(exit=>({
-      ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
-      locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
-    })),
+    exits:world.exits().filter(exit=>playtestPassable(world,exit) && seen(exit)).map(exitTarget),
+    regionLinks:Object.fromEntries(areas.map((area,i)=>[area.id,routes[i].filter(exit=>playtestPassable(world,exit))
+      .map(exit=>areas[exit.index].id)])),
+    bearings:world.exits().filter(exit=>playtestPassable(world,exit) && !seen(exit)).map(exitTarget),
     frontier:Array.from({length:chartSize**2},(_,cell)=>cell).filter(cell=>!charted.has(cell))
       .map(cell=>({x:(cell%chartSize+.5)*chartStep-mapRadius,y:(Math.floor(cell/chartSize)+.5)*chartStep-mapRadius,id:'nebel-'+cell}))
       .map(point=>({...point,navigation:navigation(point,.9)})).filter(point=>point.navigation.reachable),
     chests:world.chests.filter(chest=>chest.state!=='empty' && world.chestVisible(chest) &&
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) && visible(chest))
       .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
-    sites:game.area().sites.filter(site=>world.siteVisible(site) && visible(site))
-      .map(site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
-        quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)})),
+    sites:game.area().sites.filter(site=>world.siteVisible(site) && visible(site)).map(siteTarget),
+    storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
+      (site.delivery || site.companion || site.npc || site.finale || site.signal || site.reflection ||
+       ['root-entrance','cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
-    arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.insideArena(player,arena,.28),
+    arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     danger,
     nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),echo:Boolean(world.nearbyEcho())},
@@ -116,7 +124,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       dialogue:foyer || game.ui.menuType==='finale'
         ?[...document.querySelectorAll('#menuContent > p')].map(p=>p.textContent.trim()).filter(Boolean):[]
     },
-    delivery:profile.delivery,ending:profile.ending?.choice,
+    delivery:profile.delivery,ending:profile.ending?.choice,discoveries:[...profile.discoveries],
+    eyeGate:world.eyePrerequisites(),
     loot:[...document.querySelectorAll('#findPreview:not([hidden]) figcaption')].map(node=>node.textContent.trim()).join(' · '),
     collected:[...profile.collected],
     prompt:text('#interact'),notice:text('#notice'),goal:text('#beginnerGoal'),mapLabel:text('#menuTitle'),
@@ -159,7 +168,7 @@ export function playtestConsequences(before,after,action){
   for(const id of Object.values(after.armor).filter(id=>id&&!Object.values(before.armor).includes(id)))
     describe('equip',lootItemName(id)+' angelegt');
   for(const boss of after.defeated.filter(id=>!before.defeated.includes(id)))
-    describe('boss',bossIndex[boss]?.foe.name+' besiegt');
+    describe('boss',bossIndex[boss]?.foe.name+' besiegt',{boss});
   if(after.ending && !before.ending) describe('ending',after.ending==='share'?
     'Das Licht nach Kesselstadt geleitet':'Das Restlicht freigegeben',{choice:after.ending});
   return events;
