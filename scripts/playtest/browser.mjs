@@ -7,8 +7,8 @@ import { join } from 'node:path';
 
 const repo = new URL('../../', import.meta.url);
 
-async function serveGame() {
-  const page = (await readFile(new URL('game.html', repo), 'utf8'))
+async function serveGame(build) {
+  const page = build ? await readFile(new URL('index.html', repo), 'utf8') : (await readFile(new URL('game.html', repo), 'utf8'))
     .replace('./src/main.js', '/scripts/playtest/observer.mjs');
   const server = createServer(async (request, response) => {
     const path = request.url?.split('?')[0];
@@ -32,8 +32,8 @@ async function serveGame() {
   return { server, url: 'http://127.0.0.1:' + server.address().port + '/game.html' };
 }
 
-export async function openBrowser({ width, height, binary, noSandbox }) {
-  const { server, url } = await serveGame();
+export async function openBrowser({ width, height, binary, noSandbox, build = false }) {
+  const { server, url } = await serveGame(build);
   const profile = await mkdtemp(join(tmpdir(), 'codesoul-playtest-'));
   const flags = ['--headless', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
     '--disable-background-timer-throttling', '--remote-debugging-pipe', '--user-data-dir=' + profile];
@@ -107,12 +107,14 @@ export async function openBrowser({ width, height, binary, noSandbox }) {
         await call('Page.navigate', { url });
         let ready = false;
         for (let attempt = 0; attempt < 75 && !ready; attempt++) {
-          ready = await evaluate(() => Boolean(window.playtest)).catch(() => false);
+          ready = await evaluate(build ? () => Boolean(document.querySelector('#result .primary')) :
+            () => Boolean(window.playtest)).catch(() => false);
           if (!ready) await new Promise(resolve => setTimeout(resolve, 40));
         }
         if (!ready) throw new Error('Das Spiel ist nicht gestartet. ' + errors.join(' | '));
         return {
           errors,
+          evaluate,
           read: () => evaluate(() => window.playtest.observe()),
           advance: (ms) => evaluate(ms => window.playtest.advance(ms), ms),
           async click(selector) {

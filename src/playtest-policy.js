@@ -5,9 +5,20 @@ const playtestPress=(name,keys,ms=175,interaction,target)=>({name,keys,ms,intera
 const playtestClick=(name,click,interaction,target)=>({name,click,keys:[],ms:115,interaction,target});
 const playtestWaitAction=(name='Animation abwarten',ms=130)=>playtestPress(name,[],ms);
 
-export function createPlaytestPlan(){
+export const playtestStyles={
+  entdecker:{name:'Entdecker',heal:27,healDanger:41,rest:.62,engage:2.35,rush:false},
+  vorsichtig:{name:'Vorsichtig',heal:44,healDanger:60,rest:.82,engage:1.85,rush:false},
+  aggressiv:{name:'Aggressiv',heal:12,healDanger:22,rest:.34,engage:4.6,rush:false},
+  speedrun:{name:'Speedrun',heal:27,healDanger:41,rest:.5,engage:2.0,rush:true}
+};
+export const playtestEndings=['share','release'];
+
+export function createPlaytestPlan({style='entdecker',ending='share'}={}){
+  if(!playtestStyles[style]) throw new Error('Unbekannter Spielstil: '+style);
+  if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
   return {visits:new Map(),areas:new Set(),attempts:new Map(),goal:null,focus:0,
-    map:new Map(),done:new Set(),spent:new Map(),progress:'',stuck:new Set(),events:[]};
+    map:new Map(),done:new Set(),spent:new Map(),progress:'',stuck:new Set(),events:[],
+    style,ending,tuning:playtestStyles[style]};
 }
 
 function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
@@ -61,9 +72,9 @@ function playtestMenu(state,plan){
     plan.skillsBlocked=state.points;
   }
   if(menu==='finale'){
-    if(options.confirm) return playtestClick('Entscheidung bestätigen','[data-ending-confirm]','ending','share');
-    if(options.choices.includes('share'))
-      return playtestClick('Das Licht nach Kesselstadt leiten','[data-ending-choice="share"]','ending','share');
+    if(options.confirm) return playtestClick('Entscheidung bestätigen','[data-ending-confirm]','ending',plan.ending);
+    if(options.choices.includes(plan.ending))
+      return playtestClick('Ende wählen · '+plan.ending,'[data-ending-choice="'+plan.ending+'"]','ending',plan.ending);
   }
   return playtestPress('Menü schließen',['Escape'],100);
 }
@@ -132,7 +143,15 @@ function playtestTarget(state,plan,target,name,near,interaction){
     return playtestPress(name,['e'],interaction==='travel'?340:155,interaction,target.id);
   }
   if(target.navigation?.reachable===false) return null;
-  return playtestMove(state,target,plan,name,{ms:playtestDistance(state.player,target)<1.9?120:190});
+  const gap=playtestDistance(state.player,target);
+  if(gap<1.7 && interaction!=='travel'){
+    plan.goal.close=(plan.goal.close??0)+1;
+    if(plan.goal.close>8){
+      const angle=Math.floor(plan.goal.close/8)*Math.PI/3;
+      return playtestMove(state,{x:target.x+Math.cos(angle)*1.15,y:target.y+Math.sin(angle)*1.15},plan,name,{ms:150,precise:true});
+    }
+  }
+  return playtestMove(state,target,plan,name,{ms:gap<1.9?120:190});
 }
 
 export function chooseAction(state,plan,strategy='weiter'){
@@ -161,7 +180,8 @@ export function chooseAction(state,plan,strategy='weiter'){
   const threat=ranked.find(foe=>playtestDistance(foe,player)<(foe.boss?4.7:3.0) &&
     (foe.lunge || foe.windup>0 && foe.windup<.29));
   const dangerous=Boolean(nearest && gap<3.8 && (nearest.ready||nearest.windup));
-  const healNeeded=player.hp<player.hpMax-(dangerous?41:27);
+  const {tuning}=plan;
+  const healNeeded=player.hp<player.hpMax-(dangerous?tuning.healDanger:tuning.heal);
   if(healNeeded && state.stock.heal && !threat){
     if(!dangerous || gap>2.65 && nearest.opening>.50){
       if(state.potion!=='heal') return playtestPress('Heiltrank in den Schnellslot wechseln',['f'],130);
@@ -177,7 +197,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(!dangerous && state.pet?.hp>0 && state.pet.hp<state.pet.maxHp*.62 && state.stock.heal>1 &&
      !healNeeded && playtestDistance(player,state.pet)<2.25)
     return playtestPress('Kohlenfuchs mit Heiltrank versorgen',['g'],350);
-  if(nearest && (threat || dangerous || gap<2.35 || arena?.inside || strategy==='kämpfen' && gap<5.2))
+  if(nearest && (threat || dangerous || gap<tuning.engage || arena?.inside || strategy==='kämpfen' && gap<5.2))
     return playtestCombat(state,plan,nearest,threat);
   if(state.points>0 && plan.skillsBlocked!==state.points) return playtestPress('Talentbaum öffnen',['k']);
   if((state.upgrades.armor.length || state.upgrades.weapon!==weapon.id) && plan.bagBlocked!==JSON.stringify(state.upgrades)) return playtestPress('Ausrüstung vergleichen',['i']);
@@ -187,7 +207,7 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(recover) return recover;
   }
 
-  if(!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:.62) &&
+  if(!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
      (playtestDistance(shrine,player)<6.5 || !state.stock.heal && !arena?.inside)){
     const rest=playtestTarget(state,plan,shrine,'Am Rastschrein rasten',state.nearby.shrine,'shrine');
     if(rest) return rest;
@@ -207,8 +227,8 @@ export function chooseAction(state,plan,strategy='weiter'){
   plan.finale??=new Set();
   if(sites.some(site=>site.finale)) plan.finale.add(state.area);
   for(const exit of exits) memory.exits.add(exit.destination);
-  const complete=playtestComplete(state,plan);
-  const candidates=[
+  const complete=tuning.rush || playtestComplete(state,plan);
+  const candidates=tuning.rush?sites.filter(site=>site.finale):[
     ...sites.filter(site=>site.npc && (!site.known || isReturn && site.id==='kessel-mara')),
     ...sites.filter(site=>!site.known && (site.quest || site.companion || site.finale && complete)),
     ...chests,
@@ -223,10 +243,10 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  const enter=arena && !arena.inside?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
+  const enter=arena && !arena.inside && (!tuning.rush || [...plan.map.values()].every(memory=>[...memory.exits].every(id=>plan.map.has(id))))?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
   const fog=[...state.frontier].sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
-  for(const point of fog.filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
+  for(const point of (tuning.rush && exits.some(exit=>!plan.map.has(exit.destination))?[]:fog).filter(point=>!plan.stuck.has(state.area+'/'+point.id)).slice(0,3)){
     const explore=playtestTarget(state,plan,point,'Unbekanntes Gelände erkunden',false,'explore');
     if(explore) return explore;
   }

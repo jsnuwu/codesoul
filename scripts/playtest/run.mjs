@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openBrowser } from './browser.mjs';
-import { chooseAction, createPlaytestPlan, modelStrategy } from './policy.mjs';
+import { chooseAction, createPlaytestPlan, modelStrategy, playtestEndings, playtestStyles } from './policy.mjs';
 import { playtestConsequences, playtestLogState } from '../../src/playtest-state.js';
 
 const { values } = parseArgs({ options: {
@@ -12,14 +12,22 @@ const { values } = parseArgs({ options: {
   'no-sandbox': { type: 'boolean', default: false },
   model: { type: 'string' },
   'fail-on-bug': { type: 'boolean', default: false },
+  style: { type: 'string', default: 'entdecker' },
+  ending: { type: 'string', default: 'share' },
+  'max-deaths': { type: 'string', default: '2' },
   help: { type: 'boolean', default: false }
 } });
 if (values.help) {
-  console.log('node scripts/playtest/run.mjs [--steps 9000] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
+  console.log('node scripts/playtest/run.mjs [--steps 9000] [--style ' + Object.keys(playtestStyles).join('|') + '] [--ending ' +
+    playtestEndings.join('|') + '] [--max-deaths 2] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug]');
   process.exit(0);
 }
 const steps = Number(values.steps);
 if (!Number.isInteger(steps) || steps < 1 || steps > 20000) throw new Error('--steps muss zwischen 1 und 20000 liegen.');
+const maxDeaths = Number(values['max-deaths']);
+if (!Number.isInteger(maxDeaths) || maxDeaths < 0) throw new Error('--max-deaths muss eine ganze Zahl ab 0 sein.');
+if (!playtestStyles[values.style]) throw new Error('--style muss einer von ' + Object.keys(playtestStyles).join(', ') + ' sein.');
+if (!playtestEndings.includes(values.ending)) throw new Error('--ending muss einer von ' + playtestEndings.join(', ') + ' sein.');
 if (values.model && !process.env.OPENAI_API_KEY) throw new Error('--model benötigt OPENAI_API_KEY.');
 const started = new Date();
 const out = resolve(values.output ?? join('playtest-results', started.toISOString().replaceAll(':', '-')));
@@ -76,7 +84,9 @@ try {
     await page.click('#result .primary');
     const before = await page.advance(100);
     const explored = new Set([before.area]);
-    const plan = createPlaytestPlan();
+    const plan = createPlaytestPlan({ style: values.style, ending: values.ending });
+    const areaTime = {}, areaDeaths = {}, fights = {};
+    let potions = 0;
     const map = await page.keys(['m'], 50);
     const mapShot = map.menu === 'map' ? await screenshot(page, 'karte.png') : null;
     const mapEvent = log('map', { success: map.menu === 'map', state: map, screenshot: mapShot });
@@ -85,10 +95,13 @@ try {
     let strategy = 'weiter', modelRequests = 0, deaths = 0, attacks = 0, dodges = 0, damage = 0, shrineEvent = 0, travelEvent = 0;
     for (let turn = 0; turn < steps; turn++) {
       if (!state.active) {
-        if (deaths >= 2) break;
+        if (deaths >= maxDeaths) break;
+        const fallen = state;
         state = await page.advance(920);
         if (!state.result || state.active) break;
         deaths++;
+        areaDeaths[fallen.region] = (areaDeaths[fallen.region] ?? 0) + 1;
+        for (const name of new Set(fallen.foes.map(foe => foe.boss).filter(Boolean))) if (fights[name]) fights[name].deaths++;
         log('death', { state, screenshot: deaths === 1 ? await screenshot(page, 'tod.png') : null });
         await page.click('#result .primary');
         state = await page.advance(50);
@@ -122,7 +135,21 @@ try {
         state = previous;
         break;
       }
-      damage += Math.max(0, previous.player.hp - state.player.hp);
+      const lost = Math.max(0, previous.player.hp - state.player.hp);
+      const drunk = Math.max(0, (previous.stock.heal ?? 0) - (state.stock.heal ?? 0));
+      damage += lost;
+      potions += drunk;
+      areaTime[previous.region] = (areaTime[previous.region] ?? 0) + Math.max(0, state.ms - previous.ms);
+      for (const name of new Set(previous.foes.map(foe => foe.boss).filter(Boolean))) {
+        const fight = fights[name] ??= { area: previous.region, start: previous.ms, end: null, damage: 0, deaths: 0, potions: 0 };
+        if (fight.end === null) {
+          fight.damage += lost;
+          fight.potions += drunk;
+        }
+      }
+      for (const fight of Object.values(fights))
+        if (fight.end === null && state.defeated.length > previous.defeated.length &&
+            !state.foes.some(foe => fights[foe.boss] === fight)) fight.end = state.ms;
       const event = log('action', { action, state:playtestLogState(state) });
       for(const {type,...effect} of playtestConsequences(previous,state,action)) log(type,effect);
       if (!previous.shrine.active && state.shrine.active && previous.area === state.area) shrineEvent ||= event.id;
@@ -141,7 +168,8 @@ try {
     const last = log('last', { state, screenshot: await screenshot(page, 'spielende.png'), errors: page.errors });
     if (page.errors.length) observations.push({ title: 'JavaScript-Fehler im freien Lauf',
       text: page.errors.join(' | '), refs: [last.id] });
-    summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage, coverage: state.coverage };
+    summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage, potions,
+      ending: state.ending ?? null, coverage: state.coverage, balancing: { areaTime, areaDeaths, fights } };
     if (mapEvent.success) observations.push({ title: 'Karte erreichbar',
       text: 'Der Agent konnte die Karte über M öffnen und danach die Erkundung fortsetzen.', refs: [mapEvent.id] });
     if (shrineEvent) observations.push({ title: 'Erster Rastschrein erreichbar',
@@ -174,6 +202,19 @@ try {
   await browser?.close().catch(error => { failure ??= error; });
 }
 
+function balancingSection({ balancing: { areaTime, areaDeaths, fights }, potions, ending }) {
+  const seconds = ms => (ms / 1000).toFixed(1) + ' s';
+  const areas = Object.entries(areaTime).sort((a, b) => b[1] - a[1]);
+  return ['## Balancing', '',
+    'Ende erreicht: ' + (ending ?? 'nein') + ' · Heiltränke getrunken: ' + potions, '',
+    '| Gebiet | Spielzeit | Tode |', '|---|---:|---:|',
+    ...areas.map(([area, ms]) => '| ' + area + ' | ' + seconds(ms) + ' | ' + (areaDeaths[area] ?? 0) + ' |'), '',
+    '| Boss | Gebiet | Kampfdauer | Schaden erlitten | Tode | Heiltränke |', '|---|---|---:|---:|---:|---:|',
+    ...Object.entries(fights).map(([name, fight]) => '| ' + name + ' | ' + fight.area + ' | ' +
+      (fight.end === null ? 'nicht besiegt' : seconds(fight.end - fight.start)) + ' | ' + Math.round(fight.damage) + ' | ' +
+      fight.deaths + ' | ' + fight.potions + ' |'), ''];
+}
+
 const refs = item => item.refs.map(id => '#' + id).join(', ');
 const entries = items => items.length ? items.map(item =>
   '- **' + item.title + '** — ' + item.text + ' (Log ' + refs(item) + ')').join('\n') : 'Keine Einträge.';
@@ -182,7 +223,8 @@ const markdown = [
   'UTC ' + started.toISOString(),
   values.model ? 'Strategie mit optionalem Modell ' + values.model + ' und lokaler Spielsteuerung.' :
     'Regelbasierte Spielsteuerung im isolierten Chromium.',
-  'Der Agent nutzt Spieltelemetrie und bedient das Spiel über reguläre Eingaben. Die simulierte Spielzeit ist kein Leistungsbenchmark.', '',
+  'Der Agent nutzt Spieltelemetrie und bedient das Spiel über reguläre Eingaben. Die simulierte Spielzeit ist kein Leistungsbenchmark.',
+  'Spielstil **' + playtestStyles[values.style].name + '** · geplantes Ende **' + values.ending + '** · höchstens ' + maxDeaths + ' Tode.', '',
   failure ? '**Lauf abgebrochen.** ' + failure.message :
     'Ende in **' + summary.area + '** nach ' + (summary.ms / 1000).toFixed(1) + ' Spielsekunden. ' +
     summary.areas.length + ' Gebiete, ' + summary.attacks + ' Angriffsversuche, ' + summary.dodges +
@@ -193,6 +235,7 @@ const markdown = [
     '- Bosse — ' + summary.coverage.bosses + ' / ' + summary.coverage.bossesTotal,
     '- Offene Orte — ' + (summary.coverage.open.join(', ') || 'keine'),
     '- Offene Kisten — ' + (summary.coverage.loot.join(', ') || 'keine'), ''] : []),
+  ...(summary.balancing ? balancingSection(summary) : []),
   '## Reproduzierte Bugs', '',
   bugs.length ? bugs.map(bug => [
     '### ' + bug.title, '',
@@ -205,9 +248,12 @@ const markdown = [
   '## Mögliche Weiterentwicklungen', '', entries(proposals), '',
   '## Dateien', '',
   '- [Ereignisprotokoll](ereignisse.ndjson)',
+  '- [Zusammenfassung](zusammenfassung.json)',
   ...(events.some(event => event.type === 'last') ? ['- [Letzter Spielbildschirm](spielende.png)'] : []), ''
 ].join('\n');
 await writeFile(join(out, 'bericht.md'), markdown);
+await writeFile(join(out, 'zusammenfassung.json'), JSON.stringify({ style: values.style, plannedEnding: values.ending,
+  failure: failure?.message ?? null, bugs: bugs.map(bug => bug.title), ...summary }, null, 2) + '\n');
 await writeFile(join(out, 'ereignisse.ndjson'), events.map(event => JSON.stringify(event)).join('\n') + '\n');
 console.log(join(out, 'bericht.md'));
 if (failure) {

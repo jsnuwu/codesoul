@@ -1,0 +1,29 @@
+name: Prüfung
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: index.html bauen und vergleichen
+        run: node scripts/build.mjs --check
+      - name: Syntax prüfen
+        run: for file in src/*.js scripts/*.mjs scripts/playtest/*.mjs; do node --check "$file"; done
+      - name: Gebautes Spiel starten
+        run: node scripts/smoke.mjs --chromium "$(command -v google-chrome)" --no-sandbox
+      - name: Kurzer Playtest
+        run: node scripts/playtest/run.mjs --chromium "$(command -v google-chrome)" --no-sandbox --steps 600 --fail-on-bug --output playtest-results/kurz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playtest-kurz
+          path: playtest-results/kurz
+          if-no-files-found: ignore

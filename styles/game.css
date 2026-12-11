@@ -204,7 +204,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
   .sorted-items{max-height:33dvh;overflow:auto}
   #menuContent.skill-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-#practiceHint{position:absolute;z-index:2;bottom:clamp(125px,18vh,180px);left:50%;transform:translateX(-50%);
+#workshopHint{position:absolute;z-index:2;bottom:clamp(125px,18vh,180px);left:50%;transform:translateX(-50%);
   width:max-content;max-width:88vw;pointer-events:none;background:#142126ef;border:1px solid #ba9972;
   padding:10px 15px;color:#ffe1ad;font-size:clamp(12px,2.1vw,15px);text-align:center}
 .map-select,.map-note-form{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
@@ -306,7 +306,7 @@ body[data-touch] #beginnerGoal{top:68px;right:12px;left:auto;transform:none;max-
 body[data-touch] #notice{top:147px;right:12px;max-width:49vw}
 body[data-touch] #interact{bottom:calc(208px + env(safe-area-inset-bottom));max-width:70vw;text-align:center}
 body[data-touch] .boss{bottom:calc(229px + env(safe-area-inset-bottom))}
-body[data-touch] #riftCharge,body[data-touch] #practiceHint,body[data-touch] #memoryHint{
+body[data-touch] #riftCharge,body[data-touch] #workshopHint,body[data-touch] #memoryHint{
   bottom:calc(267px + env(safe-area-inset-bottom))}
 body[data-touch] .abilities{bottom:calc(180px + env(safe-area-inset-bottom));right:12px;max-width:70vw;font-size:10px}
 body[data-touch] .panel{max-height:calc(100dvh - 26px);overflow:auto}
@@ -316,7 +316,7 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   #menuContent.inventory .item-tabs{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-height:500px){
-  body[data-touch] #riftCharge,body[data-touch] #practiceHint,body[data-touch] #memoryHint{bottom:145px;max-width:38vw}
+  body[data-touch] #riftCharge,body[data-touch] #workshopHint,body[data-touch] #memoryHint{bottom:145px;max-width:38vw}
   body[data-touch] #interact{bottom:92px;max-width:36vw}
   body[data-touch] .boss{bottom:57px;width:33vw}
   body[data-touch] .abilities{bottom:179px;max-width:30vw}

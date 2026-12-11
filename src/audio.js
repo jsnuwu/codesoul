@@ -237,7 +237,7 @@ export class GameAudio {
     this.updateAmbience(now);
     if(!master || !music) return;
     if(now<this.nextPhrase) return;
-    const notes=areaNotes[this.game.profile.area];
+    const notes=areaNotes[this.game.profile.area]??areaNotes[0];
     const root=notes[this.phrase%notes.length];
     this.phrase++;
     this.nextPhrase=now+3.1;

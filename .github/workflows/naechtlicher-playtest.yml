@@ -1,0 +1,52 @@
+name: Nächtlicher Playtest
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  spielen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { style: entdecker, ending: share, deaths: 2 }
+          - { style: entdecker, ending: release, deaths: 2 }
+          - { style: vorsichtig, ending: share, deaths: 2 }
+          - { style: aggressiv, ending: share, deaths: 4 }
+          - { style: speedrun, ending: share, deaths: 5 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Komplettlauf
+        run: >
+          node scripts/playtest/run.mjs --chromium "$(command -v google-chrome)" --no-sandbox --fail-on-bug
+          --style ${{ matrix.style }} --ending ${{ matrix.ending }} --max-deaths ${{ matrix.deaths }}
+          --output playtest-results/${{ matrix.style }}-${{ matrix.ending }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playtest-${{ matrix.style }}-${{ matrix.ending }}
+          path: playtest-results/${{ matrix.style }}-${{ matrix.ending }}
+          retention-days: 14
+
+  uebersicht:
+    needs: spielen
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playtest-*
+          path: playtest-results
+      - name: Übersicht schreiben
+        run: node scripts/playtest/overview.mjs playtest-results >> "$GITHUB_STEP_SUMMARY"

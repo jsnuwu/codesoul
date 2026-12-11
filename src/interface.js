@@ -48,7 +48,7 @@ export class GameInterface {
     this.guardControl=document.querySelector('#guardControl');
     this.riftCharge=document.querySelector('#riftCharge');
     this.riftProgress=document.querySelector('#riftProgress');
-    this.practiceHint=document.querySelector('#practiceHint');
+    this.workshopHint=document.querySelector('#workshopHint');
     this.beginnerGoal=document.querySelector('#beginnerGoal');
     this.importDraft=null;
     this.memoryHint=document.querySelector('#memoryHint');
@@ -1122,7 +1122,7 @@ export class GameInterface {
       playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
-      workshop:'practice-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
+      workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
@@ -1251,7 +1251,8 @@ export class GameInterface {
         site.reflection?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
       shrine?(game.profile.shrines.includes(game.area().id)?'[E] Rasten · [T] Schreinmenü':'[E] Rastschrein aktivieren'):
-      exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):'';
+      exit?(world.exitPrompt(exit)||'[E] Nach '+areas[exit.index].name):
+      roaming && world.chestAbove()?'Die Kiste liegt höher · über den Hang hinaufsteigen':'';
     const shown=prompt.replaceAll('[E]','['+game.input.label('interact')+']').replaceAll('[T]','['+game.input.label('shrine')+']');
     if(ui.interact.textContent!==shown){
       ui.interact.textContent=shown;
@@ -1278,9 +1279,9 @@ export class GameInterface {
       (workshop.mode==='guard'?'Übungshieb · '+key('guard')+' halten':
         workshop.damage+' Schaden · '+workshop.cost+' AP · '+(workshop.broken?'Haltung gebrochen':Math.round(workshop.dummy.posture)+' / 76 Haltung')):
       '';
-    ui.practiceHint.hidden=!report || Boolean(ui.menuType);
+    ui.workshopHint.hidden=!report || Boolean(ui.menuType);
     const reportText=workshop && report?report+' · '+key('interact')+': Probe ändern':report;
-    if(ui.practiceHint.textContent!==reportText) ui.practiceHint.textContent=reportText;
+    if(ui.workshopHint.textContent!==reportText) ui.workshopHint.textContent=reportText;
     ui.memoryHint.hidden=!world.memory || Boolean(ui.menuType);
     if(world.memory) ui.memoryHint.textContent='Boss-Erinnerung · '+(game.input.device==='pad'?
       'View → Erinnerung verlassen':key('shrine')+' Zurück zum Rastschrein');

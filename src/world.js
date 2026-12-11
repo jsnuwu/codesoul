@@ -734,6 +734,12 @@ export class World {
     game.saveProfile();
   }
 
+  chestAbove() {
+    const {player}=this.game;
+    return this.chests.find(chest=>chest.state!=='empty' && this.chestVisible(chest) &&
+      Math.hypot(player.x-chest.x-.52,player.y-chest.y-.37)<1.64 && chest.z-player.elevation>=.65);
+  }
+
   nearbyChest() {
     const game = this.game;
     const world = this;
