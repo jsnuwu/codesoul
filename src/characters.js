@@ -1,6 +1,214 @@
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
 
+const figureView=[.6,.6,.552];
+const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
+const figureTints=new Map();
+
+export function figureTint(color,toward,amount){
+  if(amount<=.004 || !color.startsWith('#')) return color;
+  const key=color+toward+Math.round(amount*50);
+  let cached=figureTints.get(key);
+  if(cached) return cached;
+  const read=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const from=read(color),to=read(toward),step=Math.round(amount*50)/50;
+  cached='#'+from.map((v,i)=>Math.round(v+(to[i]-v)*step).toString(16).padStart(2,'0')).join('')+color.slice(7);
+  figureTints.set(key,cached);
+  return cached;
+}
+
+function figureHull(points){
+  if(points.length<4) return points;
+  const sorted=[...points].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lower=[],upper=[];
+  for(const p of sorted){
+    while(lower.length>1 && turn(lower.at(-2),lower.at(-1),p)<=0) lower.pop();
+    lower.push(p);
+  }
+  for(let i=sorted.length-1;i>=0;i--){
+    const p=sorted[i];
+    while(upper.length>1 && turn(upper.at(-2),upper.at(-1),p)<=0) upper.pop();
+    upper.push(p);
+  }
+  return lower.slice(0,-1).concat(upper.slice(0,-1));
+}
+
+export function figureKit(r,place,{outline='#0b1116',flash=0,ink=32}={}){
+  const parts=[];
+  const deep=r.reveal?r.reveal():0;
+  const width=clamp(r.scale*.027,1,4.4);
+  const brighten=color=>{
+    if(flash) color=figureTint(color,'#fff1d2',flash*.72);
+    return deep?figureTint(color,'#f4ecd6',deep*.34):color;
+  };
+  const toWorld=([f,s,h])=>place(f,s,h);
+  const depthOf=([x,y,z])=>x+y+.92*z;
+  const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  function tone(ramp,normal){
+    const lit=dot(normal,figureLight);
+    return brighten(ramp[Math.min(ramp.length-1,lit>.64?0:lit>.2?1:lit>-.3?2:3)]);
+  }
+  function add(faces,center,lines=[]){
+    if(faces.length || lines.length) parts.push({faces,lines,depth:depthOf(toWorld(center))});
+  }
+  const detail=clamp(r.scale/86,.5,1)*(1-deep*.42);
+  function lathe(a,b,profile,ramp,{seg=10,ratio=1,arc=null,roll=0,cull=true}={}){
+    seg=Math.max(5,Math.round(seg*detail));
+    const axis=sub(b,a),length=Math.hypot(...axis)||1,dir=axis.map(v=>v/length);
+    const reference=Math.abs(dir[1])<.9?[0,1,0]:[1,0,0];
+    const e1=unit(sub(reference,dir.map(v=>v*dot(reference,dir))));
+    const e2=cross(dir,e1);
+    const [start,end]=arc??[0,Math.PI*2];
+    const steps=arc?Math.max(2,Math.round(seg*(end-start)/(Math.PI*2))):seg;
+    const rings=profile.map(([t,radius])=>{
+      const middle=a.map((v,i)=>v+axis[i]*t);
+      return {middle:toWorld(middle),points:Array.from({length:steps+(arc?1:0)},(_,j)=>{
+        const angle=start+(end-start)*j/steps+roll;
+        const u=Math.cos(angle)*radius*ratio,w=Math.sin(angle)*radius;
+        return toWorld(middle.map((v,i)=>v+e1[i]*u+e2[i]*w));
+      })};
+    });
+    const faces=[];
+    for(let i=1;i<rings.length;i++){
+      const low=rings[i-1],high=rings[i];
+      const count=arc?steps:steps;
+      for(let j=0;j<count;j++){
+        const n=arc?j+1:(j+1)%steps;
+        const points=[low.points[j],low.points[n],high.points[n],high.points[j]];
+        const center=points.reduce((sum,p)=>sum.map((v,k)=>v+p[k]/4),[0,0,0]);
+        const axisPoint=low.middle.map((v,k)=>(v+high.middle[k])/2);
+        const normal=unit(sub(center,axisPoint));
+        if(cull && dot(normal,figureView)<-.06) continue;
+        faces.push({points,color:tone(ramp,normal)});
+      }
+    }
+    add(faces,a.map((v,i)=>(v+b[i])/2));
+  }
+  function blob(center,front,side,height,ramp,options={}){
+    const [f,s,h]=center;
+    const shape=options.shape??[[0,0],[.1,.62],[.3,.93],[.55,1],[.78,.9],[.93,.6],[1,0]];
+    lathe([f,s,h-height],[f,s,h+height],shape.map(([t,k])=>[t,k*front]),ramp,{...options,ratio:side/front});
+  }
+  function limb(a,b,ra,rb,ramp,options={}){
+    const length=Math.hypot(...sub(b,a))||1;
+    lathe(a,b,[[-ra/length,0],[-ra*.55/length,ra*.84],[0,ra],[1,rb],[1+rb*.55/length,rb*.84],[1+rb/length,0]],ramp,
+      {seg:options.seg??8,...options});
+  }
+  function panel(points,color,{cull=false,depth=0}={}){
+    const world=points.map(toWorld);
+    if(cull){
+      const normal=unit(cross(sub(world[1],world[0]),sub(world[2],world[0])));
+      if(dot(normal,figureView)<0) return;
+    }
+    const center=points.reduce((sum,p)=>sum.map((v,k)=>v+p[k]/points.length),[0,0,0]);
+    center[0]+=depth;
+    add([{points:world,color:brighten(color)}],center);
+  }
+  function shade(points,ramp,options={}){
+    const world=points.map(toWorld);
+    const normal=unit(cross(sub(world[1],world[0]),sub(world[2],world[0])));
+    const facing=dot(normal,figureView);
+    if(options.cull && facing<0) return;
+    const center=points.reduce((sum,p)=>sum.map((v,k)=>v+p[k]/points.length),[0,0,0]);
+    add([{points:world,color:tone(ramp,facing<0?normal.map(v=>-v):normal)}],center);
+  }
+  function line(points,color,size,{halo=true}={}){
+    const center=points.reduce((sum,p)=>sum.map((v,k)=>v+p[k]/points.length),[0,0,0]);
+    add([],center,[{points:points.map(toWorld),color:brighten(color),size,halo}]);
+  }
+  function worldPart(faces){
+    if(!faces.length) return;
+    const all=faces.flatMap(face=>face.points);
+    parts.push({faces:faces.map(face=>({points:face.points,color:brighten(face.color)})),lines:[],ordered:true,
+      depth:all.reduce((sum,p)=>sum+depthOf(p),0)/all.length});
+  }
+  function draw(){
+    const {ctx}=r;
+    ctx.save();
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    let seed=0;
+    const area=points=>Math.abs(points.reduce((sum,p,i)=>{
+      const q=points[(i+1)%points.length];
+      return sum+p[0]*q[1]-q[0]*p[1];
+    },0))*.5;
+    for(const part of parts) part.screen=part.faces.map(face=>face.points.map(p=>r.project(...p)));
+    const inked=new Set();
+    if(ink && r.surfaceFace && r.captureSurface){
+      const ranked=parts.flatMap(part=>part.faces.map((face,i)=>({face,size:area(part.screen[i])})))
+        .filter(entry=>entry.size>=45).sort((a,b)=>b.size-a.size).slice(0,ink);
+      for(const entry of ranked) inked.add(entry.face);
+    }
+    for(const part of parts.sort((a,b)=>a.depth-b.depth)){
+      const screen=part.screen;
+      const hull=screen.length?figureHull(screen.flat()):null;
+      if(outline && hull){
+        ctx.beginPath();
+        for(const points of part.ordered?screen:[hull]){
+          points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+          ctx.closePath();
+        }
+        ctx.strokeStyle=outline;
+        ctx.lineWidth=width;
+        ctx.stroke();
+      }
+      const typography=r.captureSurface?r.game?.typography:null;
+      if(part.ordered){
+        part.faces.forEach((face,i)=>{
+          if(inked.has(face)) r.surfaceFace(screen[i],face.color,seed++,'gear');
+          else r.polygon(screen[i],face.color);
+          ctx.strokeStyle=face.color;
+          ctx.lineWidth=.8;
+          ctx.stroke();
+        });
+      }else{
+        const buckets=new Map();
+        part.faces.forEach((face,i)=>{
+          if(!buckets.has(face.color)) buckets.set(face.color,[]);
+          const points=screen[i];
+          const signed=points.reduce((sum,p,k)=>{const q=points[(k+1)%points.length];return sum+p[0]*q[1]-q[0]*p[1];},0);
+          buckets.get(face.color).push(signed<0?[...points].reverse():points);
+        });
+        if(typography && hull) typography.occludeInk(hull);
+        for(const [color,shapes] of buckets){
+          ctx.beginPath();
+          for(const points of shapes){
+            points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+            ctx.closePath();
+          }
+          ctx.fillStyle=color;
+          ctx.fill();
+          ctx.strokeStyle=color;
+          ctx.lineWidth=.8;
+          ctx.stroke();
+        }
+        if(typography) part.faces.forEach((face,i)=>{
+          if(inked.has(face)) typography.stampInk(screen[i],seed++,'gear');
+        });
+      }
+      for(const stroke of part.lines){
+        const points=stroke.points.map(p=>r.project(...p));
+        ctx.beginPath();
+        points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+        if(outline && stroke.halo){
+          ctx.strokeStyle=outline;
+          ctx.lineWidth=Math.max(1,r.scale*stroke.size)+width*1.3;
+          ctx.stroke();
+        }
+        ctx.strokeStyle=stroke.color;
+        ctx.lineWidth=Math.max(.7,r.scale*stroke.size);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  return {lathe,blob,limb,panel,shade,line,worldPart,draw,deep};
+}
+
 export class CharacterRenderer {
   constructor(game) {
     this.game = game;
@@ -53,7 +261,7 @@ export class CharacterRenderer {
     const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
     const twist=(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
     const weight=usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
-    const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.22:.14):0;
+    const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.25:.17):0;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const fall=combat.playerDeath?clamp(combat.playerDeath.age/.65,0,1)**1.65:0;
     const buckled=combat.guardBreak>0?Math.sin((1-combat.guardBreak/.85)*Math.PI)**.72:0;
@@ -61,17 +269,23 @@ export class CharacterRenderer {
     const turn=game.roll?rollPhase*Math.PI*2:-fall*1.35-buckled*.29-hit*.075;
     const tuck=game.roll?Math.sin(rollPhase*Math.PI)*.34:fall*.25+buckled*.28;
     const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
-    const faces=[];
+    const weaponFaces=[];
     const bladeSparks=[];
-    const palette=a.flash
-      ? {steel:['#fff0ce','#dfa779','#a76e57'],trim:['#ffe6af','#d39763','#9c6845'],cloth:['#ddaf88','#a46959','#80514c']}
-      : {steel:['#c0c6c3','#7c8790','#353f4b'],trim:['#cfbd9d','#847965','#534e4c'],cloth:['#677478','#48575f','#293740']};
-    if(!a.flash){
-      palette.steel=armorItems[body]?.colors||palette.cloth;
-      if(body==='citycoat') palette.cloth=['#8d7165','#67505a','#493743'];
-      if(body==='woven') palette.cloth=['#637069','#42544c','#2b3a36'];
-    }
-    const breath=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
+    const ramp=colors=>[figureTint(colors[0],'#fff6e4',.22),...colors];
+    const cloth=ramp(body==='citycoat'?['#8d7165','#67505a','#493743']:body==='woven'?['#637069','#42544c','#2b3a36']:
+      ['#6f7f86','#4f5f68','#33424c']);
+    const trousers=['#5a6470','#434c58','#30363f','#21252c'];
+    const armorColors=ramp(armorItems[body]?.colors||['#c0c6c3','#7c8790','#353f4b']);
+    const leather=['#b07a4c','#83532f','#5c3820','#3a2415'];
+    const metal=['#f4f2e8','#c3cbcc','#848f97','#4c5660'];
+    const trim=['#e8d6b0','#cfbd9d','#847965','#534e4c'];
+    const scarfColors=['#c47f6c','#9a5d52','#74443f','#4f2f30'];
+    const veil=ramp(armorItems[head]?.colors||['#525660','#30333b','#23282f']);
+    const bob=moving?Math.abs(stride)*.12:0;
+    const kit=figureKit(sceneRenderer,(front,side,height)=>point(side,front,height>.42?height+bob:height),
+      {flash:a.flash?1:0,ink:46});
+    const breathe=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
+    const palette={trim:trim.slice(1)};
     function point(side,front,height){
       if(usingGleve||fencing){
         const upper=clamp(height/.84,0,1);
@@ -80,7 +294,7 @@ export class CharacterRenderer {
         [side,front]=[side*c+front*s,front*c-side*s+weight*(.28+upper*.72)];
         height-=gleveThrust*.066*upper;
       }
-      const vertical=height+breath*Math.max(0,height-.41)-.61;
+      const vertical=height+breathe*Math.max(0,height-.41)-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
       const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
       return [
@@ -90,224 +304,126 @@ export class CharacterRenderer {
       ];
     }
     function face(points,color){
-      const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
-      faces.push({points:points.map(p=>sceneRenderer.project(...p)),color,depth,seed:faces.length});
-    }
-    function armor(side,front,height,lowerWidth,lowerDepth,upperWidth,upperDepth,thickness,colors){
-      function section(w,d,z){
-        return Array.from({length:8},(_,i)=>{
-          const angle=(i+.5)*Math.PI/4;
-          return point(side+Math.cos(angle)*w/2,front+Math.sin(angle)*d/2,z);
-        });
-      }
-      const low=section(lowerWidth,lowerDepth,height);
-      const high=section(upperWidth,upperDepth,height+thickness);
-      for(let i=0;i<8;i++){
-        const next=(i+1)%8;
-        const light=Math.cos(direction+(i+1)*Math.PI/4-.45);
-        face([low[i],low[next],high[next],high[i]],colors[light>.55?0:light>-.2?1:2]);
-      }
-      face(high,colors[0]);
+      weaponFaces.push({points,color});
     }
     sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
       const step=usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
-      armor(leg*.139,foot+.09,.02,.127,.29,.132,.21,.093,palette.steel);
-      armor(leg*.145,foot*.65,.104,.099,.13,.151,.145,.208,palette.cloth);
-      armor(leg*.143,foot*.38,.302,.138,.165,.164,.178,.18,palette.cloth);
-      armor(leg*.15,foot*.34+.062,.294,.105,.066,.132,.075,.08,palette.steel);
+      const raise=moving?Math.max(0,Math.sin(game.time*(use?9:combat.sprinting?21:15)+(leg>0?Math.PI*.5:-Math.PI*.5)))*.07:0;
+      const ankle=[foot,leg*.115,.1+raise];
+      const knee=[foot*.5+.05+raise*.6,leg*.11,.31+raise*.5];
+      const hip=[0,leg*.09,.52];
+      kit.limb(knee,hip,.066,.085,trousers);
+      kit.limb(ankle,knee,.054,.064,trousers);
+      kit.blob([knee[0]+.05,knee[1],knee[2]+.01],.046,.058,.055,metal,{seg:8});
+      kit.limb([foot-.005,leg*.115,.08+raise],[foot,leg*.115,.2+raise],.068,.064,leather,{seg:8});
+      kit.blob([foot+.06,leg*.12,.065+raise],.13,.074,.062,leather,{seg:9});
+      kit.line([[foot-.02,leg*.115,.205+raise],[foot+.06,leg*.115,.2+raise]],trim[1],.012,{halo:false});
     }
     {
       const wind=.028*Math.sin(game.time*2.35+a.x*.9+a.y*.7);
       const trail=moving?(combat.sprinting?(longCoat?.31:.17):.09):.013;
-      for(let i=0;i<5;i++){
-        const side=(i-2)*.103;
-        const hem=.12+(i*3%5)*.045;
-        const drape=wind+.026*Math.sin(game.time*(moving?11:3)+i*.81);
-        face([point(side-.065,-.14,.59),point(side+.058,-.14,.59),
-          point(side+.07,-.24+drape-trail,hem+.09),point(side+.017,-.26+drape-trail,hem),
-          point(side-.052,-.24+drape-trail,hem+.045)],palette.cloth[1+i%2]);
-        face([point(side-.052,.135,.55),point(side+.054,.135,.55),
-          point(side+.067,.19+drape,hem+.13),point(side-.037,.176+drape,hem+.07)],
-          palette.cloth[i%2]);
-      }
-      for(const side of [-.135,-.045,.055,.145]){
-        const hem=.18+Math.abs(side)*.35;
-        const sway=Math.sin(game.time*(moving?9:2)+side*19)*.026;
-        face([point(side-.019,-.154,.58),point(side+.005,-.156,.57),
-          point(side+.055,-.255+sway,hem),point(side+.016,-.259+sway,hem-.025)],
-          palette.cloth[0]);
-      }
-      armor(0,-.018,.42,.46,.3,.34,.25,.25,palette.cloth);
-      const falloff=.06+Math.abs(stride)*.36;
       for(const wing of [-1,1]){
-        const tail=.15+Math.sin(game.time*(longCoat&&moving?9.8:4.2)+wing)*.043+falloff+
-          (longCoat?moving&&combat.sprinting?.34:.10:0);
-        const edge=longCoat?.12:0;
-        face([point(wing*.07,-.15,.82),point(wing*.22,-.12,.72),point(wing*.24,-tail-.15,.37),
-          point(wing*.18,-tail-.21,.24-edge),point(wing*.08,-tail-.22,.35-edge)],palette.cloth[1]);
-        face([point(wing*.19,-.13,.77),point(wing*.224,-.15,.71),point(wing*.26,-tail-.15,.37),
-          point(wing*.23,-tail-.17,.35-edge)],palette.trim[1]);
+        const sway=wind+.03*Math.sin(game.time*(moving?11:3)+wing);
+        const hem=(longCoat?.16:.3)-Math.abs(stride)*.15;
+        kit.shade([[-.13,wing*.05,.9],[-.15,wing*.24,.86],[-.27-trail+sway,wing*.27,hem],[-.3-trail+sway,wing*.05,hem-.03]],cloth);
       }
     }
-    armor(0,0,.49,.35,.245,.35,.265,.15,palette.cloth);
-    armor(0,.01,.620,.31,.225,.423,.273,.197,palette.steel);
-    armor(0,0,.806,.425,.26,.29,.204,.106,palette.steel);
-    armor(0,.01,.49,.36,.28,.39,.278,.061,palette.trim);
-    const badge=a.flash?'#fff0c1':'#c6a579';
-    const cloth=a.flash?'#dca47b':'#8c5a51';
-    face([point(-.19,.047,.89),point(-.078,.151,.848),point(.035,.154,.866),
-      point(.173,.061,.914),point(.064,.061,.974),point(-.092,.047,.957)],cloth);
-    const scarf=.054*Math.sin(game.time*4.3)+Math.abs(stride)*.36;
-    face([point(-.096,-.13,.934),point(-.171,-.08,.907),point(-.242,-.38-scarf,.77),
-      point(-.267,-.55-scarf,.49),point(-.183,-.48-scarf,.58),point(-.116,-.30,.81)],cloth);
-    face([point(-.094,.139,.846),point(-.012,.186,.781),point(.041,.183,.81),
-      point(-.055,.141,.854)],badge);
-    face([point(.102,.144,.49),point(.169,.146,.49),point(.166,.158,.453),point(.109,.160,.45)],badge);
+    const skirtLow=longCoat?.2:.33;
+    kit.lathe([0,0,skirtLow],[0,0,.6],[[0,.2],[.45,.178],[1,.152]],cloth,{ratio:1.14,seg:12});
+    kit.lathe([0,0,.57],[0,0,.63],[[0,.158],[1,.158]],leather,{ratio:1.15,seg:12});
+    kit.panel([[.158,-.04,.575],[.158,.04,.575],[.158,.04,.625],[.158,-.04,.625]].map(([f,s,h])=>[f+.012,s,h]),metal[1]);
+    kit.blob([.02,.2,.52],.065,.042,.06,leather,{seg:7});
+    kit.lathe([0,0,.6],[0,0,.99],[[0,.152],[.35,.16],[.75,.172],[1,.125]],cloth,{ratio:1.17,seg:12});
+    kit.lathe([0,0,.71],[0,0,.95],[[0,.164],[.5,.182],[1,.152]],armorColors,
+      {ratio:1.16,seg:14,arc:[-Math.PI/2-.95,-Math.PI/2+.95]});
+    kit.line([[.185,-.1,.84],[.198,0,.87],[.185,.1,.84]],metal[0],.012,{halo:false});
     if(longCoat){
       for(const wing of [-1,1]){
-        face([point(wing*.17,.16,.87),point(wing*.064,.178,.69),point(wing*.026,.183,.50),
-          point(wing*.079,.174,.50),point(wing*.205,.152,.78)],palette.steel[0]);
-        for(let i=0;i<4;i++){
-          const h=.55+i*.068,side=wing*(.064+i*.021);
-          const stud=body==='citycoat'?'#d9b48c':palette.trim[1];
-          face([point(side-.012,.187,h),point(side,.191,h+.013),
-            point(side+.012,.188,h),point(side,.19,h-.016)],stud);
-        }
+        for(let i=0;i<3;i++) kit.blob([.25,wing*(.06+i*.02),.84-i*.09],.018,.018,.018,body==='citycoat'?trim:metal,{seg:6});
       }
     }
     if(['frostscale','basaltmail','rootcoat'].includes(body)){
-      for(let row=0;row<3;row++){
-        for(let i=0;i<4;i++){
-          const side=(i-1.6)*.080+(row%2)*.016;
-          const height=.65+row*.069;
-          const front=.151+row*.005;
-          face([point(side-.031,front,height+.039),point(side+.039,front,height+.034),
-            point(side+.036,front+.011,height+.004),point(side-.002,front+.012,height-.019),
-            point(side-.032,front+.008,height+.008)],palette.steel[(i+row)%3]);
-        }
-      }
+      for(let row=0;row<3;row++) for(let i=0;i<3;i++)
+        kit.blob([.24,(i-1)*.085+(row%2)*.03,.69+row*.075],.022,.035,.028,armorColors,{seg:6});
     }
+    kit.lathe([0,0,.92],[0,0,.995],[[0,.145],[.5,.13],[1,.1]],scarfColors,{ratio:1.12,seg:10});
     {
-      face([point(-.19,.175,.84),point(-.09,.18,.89),point(.17,.151,.65),
-        point(.06,.158,.616)],palette.cloth[0]);
-      for(let i=0;i<4;i++){
-        const side=-.145+i*.062;
-        const height=.831-i*.051;
-        face([point(side,.184,height),point(side+.028,.184,height+.013),
-          point(side+.037,.184,height+.001),point(side+.009,.184,height-.012)],palette.trim[1]);
-      }
+      const flutter=.054*Math.sin(game.time*4.3)+Math.abs(stride)*.36;
+      kit.shade([[-.1,-.09,.99],[-.14,-.02,.97],[-.42-flutter,-.06,.74],[-.5-flutter,-.15,.56],[-.33-flutter,-.15,.8]],scarfColors);
     }
+    kit.blob([0,-.235,.9],.11,.1,.08,metal,{seg:10,shape:[[0,.75],[.3,1],[.6,.92],[.85,.62],[1,0]]});
+    kit.lathe([0,-.26,.8],[0,-.28,.86],[[0,.12],[1,.12]],metal,{seg:9,ratio:1.05,arc:[-Math.PI*1.1,.1]});
+    kit.line([[.07,-.25,.97],[-.05,-.27,.98]],'#ffffff',.01,{halo:false});
+    kit.blob([0,.225,.88],.08,.07,.055,leather,{seg:8});
+    kit.line([[.17,.14,.96],[.2,-.06,.64]],leather[2],.02,{halo:false});
+    const gripFor=(weapon,side)=>{
+      if(weapon.block){
+        const raised=combat.guarding;
+        const swinging=game.attack && combat.swingSide===side;
+        const bash=swinging?Math.sin((1-game.attack/weapon.duration)*Math.PI):0;
+        return [.24+bash*.48-hit*.15,(raised?.05:.37)-.06,(raised?.99:.65)+bash*.12-buckled*.22];
+      }
+      const swinging=game.attack && combat.swingSide===side;
+      const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
+      const thrust=(glaive||weapon.style==='rapier') && swinging?gleveThrust:0;
+      const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
+      const driving=swinging && weapon.technique==='Glockenbrecher'?clamp((game.attack-weapon.impact)/.3,0,1):0;
+      return [.22+thrust*.56,side*(.335-thrust*.19),.61+thrust*.13+raising*.38+driving*.44];
+    };
+    const mainWeapon=game.attack&&combat.swingSide===1?activeWeapon:game.equipped();
+    const offWeapon=!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal'?
+      (game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand]):null;
     for(const side of [-1,1]){
-      const shoulder=side*.27;
-      if(side<0){
-        armor(shoulder,0,.773,.218,.257,.117,.17,.171,palette.steel);
-        armor(shoulder,.036,.915,.156,.17,.064,.11,.056,palette.trim);
-      } else {
-        armor(shoulder,0,.76,.14,.18,.12,.15,.13,palette.cloth);
-      }
+      const shoulder=[0,side*.215,.86];
+      let hand;
       if(lift && (side===1 || use.id==='heal')){
-        const handSide=shoulder*(1-.79*lift);
         const handing=use.recipient==='companion';
-        const handFront=.095+(handing?.49:.18)*lift;
-        const handHeight=.54+(handing?.05:.49)*lift;
-        const pin=(offset,front,height)=>point(handSide+offset,handFront+front,handHeight+height);
-        face([point(shoulder-.06,.045,.79),point(shoulder+.06,.045,.79),pin(.052,-.015,0),pin(-.052,-.015,0)],palette.cloth[1]);
-        armor(handSide,handFront,handHeight,.092,.084,.085,.076,.085,palette.cloth);
-        if(use.id==='focus'){
-          const rise=.16*(1-.67*lift);
-          const tilt=.14*lift;
-          face([pin(-.065,0,.035),pin(.065,0,.035),pin(.068,-tilt,rise+.047),pin(-.068,-tilt,rise+.047)],'#52836a');
-          face([pin(-.066,-tilt,rise+.046),pin(.067,-tilt,rise+.046),pin(.063,-tilt-.06,rise+.063),pin(-.06,-tilt-.06,rise+.063)],'#c4e7d2');
-          face([pin(-.063,-.004,.065),pin(.061,-.004,.065),pin(.067,-tilt*.36,.074+rise*.36),pin(-.064,-tilt*.36,.074+rise*.36)],'#94d6ac');
-        } else if(side<0 && !use.committed){
-          armor(handSide,handFront,handHeight+.067,.075,.05,.075,.05,.097,palette.trim);
-        }
-        continue;
+        hand=[.095+(handing?.49:.18)*lift,side*.27*(1-.79*lift),.54+(handing?.05:.49)*lift];
+      }else if(unarmed){
+        const punch=game.attack && combat.swingSide===side?Math.sin(Math.PI*(1-game.attack/weapons.fists.duration)):0;
+        hand=[.24+.57*punch,side*.27*(1-.45*punch),.73+.14*punch-.06];
+      }else if(side===1 && !use){
+        hand=gripFor(mainWeapon,1);
+      }else if(side===-1 && offWeapon){
+        hand=gripFor(offWeapon,-1);
+      }else{
+        const swing=moving?-stride*side*1.4:0;
+        hand=[.07+swing,side*.27,.5];
       }
-      if(unarmed){
-        const punch=game.attack && combat.swingSide===side?
-          Math.sin(Math.PI*(1-game.attack/weapons.fists.duration)):0;
-        const handSide=shoulder*(1-.45*punch);
-        const handFront=.24+.57*punch;
-        const handHeight=.73+.14*punch;
-        face([point(shoulder-.053,.06,.794),point(shoulder+.053,.06,.794),
-          point(handSide+.057,handFront,handHeight),point(handSide-.057,handFront,handHeight)],
-          palette.cloth[1]);
-        armor(handSide,handFront,handHeight-.042,.113,.113,.106,.106,.091,palette.cloth);
-        continue;
-      }
-      if((usingGleve||fencing) && side===combat.swingSide){
-        const handSide=side*(.335-gleveThrust*.19);
-        const handFront=.22+gleveThrust*.56;
-        const handHeight=.61+gleveThrust*.13;
-        face([point(shoulder-.071,.05,.80),point(shoulder+.071,.05,.80),
-          point(handSide+.061,handFront,handHeight),point(handSide-.061,handFront,handHeight)],palette.cloth[1]);
-        armor(handSide,handFront,handHeight-.04,.119,.122,.11,.115,.092,palette.steel);
-        continue;
-      }
-      armor(shoulder,side*.018,.645,.112,.129,.15,.146,.17,palette.cloth);
-      armor(shoulder,.066,.53,.088,.117,.13,.135,.14,palette.cloth);
-      armor(shoulder,.095,.54,.15,.18,.15,.16,.115,palette.cloth);
-      {
-        for(const height of [.60,.67,.73]){
-          armor(shoulder,.025,height,.145,.176,.143,.174,.02,palette.steel);
-        }
+      const reach=[hand[0]-shoulder[0],hand[1]-shoulder[1],hand[2]-shoulder[2]];
+      const span=Math.hypot(...reach);
+      const bend=Math.max(0,.46-span)*.9;
+      const elbow=[shoulder[0]+reach[0]*.5-bend*.5-.03,shoulder[1]+reach[1]*.5+side*(.06+bend*.4),shoulder[2]+reach[2]*.5-bend*.25];
+      kit.limb(shoulder,elbow,.072,.06,cloth,{seg:8});
+      kit.limb(elbow,hand,.06,.052,leather,{seg:8});
+      kit.line([[elbow[0]+(hand[0]-elbow[0])*.35,elbow[1]+(hand[1]-elbow[1])*.35,elbow[2]+(hand[2]-elbow[2])*.35+.055],
+        [elbow[0]+(hand[0]-elbow[0])*.35,elbow[1]+(hand[1]-elbow[1])*.35,elbow[2]+(hand[2]-elbow[2])*.35-.055]],trim[1],.01,{halo:false});
+      kit.blob(hand,.058,.052,.052,leather,{seg:8});
+      if(lift && (side===1 || use.id==='heal') && use.id==='focus'){
+        const rise=.16*(1-.67*lift),tilt=.14*lift;
+        kit.limb([hand[0]-tilt*.2,hand[1],hand[2]+.04],[hand[0]-tilt,hand[1],hand[2]+rise+.06],.06,.05,['#a9e8c4','#7cc59b','#52836a','#2f5a45']);
+        kit.blob([hand[0]-tilt,hand[1],hand[2]+rise+.08],.03,.03,.03,['#e9fff0','#c4e7d2','#94d6ac','#52836a']);
       }
     }
-    armor(0,0,.88,.19,.19,.18,.18,.095,palette.cloth);
-    {
-      const veil=armorItems[head]?.colors||['#525660','#30333b','#23282f'];
-      armor(0,0,.944,.171,.187,.178,.171,.255,veil);
-      armor(0,.055,.909,.204,.135,.213,.143,.08,palette.cloth);
-      face([point(-.10,.106,1.083),point(.10,.106,1.081),point(.074,.130,1.019),
-        point(-.065,.128,1.027)],'#282b32');
-      face([point(-.071,.133,1.060),point(-.013,.138,1.058),point(-.019,.136,1.042),
-        point(-.072,.133,1.044)],'#b6a58c');
-      face([point(.016,.139,1.059),point(.074,.133,1.060),point(.068,.135,1.043),
-        point(.022,.137,1.041)],'#b6a58c');
-      if(foundryVisor){
-        armor(0,-.021,1.10,.211,.216,.132,.163,.161,veil);
-        face([point(-.123,.133,1.165),point(.127,.133,1.165),point(.107,.183,1.057),
-          point(.052,.195,.972),point(-.058,.195,.972),point(-.107,.184,1.055)],veil[1]);
-        face([point(-.104,.191,1.089),point(.103,.191,1.089),point(.089,.197,1.065),
-          point(-.088,.197,1.065)],'#311e26');
-        face([point(-.096,.199,1.082),point(.096,.199,1.083),point(.080,.204,1.073),
-          point(-.081,.204,1.072)],'#ffc873');
-        face([point(-.014,.193,1.163),point(.018,.19,1.162),point(.015,.209,1.109),
-          point(-.019,.206,1.109)],veil[0]);
-      }else{
-        const brim=[];
-        const seam=[];
-        const crown=[];
-        for(let i=0;i<20;i++){
-          const angle=i*Math.PI/10;
-          const jitter=1+(i*7%5-2)*.023;
-          const side=Math.cos(angle)*(head==='reedhood'?.205:.35)*jitter;
-          const front=Math.sin(angle)*(head==='reedhood'?.207:.266)*jitter;
-          const height=1.185+side*.24-front*.18;
-          brim.push(point(side,front,height));
-          seam.push(point(side*.94,front*.94,height+.022));
-          crown.push(point(side*.36,front*.38,1.29+side*.11));
-        }
-        for(let i=0;i<brim.length;i++){
-          const j=(i+1)%brim.length;
-          face([brim[i],brim[j],seam[j],seam[i]],i%3===0?palette.trim[0]:palette.trim[1]);
-          face([seam[i],seam[j],crown[j],crown[i]],veil[i%3]);
-        }
-        face(crown,veil[0]);
-        for(let i=0;i<brim.length;i+=2){
-          const j=(i+1)%brim.length;
-          face([seam[i],crown[i],crown[j]],veil[(i+1)%3]);
-        }
-        if(head){
-          face([point(-.115,.13,1.112),point(.106,.13,1.112),point(.092,.166,.997),
-            point(.017,.168,.961),point(-.084,.154,.987)],veil[1]);
-          face([point(-.109,.134,1.084),point(.106,.134,1.087),point(.077,.16,1.068),
-            point(-.083,.16,1.066)],veil[0]);
-        }
-      }
+    kit.limb([0,0,.95],[0,0,1.02],.07,.07,cloth,{seg:8});
+    kit.blob([.01,0,1.09],.12,.115,.115,veil,{seg:12});
+    kit.lathe([.03,0,1.0],[.07,0,1.17],[[0,.11],[.5,.12],[1,.09]],['#3a3d45','#2c2f36','#22252b','#191b20'],
+      {seg:10,ratio:.9,arc:[-Math.PI/2-.9,-Math.PI/2+.9]});
+    for(const eye of [-1,1]) kit.blob([.135,eye*.042,1.085],.012,.022,.012,['#fff3d0','#e8d7b4','#b6a58c','#8d7d66'],{seg:6});
+    if(foundryVisor){
+      kit.lathe([.02,0,1.04],[.02,0,1.27],[[0,.165],[.6,.17],[1,.12]],veil,{seg:12,ratio:1});
+      kit.lathe([.03,0,1.07],[.03,0,1.11],[[0,.172],[1,.172]],['#ffe3a8','#ffc873','#d78f4f','#311e26'],{seg:12,arc:[-Math.PI/2-.8,-Math.PI/2+.8]});
+      kit.blob([.01,0,1.3],.04,.04,.035,veil,{seg:6});
+    }else{
+      const reed=head==='reedhood';
+      const brim=reed?.21:.35;
+      const tiltF=-.008,tiltS=.012;
+      kit.lathe([0,0,1.165],[tiltF,tiltS,1.2],[[0,brim*.4],[.25,brim],[.6,brim+.01],[1,brim*.9],[1.5,brim*.4]],
+        [figureTint(trim[1],'#fff6e4',.1),figureTint(veil[0],'#e9dcc0',.3),veil[1],veil[3]],{seg:20,ratio:reed?.98:1.02});
+      kit.lathe([tiltF,tiltS,1.205],[tiltF*2,tiltS*2,1.33],[[0,brim*.4],[.6,brim*.36],[1,brim*.24],[1.2,0]],veil,{seg:14});
+      kit.lathe([tiltF*1.1,tiltS*1.1,1.21],[tiltF*1.3,tiltS*1.3,1.245],[[0,brim*.415],[1,brim*.4]],scarfColors,{seg:14});
     }
     function drawWeapon(weapon,side){
       const swinging=game.attack && combat.swingSide===side;
@@ -442,10 +558,8 @@ export class CharacterRenderer {
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
     if(!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal')
       drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
-    for(const panel of faces.sort((left,right)=>left.depth-right.depth)){
-      if(sceneRenderer.surfaceFace) sceneRenderer.surfaceFace(panel.points,panel.color,panel.seed,'gear');
-      else sceneRenderer.polygon(panel.points,panel.color);
-    }
+    kit.worldPart(weaponFaces);
+    kit.draw();
     for(const spark of bladeSparks){
       sceneRenderer.glyph(...spark.point,spark.seed,'#ffb96cd9',Math.max(6,sceneRenderer.scale*.16));
     }
@@ -516,51 +630,65 @@ export class CharacterRenderer {
       gaze?['#a28b83','#6e5960','#443b45']:
       foe.phaseTwo?(foe.bossId==='eye-keeper'?['#91817e','#635460','#423843']:['#ad8790','#7e4f62','#4c3445']):
       ['#9b9b99','#627179','#3d4a54'];
-    const moss=['#9aaa78','#668050','#435d3d'];
-    const glow=foe.windup>0?'#ffe9a8':small?'#152329':'#ffb266';
-    const pieces=[];
-    function boulder(side,front,z,w,d,height,colors){
-      const bevel=.26;
-      const footprint=[[-.5+bevel,-.5],[.5-bevel,-.5],[.5,-.5+bevel],
-        [.5,.5-bevel],[.5-bevel,.5],[-.5+bevel,.5],[-.5,.5-bevel],[-.5,-.5+bevel]];
-      function section(rise,spread){
-        return footprint.map(([u,v])=>{
-          const localSide=(side+u*w*spread)*scaleFactor;
-          const localFront=(front+v*d*spread)*scaleFactor;
-          return [foe.x+c*localFront-s*localSide,foe.y+s*localFront+c*localSide,
-            foe.elevation+launchHeight+(z+rise*height)*scaleFactor];
-        });
-      }
-      function add(points,color){
-        const depth=points.reduce((sum,[x,y,z])=>sum+x+y+.92*z,0)/points.length;
-        pieces.push({depth,points:points.map(p=>sceneRenderer.project(...p)),color});
-      }
-      const base=section(0,.68),middle=section(.38,1),crown=section(1,.68);
-      for(let i=0;i<8;i++){
-        const n=(i+1)%8;
-        add([base[i],base[n],middle[n],middle[i]],colors[2]);
-        add([middle[i],middle[n],crown[n],crown[i]],colors[i%3===0?0:1]);
-      }
-      add(crown,colors[0]);
-    }
+    const moss=['#c3d18e','#9aaa78','#668050','#435d3d'];
+    const glow=foe.windup>0?'#fff2bf':small?'#1e3a3c':'#ffb266';
+    const stone=[figureTint(rock[0],'#fff4dd',.2),...rock];
+    const k=scaleFactor;
+    const kit=figureKit(sceneRenderer,(f,side,h)=>[foe.x+(c*f-s*side)*k,foe.y+(s*f+c*side)*k,foe.elevation+launchHeight+h*k],
+      {flash:foe.flash?1:0,outline:'#0d1114'});
+    const raider=foe.bossId==='ford-raider',keeper=foe.bossId==='eye-keeper',archive=foe.bossId==='archive-keeper';
+    const lean=-charge*.16+slam*.2+brace*.2;
+    const raise=small?charge*.5:charge*1.05;
     sceneRenderer.ring(foe,(small?.29:.48),'#090f1460');
     for(const side of [-1,1]){
-      boulder(side*(.23+brace*.19),side*step,.018,.39,.45,.28,rock);
-      boulder(side*(.48-brace*.29),.02-pose*.38+slam*.68+brace,.35+pose-slam*.22+brace*.46,.36,.33,.32,rock);
-      if(!small) boulder(side*.45,-.04+slam*.21+brace*.36,.61+pose*.67-slam*.10-brace*.19,.48,.44,.38,rock);
+      const foot=[side*step*.9,side*(.25+brace*.17),.11];
+      kit.limb([foot[0],foot[1],.14],[lean*.3,side*.2,.42],.13,.15,stone,{seg:9});
+      kit.blob(foot,.21,.16,.12,stone,{seg:10});
     }
-    boulder(0,slam*.13+brace*.21,.24+pose*.12-brace*.28,.89,.58,.61,rock);
-    boulder(0,.11+brace*.54,.73-brace*.55,.60,.44,small?.39:.49,rock);
-    if(foe.bossId==='archive-keeper'){
-      boulder(-.28,-.05,1.09,.61,.41,.19,moss);
-      boulder(.38,-.11,.91,.39,.34,.19,moss);
-    } else if(small){
-      boulder(-.11,.07,1.02,.52,.37,.14,moss);
-      boulder(.27,-.06,.53,.27,.25,.13,moss);
-    } else {
-      boulder(-.34,-.03,.857,.28,.26,.12,['#a88a70','#866452','#624d48']);
+    kit.blob([lean*.6,0,.62+pose*.1-brace*.28],.4,.47,.33,stone,{seg:14});
+    if(!small) kit.blob([lean*.7-.05,0,.86-brace*.3],.3,.36,.18,stone,{seg:12});
+    const head=[.1+lean+brace*.4,0,(small?.92:1.04)-brace*.55];
+    kit.blob(head,small?.24:.25,small?.27:.26,small?.19:.17,stone,{seg:12});
+    for(const eye of [-1,1]) kit.blob([head[0]+(small?.21:.22),eye*.105,head[2]+.025],.035,.05,.024,[glow,glow,glow,glow],{seg:7});
+    kit.lathe([head[0],0,head[2]+.02],[head[0]+.02,0,head[2]+.09],[[0,small?.25:.26],[1,small?.24:.25]],
+      [rock[1],rock[2],rock[2],rock[2]],{seg:12,ratio:small?1.1:1.04,arc:[-Math.PI/2-.85,-Math.PI/2+.85]});
+    for(const side of [-1,1]){
+      const shoulder=[lean*.6,side*(.47-brace*.25),.86+pose*.2-brace*.2];
+      const fist=[.2-charge*.78+slam*.9+brace*.55,side*(.52-brace*.22+charge*.3),.38+raise*1.05-slam*.32+brace*.28];
+      const elbow=[(shoulder[0]+fist[0])/2-.06,side*(.6-brace*.2),(shoulder[2]+fist[2])/2+.04];
+      if(!small) kit.blob(shoulder,.24,.22,.2,raider?stone:stone,{seg:11});
+      kit.limb(shoulder,elbow,small?.11:.15,small?.1:.13,stone,{seg:9});
+      kit.limb(elbow,fist,small?.1:.13,small?.12:.16,stone,{seg:9});
+      kit.blob(fist,small?.15:.22,small?.15:.21,small?.14:.2,stone,{seg:11});
+      if(raider){
+        kit.lathe([shoulder[0],shoulder[1],shoulder[2]+.12],[shoulder[0]-.05,shoulder[1]+side*.12,shoulder[2]+.42],[[0,.08],[.6,.045],[1,0]],
+          ['#f3e3c4','#d8c09a','#a48a6c','#6d5946'],{seg:8});
+        kit.lathe([fist[0],fist[1],fist[2]-.05],[fist[0],fist[1],fist[2]+.08],[[0,.215],[1,.215]],['#c79a76','#9b6a4f','#6e4637','#45302a'],{seg:12});
+      }
     }
-    for(const piece of pieces.sort((a,b)=>a.depth-b.depth)) sceneRenderer.polygon(piece.points,piece.color);
+    if(raider){
+      kit.lathe([lean*.6,0,.44],[lean*.6,0,.56],[[0,.43],[1,.44]],['#e08a6a','#b95a46','#843a33','#562528'],{seg:16,ratio:1.12});
+      kit.shade([[lean*.6-.35,.1,.5],[lean*.6-.42,.22,.5],[lean*.6-.6,.26,.16],[lean*.6-.52,.1,.14]],['#e08a6a','#b95a46','#843a33','#562528']);
+      for(const side of [-1,1]) kit.lathe([head[0],side*.15,head[2]+.08],[head[0]+.08,side*.3,head[2]+.33],[[0,.06],[.6,.035],[1,0]],
+        ['#f3e3c4','#d8c09a','#a48a6c','#6d5946'],{seg:7});
+    }
+    if(keeper){
+      const open=gaze?.4+focus*.6:.55;
+      kit.blob([lean*.6+.36,0,.7],.06,.2,.17*open+.02,['#fff4ec','#f0dad4','#c9aaa6','#8f716f'],{seg:12});
+      kit.blob([lean*.6+.4,0,.7],.03,.09,.09*open+.01,gaze?['#ffe9a8','#ffcf70','#e08844','#8f4b2a']:['#d98aa0','#a95a7a','#743c58','#46233a'],{seg:10});
+    }
+    if(archive){
+      kit.blob([lean*.5-.18,-.22,1.02],.26,.22,.11,moss,{seg:10});
+      kit.blob([lean*.5-.1,.3,.95],.2,.18,.1,moss,{seg:9});
+      for(let i=0;i<5;i++) kit.line([[lean*.5-.3,(i-2)*.08,.9],[lean*.5-.42-(i%2)*.05,(i-2)*.12,1.45+(i%3)*.08]],i%2?'#d9cf8f':'#b4a865',.026);
+      kit.shade([[.42+lean*.6,-.2,.42],[.44+lean*.6,.2,.42],[.47+lean*.6,.18,.78],[.45+lean*.6,-.18,.8]],['#e3dccb','#bdb39d','#8c8370','#5d5649'],{cull:true});
+    }else if(small){
+      kit.blob([head[0]-.05,0,head[2]+.13],.2,.22,.07,moss,{seg:10});
+      kit.blob([-.05,.3,.62],.12,.1,.06,moss,{seg:8});
+    }else if(!raider && !keeper){
+      kit.blob([lean*.6-.2,-.3,.92],.15,.14,.07,['#c9a88a','#a88a70','#866452','#624d48'],{seg:9});
+    }
+    kit.draw();
     if(foe.phaseThree){
       const ctx=sceneRenderer.ctx,opacity=ctx.globalAlpha;
       const flicker=.65+.23*Math.sin(game.time*11+focus*3);
@@ -573,15 +701,6 @@ export class CharacterRenderer {
           foe.elevation+launchHeight+(h-brace*.33)*scaleFactor,i,'#f8af7c',Math.max(7,sceneRenderer.scale*.16));
       }
       ctx.globalAlpha=opacity;
-    }
-    if(c+s>-.24){
-      for(const eye of [-1,1]){
-        const x=foe.x+(c*(.315+brace*.54)-s*eye*.125)*scaleFactor;
-        const y=foe.y+(s*(.315+brace*.54)+c*eye*.125)*scaleFactor;
-        const [px,py]=sceneRenderer.project(x,y,foe.elevation+launchHeight+((small?.91:.94)-brace*.55)*scaleFactor);
-        sceneRenderer.ctx.fillStyle=glow;
-        sceneRenderer.ctx.fillRect(px-sceneRenderer.scale*.04,py,sceneRenderer.scale*(small?.07:.105),Math.max(1,sceneRenderer.scale*.039));
-      }
     }
   }
 
@@ -634,7 +753,6 @@ export class CharacterRenderer {
   drawCrawler(foe) {
     const {game}=this;
     const r=game.sceneRenderer;
-    const {ctx}=r;
     const move=enemyMoves[foe.kind];
     const grasshopper=foe.kind==='stalker';
     const spider=foe.kind==='spider';
@@ -645,76 +763,77 @@ export class CharacterRenderer {
     const landing=foe.impact>0?Math.sin(foe.impact*Math.PI/.26)*.12:0;
     const angle=attacking?foe.attackDirection:facing(foe,game.player);
     const c=Math.cos(angle),s=Math.sin(angle);
-    const at=(u,v,z)=>r.project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+lift+z);
     const gait=(foe.gait||0)*2;
     const tuck=charge*charge*.22+landing;
     const body=grasshopper?.55-tuck:spider?.44-tuck*.35:.65-tuck*.29;
     const flash=foe.flash>0;
-    const dark=flash?'#a38a68':grasshopper?'#343e24':spider?'#242c37':'#252b33';
-    const mid=flash?'#dbc9ad':grasshopper?'#70804a':spider?'#4d6671':'#4c525d';
-    const top=flash?'#fff3cf':grasshopper?'#a6ab67':spider?'#85948e':'#8c8787';
+    const dark=flash?'#a38a68':grasshopper?'#343e24':spider?'#242c37':'#33271f';
+    const mid=flash?'#dbc9ad':grasshopper?'#70804a':spider?'#4d6671':'#76563f';
+    const top=flash?'#fff3cf':grasshopper?'#a6ab67':spider?'#85948e':'#b98d5e';
     const eye=charge>.4?'#fff0b5':grasshopper?'#e7ab5e':spider?'#d4e5ac':'#f3885c';
-    const line=(points,color,width)=>{
-      ctx.strokeStyle=color;
-      ctx.lineWidth=Math.max(.65,r.scale*width);
-      ctx.beginPath();
-      ctx.moveTo(...points[0]);
-      for(const point of points.slice(1)) ctx.lineTo(...point);
-      ctx.stroke();
-    };
-    const facet=(points,color)=>r.polygon(points.map(point=>at(...point)),color);
-    const leg=(side,i)=>{
-      const rear=grasshopper&&i===0;
-      const u=(i-(spider?1.5:1))*.25;
-      const sway=Math.sin(gait+i*1.6+side*2)*(foe.step||0)*.13;
-      const spread=spider?.59:rear?.46:.34;
-      const start=at(u,side*.14,body+.02);
-      const knee=at(u-(rear?.28:.06)+sway*.35,side*spread*.78,
-        body+(rear?.26:.03)+charge*.06+(rear?-.12*flight:0));
-      const foot=at(u+(i-1)*.14+sway+flight*(rear?-.25:.15),side*spread,.035+(attacking?.045:Math.max(0,sway*.38)));
-      line([start,knee],dark,rear?.148:.078);
-      line([start,knee],mid,rear?.077:.036);
-      line([knee,foot],dark,rear?.057:.046);
-      line([knee,foot],top,.015);
-      line([foot,at(u+(i-1)*.14+sway+.09,side*(spread+.045),.024)],dark,.026);
-    };
-    ctx.save();
-    ctx.lineJoin='round';
-    ctx.lineCap='round';
+    const ramp=[figureTint(top,'#fff6e0',.18),top,mid,dark];
+    const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+lift+z],{flash:flash?1:0,outline:'#090c0f'});
+    const legLine=(points,size,color=dark)=>kit.line(points,color,size);
     r.ring(foe,grasshopper?.43:.5,'#080e135d');
-    const far=c>s?-1:1;
+    const beetle=!spider && !grasshopper;
     const legs=spider?4:3;
-    for(let i=0;i<legs;i++) leg(far,i);
-    const tail=grasshopper?-.76:spider?-.51:-.62;
-    const half=grasshopper?.23:spider?.30:.34;
-    facet([[tail,0,body-.06],[-.43,-half,body],[.27,-half*.8,body+.06],
-      [.48,0,body+.03],[.24,half,body-.02],[-.44,half,body-.105]],dark);
     for(const side of [-1,1]){
-      facet([[tail,0,body-.06],[-.35,0,body+.29],[.21,0,body+.24],
-        [.26,half*.89*side,body+.025],[-.43,half*side,body]],side===far?top:mid);
-      for(let i=0;i<4;i++){
-        const u=-.45+i*.14;
-        line([at(u,side*.038,body+.25),at(u-.07,side*half*.72,body+.11)],
-          i%2?'#191e2f80':'#e1d7ad60',.021);
+      for(let i=0;i<legs;i++){
+        const rear=grasshopper&&i===0;
+        const lead=i===legs-1;
+        const u=(i-(spider?1.5:1))*(spider?.17:.22);
+        const sway=Math.sin(gait+i*1.6+side*2)*(foe.step||0)*.13;
+        const spread=spider?.58:rear?.42:.34;
+        const raise=spider&&lead?charge*.45:0;
+        const start=[u*.6,side*.1,body+.02];
+        if(rear){
+          const fold=charge*.12-flight*.18;
+          const knee=[u-.32+fold,side*.3,body+.36-charge*.1+flight*.1];
+          const foot=[u+.02+flight*-.3,side*.36,.035];
+          kit.limb(start,knee,.07,.05,ramp,{seg:7});
+          legLine([knee,foot],.034);
+          legLine([foot,[foot[0]+.1,foot[1]+side*.03,.025]],.02);
+          continue;
+        }
+        const knee=[u-.04+sway*.35+raise*.25,side*spread*.74,body+.22+charge*.05+raise*.55];
+        const foot=[u+(i-1)*.13+sway+flight*.15+raise*.45,side*spread,.035+(attacking?.045:Math.max(0,sway*.38))+raise*(body+.25)];
+        legLine([start,knee],spider?.045:.04);
+        legLine([knee,foot],spider?.03:.028);
       }
     }
-    const head=spider?.37:.43;
-    facet([[head-.20,-.13,body+.10],[head-.10,0,body+.27],[head+.13,-.11,body+.11],
-      [head+.23,0,body+.035],[head+.10,.14,body+.04],[head-.17,.13,body+.11]],mid);
-    for(const side of [-1,1]){
-      const twitch=Math.sin(game.time*4.2+side+foe.x)*.052;
-      const root=at(head+.03,side*.087,body+.16);
-      const joint=at(head+.24,side*.15,body+(grasshopper?.35:.19));
-      const tip=at(head+(grasshopper?.54:.35),side*(.21+twitch),body+(grasshopper?.52:spider?-.08:.13));
-      line([root,joint,tip],grasshopper?top:dark,grasshopper?.018:.065);
-      const [x,y]=at(head+.12,side*.102,body+.115);
-      ctx.fillStyle=eye;
-      ctx.beginPath();
-      ctx.arc(x,y,Math.max(1.05,r.scale*.034),0,Math.PI*2);
-      ctx.fill();
+    if(spider){
+      const rearLift=charge*.1;
+      kit.blob([-.27,0,body+.1+rearLift],.27,.25,.2,ramp,{seg:13});
+      for(let i=0;i<3;i++) kit.line([[-.4+i*.1,-.08,body+.29+rearLift-Math.abs(i-1)*.02],[-.4+i*.1,.08,body+.29+rearLift-Math.abs(i-1)*.02]],
+        flash?'#fff7dc':'#d7e6b4',.016,{halo:false});
+      kit.blob([.13,0,body+.04],.17,.15,.11,ramp,{seg:11});
+      for(const side of [-1,1]){
+        kit.lathe([.26,side*.05,body+.0],[.31,side*.04,body-.13+charge*.06],[[0,.03],[1,0]],[top,mid,dark,dark],{seg:6});
+        kit.blob([.27,side*.045,body+.09],.022,.024,.022,[eye,eye,eye,dark],{seg:6});
+        kit.blob([.25,side*.095,body+.08],.016,.018,.016,[eye,eye,eye,dark],{seg:5});
+      }
+    }else if(grasshopper){
+      kit.limb([-.66,0,body-.02],[.3,0,body+.07],.1,.13,ramp,{seg:11});
+      kit.shade([[-.05,-.07,body+.18],[-.05,.07,body+.18],[-.7,.09,body+.09],[-.72,-.08,body+.08]],
+        [figureTint(top,'#f6ffdf',.3),top,mid,dark]);
+      kit.blob([.42,0,body+.12],.14,.12,.14,ramp,{seg:11});
+      for(const side of [-1,1]){
+        kit.blob([.47,side*.095,body+.17],.045,.035,.05,[eye,eye,eye,dark],{seg:7});
+        const twitch=Math.sin(game.time*4.2+side+foe.x)*.052;
+        kit.line([[.5,side*.05,body+.24],[.72,side*(.16+twitch),body+.52+charge*.08],[.95,side*(.24+twitch),body+.58]],top,.012,{halo:false});
+      }
+    }else{
+      const pitch=charge*.12;
+      kit.blob([-.06,0,body-.02+pitch],.42,.34,.27,ramp,{seg:14,shape:[[0,.82],[.22,1],[.5,.95],[.8,.62],[1,0]]});
+      kit.line([[.3,0,body+.18+pitch*.4],[-.05,0,body+.27+pitch],[-.44,0,body+.12+pitch*1.6]],dark,.016,{halo:false});
+      kit.line([[.12,-.18,body+.22+pitch],[-.2,-.22,body+.21+pitch*1.2]],flash?'#fff7dc':'#e2ddd2',.012,{halo:false});
+      const dip=charge*.14;
+      kit.blob([.38,0,body-.02-dip],.15,.15,.11,ramp,{seg:11});
+      kit.lathe([.46,0,body+.02-dip],[.68+charge*.05,0,body+.2-dip*1.8],[[0,.06],[.6,.035],[1,0]],
+        [figureTint(top,'#fff6e0',.35),top,mid,dark],{seg:8});
+      for(const side of [-1,1]) kit.blob([.47,side*.09,body+.03-dip],.025,.025,.025,[eye,eye,eye,dark],{seg:6});
     }
-    for(let i=legs-1;i>=0;i--) leg(-far,i);
-    ctx.restore();
+    kit.draw();
     if(charge>.35) r.glyph(foe.x,foe.y,foe.elevation+lift+body+.55,4,eye,Math.max(8,r.scale*.23));
   }
 
@@ -726,19 +845,65 @@ export class CharacterRenderer {
   drawWisp(foe) {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
+    const {ctx}=sceneRenderer;
     const charge=foe.windup>0?1-foe.windup/foe.windupLength:0;
     const z=foe.elevation+.8+Math.sin(game.time*3+foe.x)*.13;
     const [x,y]=sceneRenderer.project(foe.x,foe.y,z);
-    const r=sceneRenderer.scale*(.24+charge*.16);
+    const r=sceneRenderer.scale*(.24+charge*.1);
+    const edge=clamp(sceneRenderer.scale*.024,1,4);
     sceneRenderer.ring(foe,.3,'#21142669');
+    ctx.save();
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
     for(let i=0;i<3;i++){
-      const angle=i*Math.PI*2/3+game.time*(1.9+charge);
-      sceneRenderer.polygon([[x,y],[x+Math.cos(angle-.6)*r,y+Math.sin(angle-.6)*r],
-        [x+Math.cos(angle)*r*1.72,y+Math.sin(angle)*r*1.72],
-        [x+Math.cos(angle+.45)*r,y+Math.sin(angle+.45)*r]],i%2?'#aa689984':'#ce86c19a');
+      const sway=Math.sin(game.time*4+i*2.1+foe.x)*r*.4;
+      ctx.beginPath();
+      ctx.moveTo(x+(i-1)*r*.3,y+r*.25);
+      ctx.quadraticCurveTo(x+sway,y+r*1.1,x+sway*1.5+(i-1)*r*.3,y+r*(1.55+i*.18));
+      ctx.strokeStyle='#b46aa64d';
+      ctx.lineWidth=r*(.34-i*.07);
+      ctx.stroke();
     }
-    sceneRenderer.ctx.fillStyle=foe.flash?'#fff5db':'#f7b3db';
-    sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1,r*.48),0,Math.PI*2);sceneRenderer.ctx.fill();
+    const spin=game.time*(1.9+charge*3.4);
+    const reach=r*(1.8-charge*.6);
+    for(let i=0;i<3;i++){
+      const angle=spin+i*Math.PI*2/3;
+      const point=(a,k)=>[x+Math.cos(a)*reach*k,y+Math.sin(a)*reach*k*.82];
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(...point(angle-.8,.95),...point(angle,1));
+      ctx.quadraticCurveTo(...point(angle+.8,.95),x,y);
+      ctx.fillStyle=foe.flash?'#fff1e4':i%2?'#bf74adbf':'#e29bd2cc';
+      ctx.strokeStyle='#2b122a';
+      ctx.lineWidth=edge;
+      ctx.stroke();
+      ctx.fill();
+    }
+    const core=Math.max(1.5,r*(.5+charge*.28));
+    const light=ctx.createRadialGradient(x-core*.3,y-core*.3,core*.1,x,y,core);
+    light.addColorStop(0,'#fffaf3');
+    light.addColorStop(.55,foe.flash?'#fff5db':'#f7b6dc');
+    light.addColorStop(1,foe.flash?'#f2d3b4':'#c26aa6');
+    ctx.beginPath();
+    ctx.arc(x,y,core,0,Math.PI*2);
+    ctx.strokeStyle='#2b122a';
+    ctx.lineWidth=edge;
+    ctx.stroke();
+    ctx.fillStyle=light;
+    ctx.fill();
+    if(sceneRenderer.captureSurface){
+      const span=core*1.35;
+      game.typography.stampInk([[x-span*.45,y-span],[x+span*.45,y-span],[x+span,y-span*.4],[x+span,y+span*.4],
+        [x+span*.45,y+span],[x-span*.45,y+span],[x-span,y+span*.4],[x-span,y-span*.4]],foe.x*7,'gear');
+    }
+    if(charge>0){
+      ctx.beginPath();
+      ctx.ellipse(x,y,r*(2.1-charge*1.2),r*(2.1-charge*1.2)*.82,0,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,226,230,'+(.25+charge*.65).toFixed(2)+')';
+      ctx.lineWidth=Math.max(1,edge*.9);
+      ctx.stroke();
+    }
+    ctx.restore();
     const ang=foe.attackDirection||0;
     if(foe.windup>0) sceneRenderer.glyph(foe.x+Math.cos(ang)*.5,foe.y+Math.sin(ang)*.5,z,8,'#ffddde',Math.max(9,r*.83));
   }

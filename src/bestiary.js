@@ -1,5 +1,6 @@
 import { angleDelta, clamp, distance, facing } from "./math.js";
 import { sluiceLanes } from "./data.js";
+import { figureKit } from "./characters.js";
 
 const huntPatterns={
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
@@ -372,19 +373,12 @@ export function drawHuntBoss(game,foe){
   const bodyScale=dragon?1.40:founder?1.45:foe.kind==='sluicewarden'?1.52:1.22;
   const at=(u,v,z)=>r.project(foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,
     foe.elevation+z*bodyScale+leap);
-  const poly=(verts,color)=>r.polygon(verts.map(point=>at(...point)),color);
-  const line=(verts,color,width)=>{
-    ctx.strokeStyle=color;
-    ctx.lineWidth=Math.max(.7,r.scale*width);
-    ctx.beginPath();
-    verts.forEach((point,i)=>i?ctx.lineTo(...at(...point)):ctx.moveTo(...at(...point)));
-    ctx.stroke();
-  };
   const far=c>s?-1:1;
   const flash=foe.flash>0;
   const crest=dragon?'#b9dbe5':'#b0a579';
-  const dark=dragon?'#344d62':'#3e4239';
-  const skin=flash?'#f0e2cf':dragon?'#728c9d':'#7b6f53';
+  const kit=figureKit(r,(u,v,z)=>[foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,foe.elevation+z*bodyScale+leap],
+    {flash:flash?1:0,outline:'#090c10',ink:44});
+  const burst=foe.burst?.age<.34?1-foe.burst.age/.34:0;
   ctx.save();
   ctx.lineJoin='round';
   ctx.lineCap='round';
@@ -392,41 +386,71 @@ export function drawHuntBoss(game,foe){
     const brace=foe.stagger>0?.24*Math.sin(foe.stagger*Math.PI*4):0;
     const lifting=intent?.kind==='sluice'?Math.sin(action*Math.PI*.72)*1.12:action*.45;
     const arm=foe.burst?.age<.29?-.65*(1-foe.burst.age/.29):lifting;
-    const plate=flash?'#d8ece1':'#709b91';
+    const plate=['#d8f2e6','#9cc9bb','#6a978b','#3d5c58'];
+    const cloth=['#6f8f8c','#4f6d6c','#3c575a','#263a3d'];
+    const iron=['#c6cbc0','#9da9a0','#6b7b78','#435052'];
+    const lean=-arm*.08+brace;
     for(const side of [-1,1]){
-      line([[-.20,side*.26,.60],[-.10,side*.34,.29],[.15,side*.37,.05]],'#344f53',.27);
-      line([[.0,side*.36,.38],[.17,side*.40,.07]],'#80a297',.076);
+      kit.limb([-.05,side*.22,.58],[.0,side*.3,.27],.13,.11,cloth,{seg:9});
+      kit.limb([.0,side*.3,.27],[.12,side*.34,.07],.11,.1,plate,{seg:9});
+      kit.blob([.18,side*.35,.06],.17,.12,.07,iron,{seg:9});
     }
-    poly([[-.36,-.31,.45],[.25,-.40,.63],[.28,0,1.04],[.18,.34,.72],[-.38,.29,.49]],'#3c575a');
-    poly([[-.34,0,1.08],[.16,-.33,1.13],[.43,-.15,.84],[.37,.19,.82],[.14,.36,1.07],[-.34,.19,1.0]],plate);
-    poly([[.11,-.18,.80],[.43,-.16,.85],[.39,.17,.84],[.17,.23,.74],[.21,0,.60]],'#3b555b');
-    for(let i=0;i<4;i++) line([[.415,(i-1.5)*.084,.85],[.24,(i-1.5)*.071,.68]],'#c0bfa1',.021);
-    poly([[-.12+brace,-.18,1.17],[.15+brace,-.15,1.51],[.32+brace,-.02,1.44],[.36+brace,.18,1.24],[.06+brace,.22,1.15]],plate);
-    line([[.28+brace,-.11,1.29],[.37+brace,.04,1.28],[.33+brace,.16,1.28]],foe.phaseTwo?'#d9fff0':'#81d1cb',.039);
-    line([[.04,-.26,1.02],[.23,-.52,.79+arm*.55],[.55,-.58,.85+arm*.63]],'#567b77',.23);
-    line([[.02,.29,1.01],[.28,.48,.74+arm*.55],[.55,.47,.86+arm*.63]],'#82a699',.18);
-    line([[.29,-.39,.64+arm*.67],[1.02,-.48,.78+arm]],'#4e4b46',.09);
-    poly([[.83,-.69,.75+arm],[1.20,-.67,.77+arm],[1.20,-.24,.81+arm],[.87,-.25,.78+arm]],'#9da9a0');
-    poly([[.83,-.69,.75+arm],[1.20,-.67,.77+arm],[1.16,-.65,.53+arm],[.81,-.65,.52+arm]],'#527279');
+    kit.lathe([lean,0,.42],[lean,0,1.12],[[0,.3],[.3,.34],[.7,.38],[1,.25]],cloth,{seg:14,ratio:1.15});
+    kit.lathe([lean,0,.55],[lean,0,1.08],[[0,.33],[.5,.4],[1,.31]],plate,{seg:14,ratio:1.15,arc:[-Math.PI/2-1.15,-Math.PI/2+1.15]});
+    for(let i=0;i<4;i++) kit.line([[.4+lean,(i-1.5)*.1,.98],[.32+lean,(i-1.5)*.085,.64]],'#e6e5c6',.016,{halo:false});
+    const head=[.12+lean*1.4,0,1.33];
+    kit.blob(head,.2,.19,.2,plate,{seg:12});
+    kit.lathe([head[0]+.03,0,head[2]-.04],[head[0]+.03,0,head[2]+.02],[[0,.205],[1,.205]],
+      [foe.phaseTwo?'#ffffff':'#e9fff5',foe.phaseTwo?'#d9fff0':'#81d1cb','#3f7d79','#1f3c3b'],{seg:12,arc:[-Math.PI/2-.8,-Math.PI/2+.8]});
+    for(const side of [-1,1]){
+      const shoulder=[lean,side*.4,1.02];
+      const hand=[.6+arm*.05,side*.5,.84+arm*.72];
+      const elbow=[(shoulder[0]+hand[0])/2-.05,side*.58,(shoulder[2]+hand[2])/2-.08];
+      kit.blob(shoulder,.17,.16,.14,plate,{seg:10});
+      kit.limb(shoulder,elbow,.13,.11,cloth,{seg:9});
+      kit.limb(elbow,hand,.11,.1,plate,{seg:9});
+    }
+    const slab=(u,v,z)=>[u,v,z+arm*.72];
+    kit.shade([slab(.62,-.62,.62),slab(.72,.62,.62),slab(.74,.62,1.08),slab(.64,-.62,1.08)],iron);
+    kit.shade([slab(.72,-.62,.62),slab(.82,.62,.62),slab(.84,.62,1.08),slab(.74,-.62,1.08)],iron);
+    kit.shade([slab(.64,-.62,1.08),slab(.74,.62,1.08),slab(.84,.62,1.08),slab(.74,-.62,1.08)],iron);
+    for(const z of [.72,.9,1.02]) kit.line([slab(.84,-.6,z),slab(.86,.6,z)],'#5d6a66',.016,{halo:false});
   }else if(founder){
     const side=far===1?-1:1;
     const lifted=intent?.timing==='held'?Math.min(1,action/.29)*1.12:
       intent?.timing==='quick'?Math.sin(action*Math.PI*.69)*.75:
       intent?.kind==='core'?Math.min(1,action/.58)*1.3:action*.83;
     const hammer=foe.burst?.age<.34?-.72*(1-foe.burst.age/.34):lifted;
+    const bronze=['#f6cf98','#c98d5e','#8f5b3e','#55342a'];
+    const apron=['#9b8476','#6d5650','#4f3d3b','#2f2425'];
+    const molten=foe.phaseThree?['#fffbe0','#fff5b0','#ffcf70','#c97a3a']:['#ffe2a8','#f0b16c','#c7783f','#7a3f26'];
+    const lean=-hammer*.1;
     for(const sign of [-1,1]){
-      line([[-.17,sign*.25,.57],[-.10,sign*.32,.23],[.11,sign*.37,.04]],'#473544',.23);
-      line([[-.18,sign*.26,.54],[-.07,sign*.34,.25],[.13,sign*.37,.06]],'#93725e',.085);
+      kit.limb([-.05,sign*.2,.55],[0,sign*.28,.25],.12,.1,apron,{seg:9});
+      kit.limb([0,sign*.28,.25],[.12,sign*.32,.06],.1,.09,apron,{seg:9});
+      kit.blob([.17,sign*.33,.06],.15,.11,.07,bronze,{seg:9});
     }
-    poly([[-.38,-.29,.49],[.14,-.38,.55],[.31,.0,1.10],[.13,.37,.73],[-.40,.29,.51]],'#5d494a');
-    poly([[-.35,0,1.04],[.22,-.27,1.15],[.39,.05,.80],[.19,.31,.79],[-.19,.23,.69]],'#a0816c');
-    poly([[-.15,-.21,1.14],[.04,-.16,1.49],[.27,.09,1.47],[.38,.16,1.20],[.10,.26,1.14]],'#c0a184');
-    line([[.26,-.10,1.31],[.34,.04,1.29],[.28,.19,1.26]],foe.phaseThree?'#fff5b0':'#e6a764',.035);
-    line([[.04,side*.17,.97],[.31,side*.47,.79+hammer*.38],[.49,side*.51,.69+hammer*.50]],'#a1846e',.17);
-    line([[.21,side*.50,.49+hammer*.31],[.95,side*.55,.80+hammer]],'#604940',.076);
-    poly([[.77,side*.72,.76+hammer],[1.10,side*.69,.82+hammer],[1.25,side*.42,.74+hammer],
-      [.94,side*.37,.56+hammer],[.76,side*.62,.58+hammer]],'#ab856f');
-    line([[.80,side*.69,.77+hammer],[1.12,side*.67,.81+hammer]],'#ead39b',.039);
+    kit.lathe([lean,0,.42],[lean*1.2,0,1.2],[[0,.42],[.25,.38],[.6,.3],[.85,.27],[1,.18]],bronze,{seg:16,ratio:1.08});
+    kit.lathe([lean,0,.42],[lean,0,.5],[[0,.44],[1,.43]],molten,{seg:16,ratio:1.08});
+    kit.lathe([lean,0,.5],[lean*1.1,0,.98],[[0,.39],[.6,.32],[1,.28]],apron,{seg:14,ratio:1.08,arc:[-Math.PI/2-1,-Math.PI/2+1]});
+    const head=[.1+lean*1.4,0,1.36];
+    kit.blob(head,.19,.18,.18,bronze,{seg:12});
+    kit.lathe([head[0]+.02,0,head[2]-.06],[head[0]+.02,0,head[2]+.04],[[0,.19],[1,.19]],molten,{seg:12,arc:[-Math.PI/2-.75,-Math.PI/2+.75]});
+    kit.blob([lean,-side*.36,1.04],.15,.14,.13,bronze,{seg:10});
+    kit.limb([lean,-side*.36,1.0],[.2,-side*.42,.72],.11,.1,bronze,{seg:9});
+    kit.limb([.2,-side*.42,.72],[.32,-side*.36,.58],.1,.09,apron,{seg:8});
+    const shoulder=[lean,side*.36,1.04];
+    const grip=[.42-hammer*.12,side*.5,.72+hammer*.62];
+    const elbow=[(shoulder[0]+grip[0])/2-.05,side*.52,(shoulder[2]+grip[2])/2-.04];
+    kit.blob(shoulder,.16,.15,.14,bronze,{seg:10});
+    kit.limb(shoulder,elbow,.12,.11,bronze,{seg:9});
+    kit.limb(elbow,grip,.11,.1,apron,{seg:9});
+    const headAt=[.95-hammer*.25,side*.55,.82+hammer*.95];
+    kit.limb([grip[0]-.1,grip[1],grip[2]-.06],headAt,.035,.035,['#a58468','#7a5d49','#584232','#3a2b22'],{seg:7});
+    kit.limb([headAt[0]-.08,headAt[1]-.17,headAt[2]],[headAt[0]+.06,headAt[1]+.17,headAt[2]],.13,.13,
+      foe.phaseThree?molten:['#d6b89c','#ab856f','#7a5a4c','#4c3631'],{seg:10});
+    kit.line([[headAt[0]+.13,headAt[1]-.13,headAt[2]+.05],[headAt[0]+.13,headAt[1]+.13,headAt[2]+.05]],'#ffe3a8',.02,{halo:false});
+    kit.draw();
     for(let i=0;i<5;i++){
       const z=foe.elevation+.44+i*.153;
       ctx.globalAlpha=alpha*(.54+.29*Math.sin(game.time*4+i));
@@ -434,71 +458,98 @@ export function drawHuntBoss(game,foe){
     }
     ctx.globalAlpha=alpha;
   }else if(dragon){
+    const ice=['#eaf7fb','#a9c8d4','#6d8ea0','#344d62'];
+    const belly=['#f5fbfd','#cfe3ea','#97b6c2','#5e7c8b'];
+    const membrane=['#c9e6ef','#8fb0c0','#5f8095','#3a5367'];
+    const fan=intent?.kind==='fan'?action:0;
     const wing=(side)=>{
       const flutter=still?0:Math.sin(game.time*4.3+action*5)*(.17+.17*action);
-      const joint=[-.12,side*.33,.97],corner=[-.41,side*1.11,1.67+flutter],
-        tip=[-1.10,side*1.98,1.02+flutter],lower=[-1.24,side*1.10,.71+flutter*.34];
-      const jointTip=[-.92,side*1.50,.90+flutter*.69];
+      const spread=1+fan*.15;
+      const joint=[-.12,side*.33,.97],corner=[-.41,side*1.11*spread,1.67+flutter+fan*.2],
+        tip=[-1.1,side*1.98*spread,1.02+flutter],lower=[-1.24,side*1.1,.71+flutter*.34];
+      const jointTip=[-.92,side*1.5*spread,.9+flutter*.69];
       const torn=[-1.24,side*1.43,.68+flutter*.45];
       const elbow=[-.81,side*.65,.72];
-      poly([joint,corner,tip,jointTip,torn,lower,elbow],side===far?'#4a6279':'#7c93a4');
-      poly([joint,corner,lower],'#9fb5bd');
-      poly([corner,tip,jointTip,lower],side===far?'#647e92':'#8fa6b1');
-      poly([joint,lower,elbow],'#5b758a');
-      line([joint,corner,tip],dark,.087);
-      line([corner,lower],dark,.061);
-      line([corner,jointTip],side===far?'#708998':'#506a7e',.034);
-      line([joint,elbow,lower],dark,.044);
+      kit.shade([joint,corner,lower,elbow],membrane);
+      kit.shade([corner,tip,jointTip,torn,lower],membrane);
+      kit.limb(joint,corner,.06,.045,ice,{seg:7});
+      kit.limb(corner,tip,.045,.02,ice,{seg:7});
+      kit.line([corner,lower],ice[3],.03);
+      kit.line([corner,jointTip],ice[2],.024);
     };
     wing(far);
     const tail=Math.sin(game.time*3)*.42;
-    line([[-.44,0,.62],[-1.18,.03,.43],[-1.82,tail*.48,.30],[-2.25,tail,.41]],dark,.23);
-    line([[-.67,0,.61],[-1.24,.06,.46],[-1.78,tail*.48,.34],[-2.26,tail,.45]],skin,.074);
+    kit.limb([-.5,0,.62],[-1.15,.03,.44],.18,.12,ice,{seg:10});
+    kit.limb([-1.15,.03,.44],[-1.78,tail*.48,.33],.12,.07,ice,{seg:9});
+    kit.limb([-1.78,tail*.48,.33],[-2.25,tail,.42],.07,.02,ice,{seg:8});
     for(const side of [-1,1]){
       const stride=still?0:Math.sin(game.time*12+side)*foe.step*.13;
-      line([[.08,side*.26,.56],[.28,side*.48,.31],[.59+stride,side*.49,.04]],dark,.20);
-      line([[-.55,side*.26,.50],[-.61,side*.50,.29],[-.26-stride,side*.50,.04]],dark,.21);
-      line([[.54,side*.47,.05],[.79,side*.53,.034]],crest,.037);
+      kit.limb([.12,side*.24,.58],[.3,side*.42,.3],.11,.08,ice,{seg:8});
+      kit.limb([.3,side*.42,.3],[.58+stride,side*.46,.05],.08,.06,ice,{seg:8});
+      kit.limb([-.52,side*.24,.55],[-.62,side*.45,.3],.13,.09,ice,{seg:8});
+      kit.limb([-.62,side*.45,.3],[-.28-stride,side*.47,.05],.09,.06,ice,{seg:8});
+      kit.line([[.6+stride,side*.46,.05],[.78+stride,side*.5,.035]],crest,.03);
     }
-    poly([[-1.03,0,.59],[-.62,-.43,.57],[.34,-.32,.66],[.82,-.05,.81],[.43,.38,.52],
-      [-.63,.37,.45]],dark);
-    poly([[-.89,-.06,.73],[-.58,0,1.06],[.32,0,1.16],[.73,0,.99],[.28,.37,.69],[-.58,.36,.71]],skin);
+    kit.limb([-.62,0,.72],[.38,0,.86],.36,.3,ice,{seg:14});
+    kit.limb([-.5,0,.6],[.32,0,.7],.28,.24,belly,{seg:12,arc:[Math.PI*.25,Math.PI*.75]});
     for(let i=0;i<6;i++){
-      const u=-.60+i*.154;
-      const z=1.03-((i-3)**2)*.012;
-      poly([[u-.04,.08,z],[u+.12,.105,z+.012],[u+.08,.31,z-.28],[u-.03,.29,z-.252]],
-        i%2?'#839fad':'#5d7a92');
+      const u=-.6+i*.17;
+      kit.lathe([u,0,1.03-((i-3)**2)*.01+idle*.4],[u-.08,0,1.27-((i-3)**2)*.012+idle*.4],[[0,.07],[1,0]],[crest,crest,'#8fb6c4','#5d7a92'],{seg:6});
     }
     wing(-far);
-    const lift=.82+idle+(intent?.kind==='fan'?action*.24:0);
-    poly([[.30,0,.91],[.69,-.19,lift+.31],[1.26,-.12,lift+.22],[1.43,0,lift+.08],
-      [1.18,.13,lift+.03],[.68,.22,lift+.08]],skin);
-    line([[.70,-.16,lift+.24],[.46,-.22,lift+.51]],crest,.062);
-    line([[.72,.16,lift+.23],[.48,.25,lift+.53]],crest,.062);
-    line([[.76,.14,lift+.09],[1.17,.10,lift+.055],[1.36,.026,lift+.06]],dark,.058);
-    for(let i=0;i<6;i++) poly([[-.82+i*.213,.01,1.03+idle],[-.96+i*.213,-.04,1.26+idle],
-      [-.68+i*.213,-.06,1.05+idle]],crest);
-    const [ex,ey]=at(.93,-far*.111,lift+.18);
-    ctx.fillStyle=foe.phaseTwo?'#fbf2bf':'#b6f7ff';
-    ctx.fillRect(ex-2,ey-1,4,2);
-  }else{
-    const weight=.97+idle-action*.18;
+    const rear=fan*.28;
+    const lift=.82+idle+fan*.38;
+    const neck=[.42,0,.94];
+    const skull=[1.05-rear,0,lift+.22];
+    kit.limb(neck,[.78-rear*.6,0,lift+.12],.24,.17,ice,{seg:11});
+    kit.limb([.72-rear*.6,0,lift+.16],skull,.17,.13,ice,{seg:11});
+    kit.limb(skull,[1.4-rear,0,lift+.14-fan*.08],.13,.07,ice,{seg:10});
+    kit.limb([skull[0]+.02,0,skull[2]-.1],[1.36-rear,0,lift-.04-fan*.2],.09,.05,belly,{seg:8});
     for(const side of [-1,1]){
-      const arm=intent?.kind==='lane'?-.05+action*.79:.15;
-      line([[-.06,side*.30,weight],[(1-side)*.1,side*.69,.51],[arm,side*.74,.08]],dark,.26);
-      line([[-.06,side*.31,weight+.025],[.12,side*.67,.55],[arm+.12,side*.76,.13]],skin,.103);
-      line([[-.34,side*.28,.69],[-.47,side*.39,.13],[-.20,side*.46,.06]],dark,.23);
-      line([[.37,side*.24,1.08],[.48,side*.39,1.44],[.33,side*.53,1.92]],skin,.094);
-      line([[.47,side*.39,1.44],[.59,side*.57,1.62]],crest,.044);
+      kit.lathe([skull[0]-.05,side*.1,skull[2]+.1],[skull[0]-.32,side*.2,skull[2]+.4],[[0,.05],[1,0]],[crest,crest,'#8fb6c4','#5d7a92'],{seg:6});
+      kit.blob([skull[0]+.1,side*.11,skull[2]+.07],.035,.02,.025,[foe.phaseTwo?'#fffbe0':'#e6fdff',foe.phaseTwo?'#fbf2bf':'#b6f7ff','#6fb8c7','#3a6b78'],{seg:6});
     }
-    poly([[-.64,0,.53],[-.33,-.46,.75],[.20,-.41,.84],[.53,0,1.23],
-      [.18,.43,.70],[-.41,.37,.49]],dark);
-    poly([[-.61,-.06,.75],[-.29,.025,1.21],[.33,.01,1.27],[.51,.19,1.02],
-      [.18,.38,.76],[-.47,.34,.65]],skin);
-    poly([[.32,-.23,1.05],[.41,-.16,1.45],[.73,.02,1.47],[.83,.08,1.20],
-      [.55,.25,1.02]],crest);
-    line([[.70,-.09,1.32],[.80,.05,1.31],[.68,.19,1.30]],'#4e3e3a',.046);
+    if(fan>.2){
+      const [mx,my]=at(1.42-rear,0,lift+.05-fan*.1);
+      const glow=ctx.createRadialGradient(mx,my,0,mx,my,r.scale*bodyScale*.32*fan);
+      glow.addColorStop(0,'#f3feffcc');
+      glow.addColorStop(1,'#b8eeff00');
+      kit.draw();
+      ctx.fillStyle=glow;
+      ctx.beginPath();ctx.arc(mx,my,r.scale*bodyScale*.32*fan,0,Math.PI*2);ctx.fill();
+    }
+  }else{
+    const bark=['#d6c193','#a68d63','#725f43','#433626'];
+    const moss=['#c3d18e','#94a868','#62784a','#3c4d33'];
+    const lane=intent?.kind==='lane'?action:0;
+    const stomp=intent?.kind==='circles'?action:0;
+    const weight=.97+idle-action*.18;
+    const lean=-lane*.32+burst*.34;
+    for(const side of [-1,1]){
+      kit.limb([-.3,side*.26,.68],[-.42,side*.36,.32+(side===far?stomp*.3:0)],.16,.13,bark,{seg:9});
+      kit.limb([-.42,side*.36,.32+(side===far?stomp*.3:0)],[-.22,side*.44,.06+(side===far?stomp*.38:0)],.13,.12,bark,{seg:9});
+      for(let i=-1;i<=1;i++) kit.line([[-.2,side*.44,.06],[-.05,side*(.44+i*.1),.02]],bark[3],.035);
+    }
+    kit.lathe([-.5+lean,0,.45],[.25+lean,0,1.25],[[0,.34],[.35,.44],[.75,.42],[1,.26]],bark,{seg:14,ratio:1.15});
+    kit.blob([-.12+lean,0,1.26],.36,.38,.12,moss,{seg:12});
+    const head=[.52+lean*1.3,0,1.24+idle+lane*.14];
+    kit.blob(head,.22,.2,.19,bark,{seg:12});
+    for(const side of [-1,1]){
+      kit.blob([head[0]+.17,side*.08,head[2]+.02],.03,.035,.03,['#fff6d0','#ffe9a0','#d2a24e','#7a5a2a'],{seg:6});
+      kit.limb([head[0]-.05,side*.12,head[2]+.12],[head[0]+.05,side*.39,head[2]+.5],.045,.03,bark,{seg:7});
+      kit.limb([head[0]+.05,side*.39,head[2]+.5],[head[0]-.07,side*.55,head[2]+.88],.03,.018,bark,{seg:6});
+      kit.limb([head[0]+.05,side*.39,head[2]+.5],[head[0]+.2,side*.58,head[2]+.7],.025,.012,['#f0dea6','#b0a579','#7d7650','#4c4834'],{seg:6});
+      const shoulder=[.05+lean,side*.4,1.06];
+      const raise=lane*1.75-burst*.4;
+      const hand=[.3-lane*.75+burst*.8,side*(.7+lane*.12),.1+raise+(1-lane)*.05];
+      const elbow=[(shoulder[0]+hand[0])/2+.05,side*.74,(shoulder[2]+hand[2])/2+.1];
+      kit.blob(shoulder,.18,.17,.15,moss,{seg:10});
+      kit.limb(shoulder,elbow,.15,.12,bark,{seg:9});
+      kit.limb(elbow,hand,.12,.11,bark,{seg:9});
+      for(let i=-1;i<=1;i++) kit.line([hand,[hand[0]+.16,hand[1]+i*.1,hand[2]-.1]],bark[3],.035);
+    }
   }
+  if(!founder && !(dragon && intent?.kind==='fan' && action>.2)) kit.draw();
   if(foe.phaseTwo || intent){
     for(let i=0;i<9;i++){
       const u=-.66+i*.21;
@@ -510,33 +561,44 @@ export function drawHuntBoss(game,foe){
 }
 
 export function drawLesserFoe(game,foe){
-  const r=game.sceneRenderer,{ctx}=r;
+  const r=game.sceneRenderer;
   const mite=foe.kind==='mite';
-  const angle=foe.lunge>0?foe.attackDirection:facing(foe,game.player);
+  const angle=foe.lunge>0||foe.windup>0?foe.attackDirection:facing(foe,game.player);
   const c=Math.cos(angle),s=Math.sin(angle);
+  const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
+  const dash=foe.lunge>0?1:0;
   const pace=foe.step*Math.sin(game.time*16);
-  const at=(u,v,z)=>r.project(foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+z);
-  const poly=(verts,color)=>r.polygon(verts.map(point=>at(...point)),color);
-  const base=mite?'#614127':'#304a46',skin=foe.flash?'#fff2cd':mite?'#a57f48':'#648b75';
-  ctx.save();
-  ctx.lineCap='round';
-  for(let i=0;i<6;i++){
-    const side=i%2?1:-1,u=-.17+Math.floor(i/2)*.17;
-    ctx.beginPath();
-    ctx.moveTo(...at(u,side*.1,.19));
-    ctx.lineTo(...at(u+pace*.06,side*.22,.12));
-    ctx.lineTo(...at(u+.045,side*.28,.04));
-    ctx.strokeStyle=base;
-    ctx.lineWidth=Math.max(1,r.scale*.044);
-    ctx.stroke();
+  const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+z],{flash:foe.flash?1:0,outline:'#0b0d0c',ink:14});
+  const shell=mite?['#e2bd7c','#b78a4f','#7f5a31','#4e3520']:['#a9d6a8','#73a585','#4a7563','#2d4a42'];
+  const belly=mite?['#f3d9a3','#d3b07a','#a78256','#6c5136']:['#f4e7a3','#d8c47a','#a8935a','#6b5c3a'];
+  const eye=charge>.4?'#fff4c2':mite?'#ffe9a7':'#e5ffd0';
+  const rear=charge*(mite?.24:.15);
+  for(let i=0;i<(mite?6:4);i++){
+    const side=i%2?1:-1,row=Math.floor(i/2);
+    const u=mite?-.15+row*.15:(row?.2:-.2);
+    const swing=pace*(i%3===0?.07:-.07);
+    const reach=mite?.27:.22;
+    kit.line([[u,side*.08,.15+(u>0?rear:0)],[u+swing*.6,side*reach*.8,.15+(u>0?rear*.8:0)],[u+.05+swing,side*reach,.02]],shell[3],mite?.03:.04);
   }
-  if(!mite) poly([[-.21,0,.21],[-.56,-.11,.03],[-.73,-.03,.07],[-.42,.06,.06]],base);
-  poly([[-.34,0,.19],[-.17,-.18,.19],[.24,-.14,.20],[.40,0,.22],[.24,.14,.16],[-.20,.17,.14]],base);
-  poly([[-.29,0,.23],[-.15,0,mite?.41:.33],[.22,0,.33],[.37,.11,.21],[.13,.14,.19],[-.24,.13,.20]],skin);
-  ctx.fillStyle=mite?'#ffe9a7':'#d7f0be';
-  for(const side of [-1,1]){
-    const [x,y]=at(.30,side*.071,.24);
-    ctx.fillRect(x-1,y-1,2.1,2.1);
+  if(mite){
+    kit.blob([-.09,0,.17+rear*.3],.2,.17,.12,shell,{seg:11});
+    kit.line([[-.2,-.06,.28+rear*.3],[-.03,-.08,.3+rear*.3]],shell[0],.012,{halo:false});
+    kit.blob([.14,0,.17+rear],.1,.09,.075,belly,{seg:9});
+    for(const side of [-1,1]){
+      kit.lathe([.2,side*.04,.17+rear],[.3+charge*.04,side*(.06+charge*.05),.12+rear],[[0,.025],[1,0]],belly,{seg:5});
+      kit.blob([.21,side*.04,.22+rear],.018,.018,.018,[eye,eye,eye,'#3a2a1a'],{seg:5});
+    }
+  }else{
+    const curl=Math.sin(game.time*5+foe.x)*.08+charge*.12;
+    kit.limb([-.24,0,.13],[-.5,curl,.08],.07,.04,shell,{seg:8});
+    kit.limb([-.5,curl,.08],[-.72,curl*2,.07+charge*.08],.04,.012,shell,{seg:7});
+    kit.limb([-.26,0,.14],[.18,0,.15+rear],.1,.09,shell,{seg:10});
+    kit.blob([.02,0,.08],.16,.07,.04,belly,{seg:8});
+    for(let i=0;i<3;i++) kit.blob([-.16+i*.13,0,.24+(i===2?rear*.6:0)],.035,.028,.022,['#ffd27a','#e8a94a','#b9762c','#7a4a1a'],{seg:6});
+    const lift=charge*.1+dash*.03;
+    kit.blob([.29,0,.17+rear+lift],.12,.095,.075,shell,{seg:10});
+    kit.shade([[.33,-.07,.13+rear+lift-charge*.06],[.45,0,.12+rear+lift-charge*.09],[.33,.07,.13+rear+lift-charge*.06]],['#ffd0c4','#e8988a','#b56258','#6d3530']);
+    for(const side of [-1,1]) kit.blob([.33,side*.065,.22+rear+lift],.022,.02,.022,[eye,eye,eye,'#1d2a24'],{seg:6});
   }
-  ctx.restore();
+  kit.draw();
 }

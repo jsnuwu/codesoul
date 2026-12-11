@@ -1,3 +1,4 @@
+import { figureKit } from "./characters.js";
 import { distance, facing } from "./math.js";
 import { companionMaxLife } from "./data.js";
 
@@ -122,32 +123,40 @@ export class CombatCompanion {
     const down=actor.hp===0;
     const c=Math.cos(angle),s=Math.sin(angle);
     const leap=Math.sin(pounce/.30*Math.PI);
-    const stride=Math.sin(time*16)*pace;
     const at=(u,v,z)=>r.project(x+c*u-s*v,y+s*u+c*v,elevation+z*(down?.41:1)+leap*.22);
-    const facet=(verts,shade)=>r.polygon(verts.map(point=>at(...point)),shade);
-    const far=c>s?-1:1;
-    const leg=(side,front)=>{
-      const u=front+(side>0?1:-1)*stride*.09;
-      facet([[front,side*.13,.26],[front+.095,side*.15,.23],[u+.04,side*.17,.025],
-        [u-.05,side*.17,.016]],side===far?'#744b3f':'#392f36');
-    };
-    leg(far,-.29);leg(far,.22);
-    const swing=Math.sin(time*4+x)*.16;
-    facet([[-.31,0,.30],[-.65,swing*.52,.31],[-.90,swing,.50],[-.75,swing-.13,.40],
-      [-.52,swing-.12,.21]],'#8f5840');
-    facet([[-.69,swing*.83,.32],[-.98,swing,.51],[-.84,swing-.10,.54],[-.72,swing-.15,.42]],'#d9b48c');
-    facet([[-.44,0,.34],[-.30,-.18,.24],[.21,-.19,.25],[.38,0,.40],[.19,.20,.27],
-      [-.32,.19,.23]],'#a76b4c');
-    facet([[-.43,0,.35],[-.28,-.08,.44],[.21,-.09,.45],[.38,0,.40],[.18,.09,.38]],
-      actor.flash>0?'#ead0ac':'#cf9162');
-    leg(-far,-.29);leg(-far,.22);
-    facet([[.10,-.16,.33],[.20,-.16,.57],[.31,0,.62],[.46,-.105,.43],
-      [.56,0,.37],[.37,.16,.34]],'#d79a68');
-    for(const side of [-1,1]){
-      facet([[.20,side*.13,.50],[.13,side*.16,.73],[.32,side*.15,.57]],'#70443c');
-      if(!down) facet([[.34,side*.09,.49],[.48,side*.09,.47],[.39,side*.13,.45]],'#fbe5af');
+    const kit=figureKit(r,(u,v,z)=>[x+c*u-s*v,y+s*u+c*v,elevation+z*(down?.41:1)+leap*.22],
+      {flash:actor.flash>0?1:0,outline:'#170d0b'});
+    const fur=['#f6bb7f','#de8d52','#ad5c35','#6f3622'];
+    const cream=['#fff4de','#f2d8b0','#cfab80','#977657'];
+    const soot=['#6b585a','#45363b','#2c2126','#1a1216'];
+    const phase=time*16;
+    const crouch=pounce>0?.06*(1-leap):0;
+    for(const [front,side,offset] of [[.21,1,0],[.21,-1,Math.PI],[-.21,1,Math.PI],[-.21,-1,0]]){
+      const swing=Math.sin(phase+offset)*pace;
+      const lift=Math.max(0,Math.cos(phase+offset))*pace*.07+leap*.05;
+      const hip=[front,side*.075,.33-crouch];
+      const paw=[front+swing*.13+(leap?front*.35:0),side*.085,.035+lift];
+      const knee=[(hip[0]+paw[0])/2+(front<0?-.05:.035),side*.085,(hip[2]+paw[2])/2+.02];
+      kit.limb(hip,knee,.055,.042,fur,{seg:7});
+      kit.limb(knee,paw,.038,.03,soot,{seg:6});
+      kit.blob([paw[0]+.025,paw[1],paw[2]],.04,.032,.026,soot,{seg:6});
     }
-    facet([[.51,-.066,.40],[.56,0,.37],[.51,.074,.39]],'#2f292c');
+    const sway=Math.sin(time*4+x)*.16;
+    kit.limb([-.3,0,.38-crouch],[-.48,sway*.5,.42],.075,.115,fur,{seg:9});
+    kit.limb([-.48,sway*.5,.42],[-.66,sway,.53],.115,.07,fur,{seg:9});
+    kit.blob([-.7,sway*1.05,.56],.07,.06,.065,cream,{seg:8});
+    kit.limb([-.27,0,.37-crouch],[.22,0,.39-crouch],.135,.125,fur,{seg:11});
+    kit.blob([.2,0,.33-crouch],.1,.095,.1,cream,{seg:9});
+    const nod=Math.sin(time*2.3+x)*.02+(pounce>0?-.05*(1-leap):0);
+    kit.blob([.39,0,.53+nod-crouch],.125,.11,.1,fur,{seg:11});
+    kit.limb([.44,0,.5+nod-crouch],[.62,0,.465+nod-crouch],.062,.024,cream,{seg:8});
+    kit.blob([.635,0,.468+nod-crouch],.025,.022,.02,soot,{seg:6});
+    for(const side of [-1,1]){
+      kit.lathe([.35,side*.07,.6+nod-crouch],[.32,side*.1,.79+nod-crouch],[[0,.05],[.55,.034],[1,0]],fur,{seg:7});
+      kit.lathe([.33,side*.093,.72+nod-crouch],[.32,side*.1,.79+nod-crouch],[[0,.022],[1,0]],soot,{seg:6});
+      if(!down) kit.blob([.5,side*.052,.56+nod-crouch],.016,.022,.017,['#fff8d2','#fbe5af','#d9b77a','#8b6a43'],{seg:6});
+    }
+    kit.draw();
     if(pounce>.05){
       const alpha=ctx.globalAlpha;
       ctx.globalAlpha*=leap;
