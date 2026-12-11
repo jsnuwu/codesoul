@@ -42,7 +42,8 @@ export class CharacterRenderer {
     const size=1;
     const direction=game.aim;
     const cast=combat.riftCast;
-    const moving=game.active && game.input.movement().some(Boolean) && !game.attack && !game.roll && !combat.riftCast;
+    const charging=combat.weaponCharge;
+    const moving=!charging && game.active && game.input.movement().some(Boolean) && !game.attack && !game.roll && !combat.riftCast;
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
     const fencing=game.attack>0 && activeWeapon.style==='rapier';
@@ -325,17 +326,20 @@ export class CharacterRenderer {
         face([ward(-.07,0,.12),ward(0,.15,.11),ward(.07,0,.12),ward(0,-.13,.11)],weapon.color);
         return;
       }
-      const glaive=Boolean(weapon.strikes);
+      const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
       const rapier=weapon.style==='rapier';
       let swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):cast?side*(-.73+cast.age*.46):side*(-.28);
-      if(glaive && swinging){
+      if(weapon.strikes && swinging){
         const sweep=clamp((.67-game.attack)/.27,0,1);
         const align=clamp((.4-game.attack)/.11,0,1);
         swing=side*(-1.43+2.86*sweep*sweep*(3-2*sweep))*(1-align);
       }
       if(rapier && swinging) swing=side*(-.22)*(1-gleveThrust);
       const thrust=(glaive||rapier) && swinging?gleveThrust:0;
-      const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13);
+      const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
+      const driving=swinging && weapon.technique==='Glockenbrecher'?clamp((game.attack-weapon.impact)/.3,0,1):0;
+      swing-=side*(raising*.92+driving*.73);
+      const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13+raising*.38+driving*.44);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
       const metal=rapier?['#d5c6a2','#7d7972','#f8eabd']:

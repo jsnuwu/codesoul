@@ -268,6 +268,13 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .playtest-report ul{margin:0 0 11px;padding-left:22px;color:#e0e7dd;overflow-wrap:anywhere}
 .playtest-report details{margin-bottom:10px}
 .playtest-report pre{max-height:19rem;overflow:auto;background:#0e171c;padding:10px;color:#c6ddd1;font-size:11px}
+.playtest-selectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:8px}
+.playtest-selectors label{display:grid;gap:4px;min-width:0;color:#d5c6aa;font-size:13px}
+.playtest-comparison{width:100%;margin-bottom:16px;border-collapse:collapse;table-layout:fixed;font-size:clamp(11px,2.4vw,14px)}
+.playtest-comparison caption{text-align:left;padding:6px 0;color:#edcf9f;font-weight:600}
+.playtest-comparison td,.playtest-comparison th{padding:7px 6px;border-bottom:1px solid #485b53;text-align:left;overflow-wrap:anywhere}
+.playtest-comparison thead th{background:#21332f;color:#f1e4ce}
+.playtest-comparison th:first-child{width:43%}
 .playtest-panel select{width:100%;padding:8px;color:#f1e4ce;background:#18282c;border:1px solid #65786d}
 body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchControls,body[data-playtest-frame] .controls{display:none!important}
 .save-card [data-load-slot]{background:#26383e;border-color:#85765e}

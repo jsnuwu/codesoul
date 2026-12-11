@@ -318,20 +318,42 @@ export class WorldScenery {
     ctx.restore();
   }
 
-  homecomingProps(){
+  homecomingLights(){
+    const {game}=this,{profile,world,time}=game;
+    if(world.memory || profile.ending?.choice!=='release' || game.area().id!=='ford') return [];
+    return [0,1].map(index=>{
+      const phase=stillWorld?.matches?.27+index*.17:(time*.15+index*.19)%2;
+      const progress=(1-Math.abs(phase-1))*(wagonRoute.length-1);
+      const segment=Math.min(wagonRoute.length-2,Math.floor(progress));
+      const from=wagonRoute[segment],to=wagonRoute[segment+1],mix=progress-segment;
+      return {x:from.x+(to.x-from.x)*mix+(index?.46:-.42),y:from.y+(to.y-from.y)*mix,
+        facing:Math.atan2(to.y-from.y,to.x-from.x)+(phase<1?0:Math.PI),patrol:true};
+    });
+  }
+
+  homecomingProps(patrol){
     const {game}=this,{profile,world,terrain,sceneRenderer:r}=game;
-    if(game.area().id!=='ford' || world.memory || !profile.homecoming.started || !profile.ending) return [];
+    if(world.memory || !profile.ending) return [];
     const home=profile.homecoming;
+    if(game.area().id==='kessel'){
+      const point={x:-8.48,y:2.73};
+      if(profile.ending.choice==='share' && home.completed)
+        return [{...point,shadowRadius:.72,draw:()=>this.drawWagon(point)}];
+      const watch={x:-8.75,y:-.88};
+      return [{...watch,draw:()=>this.npc(watch)}];
+    }
+    if(game.area().id!=='ford') return [];
     if(profile.ending.choice==='share'){
       if(home.completed) return [];
       const point=world.wagon??wagonRoute[home.wagon];
       return [{...point,shadowRadius:.72,draw:()=>this.drawWagon(point)}];
     }
-    return returnLamps.filter((_,index)=>!home.lamps.includes(index)).map(point=>({...point,draw:()=>{
+    const unlit=returnLamps.filter((_,index)=>!home.lamps.includes(index)).map(point=>({...point,draw:()=>{
       const z=world.groundHeight(point.x,point.y);
       terrain.block(point.x-.08,point.y-.08,z,.16,.16,.71,['#7d756b','#51474a','#38323e']);
-      r.glyph(point.x,point.y,z+.94,7,'#c7c1af',Math.max(8,r.scale*.22));
+      r.glyph(point.x,point.y,z+.94,7,'#a29f91',Math.max(8,r.scale*.22));
     }}));
+    return [...unlit,...patrol.map(point=>({...point,shadowRadius:.23,draw:()=>this.npc(point)}))];
   }
 
   drawWagon(point){
@@ -764,7 +786,7 @@ export class WorldScenery {
   npc(site){
     const {game}=this,{sceneRenderer:r,time}=game;
     const z=game.world.groundHeight(site.x,site.y);
-    const turn=Math.atan2(game.player.y-site.y,game.player.x-site.x);
+    const turn=site.facing??Math.atan2(game.player.y-site.y,game.player.x-site.x);
     const c=Math.cos(turn),s=Math.sin(turn);
     const at=(side,front,h)=>r.project(site.x+c*front-s*side,site.y+s*front+c*side,z+h);
     const draw=(panels,color)=>r.polygon(panels.map(point=>at(...point)),color);
@@ -772,7 +794,13 @@ export class WorldScenery {
     const coat=smith?'#8f5d48':site.shop?'#84916f':'#697d94';
     const breathe=stillWorld?.matches?0:Math.sin(time*2.15+site.x)*.018;
     const shadow='#3c3b39';
-    draw([[-.15,.02,.66],[.12,.02,.66],[.19,.02,.09],[.04,.04,.04],[0,.015,.29],[-.11,.05,.05]],shadow);
+    if(site.patrol){
+      for(const side of [-1,1]){
+        const stride=stillWorld?.matches?0:Math.sin(time*8.6+side*Math.PI*.5)*.11;
+        draw([[side*.09-.05,.02,.56],[side*.09+.06,.02,.56],
+          [side*.12+.063,stride,.07],[side*.12-.06,stride+.08,.06]],shadow);
+      }
+    }else draw([[-.15,.02,.66],[.12,.02,.66],[.19,.02,.09],[.04,.04,.04],[0,.015,.29],[-.11,.05,.05]],shadow);
     draw([[-.18,.09,.71],[-.11,.08,.91+breathe],[.14,.08,.94+breathe],[.22,.10,.55],
       [.15,.14,.23],[.04,.12,.33],[-.19,.14,.25]],coat);
     draw([[-.10,.10,.96],[-.073,.115,1.14+breathe],[.06,.116,1.16+breathe],
@@ -780,7 +808,10 @@ export class WorldScenery {
     draw([[-.14,.11,1.10],[-.095,.10,1.24+breathe],[.08,.11,1.23+breathe],[.13,.13,1.08]],smith?'#573d39':'#50564f');
     draw([[-.18,.12,.55],[.17,.108,.54],[.18,.11,.49],[-.18,.13,.50]],'#a89772');
     if(smith) draw([[.06,.143,.78],[.156,.136,.74],[.199,.146,.31],[.045,.16,.29]],'#c49065');
-    r.glyph(site.x,site.y,z+1.35,smith?12:5,'#e9c891',Math.max(7,r.scale*.17));
+    if(site.patrol){
+      draw([[.15,.10,.65],[.27,.14,.67],[.29,.21,.53],[.18,.18,.51]],'#a5764a');
+      draw([[.18,.12,.64],[.25,.16,.63],[.25,.18,.56],[.19,.16,.55]],'#fff1ba');
+    }else r.glyph(site.x,site.y,z+1.35,smith?12:5,'#e9c891',Math.max(7,r.scale*.17));
   }
 
   plant(x,y,kind,seed){

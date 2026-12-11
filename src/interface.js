@@ -3,7 +3,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, shopCatalog } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
@@ -191,6 +191,7 @@ export class GameInterface {
     const game = this.game;
     const ui = this;
     game.profile[type]=id;
+    if(type==='weapon' || type==='offhand') game.combat.clearTechniques();
     if(type==='weapon' && game.profile.offhand===id) game.profile.offhand=null;
     game.saveProfile();
     ui.showMenu(ui.menuType);
@@ -198,8 +199,9 @@ export class GameInterface {
 
   weaponStats(item) {
     if(item.strikes){
+      const technique=item.style==='hook'?weaponTechniques.bellhook:weaponTechniques.mistblade;
       return 'Sichelhieb + Stoß · '+item.strikes.map(strike=>strike.damage).join(' + ')+
-        ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m';
+        ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m · '+technique.name+' · '+technique.hint;
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
     const move=item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
@@ -780,11 +782,8 @@ export class GameInterface {
     const share=ending.choice==='share';
     this.menuTitle.textContent=share?'Der erste Wagen':'Laternen für die Furt';
     this.menuDetail.textContent=contact.name;
-    if(homecoming.completed){
-      this.emptyMessage(this.menuContent,share?'„Der Wagen ist heil angekommen. Morgen nehmen wir denselben Weg.“':
-        '„Alle drei Laternen brennen. Die Wache findet den Weg jetzt auch in der dunklen Nacht.“');
-      return;
-    }
+    this.emptyMessage(this.menuContent,world.siteText(contact));
+    if(homecoming.completed) return;
     if(!homecoming.started) this.emptyMessage(this.menuContent,share?
       '„Mein erster Wagen wartet am Ostufer der Furt. Geh neben ihm bis zum Stadttor. Wenn sich Gegner nähern, hält er an.“':
       '„Auf dem südöstlichen Weg durch die Furt fehlen drei Lichter. Entzünde die Laternen am Ufer und meld dich dann bei mir.“');
@@ -835,7 +834,9 @@ export class GameInterface {
       this.journalTab='ending';
       this.showMenu('journal');
     });
-    this.menuButton('Weiter erkunden','Zur Herzkammer zurückkehren',()=>this.showMenu(''));
+    if(this.game.area().id==='heart')
+      this.menuButton('Zum Heimweg aufbrechen','Zur Versunkenen Furt und zu Fuß nach Kesselstadt',()=>this.game.world.returnToFord());
+    this.menuButton('Weiter erkunden',this.game.area().id==='heart'?'Zur Herzkammer zurückkehren':'Zum aktuellen Gebiet zurückkehren',()=>this.showMenu(''));
     this.emptyMessage(this.menuContent,share?'In Kesselstadt wartet Mara am Proviantstand.':'In Kesselstadt wartet Nele am Osttor.');
   }
 
@@ -1132,6 +1133,7 @@ export class GameInterface {
     if(type!=='saves') ui.importDraft=null;
     game.input.closePadText();
     ui.menuType=type;
+    if(type) game.combat.weaponCharge=null;
     game.input.clearHeld();
     ui.menu.hidden=!type;
     ui.result.inert=Boolean(type);
@@ -1293,6 +1295,8 @@ export class GameInterface {
       if(profile.echo?.area===region) goal='XP-Echo · Karte mit '+key('map')+' öffnen';
       else if(region==='meadow' && !profile.charted.ford?.length) goal='Zur Furt · Folge dem Weg nach Osten';
       else if(region==='ford' && !profile.charted.kessel?.length) goal='Kesselstadt · Dem Weg zum Südausgang folgen';
+      else if(region==='ford' && profile.ending && !profile.homecoming.started)
+        goal='Nach Kesselstadt · Sprich mit '+(profile.ending.choice==='share'?'Mara':'Nele');
       else if(region==='ford' && profile.homecoming.started && !profile.homecoming.completed)
         goal=world.homecomingReady()?'Zurück nach Kesselstadt':profile.ending.choice==='share'?
           'Maras Karren · Bleib in seiner Nähe und halte den Weg frei':'Neles Laternen · '+profile.homecoming.lamps.length+' / 3';
@@ -1317,6 +1321,7 @@ export class GameInterface {
       .filter(id=>!touch || combat.cooldowns[id]>0 || id==='pulse' && counterReady).map(id=>
       (touch?'':'['+key(id)+(id==='rift'?' halten':'')+'] ')+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
+    if(combat.mistCounter>0) powers.unshift('['+key('strike')+'] Nebelsichel bereit');
     if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');
     if(combat.talismanCharge>0 && game.profile.talisman==='emberband') powers.unshift('Glutband bereit · '+Math.ceil(combat.talismanCharge)+' s');
     if(combat.guarding) powers.unshift('Schild gehoben');
@@ -1324,8 +1329,13 @@ export class GameInterface {
     const powerLine=powers.join(' / ');
     if(ui.abilityStatus.textContent!==powerLine) ui.abilityStatus.textContent=powerLine;
     const justReleased=combat.riftWake && combat.riftWake.age<.18;
-    ui.riftCharge.hidden=!(combat.riftCast || justReleased) || Boolean(ui.menuType);
-    if(combat.riftCast){
+    ui.riftCharge.hidden=!(combat.riftCast || justReleased || combat.weaponCharge) || Boolean(ui.menuType);
+    if(combat.weaponCharge){
+      const progress=combat.weaponCharge.age/weaponTechniques.bellhook.charge;
+      ui.riftProgress.value=progress;
+      ui.riftCharge.querySelector('label').textContent=progress>=1?'Glockenbrecher · Loslassen':
+        'Glockenbrecher · '+key('strike')+' halten';
+    }else if(combat.riftCast){
       ui.riftProgress.value=Math.min(1,combat.riftCast.age/abilitySpecs.rift.charge);
       ui.riftCharge.querySelector('label').textContent=game.input.device==='touch'?'Glutriss · gedrückt halten':'Glutriss · '+key('rift')+' halten';
     }else if(justReleased){

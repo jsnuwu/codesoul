@@ -26,6 +26,13 @@ export const weapons = {
     ]}
 };
 
+export const weaponTechniques={
+  mistblade:{name:'Nebelsichel',hint:'Nach einem im Rollen ausgewichenen Treffer sofort angreifen. Die Gleve zieht einen weiten Bogen.',
+    cost:24,duration:.52,impact:.30,damage:37,reach:3.12,arc:1.75,sound:'mistSweep'},
+  bellhook:{name:'Glockenbrecher',hint:'Angriff halten und bei vollem Balken loslassen. Der Hieb verursacht besonders viel Haltungsschaden.',
+    charge:.52,cost:42,duration:.73,impact:.32,damage:36,reach:2.72,arc:.86,postureBonus:2.4,sound:'bellSlam'}
+};
+
 export const forgeCost=28;
 export const forgePaths={
   impact:{name:'Wucht',detail:'+35 % Haltungsschaden'},

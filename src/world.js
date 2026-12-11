@@ -306,10 +306,15 @@ export class World {
     if(ending && site.id==='kessel-nele'){
       const light=ending.choice==='share'?'„Die Furt leuchtet wieder. Ich sehe die Reisenden schon vom Tor aus.“':
         '„Heute ist der Himmel zum ersten Mal dunkel. Die Wachen tragen jetzt eigene Laternen.“';
-      return light+' „Heute Nacht sind die Straßen wieder voller Leute.“'+
+      const report=profile.homecoming.completed && ending.choice==='release'
+        ?' „Die Südwache hat den ganzen Weg abgelaufen. An deinen drei Laternen kann sie jetzt das Ufer erkennen.“'
+        :' „Die Südwache hält Ausschau nach den ersten Reisenden.“';
+      return light+report+
         (ending.names?' „Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
     }
     if(ending && site.id==='kessel-mara'){
+      if(profile.homecoming.completed && ending.choice==='share')
+        return '„Seit du den Karren begleitet hast, fahren wir auch nach Sonnenuntergang. Schau am Tor vorbei. Der Wagen steht schon für die nächste Fahrt bereit.“';
       if(ending.delivery==='returned') return ending.choice==='share'?
         '„Der erste Wagen ist im Licht angekommen. Der nächste trägt deinen Namen.“':
         '„Mit dem Karren, den du gerettet hast, fahre ich wieder los. Dieses Mal nehme ich eigene Lampen mit.“';
@@ -384,6 +389,21 @@ export class World {
       return;
     }
     game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+  }
+
+  returnToFord(){
+    const {game}=this;
+    if(!game.active || this.memory || !game.profile.ending || game.ui.menuType!=='epilogue' || game.area().id!=='heart') return false;
+    const index=areas.findIndex(area=>area.id==='ford');
+    const exit=routes[index].find(route=>areas[route.index].id==='sanctum');
+    this.visited.set(game.area().id,game.foes);
+    game.ui.showMenu('');
+    this.enterArea(index,{x:exit.x-exit.dx*1.65,y:exit.y-exit.dy*1.65},Math.PI*.67);
+    game.saveProfile();
+    game.audio.play('gatePass');
+    game.ui.notify(game.profile.ending.choice==='share'?'Folge den Lichtern am Ostufer nach Kesselstadt':
+      'Halte dich am Ostufer · Die Südwache trägt Laternen');
+    return true;
   }
 
   homecomingSite(){
@@ -688,6 +708,7 @@ export class World {
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.riposteTime=0;
+    combat.clearTechniques();
     combat.bossDeaths=[];
     combat.talismanCharge=0;
     combat.eyeEncounter.cancel();

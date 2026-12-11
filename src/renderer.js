@@ -311,11 +311,14 @@ export class SceneRenderer {
     const ford=game.area().id==='ford' && !world.memory;
     if(ford && world.fordWaterlineRevealed()) terrain.hiddenReflection(fordReflection);
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
+    const patrol=this.landscapes.homecomingLights();
     const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps){
       terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
       if(game.area().id==='ford') terrain.lanternReflection(torch.x,torch.y);
     }
+    for(const guard of patrol) if(this.worldReveal.visibility(guard.x,guard.y)>.16)
+      terrain.lampPool(guard.x,guard.y,1.26);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
@@ -332,8 +335,8 @@ export class SceneRenderer {
     if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const thrust=swing.style==='rapier';
-        const a=game.aim+(i-6)*(thrust?.023:.15);
-        const reach=swing.reach*(thrust?.30+i*.052:.8);
+        const a=game.aim+(i-6)*(thrust?.023:swing.technique?(swing.arc??.9)/6:.15);
+        const reach=swing.reach*(thrust?.30+i*.052:swing.technique?.91:.8);
         sceneRenderer.glyph(game.player.x+reach*Math.cos(a),game.player.y+reach*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
       }
     }
@@ -357,7 +360,7 @@ export class SceneRenderer {
       ...this.landscapes.shaftLights(),
       ...this.landscapes.arenaProps(),
       ...this.landscapes.fieldWalls(),
-      ...this.landscapes.homecomingProps(),
+      ...this.landscapes.homecomingProps(patrol),
       ...(combat.companion.actor?[combat.companion.actor]:
         (game.area().sites||[]).filter(site=>!world.memory && site.companion && world.siteVisible(site)).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),

@@ -166,10 +166,13 @@ export function drawAreaMap(game,container,area=game.area()){
   }
   const echo=profile.echo;
   if(echo?.area===area.id) marker(echo,'◇',echo.xp+' XP-Echo','#ff9b82');
-  if(area.id==='ford' && profile.homecoming.started && !profile.homecoming.completed){
+  if(area.id==='ford' && profile.ending){
     if(profile.ending?.choice==='share'){
       const position=here && game.world.wagon || wagonRoute[profile.homecoming.wagon];
-      marker(position,'◆','Maras Karren','#f3c996');
+      if(!profile.homecoming.completed) marker(position,'◆','Maras Karren','#f3c996');
+      returnLamps.forEach((point,index)=>{
+        if(known.has(chartIndex(point.x,point.y))) marker(point,'✦','Weglicht '+(index+1),'#f3c996');
+      });
     }else if(profile.ending?.choice==='release'){
       returnLamps.forEach((point,index)=>{
         if(known.has(chartIndex(point.x,point.y)))

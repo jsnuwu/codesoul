@@ -141,6 +141,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     danger,
+    secrets:playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
     secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
       clueRead:profile.discoveries.includes(secret.clue),search,inside:secret.ability==='ward'&&world.insidePocket(hotPassage,player),
       cooldown:game.combat.cooldowns[secret.ability]}:null,
@@ -181,7 +182,7 @@ export function playtestConsequences(before,after,action){
     if(before.stock[id]>after.stock[id] && before.area===after.area && !action.click){
       const life=Math.max(0,Math.round(after.player.hp-before.player.hp));
       const companion=before.player.recipient==='companion';
-      describe('potion',title+(companion?' für den Kohlenfuchs':'')+' verbraucht',{item:id,life,stock:after.stock[id]});
+      describe('potion',title+(companion?' für den Kohlenfuchs':'')+' verbraucht',{item:id,life,stock:after.stock[id],recipient:companion?'companion':'player'});
     }
   }
   if(before.echo && !after.echo && action.interaction==='echo') describe('loot',before.echo.xp+' XP aus dem Echo geborgen');
@@ -217,7 +218,7 @@ export function playtestConsequences(before,after,action){
 
 export function playtestLogState(state){
   const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated,fatalAttack}=state;
+    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arena}=state;
   return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated,fatalAttack};
+    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arenaBoss:arena?.inside?arena.boss:null};
 }

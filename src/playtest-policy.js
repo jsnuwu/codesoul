@@ -121,7 +121,7 @@ function playtestCombat(state,plan,nearest,threat){
 function playtestGiveUp(state,plan,id,name,reason){
   if(plan.stuck.has(id)) return null;
   plan.stuck.add(id);
-  plan.events.push({type:'stuck',message:name,area:state.area,region:state.region,reason,
+  plan.events.push({type:'stuck',message:name,target:id,area:state.area,region:state.region,reason,
     notice:state.notice,prompt:state.prompt,player:{x:state.player.x,y:state.player.y}});
   return null;
 }

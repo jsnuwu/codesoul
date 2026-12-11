@@ -1,4 +1,4 @@
-import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths } from "./data.js";
+import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { CombatCompanion } from "./companion.js";
@@ -27,7 +27,22 @@ export class Combat {
     this.bossDeaths=[];
     this.riposteTime=0;
     this.rollRiposte=false;
+    this.clearTechniques();
     this.resetAbilities();
+  }
+
+  clearTechniques(){
+    this.weaponCharge=null;
+    this.mistCounter=0;
+  }
+
+  techniqueWeapon(id,weapon){
+    const {charge,hint,name,postureBonus,...move}=weaponTechniques[id];
+    const path=this.workshop?this.workshop.path:this.game.profile.forged[id];
+    const recovery=path==='recovery'?move.impact*.30:0;
+    return {...weapon,...move,name:weapon.name,strikes:null,technique:name,
+      duration:move.duration-recovery,impact:move.impact-recovery,
+      postureBonus:(weapon.postureBonus??1)*(postureBonus??1)};
   }
 
   resetAbilities() {
@@ -64,10 +79,11 @@ export class Combat {
       player:{...game.player},aim:game.aim,stamina:game.stamina,zoom:sceneRenderer.targetZoom,
       combat:{cooldowns:{...this.cooldowns},wardTime:this.wardTime,wardCharge:this.wardCharge,
         riposteTime:this.riposteTime,talismanCharge:this.talismanCharge,guardBreak:this.guardBreak,
-        shieldImpact:this.shieldImpact,rollRiposte:this.rollRiposte,sprintDelay:this.sprintDelay,lifeDelay:this.lifeDelay,
+        shieldImpact:this.shieldImpact,rollRiposte:this.rollRiposte,mistCounter:this.mistCounter,sprintDelay:this.sprintDelay,lifeDelay:this.lifeDelay,
         attackSpec:this.attackSpec,swingWeapon:this.swingWeapon,swingSide:this.swingSide,nextSide:this.nextSide}
     };
     const dummy={x:smithYard.x,y:smithYard.y-1.30,flash:0,posture:0};
+    this.clearTechniques();
     this.workshop={id,path:Object.hasOwn(forgePaths,path)?path:null,mode,dummy,previous,
       damage:0,cost:0,broken:false,blockText:'',clock:0};
     game.attack=game.roll=this.wardTime=this.riposteTime=this.talismanCharge=this.guardBreak=this.hitStop=this.sprintDelay=0;
@@ -89,6 +105,7 @@ export class Combat {
     if(!this.workshop) return;
     const {game}=this,{previous}=this.workshop;
     this.workshop=null;
+    this.clearTechniques();
     const {player,aim,stamina,zoom,combat}=previous;
     Object.assign(this,combat);
     Object.assign(game.player,player);
@@ -108,7 +125,10 @@ export class Combat {
     if(workshop.clock>=1.02 && workshop.clock-dt<1.02 && distance(game.player,dummy)<2.50){
       const direction=facing(game.player,dummy);
       if(this.playerCanBeHit()) this.hurt(game.player,34,'#c8d8c6',direction,'Übungshieb');
-      else workshop.blockText='Ausgewichen · 0 LP';
+      else {
+        this.enemyHit(game.player,34,'#c8d8c6',direction,'Übungshieb');
+        workshop.blockText='Ausgewichen · 0 LP';
+      }
     }
   }
 
@@ -170,7 +190,7 @@ export class Combat {
   usePotion(recipient='player') {
     const game = this.game;
     const ui = game.ui;
-    if(!game.active || ui.menuType || game.world.passage || game.roll || game.attack || this.usingItem || this.riftCast) return;
+    if(!game.active || ui.menuType || game.world.passage || game.roll || game.attack || this.usingItem || this.riftCast || this.weaponCharge) return;
     const pet=this.companion.actor;
     const give=recipient==='companion';
     const id=give?'heal':game.profile.potion;
@@ -233,24 +253,59 @@ export class Combat {
     this.game.audio.play('can',.43);
   }
 
-  strike() {
-    const game = this.game;
-    const combat = this;
-    const ui = game.ui;
+  strike(canHold=false) {
+    const {game}=this;
     const unarmed=game.equipped()===weapons.fists;
     const alternate=unarmed || Boolean(!this.workshop && !game.equipped().block && game.profile.offhand && game.profile.talents.includes('dual'));
-    const side=alternate?combat.nextSide:1;
+    const mistReady=this.mistCounter>0 && !this.workshop;
+    const side=mistReady && game.profile.weapon==='mistblade'?1:
+      mistReady && alternate && game.profile.offhand==='mistblade'?-1:alternate?this.nextSide:1;
     const id=this.workshop?.id??(side<0 && !unarmed?game.profile.offhand:game.profile.weapon);
     const weapon=forgedWeapon(id,this.workshop?this.workshop.path:game.profile.forged[id]);
-    if(!game.active || ui.menuType || game.world.passage || game.stamina<weapon.cost || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
+    if(!game.active || game.ui.menuType || game.world.passage || game.attack || game.roll || this.usingItem || this.riftCast || this.weaponCharge) return;
+    if(id==='mistblade' && this.mistCounter>0 && this.beginSwing(id,side,this.techniqueWeapon(id,weapon))){
+      this.mistCounter=0;
+      return;
+    }
+    if(id==='bellhook' && canHold && game.stamina>=weaponTechniques.bellhook.cost){
+      this.weaponCharge={id,side,weapon,age:0,areaVisit:game.world.areaVisit};
+      return;
+    }
+    this.beginSwing(id,side,weapon);
+  }
+
+  beginSwing(id,side,weapon){
+    const {game}=this;
+    if(game.stamina<weapon.cost) return false;
     game.stamina-=weapon.cost;
     if(this.workshop) Object.assign(this.workshop,{cost:weapon.cost,damage:0,broken:false});
-    combat.swingWeapon=id;
-    combat.attackSpec={id,weapon};
-    combat.swingSide=side;
-    combat.nextSide=-side;
+    this.swingWeapon=id;
+    this.attackSpec={id,weapon};
+    this.swingSide=side;
+    this.nextSide=-side;
     game.attack=weapon.duration;
     game.audio.play('swing');
+    return true;
+  }
+
+  updateWeaponCharge(dt){
+    const charge=this.weaponCharge;
+    if(!charge) return;
+    const {game}=this;
+    if(charge.areaVisit!==game.world.areaVisit){
+      this.weaponCharge=null;
+      return;
+    }
+    const limit=weaponTechniques.bellhook.charge;
+    if(!game.input.holding('strike')){
+      this.weaponCharge=null;
+      if(charge.age>=limit && this.beginSwing(charge.id,charge.side,this.techniqueWeapon(charge.id,charge.weapon))) return;
+      this.beginSwing(charge.id,charge.side,charge.weapon);
+      return;
+    }
+    const prev=charge.age;
+    charge.age=Math.min(limit,charge.age+dt);
+    if(prev<limit && charge.age>=limit) game.audio.play('bellRelease');
   }
 
   dodge() {
@@ -265,6 +320,7 @@ export class Combat {
     if(dx||dy) game.aim=Math.atan2(dy,dx)-Math.PI/4;
     else if(disengage) game.aim+=Math.PI;
     if(disengage) game.attack=0;
+    this.weaponCharge=null;
     game.stamina-=cost;
     game.roll=rollDuration;
     this.rollRiposte=false;
@@ -341,6 +397,7 @@ export class Combat {
         return;
       }
       combat.lifeDelay=5;
+      this.weaponCharge=null;
       combat.finishItem();
       shielded=previousImpact!==this.shieldImpact && !this.shieldImpact.broken;
       if(shielded) color='#c8e4cf';
@@ -450,7 +507,7 @@ export class Combat {
     const game = this.game;
     const ui = game.ui;
     const combat = this;
-    if(!game.active || ui.menuType || game.world.passage || game.attack || game.roll || combat.usingItem || combat.riftCast) return;
+    if(!game.active || ui.menuType || game.world.passage || game.attack || game.roll || combat.usingItem || combat.riftCast || this.weaponCharge) return;
     const ability=abilitySpecs[id];
     if(!game.profile.talents.includes(id)){ui.notify(ability.name+' im Skilltree lernen');return;}
     if(combat.cooldowns[id]>0){ui.notify(ability.name+' · '+Math.ceil(combat.cooldowns[id])+' s');return;}
@@ -523,7 +580,13 @@ export class Combat {
       const rapier=weapons[game.profile.weapon]?.style==='rapier' ||
         (!game.equipped().block && weapons[game.profile.offhand]?.style==='rapier');
       const knot=game.profile.talisman==='fogknot';
-      if(rapier || knot) this.rollRiposte=true;
+      const mist=this.workshop?.id==='mistblade' || !this.workshop &&
+        (game.profile.weapon==='mistblade' || !game.equipped().block && game.profile.talents.includes('dual') && game.profile.offhand==='mistblade');
+      if(rapier || knot || mist) this.rollRiposte=true;
+      if(mist){
+        this.mistCounter=1.30;
+        game.audio.play('mistSweep',.5);
+      }
       if(rapier){
         this.riposteTime=1.35;
         game.audio.play('rapierReady');
@@ -845,7 +908,7 @@ export class Combat {
       }
       return;
     }
-    if(ui.menuType) return;
+    if(ui.menuType){this.weaponCharge=null;return;}
     if(world.updatePassages(dt)) return;
     world.updateArena();
     if(world.memory) world.memory.elapsed+=dt;
@@ -857,10 +920,12 @@ export class Combat {
     }
     combat.updateItem(dt);
     combat.updateRift(dt);
+    combat.updateWeaponCharge(dt);
     if(!game.active) return;
     for(const id of Object.keys(combat.cooldowns)) combat.cooldowns[id]=Math.max(0,combat.cooldowns[id]-dt);
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
+    combat.mistCounter=Math.max(0,combat.mistCounter-dt);
     combat.guardBreak=Math.max(0,combat.guardBreak-dt);
     if(combat.shieldImpact){
       combat.shieldImpact.age+=dt;
@@ -875,7 +940,7 @@ export class Combat {
     const [dx,dy]=game.input.movement();
     combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
     const guarding=combat.guarding;
-    combat.sprinting=Boolean((dx||dy) && !guarding && game.input.sprinting() && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && combat.sprintDelay===0 && game.stamina>0);
+    combat.sprinting=Boolean((dx||dy) && !guarding && game.input.sprinting() && !game.attack && !game.roll && !combat.usingItem && !combat.riftCast && !combat.weaponCharge && combat.sprintDelay===0 && game.stamina>0);
     if(combat.sprinting){
       game.stamina=Math.max(0,game.stamina-dt*(game.profile.talents.includes('ironstride')?16:20));
       if(game.stamina===0) combat.sprintDelay=1.05;
@@ -884,11 +949,11 @@ export class Combat {
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
-      const speed=guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
+      const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
       const brokenGround=game.area().id==='sanctum' && combat.eyeEncounter.crossesFissure(x,y);
       world.move(game.player,game.aim,dt*speed*(wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
-      const exit=world.exitAlong(game.aim);
+      const exit=combat.weaponCharge?null:world.exitAlong(game.aim);
       if(exit) world.travel(exit);
     }
     if(game.roll){
@@ -938,6 +1003,7 @@ export class Combat {
       combat.playerDeath={age:0,lost,shown:false,attack:combat.fatalAttack};
       game.attack=game.roll=0;
       combat.riftCast=null;
+      combat.clearTechniques();
       game.profile.echo=lost>0?{area:game.area().id,x:game.player.x,y:game.player.y,xp:lost}:null;
       game.profile.xp=0;
       game.saveProfile();

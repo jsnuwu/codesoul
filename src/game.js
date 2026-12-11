@@ -116,6 +116,7 @@ export class Game {
     combat.fatalAttack=null;
     combat.playerDeath=null;
     combat.riposteTime=0;
+    combat.clearTechniques();
     combat.rollRiposte=false;
     combat.bossDeaths=[];
     this.aim=this.foes.length?facing(this.player,this.foes[0]):0;
@@ -235,7 +236,7 @@ export class Game {
       cycle:()=>combat.cyclePotion(),item:()=>combat.usePotion(),
       healFox:()=>combat.usePotion('companion'),recallFox:()=>combat.companion.recall(),
       pulse:()=>combat.useAbility('pulse'),ward:()=>combat.useAbility('ward'),rift:()=>combat.useAbility('rift'),
-      strike:()=>combat.strike(),dodge:()=>combat.dodge(),restart:()=>ui.showMenu('restart'),
+      strike:()=>combat.strike(true),dodge:()=>combat.dodge(),restart:()=>ui.showMenu('restart'),
       zoomIn:()=>this.zoomBy(1.19),zoomOut:()=>this.zoomBy(1/1.19)
     };
     actions[action]?.();
@@ -255,7 +256,7 @@ export class Game {
     },{capture:true,passive:true});
     window.addEventListener('keydown',event=>input.keyboard(event));
     window.addEventListener('keyup',event=>input.release(event.key));
-    window.addEventListener('blur',()=>input.clearHeld());
+    window.addEventListener('blur',()=>{input.clearHeld();combat.weaponCharge=null;});
     window.addEventListener('pagehide',()=>{
       if(world.chartDirty && !world.memory) this.saveStore.write(this.profile);
     });

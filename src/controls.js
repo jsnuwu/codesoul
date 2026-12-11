@@ -193,7 +193,10 @@ export class GameInput {
         button.setPointerCapture?.(event.pointerId);
         this.game.controlAction(action);
       };
-      button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>this.touchHeld.delete(event.pointerId);
+      button.onpointerup=event=>this.touchHeld.delete(event.pointerId);
+      button.onpointercancel=button.onlostpointercapture=event=>{
+        if(this.touchHeld.delete(event.pointerId) && action==='strike') this.game.combat.weaponCharge=null;
+      };
       button.onclick=event=>{
         if(event.detail===0) this.game.controlAction(action);
       };
@@ -264,6 +267,7 @@ export class GameInput {
       if(this.padIndex!==null){
         this.padIndex=null;
         this.padButtons=[];
+        if(this.device==='pad') game.combat.weaponCharge=null;
         this.padMove=[0,0];
         this.padSprint=false;
         this.padNav='';

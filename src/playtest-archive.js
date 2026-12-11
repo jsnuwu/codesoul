@@ -83,6 +83,100 @@ function playtestReport(events){
   return {bugs,experience,ideas,exploration};
 }
 
+export function playtestComparison(events){
+  const bosses=new Map(),secrets=new Set(),stalls=new Map();
+  let heals=0,companionHeals=0,otherDeaths=0,hasSecretEvidence=false,boss=null;
+  for(const event of events){
+    const state=event.state;
+    if(event.type==='action'){
+      const visible=Array.isArray(state?.foes)?state.foes.find(foe=>typeof foe?.boss==='string' && foe.boss):null;
+      boss=typeof state?.arenaBoss==='string'?state.arenaBoss:
+        state?.arenaBoss===null?null:visible?.boss??null;
+      if(boss && !bosses.has(boss)) bosses.set(boss,{deaths:0,defeated:false});
+    }else if(event.type==='boss'){
+      const name=typeof event.message==='string'?event.message.replace(/ besiegt$/,''):'';
+      if(!name) continue;
+      const stats=bosses.get(name)??{deaths:0,defeated:false};
+      stats.defeated=true;
+      bosses.set(name,stats);
+    }else if(event.type==='death'){
+      const defeatedBy=state?.arenaBoss===undefined?boss:state.arenaBoss;
+      if(typeof defeatedBy==='string' && defeatedBy){
+        const stats=bosses.get(defeatedBy)??{deaths:0,defeated:false};
+        stats.deaths++;
+        bosses.set(defeatedBy,stats);
+      }else otherDeaths++;
+      boss=null;
+    }else if(event.type==='potion' && event.item==='heal'){
+      if(event.recipient==='companion'||typeof event.message==='string' && event.message.includes('für den Kohlenfuchs')) companionHeals++;
+      else heals++;
+    }else if(event.type==='stuck'){
+      const title=[event.region,event.message].filter(Boolean).join(' · ');
+      const id=typeof event.target==='string'?event.target:title;
+      const stall=stalls.get(id)??{title,count:0,ids:[]};
+      stall.count++;
+      stall.ids.push(event.id);
+      stalls.set(id,stall);
+    }
+    if(Array.isArray(state?.secrets)){
+      hasSecretEvidence=true;
+      for(const name of state.secrets) if(typeof name==='string') secrets.add(name);
+    }
+    if(Array.isArray(event.survey)){
+      hasSecretEvidence=true;
+      for(const entry of event.survey)
+        if(entry?.kind==='secret' && entry.status==='done' && typeof entry.name==='string') secrets.add(entry.name);
+    }
+  }
+  return {bosses,secrets,stalls,heals,companionHeals,otherDeaths,hasSecretEvidence};
+}
+
+function playtestComparisonTable(left,right){
+  const a=playtestComparison(left.events),b=playtestComparison(right.events);
+  const keys=(x,y)=>[...new Set([...x.keys(),...y.keys()])].sort((u,v)=>u.localeCompare(v,'de'));
+  const bossValue=(run,name)=>{
+    const value=run.bosses.get(name);
+    return value?value.deaths+' · '+(value.defeated?'besiegt':'offen'):'–';
+  };
+  const secretValue=(run,name)=>!run.hasSecretEvidence?'Keine Daten':run.secrets.has(name)?'Gefunden':'Offen';
+  const stallValue=(run,id)=>{
+    const stall=run.stalls.get(id);
+    return stall?stall.count+' · '+stall.ids.map(id=>'#'+id).join(', '):'–';
+  };
+  const rows=[
+    ['Heiltränke',a.heals,b.heals],
+    ['Heiltränke für den Fuchs',a.companionHeals,b.companionHeals],
+    ['Tode außerhalb erfasster Bosskämpfe',a.otherDeaths,b.otherDeaths],
+    ['Gefundene Geheimnisse',a.hasSecretEvidence?a.secrets.size:'Keine Daten',b.hasSecretEvidence?b.secrets.size:'Keine Daten'],
+    ['Ziele mit Wegfindungsproblemen',a.stalls.size,b.stalls.size],
+    ...keys(a.bosses,b.bosses).map(name=>[name+' · Tode',bossValue(a,name),bossValue(b,name)]),
+    ...keys(a.secrets,b.secrets).map(name=>[name,secretValue(a,name),secretValue(b,name)]),
+    ...keys(a.stalls,b.stalls).map(id=>[(a.stalls.get(id)??b.stalls.get(id)).title,stallValue(a,id),stallValue(b,id)])
+  ];
+  const table=document.createElement('table');
+  table.className='playtest-comparison';
+  const caption=table.createCaption();
+  caption.textContent='Vergleich · '+(left.mode==='explore'?'Erkundung':'Hauptpfad')+' / '+(right.mode==='explore'?'Erkundung':'Hauptpfad');
+  const head=table.createTHead();
+  const header=head.insertRow();
+  for(const title of ['Messwert','Ausgewählter Lauf','Vergleichslauf']){
+    const cell=document.createElement('th');
+    cell.scope='col';
+    cell.textContent=title;
+    header.append(cell);
+  }
+  const body=table.createTBody();
+  for(const [title,...values] of rows){
+    const row=body.insertRow();
+    const label=document.createElement('th');
+    label.scope='row';
+    label.textContent=title;
+    row.append(label);
+    for(const value of values) row.insertCell().textContent=value;
+  }
+  return table;
+}
+
 const playtestStatus={running:'Läuft',done:'Abgeschlossen',incomplete:'Epilog nicht erreicht',stopped:'Gestoppt',error:'Mit Fehler beendet'};
 
 export class PlaytestPanel {
@@ -229,18 +323,33 @@ export class PlaytestPanel {
     this.history.replaceChildren();
     const runs=[...this.runs.values()].sort((a,b)=>b.started.localeCompare(a.started));
     if(!this.runs.has(this.selected)) this.selected=runs[0]?.id;
-    const select=document.createElement('select');
+    this.history.className='playtest-selectors';
+    const name=run=>{
+      const status=run.status==='running' && run!==this.current?'Zwischenstand':playtestStatus[run.status];
+      return new Date(run.started).toLocaleString('de-DE')+' · '+(run.mode==='explore'?'Erkundung':'Hauptpfad')+' · '+status;
+    };
+    const field=(title,attribute)=>{
+      const label=document.createElement('label');
+      const select=document.createElement('select');
+      select.setAttribute(attribute,'');
+      label.append(title,select);
+      this.history.append(label);
+      return select;
+    };
+    const select=field('Testlauf','data-playtest-history');
     select.setAttribute('aria-label','Gespeicherte Testläufe');
-    select.dataset.playtestHistory='';
-    for(const run of runs){
-      const label=run.status==='running' && run!==this.current?'Zwischenstand':playtestStatus[run.status];
-      select.append(new Option(new Date(run.started).toLocaleString('de-DE')+' · '+(run.mode==='explore'?'Erkundung · ':'')+label,run.id));
-    }
+    for(const run of runs) select.append(new Option(name(run),run.id));
     if(!runs.length) select.append(new Option('Noch keine Testläufe',''));
     select.disabled=!runs.length;
     select.value=this.selected??'';
-    select.onchange=()=>{this.selected=select.value;this.updateReport();};
-    this.history.append(select);
+    select.onchange=()=>{this.selected=select.value;this.refresh();};
+    if(runs.length>1){
+      const compare=field('Vergleichslauf','data-playtest-compare');
+      compare.append(new Option('Vergleichslauf auswählen',''));
+      for(const run of runs.filter(run=>run.id!==this.selected)) compare.append(new Option(name(run),run.id));
+      compare.value=this.compared!==this.selected && this.runs.has(this.compared)?this.compared:'';
+      compare.onchange=()=>{this.compared=compare.value;this.updateReport();};
+    }
     this.updateReport();
   }
 
@@ -249,6 +358,8 @@ export class PlaytestPanel {
     this.detail.replaceChildren();
     const run=this.runs.get(this.selected);
     if(!run) return;
+    const comparison=this.runs.get(this.compared);
+    if(comparison && comparison!==run) this.detail.append(playtestComparisonTable(run,comparison));
     const {bugs,experience,ideas,exploration}=playtestReport(run.events);
     const groups=[['Fehler',bugs],['Spielerfahrung',experience],['Verbesserungsmöglichkeiten',ideas]];
     if(exploration.length) groups.push(['Erkundung',exploration]);

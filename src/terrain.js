@@ -367,7 +367,7 @@ export class TerrainRenderer {
     };
     const posts=lights[area].map(([x,y])=>({x,y}));
     if(this.game.profile.ending?.choice==='share' && area==='ford')
-      posts.push({x:4.7,y:8.85},{x:7.7,y:9.2},{x:6.37,y:11.42});
+      posts.push(...returnLamps,{x:6.37,y:11.42});
     if(this.game.profile.ending?.choice==='release' && area==='ford' && !this.game.world.memory)
       posts.push(...returnLamps.filter((_,index)=>this.game.profile.homecoming.lamps.includes(index)));
     return posts;
