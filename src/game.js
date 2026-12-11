@@ -180,6 +180,12 @@ export class Game {
   frame(now) {
     const dt = Math.min(.05, (now - this.previous) / 1000);
     this.previous = now;
+    this.step(dt);
+    this.sceneRenderer.renderFrame(now, dt);
+    requestAnimationFrame(this.frame);
+  }
+
+  step(dt) {
     this.time += dt;
     this.input.poll();
     this.combat.update(dt);
@@ -194,8 +200,6 @@ export class Game {
       a.elevation+=(target-a.elevation)*(1-Math.exp(-dt*17));
     }
     this.sceneRenderer.updateCamera(dt);
-    this.sceneRenderer.renderFrame(now, dt);
-    requestAnimationFrame(this.frame);
   }
 
   controlAction(action){
@@ -265,13 +269,13 @@ export class Game {
     },{passive:false});
   }
 
-  start() {
+  start({schedule=true}={}) {
     this.bindInput();
     this.ui.bindControls();
     this.input.refreshLabels();
     this.reset();
     this.active = false;
     this.ui.showWelcome(Boolean(this.profile.ending));
-    requestAnimationFrame(this.frame);
+    if(schedule) requestAnimationFrame(this.frame);
   }
 }

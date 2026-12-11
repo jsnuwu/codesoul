@@ -6,5 +6,5 @@ const frameStorage=frameToken?new Map():null;
 const storage=frameStorage?{getItem:key=>frameStorage.get(key)??null,setItem:(key,value)=>frameStorage.set(key,value)}:undefined;
 if(frameToken) document.body.dataset.playtestFrame='';
 const game = new Game(document.querySelector("canvas"),{storage});
-game.start();
+game.start({schedule:!frameToken});
 if(frameToken) runPlaytestFrame(game,frameToken);
