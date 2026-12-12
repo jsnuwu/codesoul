@@ -7,6 +7,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
 canvas{display:block;width:100vw;height:100dvh}
+#gameCanvas{touch-action:none}
 [hidden]{display:none!important}
 button{color:inherit;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -301,6 +302,8 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
   width:108px;height:108px;border-radius:50%;border:1px solid #a68a686e;background:#14232c92;display:grid;place-items:center;
   box-shadow:inset 0 0 0 9px #0f191f68}
 #touchStick span{width:44px;height:44px;border-radius:50%;background:#c9aa8275;border:1px solid #d7bc929d;pointer-events:none}
+.touch-zoom{position:absolute;left:max(19px,env(safe-area-inset-left));bottom:calc(139px + env(safe-area-inset-bottom));display:flex;gap:6px}
+#touchControls .touch-zoom button{font-size:21px;line-height:1;font-variant-numeric:tabular-nums;min-width:45px;padding:0 6px}
 .touch-utilities{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:7px}
 .touch-actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(15px + env(safe-area-inset-bottom));
   display:grid;gap:7px;justify-items:end}
@@ -433,7 +436,7 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   #menuContent.inventory .item-tabs button{min-height:36px;padding:0 10px}
 }
 </style>
-<canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
+<canvas id="gameCanvas" aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
   <h1>codesoul</h1>
   <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span></div>
@@ -461,6 +464,10 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
 <div id="beginnerGoal" hidden></div>
 <div id="touchControls" hidden aria-label="Touch-Steuerung">
   <div id="touchStick" role="group" aria-label="Steuerknüppel. Am Rand sprintest du."><span></span></div>
+  <div class="touch-zoom" role="group" aria-label="Kamera-Zoom">
+    <button type="button" data-touch-action="zoomOut" aria-label="Herauszoomen">−</button>
+    <button type="button" data-touch-action="zoomIn" aria-label="Hineinzoomen">+</button>
+  </div>
   <div class="touch-utilities">
     <button type="button" data-touch-action="map">Karte</button>
     <button type="button" data-touch-action="padMenu">Menü</button>
@@ -1016,7 +1023,7 @@ const padBack='B';
 const textFields='input:not([type=button]), select, textarea, [contenteditable=true]';
 const coarseControls=globalThis.matchMedia?.('(pointer: coarse)');
 const touchNames={move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
-  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',guard:'Schild',map:'Karte',zoom:'Menü · Zoom'};
+  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',guard:'Schild',map:'Karte',zoom:'Zwei Finger oder + / −'};
 
 function validBinding(key){
   return typeof key==='string' && (key.length===1 || ['shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key));
@@ -1039,6 +1046,7 @@ class GameInput {
     this.touchMove=[0,0];
     this.touchSprint=false;
     this.touchHeld=new Map();
+    this.pinchPoints=new Map();
     this.bindings=this.loadBindings();
   }
 
@@ -1086,6 +1094,7 @@ class GameInput {
     this.touchMove=[0,0];
     this.touchSprint=false;
     this.touchHeld.clear();
+    this.pinchPoints.clear();
     this.stickPointer=null;
     this.paintStick();
   }
@@ -1124,6 +1133,7 @@ class GameInput {
       this.touchMove=[0,0];
       this.touchSprint=false;
       this.touchHeld.clear();
+      this.pinchPoints.clear();
       this.stickPointer=null;
       this.paintStick();
     }
@@ -1150,6 +1160,7 @@ class GameInput {
   }
 
   bindTouch(){
+    this.bindPinch(this.game.sceneRenderer.canvas);
     this.touchPanel=document.querySelector('#touchControls');
     this.stick=document.querySelector('#touchStick');
     const pad=this.stick;
@@ -1200,6 +1211,31 @@ class GameInput {
         if(event.detail===0) this.game.controlAction(action);
       };
     }
+  }
+
+  bindPinch(canvas){
+    const {game,pinchPoints}=this;
+    const canZoom=()=>game.active && !game.ui.menuType && game.world.endingAge===null;
+    const point=event=>[event.clientX,event.clientY];
+    const spread=()=>{
+      if(pinchPoints.size!==2) return 0;
+      const [[x,y],[u,v]]=pinchPoints.values();
+      return Math.hypot(u-x,v-y);
+    };
+    canvas.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='touch' || !canZoom()) return;
+      pinchPoints.set(event.pointerId,point(event));
+      canvas.setPointerCapture?.(event.pointerId);
+    });
+    canvas.addEventListener('pointermove',event=>{
+      if(!pinchPoints.has(event.pointerId)) return;
+      const previous=spread();
+      pinchPoints.set(event.pointerId,point(event));
+      const next=spread();
+      if(canZoom() && previous>=16 && next>=16) game.zoomBy(next/previous);
+    });
+    const forget=event=>pinchPoints.delete(event.pointerId);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,forget);
   }
 
   updateTouch(){

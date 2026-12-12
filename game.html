@@ -2,7 +2,7 @@
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>codesoul</title>
 <link rel="stylesheet" href="./styles/game.css">
-<canvas aria-label="Kampfarena aus schräger Draufsicht"></canvas>
+<canvas id="gameCanvas" aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
   <h1>codesoul</h1>
   <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span></div>
@@ -30,6 +30,10 @@
 <div id="beginnerGoal" hidden></div>
 <div id="touchControls" hidden aria-label="Touch-Steuerung">
   <div id="touchStick" role="group" aria-label="Steuerknüppel. Am Rand sprintest du."><span></span></div>
+  <div class="touch-zoom" role="group" aria-label="Kamera-Zoom">
+    <button type="button" data-touch-action="zoomOut" aria-label="Herauszoomen">−</button>
+    <button type="button" data-touch-action="zoomIn" aria-label="Hineinzoomen">+</button>
+  </div>
   <div class="touch-utilities">
     <button type="button" data-touch-action="map">Karte</button>
     <button type="button" data-touch-action="padMenu">Menü</button>

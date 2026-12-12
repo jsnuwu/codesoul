@@ -2,6 +2,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
 canvas{display:block;width:100vw;height:100dvh}
+#gameCanvas{touch-action:none}
 [hidden]{display:none!important}
 button{color:inherit;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -296,6 +297,8 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
   width:108px;height:108px;border-radius:50%;border:1px solid #a68a686e;background:#14232c92;display:grid;place-items:center;
   box-shadow:inset 0 0 0 9px #0f191f68}
 #touchStick span{width:44px;height:44px;border-radius:50%;background:#c9aa8275;border:1px solid #d7bc929d;pointer-events:none}
+.touch-zoom{position:absolute;left:max(19px,env(safe-area-inset-left));bottom:calc(139px + env(safe-area-inset-bottom));display:flex;gap:6px}
+#touchControls .touch-zoom button{font-size:21px;line-height:1;font-variant-numeric:tabular-nums;min-width:45px;padding:0 6px}
 .touch-utilities{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:7px}
 .touch-actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(15px + env(safe-area-inset-bottom));
   display:grid;gap:7px;justify-items:end}

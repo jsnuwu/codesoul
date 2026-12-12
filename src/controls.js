@@ -17,7 +17,7 @@ const padBack='B';
 const textFields='input:not([type=button]), select, textarea, [contenteditable=true]';
 const coarseControls=globalThis.matchMedia?.('(pointer: coarse)');
 const touchNames={move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
-  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',guard:'Schild',map:'Karte',zoom:'Menü · Zoom'};
+  item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',guard:'Schild',map:'Karte',zoom:'Zwei Finger oder + / −'};
 
 function validBinding(key){
   return typeof key==='string' && (key.length===1 || ['shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key));
@@ -40,6 +40,7 @@ export class GameInput {
     this.touchMove=[0,0];
     this.touchSprint=false;
     this.touchHeld=new Map();
+    this.pinchPoints=new Map();
     this.bindings=this.loadBindings();
   }
 
@@ -87,6 +88,7 @@ export class GameInput {
     this.touchMove=[0,0];
     this.touchSprint=false;
     this.touchHeld.clear();
+    this.pinchPoints.clear();
     this.stickPointer=null;
     this.paintStick();
   }
@@ -125,6 +127,7 @@ export class GameInput {
       this.touchMove=[0,0];
       this.touchSprint=false;
       this.touchHeld.clear();
+      this.pinchPoints.clear();
       this.stickPointer=null;
       this.paintStick();
     }
@@ -151,6 +154,7 @@ export class GameInput {
   }
 
   bindTouch(){
+    this.bindPinch(this.game.sceneRenderer.canvas);
     this.touchPanel=document.querySelector('#touchControls');
     this.stick=document.querySelector('#touchStick');
     const pad=this.stick;
@@ -201,6 +205,31 @@ export class GameInput {
         if(event.detail===0) this.game.controlAction(action);
       };
     }
+  }
+
+  bindPinch(canvas){
+    const {game,pinchPoints}=this;
+    const canZoom=()=>game.active && !game.ui.menuType && game.world.endingAge===null;
+    const point=event=>[event.clientX,event.clientY];
+    const spread=()=>{
+      if(pinchPoints.size!==2) return 0;
+      const [[x,y],[u,v]]=pinchPoints.values();
+      return Math.hypot(u-x,v-y);
+    };
+    canvas.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='touch' || !canZoom()) return;
+      pinchPoints.set(event.pointerId,point(event));
+      canvas.setPointerCapture?.(event.pointerId);
+    });
+    canvas.addEventListener('pointermove',event=>{
+      if(!pinchPoints.has(event.pointerId)) return;
+      const previous=spread();
+      pinchPoints.set(event.pointerId,point(event));
+      const next=spread();
+      if(canZoom() && previous>=16 && next>=16) game.zoomBy(next/previous);
+    });
+    const forget=event=>pinchPoints.delete(event.pointerId);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,forget);
   }
 
   updateTouch(){
