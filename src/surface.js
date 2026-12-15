@@ -64,7 +64,7 @@ export class TerrainSurface {
     return game.world.causeway(x,y)?Math.max(.69,trail):trail;
   }
 
-  build(){
+  build(key){
     const area=this.game.area().id;
     const palette=surfacePalettes[area];
     const resolution=diameter*pixelsPerUnit;
@@ -116,7 +116,7 @@ export class TerrainSurface {
       }
     }
     ctx.putImageData(data,0,0);
-    this.atlases.set(area,canvas);
+    this.atlases.set(key,canvas);
     return canvas;
   }
 
@@ -124,10 +124,11 @@ export class TerrainSurface {
     const {game}=this;
     const {sceneRenderer:r}=game;
     const area=game.area().id;
-    const atlas=this.atlases.get(area)||this.build();
+    const key=area==='ford' && game.world.fordDrained()?'ford-drained':area;
+    const atlas=this.atlases.get(key)||this.build(key);
     const reveal=r.worldReveal;
     const last=this.lastMask;
-    if(!last||last.area!==area||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
+    if(!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
       Math.hypot(reveal.dx-last.dx,reveal.dy-last.dy)>.04){
       const size=this.mask.width;
       const {data}=this.coverage;
@@ -143,7 +144,7 @@ export class TerrainSurface {
       ctx.drawImage(atlas,0,0);
       ctx.globalCompositeOperation='destination-in';
       ctx.drawImage(this.mask,0,0,atlas.width,atlas.height);
-      this.lastMask={area,x:reveal.x,y:reveal.y,dx:reveal.dx,dy:reveal.dy};
+      this.lastMask={key,x:reveal.x,y:reveal.y,dx:reveal.dx,dy:reveal.dy};
     }
     const [ox,oy]=r.project(0,0);
     const [xx,xy]=r.project(1,0),[yx,yy]=r.project(0,1);

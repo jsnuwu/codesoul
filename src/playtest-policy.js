@@ -174,11 +174,12 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
   if(state.danger){
-    if(state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
+    if(state.danger.kind!=='frostDive' && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
       .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
-    if(safe) return playtestMove(state,safe,plan,'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
+    if(safe) return playtestMove(state,safe,plan,state.danger.kind==='frostDive'?
+      'Aus dem Landekreis sprinten':'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
   }
 
   const hint=/mit (\d)\b/.exec(state.notice);
@@ -236,7 +237,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
-    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest)]
+    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest && !site.blocked)]
     .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const candidates=plan.mode==='explore'

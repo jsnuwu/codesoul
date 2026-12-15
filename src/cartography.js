@@ -1,4 +1,4 @@
-import { areas, mapRadius, wagonRoute, returnLamps } from "./data.js";
+import { areas, mapRadius, wagonRoute, returnLamps, fordMillSluice } from "./data.js";
 import { clamp } from "./math.js";
 import { landscapes } from "./landscape.js";
 
@@ -147,6 +147,17 @@ export function drawAreaMap(game,container,area=game.area()){
       ctx.strokeRect(x,y,right-x,bottom-y);
       marker(gate,defeated?'✓':'◇',arena.name+(defeated?' · Boss besiegt':''),ctx.strokeStyle);
     }
+  }
+  if(area.id==='ford' && game.world.fordDrained()){
+    const {west,east,y}=fordMillSluice;
+    ctx.strokeStyle='#d5bc8b';
+    ctx.lineWidth=2;
+    for(let x=west;x<east;x+=.42){
+      if(!known.has(chartIndex(x,y))) continue;
+      ctx.beginPath();
+      ctx.moveTo(...pixel(x,y));ctx.lineTo(...pixel(Math.min(east,x+.32),y));ctx.stroke();
+    }
+    if(known.has(chartIndex(east,y))) marker({x:east,y},'↔','Trockener Mühlenpfad','#ebd2a3');
   }
   const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{

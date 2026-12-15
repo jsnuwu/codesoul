@@ -1,4 +1,4 @@
-import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage } from './data.js';
+import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -88,7 +88,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
   });
   const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
-    quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
+    quest:site.delivery,blocked:site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
     .filter(id=>armorItems[id].slot===slot)
     .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
@@ -107,8 +107,16 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const search=clue&&target(clue,1.15);
   const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;
   const eye=game.combat.eyeEncounter.tell;
-  const danger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
-    {remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
+  const dive=game.foes.find(foe=>foe.intent?.kind==='frostDive')?.intent;
+  const eyeDanger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
+    {kind:'eye',remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
+  const diveDanger=dive && Math.hypot(player.x-dive.x,player.y-dive.y)<dive.radius+.2?{
+    kind:'frostDive',remaining:dive.duration-dive.age,
+    safe:Array.from({length:12},(_,i)=>{
+      const angle=Math.PI*i/6, radius=dive.radius+.83;
+      return {x:dive.x+Math.cos(angle)*radius,y:dive.y+Math.sin(angle)*radius};
+    }).filter(point=>world.insideArena(point,room,.36)).map(point=>target(point,.40))
+  }:null;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
@@ -140,8 +148,9 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
-    danger,
-    secrets:playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
+    danger:eyeDanger??diveDanger,
+    secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
+      ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
     secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
       clueRead:profile.discoveries.includes(secret.clue),search,inside:secret.ability==='ward'&&world.insidePocket(hotPassage,player),
       cooldown:game.combat.cooldowns[secret.ability]}:null,

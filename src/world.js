@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -329,6 +329,10 @@ export class World {
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch)){
+      game.ui.notify('Das Rad klemmt · Löse zuerst den Sicherungshebel nördlich der Mühle');
+      return;
+    }
     if(site.id===drainValve && profile.discoveries.includes(site.id)){
       game.ui.notify('Der Ablauf ist offen · Der Riegel am Schott ist frei');
       return;
@@ -353,7 +357,7 @@ export class World {
     if(!game.profile.discoveries.includes(site.id)){
       game.profile.discoveries.push(site.id);
       game.saveProfile();
-      game.audio.play(site.id===drainValve?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
+      game.audio.play(site.id===drainValve || site.id===fordMillSluice.wheel?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
     if(site.workshop){game.ui.showMenu('workshop');return;}
     if(site.finale){
@@ -1026,7 +1030,7 @@ export class World {
       const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
-    return !this.memory && game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+    return !this.memory && game.area().treasure.some(o=>(o.requiresDiscovery!==fordMillSluice.wheel || this.fordDrained()) && x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
   }
 
   pocketWall(pocket,x,y){
@@ -1107,13 +1111,19 @@ export class World {
     return true;
   }
 
+  fordDrained(){
+    return !this.memory && this.game.profile.discoveries.includes(fordMillSluice.wheel);
+  }
+
   causeway(x,y,region=this.game.area().id) {
     if(region==='gorge') return Math.abs(y+3.4)<.96;
     if(region==='aurora'){
       return Math.abs(y+3.4)<.95 || x>3 && Math.abs(x-4.3-Math.sin(y*.5)*.49)<1.08;
     }
     if(region==='ford'){
-      return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
+      const drainage=fordMillSluice;
+      return this.fordDrained() && x>=drainage.west && x<=drainage.east && Math.abs(y-drainage.y)<drainage.halfWidth ||
+        Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
         y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
     }
     if(region==='archive'){

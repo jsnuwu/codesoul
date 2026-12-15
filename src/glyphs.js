@@ -62,6 +62,7 @@ export class GlyphRenderer {
     this.glyphBuffer=this.layerContext.createImageData(this.glyphLayer.width,this.glyphLayer.height);
     this.glyphPixels=new Uint32Array(this.glyphBuffer.data.buffer);
     this.luminance=new Float32Array(columns*rows);
+    this.actorInk=new Uint8Array(columns*rows);
   }
 
   prepareScene(){
@@ -84,7 +85,30 @@ export class GlyphRenderer {
     const colOffset=Math.ceil(anchorX/cellWidth),rowOffset=Math.ceil(anchorY/cellHeight);
     const x0=anchorX-colOffset*cellWidth,y0=anchorY-rowOffset*cellHeight;
     this.grid={columns,rows,blend,cellWidth,cellHeight,colOffset,rowOffset,x0,y0};
+    this.actorInk.fill(0);
     if(blend>.24) this.terrainPixels=this.sampleScene();
+  }
+
+  markActor(actor,height,radius){
+    const grid=this.grid;
+    if(!grid || grid.blend<.35) return;
+    const r=this.game.sceneRenderer;
+    const {x0,y0,columns,rows,cellWidth,cellHeight}=grid;
+    const [x,y]=r.project(actor.x,actor.y,(actor.elevation??0)+height*.54);
+    const rx=r.scale*radius+cellWidth,ry=r.scale*height*.71+cellHeight*.5;
+    const left=Math.max(0,Math.floor((x-rx-x0)/cellWidth));
+    const right=Math.min(columns-1,Math.floor((x+rx-x0)/cellWidth));
+    const top=Math.max(0,Math.floor((y-ry-y0)/cellHeight));
+    const bottom=Math.min(rows-1,Math.floor((y+ry-y0)/cellHeight));
+    for(let row=top;row<=bottom;row++){
+      const v=(y0+(row+.5)*cellHeight-y)/ry;
+      for(let col=left;col<=right;col++){
+        const u=(x0+(col+.5)*cellWidth-x)/rx;
+        if(u*u+v*v>1) continue;
+        const index=row*columns+col;
+        this.actorInk[index]=Math.max(this.actorInk[index],actor===this.game.player?2:1);
+      }
+    }
   }
 
   sampleScene(){
@@ -204,6 +228,8 @@ export class GlyphRenderer {
         const red=pixels[p],green=pixels[p+1],blue=pixels[p+2];
         const change=terrain?Math.abs(red-terrain[p])+Math.abs(green-terrain[p+1])+Math.abs(blue-terrain[p+2]):0;
         const volume=clamp((change-30)/91,0,1);
+        const actor=this.actorInk[i];
+        const outline=actor?clamp((change-24)/70,0,1)*clamp((blend-.35)/.48,0,1):0;
         const wx=col-colOffset;
         const seed=(Math.imul(wx,97)^Math.imul(wy,257))>>>0;
         const living=green>red*1.12 && green>blue*1.08;
@@ -213,10 +239,12 @@ export class GlyphRenderer {
         const tone=clamp((level-23)/133,0,1);
         const foliageOrWater=living||water;
         const ambient=.038+tone*.13+(foliageOrWater?.039:0);
-        const opacity=clamp((ambient+edge*.43)*(1-blend)+(.39+tone*.48+edge*.18+volume*.34)*blend,0,1);
+        const opacity=clamp((ambient+edge*.43)*(1-blend)+(.39+tone*.48+edge*.18+volume*.34)*blend+
+          outline*.29-(actor && volume<.16 && blend>.70?.18:0),0,1);
         let char=tones[1+Math.round(tone*(tones.length-2))];
         if(blend>.24){
-          if(edge>.49 && seed%3){
+          if(outline>.34 && edge>.34) char='[]<>|/\\'[seed%7];
+          else if(edge>.49 && seed%3){
             const ax=Math.abs(dx),ay=Math.abs(dy);
             const contour=ax>ay*1.65?'|[]':ay>ax*1.65?'-_=':dx*dy>0?'/<':'\\>';
             char=contour[seed%contour.length];
@@ -243,8 +271,8 @@ export class GlyphRenderer {
 
         const ink=glyphMasks[characterIndex.get(char)];
         if(!ink?.length) continue;
-        const gain=(1.34+blend*(volume*.58-.04))*(1+edge*.22);
-        const lift=7+blend*(8+volume*18);
+        const gain=(1.34+blend*(volume*.58-.04))*(1+edge*.22)+outline*.33;
+        const lift=7+blend*(8+volume*18)+outline*(actor===2?47:35);
         const color=clamp(Math.round(red*gain+lift),0,255)|
           (clamp(Math.round(green*gain+lift),0,255)<<8)|
           (clamp(Math.round(blue*gain+lift),0,255)<<16);

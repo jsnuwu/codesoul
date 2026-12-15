@@ -30,6 +30,26 @@ const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 export function isHuntBoss(foe){return Object.hasOwn(huntPatterns,foe.kind);}
 export function isLesser(foe){return lesserKinds.has(foe.kind);}
 
+export function frostFieldAt(field,x,y){
+  const [west,north,east,south]=field.bounds;
+  return x>=west && x<=east && y>=north && y<=south;
+}
+
+function dragonDive(game,foe,target){
+  const room=game.world.arena();
+  const [west,north,east,south]=room.bounds;
+  const mid=(west+east)/2;
+  const inside=(x,y)=>({x:clamp(x,west+1.12,east-1.12),y:clamp(y,north+1.12,south-1.12)});
+  const landing=[inside(target.x,target.y),inside(target.x,target.y+1.05),inside(target.x-.95,target.y)]
+    .find(point=>!game.world.blocked(point.x,point.y))??{x:foe.x,y:foe.y};
+  const bounds=landing.x<=mid?[west+.22,north+.22,mid,south-.22]:[mid,north+.22,east-.22,south-.22];
+  foe.intent={kind:'frostDive',name:'Frostlandung',age:0,duration:1.55,damage:37,radius:2.33,
+    x:landing.x,y:landing.y,fromX:foe.x,fromY:foe.y,angle:facing(foe,landing),bounds};
+  foe.frostDivePending=false;
+  game.audio.play('iceCharge');
+  game.ui.notify('Reifschwinge hebt ab · Raus aus dem markierten Kreis');
+}
+
 export function updateHuntBoss(combat,foe,dt){
   if(foe.kind==='sluicewarden'){updateSluiceBoss(combat,foe,dt);return;}
   const {game}=combat;
@@ -45,6 +65,7 @@ export function updateHuntBoss(combat,foe,dt){
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
+    if(foe.kind==='dragon') foe.frostDivePending=true;
     game.ui.notify(spec.name);
   }
   if(foe.kind==='founder' && !foe.phaseThree && foe.hp<=foe.maxHp*.22){
@@ -64,6 +85,21 @@ export function updateHuntBoss(combat,foe,dt){
     if(intent.age<intent.duration) return;
     foe.intent=null;
     foe.burst={...intent,age:0};
+    if(intent.kind==='frostDive'){
+      foe.x=intent.x;
+      foe.y=intent.y;
+      foe.elevation=world.groundHeight(foe.x,foe.y);
+      foe.frostField={bounds:intent.bounds};
+      foe.recovery=1.38;
+      foe.opening=1.54;
+      for(const victim of combat.defenders()){
+        if(distance(victim,intent)<=intent.radius)
+          combat.enemyHit(victim,intent.damage,spec.color,facing(victim,foe),intent.name);
+      }
+      game.audio.play('iceBlast');
+      game.ui.notify('Das Eis breitet sich aus · Reifschwinge ist kurz verwundbar');
+      return;
+    }
     foe.recovery=foe.phaseThree?.49:foe.phaseTwo?.59:.92;
     if(intent.timing==='held') foe.recovery=.96;
     foe.opening=foe.recovery+.22;
@@ -85,6 +121,10 @@ export function updateHuntBoss(combat,foe,dt){
     return;
   }
   if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
+  if(foe.kind==='dragon' && foe.frostDivePending){
+    dragonDive(game,foe,target);
+    return;
+  }
   if(gap>6.8){
     world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.14:1));
     foe.step=1;
@@ -262,9 +302,60 @@ export function drawFoundryFloor(game,foe){
   ctx.restore();
 }
 
+export function drawDragonIce(game,field,preview=false){
+  const {sceneRenderer:r,world}=game,{ctx,scale}=r;
+  const [west,north,east,south]=field.bounds;
+  const at=(x,y)=>r.project(x,y,world.groundHeight(x,y)+.048);
+  const corners=[at(west,north),at(east,north),at(east,south),at(west,south)];
+  ctx.save();
+  ctx.globalAlpha*=r.worldReveal.visibility((west+east)*.5,(north+south)*.5);
+  r.polygon(corners,preview?'#b9dbe434':'#72c2dd61');
+  ctx.strokeStyle=preview?'#c6f4f1b3':'#abedebca';
+  ctx.lineWidth=Math.max(.85,scale*.029);
+  ctx.stroke();
+  if(!preview){
+    for(let i=0;i<19;i++){
+      const u=(i*.417)%1,v=(i*.261+.10)%1;
+      const x=west+.16+(east-west-.36)*u,y=north+.21+(south-north-.49)*v;
+      ctx.strokeStyle=i%3?'#b3e4ed90':'#e6fcff9f';
+      ctx.lineWidth=Math.max(.55,scale*.017);
+      ctx.beginPath();
+      ctx.moveTo(...at(x,y));
+      ctx.lineTo(...at(x+.12,y-.04));
+      ctx.lineTo(...at(Math.min(east,x+.29),y+.11));
+      ctx.lineTo(...at(Math.min(east,x+.45),y+.08));
+      ctx.stroke();
+      r.glyph(x,y,.10+world.groundHeight(x,y),i,'#bde6ed',Math.max(7,scale*.18));
+    }
+  }
+  ctx.restore();
+}
+
 export function drawHuntTell(game,foe){
   const move=foe.intent??foe.burst;
   if(!move) return;
+  if(move.kind==='frostDive'){
+    const {sceneRenderer:r}=game,{ctx,scale}=r;
+    const active=Boolean(foe.intent);
+    if(active) drawDragonIce(game,move,true);
+    ctx.save();
+    const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
+    ctx.globalAlpha*=active?.76+stage*.24:stage*.8;
+    r.ring(move,move.radius,active?'#eabb9d47':'#b1e6f18c',active);
+    r.ring(move,move.radius*(active?Math.max(.06,stage):1-stage*.25),'#e2feff25');
+    if(active){
+      const [x,y]=r.project(move.x,move.y,game.world.groundHeight(move.x,move.y)+.08);
+      ctx.font='650 '+Math.max(10,Math.min(15,scale*.29))+'px system-ui';
+      ctx.textAlign='center';
+      ctx.fillStyle='#ffedda';
+      ctx.strokeStyle='#222024';
+      ctx.lineWidth=3.5;
+      ctx.strokeText('Frostlandung',x,y);
+      ctx.fillText('Frostlandung',x,y);
+    }
+    ctx.restore();
+    return;
+  }
   if(move.kind==='sluice'){
     drawSluiceSurge(game,move,Boolean(foe.intent));
     return;
@@ -369,9 +460,16 @@ export function drawHuntBoss(game,foe){
   const c=Math.cos(aim),s=Math.sin(aim);
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
-  const leap=dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
+  const diving=dragon && intent?.kind==='frostDive';
+  const flight=diving?clamp((action-.14)/.86,0,1):0;
+  const glide=flight*flight*(3-2*flight);
+  const originX=diving?foe.x+(intent.x-foe.x)*glide:foe.x;
+  const originY=diving?foe.y+(intent.y-foe.y)*glide:foe.y;
+  const leap=diving?(still?.48:2.32*Math.sin(Math.PI*action)**.83):
+    dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
+  if(dragon) game.typography.markActor({x:originX,y:originY,elevation:foe.elevation+leap},2.16,2.35);
   const bodyScale=dragon?1.40:founder?1.45:foe.kind==='sluicewarden'?1.52:1.22;
-  const at=(u,v,z)=>r.project(foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,
+  const at=(u,v,z)=>r.project(originX+(c*u-s*v)*bodyScale,originY+(s*u+c*v)*bodyScale,
     foe.elevation+z*bodyScale+leap);
   const far=c>s?-1:1;
   const flash=foe.flash>0;
@@ -554,7 +652,7 @@ export function drawHuntBoss(game,foe){
     for(let i=0;i<9;i++){
       const u=-.66+i*.21;
       ctx.globalAlpha=alpha*(.46+.33*Math.sin(i+game.time*5));
-      r.glyph(foe.x+c*u,foe.y+s*u,foe.elevation+leap+.87+i*.052,i,crest,Math.max(7,r.scale*.18));
+      r.glyph(originX+c*u,originY+s*u,foe.elevation+leap+.87+i*.052,i,crest,Math.max(7,r.scale*.18));
     }
   }
   ctx.restore();

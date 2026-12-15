@@ -109,6 +109,7 @@ export const shopCatalog={
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
+export const fordMillSluice={latch:'ford-mill-latch',wheel:'ford-mill-wheel',west:-2.75,east:7.3,y:5.46,halfWidth:.64};
 export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
   text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
 export const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
@@ -203,7 +204,11 @@ export const areas = [
     {id:'fox-den',name:'Kohlenfuchs',x:-8.48,y:3.60,companion:true,
       text:'Am Ufer zittert der Kohlenfuchs unter einem Steinbogen. Du wartest, bis er herauskommt. Dann folgt er dir.'},
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
-      text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
+      text:'Das Rad dreht sich noch bei Hochwasser. Zum Entwässern ziehst du erst den Sicherungshebel nördlich der Mühle. Dann drehst du das Ablaufrad am Ostufer. Unter dem Wasser liegt ein alter Steinweg.'},
+    {id:fordMillSluice.latch,name:'Sicherungshebel der Mühle',x:-1.55,y:4.70,sluiceValve:'⌁',
+      text:'Der Sicherungshebel ist gelöst. Jetzt lässt sich das Ablaufrad am Ostufer drehen.'},
+    {id:fordMillSluice.wheel,name:'Ablaufrad der Mühle',x:6.18,y:5.72,sluiceValve:'↓',
+      text:'Der Südteich sinkt. Ein Steinweg quert jetzt das Becken. Bei der mittleren Trittplatte steckt eine alte Truhe im Ufer.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
       text:'Die alte Furt biegt zwischen den beiden Teichen nach Osten. Die Leitung aus der Glockengießerei endet am Nordteich. Sobald sie stillsteht, zeigt ein Spiegelbild die alte Treppe.'},
     fordReflection,
@@ -216,7 +221,8 @@ export const areas = [
     {x:-4.6,y:1.55,loot:{heal:1}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
     {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
-    {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}}
+    {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
+    {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},

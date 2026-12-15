@@ -666,6 +666,7 @@ const shopCatalog={
 const deliveryStages=['idle','search','trace','found','returned','kept'];
 const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
+const fordMillSluice={latch:'ford-mill-latch',wheel:'ford-mill-wheel',west:-2.75,east:7.3,y:5.46,halfWidth:.64};
 const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
   text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
 const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
@@ -760,7 +761,11 @@ const areas = [
     {id:'fox-den',name:'Kohlenfuchs',x:-8.48,y:3.60,companion:true,
       text:'Am Ufer zittert der Kohlenfuchs unter einem Steinbogen. Du wartest, bis er herauskommt. Dann folgt er dir.'},
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
-      text:'Das Rad dreht sich noch bei Hochwasser. Die Steinspur westlich davon endet an einer vermauerten Treppe. Der Riegel sitzt auf der Klammseite.'},
+      text:'Das Rad dreht sich noch bei Hochwasser. Zum Entwässern ziehst du erst den Sicherungshebel nördlich der Mühle. Dann drehst du das Ablaufrad am Ostufer. Unter dem Wasser liegt ein alter Steinweg.'},
+    {id:fordMillSluice.latch,name:'Sicherungshebel der Mühle',x:-1.55,y:4.70,sluiceValve:'⌁',
+      text:'Der Sicherungshebel ist gelöst. Jetzt lässt sich das Ablaufrad am Ostufer drehen.'},
+    {id:fordMillSluice.wheel,name:'Ablaufrad der Mühle',x:6.18,y:5.72,sluiceValve:'↓',
+      text:'Der Südteich sinkt. Ein Steinweg quert jetzt das Becken. Bei der mittleren Trittplatte steckt eine alte Truhe im Ufer.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
       text:'Die alte Furt biegt zwischen den beiden Teichen nach Osten. Die Leitung aus der Glockengießerei endet am Nordteich. Sobald sie stillsteht, zeigt ein Spiegelbild die alte Treppe.'},
     fordReflection,
@@ -773,7 +778,8 @@ const areas = [
     {x:-4.6,y:1.55,loot:{heal:1}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
     {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
-    {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}}
+    {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
+    {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
@@ -1804,6 +1810,17 @@ function drawAreaMap(game,container,area=game.area()){
       marker(gate,defeated?'✓':'◇',arena.name+(defeated?' · Boss besiegt':''),ctx.strokeStyle);
     }
   }
+  if(area.id==='ford' && game.world.fordDrained()){
+    const {west,east,y}=fordMillSluice;
+    ctx.strokeStyle='#d5bc8b';
+    ctx.lineWidth=2;
+    for(let x=west;x<east;x+=.42){
+      if(!known.has(chartIndex(x,y))) continue;
+      ctx.beginPath();
+      ctx.moveTo(...pixel(x,y));ctx.lineTo(...pixel(Math.min(east,x+.32),y));ctx.stroke();
+    }
+    if(known.has(chartIndex(east,y))) marker({x:east,y},'↔','Trockener Mühlenpfad','#ebd2a3');
+  }
   const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));
   sites.forEach((site,i)=>{
     const pinned=profile.pinnedHints.includes(site.id);
@@ -2669,6 +2686,10 @@ class World {
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch)){
+      game.ui.notify('Das Rad klemmt · Löse zuerst den Sicherungshebel nördlich der Mühle');
+      return;
+    }
     if(site.id===drainValve && profile.discoveries.includes(site.id)){
       game.ui.notify('Der Ablauf ist offen · Der Riegel am Schott ist frei');
       return;
@@ -2693,7 +2714,7 @@ class World {
     if(!game.profile.discoveries.includes(site.id)){
       game.profile.discoveries.push(site.id);
       game.saveProfile();
-      game.audio.play(site.id===drainValve?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
+      game.audio.play(site.id===drainValve || site.id===fordMillSluice.wheel?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
     if(site.workshop){game.ui.showMenu('workshop');return;}
     if(site.finale){
@@ -3366,7 +3387,7 @@ class World {
       const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
-    return !this.memory && game.area().treasure.some(o=>x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+    return !this.memory && game.area().treasure.some(o=>(o.requiresDiscovery!==fordMillSluice.wheel || this.fordDrained()) && x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
   }
 
   pocketWall(pocket,x,y){
@@ -3447,13 +3468,19 @@ class World {
     return true;
   }
 
+  fordDrained(){
+    return !this.memory && this.game.profile.discoveries.includes(fordMillSluice.wheel);
+  }
+
   causeway(x,y,region=this.game.area().id) {
     if(region==='gorge') return Math.abs(y+3.4)<.96;
     if(region==='aurora'){
       return Math.abs(y+3.4)<.95 || x>3 && Math.abs(x-4.3-Math.sin(y*.5)*.49)<1.08;
     }
     if(region==='ford'){
-      return Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
+      const drainage=fordMillSluice;
+      return this.fordDrained() && x>=drainage.west && x<=drainage.east && Math.abs(y-drainage.y)<drainage.halfWidth ||
+        Math.abs(y-.55-Math.sin(x*.47)*.34)<1.02 ||
         y>1 && Math.abs(x-1.55-Math.sin(y*.5)*.49)<.92;
     }
     if(region==='archive'){
@@ -4297,6 +4324,26 @@ const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 function isHuntBoss(foe){return Object.hasOwn(huntPatterns,foe.kind);}
 function isLesser(foe){return lesserKinds.has(foe.kind);}
 
+function frostFieldAt(field,x,y){
+  const [west,north,east,south]=field.bounds;
+  return x>=west && x<=east && y>=north && y<=south;
+}
+
+function dragonDive(game,foe,target){
+  const room=game.world.arena();
+  const [west,north,east,south]=room.bounds;
+  const mid=(west+east)/2;
+  const inside=(x,y)=>({x:clamp(x,west+1.12,east-1.12),y:clamp(y,north+1.12,south-1.12)});
+  const landing=[inside(target.x,target.y),inside(target.x,target.y+1.05),inside(target.x-.95,target.y)]
+    .find(point=>!game.world.blocked(point.x,point.y))??{x:foe.x,y:foe.y};
+  const bounds=landing.x<=mid?[west+.22,north+.22,mid,south-.22]:[mid,north+.22,east-.22,south-.22];
+  foe.intent={kind:'frostDive',name:'Frostlandung',age:0,duration:1.55,damage:37,radius:2.33,
+    x:landing.x,y:landing.y,fromX:foe.x,fromY:foe.y,angle:facing(foe,landing),bounds};
+  foe.frostDivePending=false;
+  game.audio.play('iceCharge');
+  game.ui.notify('Reifschwinge hebt ab · Raus aus dem markierten Kreis');
+}
+
 function updateHuntBoss(combat,foe,dt){
   if(foe.kind==='sluicewarden'){updateSluiceBoss(combat,foe,dt);return;}
   const {game}=combat;
@@ -4312,6 +4359,7 @@ function updateHuntBoss(combat,foe,dt){
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
+    if(foe.kind==='dragon') foe.frostDivePending=true;
     game.ui.notify(spec.name);
   }
   if(foe.kind==='founder' && !foe.phaseThree && foe.hp<=foe.maxHp*.22){
@@ -4331,6 +4379,21 @@ function updateHuntBoss(combat,foe,dt){
     if(intent.age<intent.duration) return;
     foe.intent=null;
     foe.burst={...intent,age:0};
+    if(intent.kind==='frostDive'){
+      foe.x=intent.x;
+      foe.y=intent.y;
+      foe.elevation=world.groundHeight(foe.x,foe.y);
+      foe.frostField={bounds:intent.bounds};
+      foe.recovery=1.38;
+      foe.opening=1.54;
+      for(const victim of combat.defenders()){
+        if(distance(victim,intent)<=intent.radius)
+          combat.enemyHit(victim,intent.damage,spec.color,facing(victim,foe),intent.name);
+      }
+      game.audio.play('iceBlast');
+      game.ui.notify('Das Eis breitet sich aus · Reifschwinge ist kurz verwundbar');
+      return;
+    }
     foe.recovery=foe.phaseThree?.49:foe.phaseTwo?.59:.92;
     if(intent.timing==='held') foe.recovery=.96;
     foe.opening=foe.recovery+.22;
@@ -4352,6 +4415,10 @@ function updateHuntBoss(combat,foe,dt){
     return;
   }
   if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
+  if(foe.kind==='dragon' && foe.frostDivePending){
+    dragonDive(game,foe,target);
+    return;
+  }
   if(gap>6.8){
     world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.14:1));
     foe.step=1;
@@ -4529,9 +4596,60 @@ function drawFoundryFloor(game,foe){
   ctx.restore();
 }
 
+function drawDragonIce(game,field,preview=false){
+  const {sceneRenderer:r,world}=game,{ctx,scale}=r;
+  const [west,north,east,south]=field.bounds;
+  const at=(x,y)=>r.project(x,y,world.groundHeight(x,y)+.048);
+  const corners=[at(west,north),at(east,north),at(east,south),at(west,south)];
+  ctx.save();
+  ctx.globalAlpha*=r.worldReveal.visibility((west+east)*.5,(north+south)*.5);
+  r.polygon(corners,preview?'#b9dbe434':'#72c2dd61');
+  ctx.strokeStyle=preview?'#c6f4f1b3':'#abedebca';
+  ctx.lineWidth=Math.max(.85,scale*.029);
+  ctx.stroke();
+  if(!preview){
+    for(let i=0;i<19;i++){
+      const u=(i*.417)%1,v=(i*.261+.10)%1;
+      const x=west+.16+(east-west-.36)*u,y=north+.21+(south-north-.49)*v;
+      ctx.strokeStyle=i%3?'#b3e4ed90':'#e6fcff9f';
+      ctx.lineWidth=Math.max(.55,scale*.017);
+      ctx.beginPath();
+      ctx.moveTo(...at(x,y));
+      ctx.lineTo(...at(x+.12,y-.04));
+      ctx.lineTo(...at(Math.min(east,x+.29),y+.11));
+      ctx.lineTo(...at(Math.min(east,x+.45),y+.08));
+      ctx.stroke();
+      r.glyph(x,y,.10+world.groundHeight(x,y),i,'#bde6ed',Math.max(7,scale*.18));
+    }
+  }
+  ctx.restore();
+}
+
 function drawHuntTell(game,foe){
   const move=foe.intent??foe.burst;
   if(!move) return;
+  if(move.kind==='frostDive'){
+    const {sceneRenderer:r}=game,{ctx,scale}=r;
+    const active=Boolean(foe.intent);
+    if(active) drawDragonIce(game,move,true);
+    ctx.save();
+    const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
+    ctx.globalAlpha*=active?.76+stage*.24:stage*.8;
+    r.ring(move,move.radius,active?'#eabb9d47':'#b1e6f18c',active);
+    r.ring(move,move.radius*(active?Math.max(.06,stage):1-stage*.25),'#e2feff25');
+    if(active){
+      const [x,y]=r.project(move.x,move.y,game.world.groundHeight(move.x,move.y)+.08);
+      ctx.font='650 '+Math.max(10,Math.min(15,scale*.29))+'px system-ui';
+      ctx.textAlign='center';
+      ctx.fillStyle='#ffedda';
+      ctx.strokeStyle='#222024';
+      ctx.lineWidth=3.5;
+      ctx.strokeText('Frostlandung',x,y);
+      ctx.fillText('Frostlandung',x,y);
+    }
+    ctx.restore();
+    return;
+  }
   if(move.kind==='sluice'){
     drawSluiceSurge(game,move,Boolean(foe.intent));
     return;
@@ -4636,9 +4754,16 @@ function drawHuntBoss(game,foe){
   const c=Math.cos(aim),s=Math.sin(aim);
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
-  const leap=dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
+  const diving=dragon && intent?.kind==='frostDive';
+  const flight=diving?clamp((action-.14)/.86,0,1):0;
+  const glide=flight*flight*(3-2*flight);
+  const originX=diving?foe.x+(intent.x-foe.x)*glide:foe.x;
+  const originY=diving?foe.y+(intent.y-foe.y)*glide:foe.y;
+  const leap=diving?(still?.48:2.32*Math.sin(Math.PI*action)**.83):
+    dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
+  if(dragon) game.typography.markActor({x:originX,y:originY,elevation:foe.elevation+leap},2.16,2.35);
   const bodyScale=dragon?1.40:founder?1.45:foe.kind==='sluicewarden'?1.52:1.22;
-  const at=(u,v,z)=>r.project(foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,
+  const at=(u,v,z)=>r.project(originX+(c*u-s*v)*bodyScale,originY+(s*u+c*v)*bodyScale,
     foe.elevation+z*bodyScale+leap);
   const far=c>s?-1:1;
   const flash=foe.flash>0;
@@ -4821,7 +4946,7 @@ function drawHuntBoss(game,foe){
     for(let i=0;i<9;i++){
       const u=-.66+i*.21;
       ctx.globalAlpha=alpha*(.46+.33*Math.sin(i+game.time*5));
-      r.glyph(foe.x+c*u,foe.y+s*u,foe.elevation+leap+.87+i*.052,i,crest,Math.max(7,r.scale*.18));
+      r.glyph(originX+c*u,originY+s*u,foe.elevation+leap+.87+i*.052,i,crest,Math.max(7,r.scale*.18));
     }
   }
   ctx.restore();
@@ -5279,6 +5404,7 @@ class Combat {
       if(this.addPosture(actor,damage*.8*postureBonus,actor.boss?76:actor.small?33:actor.kind?38:54)){
         actor.stagger=actor.boss?1.06:.68;
         actor.windup=actor.lunge=0;
+        if(actor.intent?.kind==='frostDive') actor.frostDivePending=true;
         if(actor.intent) actor.intent=null;
         actor.recovery=.28;
         if(actor.boss) game.ui.notify('Haltung gebrochen · '+actor.name);
@@ -5812,19 +5938,21 @@ class Combat {
       game.stamina=Math.max(0,game.stamina-dt*(game.profile.talents.includes('ironstride')?16:20));
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
+    const ice=game.foes.find(foe=>foe.frostField)?.frostField;
+    const frozen=ice && frostFieldAt(ice,game.player.x,game.player.y);
     if((dx || dy) && !game.attack && !game.roll && !combat.riftCast){
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
       const brokenGround=game.area().id==='sanctum' && combat.eyeEncounter.crossesFissure(x,y);
-      world.move(game.player,game.aim,dt*speed*(wading?.74:brokenGround?.51:1));
+      world.move(game.player,game.aim,dt*speed*(frozen?.68:wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=combat.weaponCharge?null:world.exitAlong(game.aim);
       if(exit) world.travel(exit);
     }
     if(game.roll){
-      world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI)));
+      world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI))*(frozen?1.12:1));
       game.roll = Math.max(0,game.roll-dt);
       game.particles.push({x:game.player.x,y:game.player.y,z:game.player.elevation+.3,dir:game.aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
     }
@@ -8537,7 +8665,7 @@ class TerrainSurface {
     return game.world.causeway(x,y)?Math.max(.69,trail):trail;
   }
 
-  build(){
+  build(key){
     const area=this.game.area().id;
     const palette=surfacePalettes[area];
     const resolution=diameter*pixelsPerUnit;
@@ -8589,7 +8717,7 @@ class TerrainSurface {
       }
     }
     ctx.putImageData(data,0,0);
-    this.atlases.set(area,canvas);
+    this.atlases.set(key,canvas);
     return canvas;
   }
 
@@ -8597,10 +8725,11 @@ class TerrainSurface {
     const {game}=this;
     const {sceneRenderer:r}=game;
     const area=game.area().id;
-    const atlas=this.atlases.get(area)||this.build();
+    const key=area==='ford' && game.world.fordDrained()?'ford-drained':area;
+    const atlas=this.atlases.get(key)||this.build(key);
     const reveal=r.worldReveal;
     const last=this.lastMask;
-    if(!last||last.area!==area||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
+    if(!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
       Math.hypot(reveal.dx-last.dx,reveal.dy-last.dy)>.04){
       const size=this.mask.width;
       const {data}=this.coverage;
@@ -8616,7 +8745,7 @@ class TerrainSurface {
       ctx.drawImage(atlas,0,0);
       ctx.globalCompositeOperation='destination-in';
       ctx.drawImage(this.mask,0,0,atlas.width,atlas.height);
-      this.lastMask={area,x:reveal.x,y:reveal.y,dx:reveal.dx,dy:reveal.dy};
+      this.lastMask={key,x:reveal.x,y:reveal.y,dx:reveal.dx,dy:reveal.dy};
     }
     const [ox,oy]=r.project(0,0);
     const [xx,xy]=r.project(1,0),[yx,yy]=r.project(0,1);
@@ -10142,7 +10271,7 @@ class WorldScenery {
     const {x,y}=site,z=world.groundHeight(x,y);
     const p=(u,v,h)=>r.project(x+u,y+v,z+h);
     const palette=['#6c8481','#3d5159','#55666a'];
-    const open=site.id===drainValve && game.profile.discoveries.includes(drainValve);
+    const open=[drainValve,fordMillSluice.wheel,fordMillSluice.latch].includes(site.id) && game.profile.discoveries.includes(site.id);
     terrain.block(x-.37,y-.29,z,.74,.58,.21,palette);
     terrain.block(x-.15,y-.13,z+.21,.30,.26,.47,palette);
     const center=p(0,.15,.82);
@@ -10158,6 +10287,28 @@ class WorldScenery {
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     ctx.fillText(site.sluiceValve,...center);
+    ctx.restore();
+  }
+
+  drawMillCauseway(){
+    const {game}=this,{world,sceneRenderer:r}=game,{ctx,scale}=r;
+    if(game.area().id!=='ford' || !world.fordDrained()) return;
+    const {west,east,y}=fordMillSluice;
+    const segments=Math.ceil((east-west)/.46);
+    ctx.save();
+    for(let i=0;i<segments;i++){
+      const x=west+(east-west)*(i+.5)/segments;
+      const offset=(scenicHash(i,15)-.5)*.11;
+      const at=(u,v)=>r.project(x+u,y+v+offset,world.groundHeight(x+u,y+v+offset)+.035);
+      ctx.globalAlpha=r.worldReveal.visibility(x,y);
+      const slab=[at(-.21,-.41),at(.16,-.45),at(.23,-.33),at(.22,.40),at(-.14,.45),at(-.23,.32)];
+      r.polygon(slab,['#778581','#8b8b77','#6b7b76'][i%3]);
+      ctx.strokeStyle='#c1c4a895';
+      ctx.lineWidth=Math.max(.55,scale*.016);
+      ctx.beginPath();
+      ctx.moveTo(...slab[0]);ctx.lineTo(...slab[1]);ctx.lineTo(...slab[2]);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -11205,6 +11356,7 @@ class SceneRenderer {
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);
     drawMistBridge(game);
+    this.landscapes.drawMillCauseway();
     if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
     const ford=game.area().id==='ford' && !world.memory;
@@ -11220,12 +11372,16 @@ class SceneRenderer {
       terrain.lampPool(guard.x,guard.y,1.26);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
+      if(foe.frostField) drawDragonIce(game,foe.frostField);
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
       const visibility=this.worldReveal.visibility(foe.x,foe.y);
       if(visibility>.12){
         if(this.windingUp(foe))
           this.lighting.groundGlow(foe.x,foe.y,world.groundHeight(foe.x,foe.y)+.032,
             foe.boss?1.52:1.05,'#e7956f',Math.min(visibility,.42));
+      }
+      const tell=foe.intent??foe.burst;
+      if(visibility>.12 || tell?.kind==='frostDive' && this.worldReveal.visibility(tell.x,tell.y)>.12){
         if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
@@ -11294,6 +11450,12 @@ class SceneRenderer {
       const hiddenInFog=item.role==='ambusher' && !item.alert;
       this.ctx.globalAlpha=hiddenInFog?alpha*(.22+.44*clamp((item.stalkTime??0)/1.4,0,1)):
         !item.draw && item!==game.player && this.windingUp(item) && alpha>.12?Math.max(alpha,.87):alpha;
+      if(item===game.player) typography.markActor(item,1.35,.49);
+      else if(item===combat.companion.actor) typography.markActor(item,.77,.53);
+      else if(!item.draw && item.kind!=='dragon' && !hiddenInFog){
+        const height=enemyMoves[item.kind]?.height??(item.boss?2.16:item.small?.98:1.55);
+        typography.markActor(item,height,item.boss?1.22:.73);
+      }
       if(item===game.player){
         drawWard(game,false);
         models.actor(item);
@@ -11335,6 +11497,19 @@ class SceneRenderer {
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     typography.finishSurfaceInk();
+    const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
+    if(codeWarning){
+      for(const foe of game.foes){
+        const tell=foe.intent?.kind==='frostDive'?foe.intent:foe;
+        if(!world.sameCombatSpace(foe) || !this.windingUp(foe) || this.worldReveal.visibility(tell.x,tell.y)<.13) continue;
+        this.ctx.globalAlpha=.72*codeWarning;
+        if(isHuntBoss(foe)) drawHuntTell(game,foe);
+        else models.drawFoeTell(foe);
+      }
+      this.ctx.globalAlpha=codeWarning;
+      combat.eyeEncounter.drawGround();
+      this.ctx.globalAlpha=1;
+    }
     if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.display.font='600 12px system-ui';
@@ -13081,6 +13256,7 @@ class GlyphRenderer {
     this.glyphBuffer=this.layerContext.createImageData(this.glyphLayer.width,this.glyphLayer.height);
     this.glyphPixels=new Uint32Array(this.glyphBuffer.data.buffer);
     this.luminance=new Float32Array(columns*rows);
+    this.actorInk=new Uint8Array(columns*rows);
   }
 
   prepareScene(){
@@ -13103,7 +13279,30 @@ class GlyphRenderer {
     const colOffset=Math.ceil(anchorX/cellWidth),rowOffset=Math.ceil(anchorY/cellHeight);
     const x0=anchorX-colOffset*cellWidth,y0=anchorY-rowOffset*cellHeight;
     this.grid={columns,rows,blend,cellWidth,cellHeight,colOffset,rowOffset,x0,y0};
+    this.actorInk.fill(0);
     if(blend>.24) this.terrainPixels=this.sampleScene();
+  }
+
+  markActor(actor,height,radius){
+    const grid=this.grid;
+    if(!grid || grid.blend<.35) return;
+    const r=this.game.sceneRenderer;
+    const {x0,y0,columns,rows,cellWidth,cellHeight}=grid;
+    const [x,y]=r.project(actor.x,actor.y,(actor.elevation??0)+height*.54);
+    const rx=r.scale*radius+cellWidth,ry=r.scale*height*.71+cellHeight*.5;
+    const left=Math.max(0,Math.floor((x-rx-x0)/cellWidth));
+    const right=Math.min(columns-1,Math.floor((x+rx-x0)/cellWidth));
+    const top=Math.max(0,Math.floor((y-ry-y0)/cellHeight));
+    const bottom=Math.min(rows-1,Math.floor((y+ry-y0)/cellHeight));
+    for(let row=top;row<=bottom;row++){
+      const v=(y0+(row+.5)*cellHeight-y)/ry;
+      for(let col=left;col<=right;col++){
+        const u=(x0+(col+.5)*cellWidth-x)/rx;
+        if(u*u+v*v>1) continue;
+        const index=row*columns+col;
+        this.actorInk[index]=Math.max(this.actorInk[index],actor===this.game.player?2:1);
+      }
+    }
   }
 
   sampleScene(){
@@ -13223,6 +13422,8 @@ class GlyphRenderer {
         const red=pixels[p],green=pixels[p+1],blue=pixels[p+2];
         const change=terrain?Math.abs(red-terrain[p])+Math.abs(green-terrain[p+1])+Math.abs(blue-terrain[p+2]):0;
         const volume=clamp((change-30)/91,0,1);
+        const actor=this.actorInk[i];
+        const outline=actor?clamp((change-24)/70,0,1)*clamp((blend-.35)/.48,0,1):0;
         const wx=col-colOffset;
         const seed=(Math.imul(wx,97)^Math.imul(wy,257))>>>0;
         const living=green>red*1.12 && green>blue*1.08;
@@ -13232,10 +13433,12 @@ class GlyphRenderer {
         const tone=clamp((level-23)/133,0,1);
         const foliageOrWater=living||water;
         const ambient=.038+tone*.13+(foliageOrWater?.039:0);
-        const opacity=clamp((ambient+edge*.43)*(1-blend)+(.39+tone*.48+edge*.18+volume*.34)*blend,0,1);
+        const opacity=clamp((ambient+edge*.43)*(1-blend)+(.39+tone*.48+edge*.18+volume*.34)*blend+
+          outline*.29-(actor && volume<.16 && blend>.70?.18:0),0,1);
         let char=tones[1+Math.round(tone*(tones.length-2))];
         if(blend>.24){
-          if(edge>.49 && seed%3){
+          if(outline>.34 && edge>.34) char='[]<>|/\\'[seed%7];
+          else if(edge>.49 && seed%3){
             const ax=Math.abs(dx),ay=Math.abs(dy);
             const contour=ax>ay*1.65?'|[]':ay>ax*1.65?'-_=':dx*dy>0?'/<':'\\>';
             char=contour[seed%contour.length];
@@ -13262,8 +13465,8 @@ class GlyphRenderer {
 
         const ink=glyphMasks[characterIndex.get(char)];
         if(!ink?.length) continue;
-        const gain=(1.34+blend*(volume*.58-.04))*(1+edge*.22);
-        const lift=7+blend*(8+volume*18);
+        const gain=(1.34+blend*(volume*.58-.04))*(1+edge*.22)+outline*.33;
+        const lift=7+blend*(8+volume*18)+outline*(actor===2?47:35);
         const color=clamp(Math.round(red*gain+lift),0,255)|
           (clamp(Math.round(green*gain+lift),0,255)<<8)|
           (clamp(Math.round(blue*gain+lift),0,255)<<16);
@@ -13942,11 +14145,12 @@ function chooseAction(state,plan,strategy='weiter'){
   if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
   if(state.danger){
-    if(state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
+    if(state.danger.kind!=='frostDive' && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
       .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
-    if(safe) return playtestMove(state,safe,plan,'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
+    if(safe) return playtestMove(state,safe,plan,state.danger.kind==='frostDive'?
+      'Aus dem Landekreis sprinten':'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
   }
 
   const hint=/mit (\d)\b/.exec(state.notice);
@@ -14004,7 +14208,7 @@ function chooseAction(state,plan,strategy='weiter'){
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
-    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest)]
+    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest && !site.blocked)]
     .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const candidates=plan.mode==='explore'
@@ -14273,7 +14477,7 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
     locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
   });
   const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
-    quest:site.delivery,companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
+    quest:site.delivery,blocked:site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
     .filter(id=>armorItems[id].slot===slot)
     .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
@@ -14292,8 +14496,16 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const search=clue&&target(clue,1.15);
   const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;
   const eye=game.combat.eyeEncounter.tell;
-  const danger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
-    {remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
+  const dive=game.foes.find(foe=>foe.intent?.kind==='frostDive')?.intent;
+  const eyeDanger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
+    {kind:'eye',remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
+  const diveDanger=dive && Math.hypot(player.x-dive.x,player.y-dive.y)<dive.radius+.2?{
+    kind:'frostDive',remaining:dive.duration-dive.age,
+    safe:Array.from({length:12},(_,i)=>{
+      const angle=Math.PI*i/6, radius=dive.radius+.83;
+      return {x:dive.x+Math.cos(angle)*radius,y:dive.y+Math.sin(angle)*radius};
+    }).filter(point=>world.insideArena(point,room,.36)).map(point=>target(point,.40))
+  }:null;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
@@ -14325,8 +14537,9 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
-    danger,
-    secrets:playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
+    danger:eyeDanger??diveDanger,
+    secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
+      ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
     secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
       clueRead:profile.discoveries.includes(secret.clue),search,inside:secret.ability==='ward'&&world.insidePocket(hotPassage,player),
       cooldown:game.combat.cooldowns[secret.ability]}:null,

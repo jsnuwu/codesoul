@@ -3,7 +3,7 @@ import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
 import { drawRiftArt, drawRiftPath, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { WorldScenery } from "./world-art.js";
-import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser } from "./bestiary.js";
+import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser, drawDragonIce } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { enemyMoves, mapRadius, areas, glyphs, armorMachine, fordReflection } from "./data.js";
@@ -306,6 +306,7 @@ export class SceneRenderer {
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);
     drawMistBridge(game);
+    this.landscapes.drawMillCauseway();
     if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
     const ford=game.area().id==='ford' && !world.memory;
@@ -321,12 +322,16 @@ export class SceneRenderer {
       terrain.lampPool(guard.x,guard.y,1.26);
     terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
+      if(foe.frostField) drawDragonIce(game,foe.frostField);
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
       const visibility=this.worldReveal.visibility(foe.x,foe.y);
       if(visibility>.12){
         if(this.windingUp(foe))
           this.lighting.groundGlow(foe.x,foe.y,world.groundHeight(foe.x,foe.y)+.032,
             foe.boss?1.52:1.05,'#e7956f',Math.min(visibility,.42));
+      }
+      const tell=foe.intent??foe.burst;
+      if(visibility>.12 || tell?.kind==='frostDive' && this.worldReveal.visibility(tell.x,tell.y)>.12){
         if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
@@ -395,6 +400,12 @@ export class SceneRenderer {
       const hiddenInFog=item.role==='ambusher' && !item.alert;
       this.ctx.globalAlpha=hiddenInFog?alpha*(.22+.44*clamp((item.stalkTime??0)/1.4,0,1)):
         !item.draw && item!==game.player && this.windingUp(item) && alpha>.12?Math.max(alpha,.87):alpha;
+      if(item===game.player) typography.markActor(item,1.35,.49);
+      else if(item===combat.companion.actor) typography.markActor(item,.77,.53);
+      else if(!item.draw && item.kind!=='dragon' && !hiddenInFog){
+        const height=enemyMoves[item.kind]?.height??(item.boss?2.16:item.small?.98:1.55);
+        typography.markActor(item,height,item.boss?1.22:.73);
+      }
       if(item===game.player){
         drawWard(game,false);
         models.actor(item);
@@ -436,6 +447,19 @@ export class SceneRenderer {
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     typography.finishSurfaceInk();
+    const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
+    if(codeWarning){
+      for(const foe of game.foes){
+        const tell=foe.intent?.kind==='frostDive'?foe.intent:foe;
+        if(!world.sameCombatSpace(foe) || !this.windingUp(foe) || this.worldReveal.visibility(tell.x,tell.y)<.13) continue;
+        this.ctx.globalAlpha=.72*codeWarning;
+        if(isHuntBoss(foe)) drawHuntTell(game,foe);
+        else models.drawFoeTell(foe);
+      }
+      this.ctx.globalAlpha=codeWarning;
+      combat.eyeEncounter.drawGround();
+      this.ctx.globalAlpha=1;
+    }
     if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.display.font='600 12px system-ui';

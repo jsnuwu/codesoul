@@ -1,6 +1,6 @@
 import { clamp } from "./math.js";
 import { figureKit } from "./characters.js";
-import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard, arenaGateHalf } from "./data.js";
+import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard, arenaGateHalf, fordMillSluice } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
@@ -624,7 +624,7 @@ export class WorldScenery {
     const {x,y}=site,z=world.groundHeight(x,y);
     const p=(u,v,h)=>r.project(x+u,y+v,z+h);
     const palette=['#6c8481','#3d5159','#55666a'];
-    const open=site.id===drainValve && game.profile.discoveries.includes(drainValve);
+    const open=[drainValve,fordMillSluice.wheel,fordMillSluice.latch].includes(site.id) && game.profile.discoveries.includes(site.id);
     terrain.block(x-.37,y-.29,z,.74,.58,.21,palette);
     terrain.block(x-.15,y-.13,z+.21,.30,.26,.47,palette);
     const center=p(0,.15,.82);
@@ -640,6 +640,28 @@ export class WorldScenery {
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     ctx.fillText(site.sluiceValve,...center);
+    ctx.restore();
+  }
+
+  drawMillCauseway(){
+    const {game}=this,{world,sceneRenderer:r}=game,{ctx,scale}=r;
+    if(game.area().id!=='ford' || !world.fordDrained()) return;
+    const {west,east,y}=fordMillSluice;
+    const segments=Math.ceil((east-west)/.46);
+    ctx.save();
+    for(let i=0;i<segments;i++){
+      const x=west+(east-west)*(i+.5)/segments;
+      const offset=(scenicHash(i,15)-.5)*.11;
+      const at=(u,v)=>r.project(x+u,y+v+offset,world.groundHeight(x+u,y+v+offset)+.035);
+      ctx.globalAlpha=r.worldReveal.visibility(x,y);
+      const slab=[at(-.21,-.41),at(.16,-.45),at(.23,-.33),at(.22,.40),at(-.14,.45),at(-.23,.32)];
+      r.polygon(slab,['#778581','#8b8b77','#6b7b76'][i%3]);
+      ctx.strokeStyle='#c1c4a895';
+      ctx.lineWidth=Math.max(.55,scale*.016);
+      ctx.beginPath();
+      ctx.moveTo(...slab[0]);ctx.lineTo(...slab[1]);ctx.lineTo(...slab[2]);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

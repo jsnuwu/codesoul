@@ -2,7 +2,7 @@ import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abil
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { CombatCompanion } from "./companion.js";
-import { isHuntBoss, updateHuntBoss, updateFoundryFloor } from "./bestiary.js";
+import { isHuntBoss, updateHuntBoss, updateFoundryFloor, frostFieldAt } from "./bestiary.js";
 
 const meleeNames={stalker:'Sprungangriff des Pirschers',beetle:'Ansturm des Panzerkäfers',
   mite:'Biss der Aschemilbe',newt:'Schnappangriff des Molchs'};
@@ -412,6 +412,7 @@ export class Combat {
       if(this.addPosture(actor,damage*.8*postureBonus,actor.boss?76:actor.small?33:actor.kind?38:54)){
         actor.stagger=actor.boss?1.06:.68;
         actor.windup=actor.lunge=0;
+        if(actor.intent?.kind==='frostDive') actor.frostDivePending=true;
         if(actor.intent) actor.intent=null;
         actor.recovery=.28;
         if(actor.boss) game.ui.notify('Haltung gebrochen · '+actor.name);
@@ -945,19 +946,21 @@ export class Combat {
       game.stamina=Math.max(0,game.stamina-dt*(game.profile.talents.includes('ironstride')?16:20));
       if(game.stamina===0) combat.sprintDelay=1.05;
     }
+    const ice=game.foes.find(foe=>foe.frostField)?.frostField;
+    const frozen=ice && frostFieldAt(ice,game.player.x,game.player.y);
     if((dx || dy) && !game.attack && !game.roll && !combat.riftCast){
       game.aim=Math.atan2(dy,dx)-Math.PI/4;
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
       const brokenGround=game.area().id==='sanctum' && combat.eyeEncounter.crossesFissure(x,y);
-      world.move(game.player,game.aim,dt*speed*(wading?.74:brokenGround?.51:1));
+      world.move(game.player,game.aim,dt*speed*(frozen?.68:wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=combat.weaponCharge?null:world.exitAlong(game.aim);
       if(exit) world.travel(exit);
     }
     if(game.roll){
-      world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI)));
+      world.move(game.player,game.aim,dt*(3.25+4.8*Math.sin(game.roll/rollDuration*Math.PI))*(frozen?1.12:1));
       game.roll = Math.max(0,game.roll-dt);
       game.particles.push({x:game.player.x,y:game.player.y,z:game.player.elevation+.3,dir:game.aim+Math.PI,speed:1,age:.28,color:'#8fffe3',glyph:'0'});
     }
