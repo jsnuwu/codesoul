@@ -2,7 +2,6 @@ import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
-import { PlaytestPanel } from './playtest-archive.js';
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
@@ -52,7 +51,6 @@ export class GameInterface {
     this.riftProgress=document.querySelector('#riftProgress');
     this.workshopHint=document.querySelector('#workshopHint');
     this.beginnerGoal=document.querySelector('#beginnerGoal');
-    this.importDraft=null;
     this.memoryHint=document.querySelector('#memoryHint');
     this.shrineTab='travel';
     this.shrineBoss=null;
@@ -1084,8 +1082,7 @@ export class GameInterface {
     this.menuContent.append(effect);
     if(!game.world.memory){
       this.menuButton('Tastenbelegung','Tastatur anpassen und Controller-Belegung ansehen',()=>this.showMenu('bindings'));
-      this.menuButton('Spielstände','Wechseln, exportieren oder importieren',()=>this.showMenu('saves'));
-      this.menuButton('Spielagent','Automatisch spielen und Testberichte öffnen',()=>this.showMenu('playtest'));
+      this.menuButton('Spielstände','Spielstand wechseln oder neues Spiel beginnen',()=>this.showMenu('saves'));
     }
     if(game.world.memory) this.menuButton('Erinnerung verlassen','Zum Rastschrein zurückkehren',()=>game.world.leaveMemory());
   }
@@ -1185,27 +1182,6 @@ export class GameInterface {
   drawSaves(){
     const {game}=this,{saveStore}=game;
     this.menuDetail.textContent='Drei getrennte Spielstände';
-    if(this.importDraft){
-      const {slot,profile}=this.importDraft;
-      const overwrite=Boolean(saveStore.read(slot)) || slot===saveStore.slot && game.active;
-      this.emptyMessage(this.menuContent,overwrite?'Der Import ersetzt Spielstand '+slot+'.':'Spielstand '+slot+' wird angelegt.');
-      this.menuButton('Import bestätigen',areas[profile.area].name+' · Stufe '+profile.level,()=>{
-        if(!saveStore.write(profile,slot)){
-          this.importDraft=null;
-          this.showMenu('saves');
-          this.menuDetail.textContent='Der Browser konnte den Spielstand nicht speichern.';
-          return;
-        }
-        this.importDraft=null;
-        if(slot===saveStore.slot) game.world.chartDirty=false;
-        game.switchSlot(slot);
-      }).dataset.importConfirm='';
-      this.menuButton('Abbrechen','Zur Spielstandliste',()=>{
-        this.importDraft=null;
-        this.showMenu('saves');
-      });
-      return;
-    }
     for(const slot of slotNumbers){
       const profile=slot===saveStore.slot && game.active?game.profile:saveStore.read(slot);
       const section=document.createElement('section');
@@ -1217,38 +1193,7 @@ export class GameInterface {
         [profile.playerName,areas[profile.area].name,'Stufe '+profile.level].filter(Boolean).join(' · '):
         'Mooswiese · Stufe 1',()=>game.switchSlot(slot));
       load.dataset.loadSlot=String(slot);
-      const exportButton=this.menuButton('Exportieren','JSON-Datei herunterladen',()=>{
-        if(game.active && slot===saveStore.slot) game.saveProfile();
-        const content=saveStore.export(slot);
-        if(!content) return;
-        const link=document.createElement('a');
-        const url=URL.createObjectURL(new Blob([content],{type:'application/json'}));
-        link.href=url;
-        link.download='codesoul-spielstand-'+slot+'.json';
-        link.click();
-        setTimeout(()=>URL.revokeObjectURL(url),2000);
-      },{disabled:!profile});
-      exportButton.dataset.exportSlot=String(slot);
-      const file=document.createElement('input');
-      file.type='file';file.accept='.json,application/json';
-      file.hidden=true;
-      file.dataset.importSlot=String(slot);
-      const importButton=this.menuButton('Importieren','JSON-Datei auswählen',()=>file.click());
-      file.onchange=async()=>{
-        const chosen=file.files?.[0];
-        if(!chosen) return;
-        let imported=null;
-        try{if(chosen.size<=300000) imported=saveStore.readExport(await chosen.text());}catch{}
-        if(this.menuType!=='saves' || !file.isConnected) return;
-        if(!imported){
-          this.menuDetail.textContent='Diese Datei ist kein unterstützter Codesoul-Spielstand.';
-          file.value='';
-          return;
-        }
-        this.importDraft={slot,profile:imported};
-        this.showMenu('saves');
-      };
-      section.append(load,exportButton,importButton,file);
+      section.append(load);
       this.menuContent.append(section);
     }
   }
@@ -1258,10 +1203,8 @@ export class GameInterface {
     const ui = this;
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
-    if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
     if(type!=='bag') ui.discardPending=null;
     if(type!=='bindings') game.input.capture=null;
-    if(type!=='saves') ui.importDraft=null;
     game.input.closePadText();
     if(ui.menuType==='bag' && type!=='bag') ui.invFilter='';
     ui.menuType=type;
@@ -1281,12 +1224,12 @@ export class GameInterface {
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
-      playtest:'Spielagent',homecoming:'Rückkehr'}[type];
+      homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
-      playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
+      homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -1298,8 +1241,6 @@ export class GameInterface {
       ui.drawPadMenu();
     }else if(type==='bindings'){
       ui.drawBindings();
-    }else if(type==='playtest'){
-      (ui.playtest??=new PlaytestPanel(ui)).draw();
     }else if(type==='saves'){
       ui.drawSaves();
     }else if(type==='homecoming'){
@@ -1515,7 +1456,6 @@ export class GameInterface {
     };
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
     document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
-    document.querySelector(".start-playtest").onclick=()=>this.showMenu('playtest');
   }
 
   showWelcome(complete) {

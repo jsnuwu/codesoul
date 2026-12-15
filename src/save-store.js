@@ -146,20 +146,6 @@ export class SaveStore {
     return true;
   }
 
-  readExport(source){
-    if(typeof source!=='string' || source.length>300000) return null;
-    try{
-      const data=JSON.parse(source);
-      if(data?.format==='codesoul-save') return data.version===1?decodeProfile(data.profile):null;
-      return decodeProfile(data);
-    }catch{return null;}
-  }
-
-  export(slot=this.slot){
-    const profile=this.read(slot);
-    return profile?JSON.stringify({format:'codesoul-save',version:1,profile},null,2):null;
-  }
-
   write(profile,slot=this.slot){
     if(!slotNumbers.includes(slot)) return false;
     try{

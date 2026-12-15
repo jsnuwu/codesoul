@@ -250,9 +250,9 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #riftCharge progress{display:block;width:100%;height:8px;margin-top:8px;accent-color:#ffae72}
 #riftCharge progress::-webkit-progress-value{background:#ffae72}
 #riftCharge progress::-moz-progress-bar{background:#ffae72}
-.bindings-list,.save-card,.pad-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.save-card{padding:9px;grid-template-columns:1.35fr 1fr 1fr;background:#141f25;border:1px solid #4b5c55}
-.save-card h3{grid-column:1/-1;margin:0;color:#e3cda9;font-size:13px}
+.bindings-list,.pad-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.save-card{display:grid;gap:7px;padding:9px;background:#141f25;border:1px solid #4b5c55}
+.save-card h3{margin:0;color:#e3cda9;font-size:13px}
 .save-card button,.bindings-list button{min-width:0;overflow-wrap:anywhere}
 .pad-text{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:8px;
   background:#142127;border:1px solid #a08869;margin-top:10px}
@@ -260,24 +260,6 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .pad-text button{min-height:34px;padding:2px}
 .start-saves{margin:8px 0 0 7px;min-height:44px;padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6;font-weight:650}
 .start-saves:hover,.start-saves:focus-visible{background:#324047;color:#fff9e9}
-.start-playtest{display:block;margin:10px auto 0;min-height:44px;padding:8px 17px;border:1px solid #79988b;background:#223834;color:#e5f5e5}
-.start-playtest:hover{background:#344f48}
-#menuContent.playtest-panel{grid-template-columns:minmax(0,1fr)}
-.playtest-frame{display:block;width:100%;max-width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
-.playtest-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
-.playtest-report h3{margin:12px 0 4px;color:#edcf9f;font-size:15px}
-.playtest-report ul{margin:0 0 11px;padding-left:22px;color:#e0e7dd;overflow-wrap:anywhere}
-.playtest-report details{margin-bottom:10px}
-.playtest-report pre{max-height:19rem;overflow:auto;background:#0e171c;padding:10px;color:#c6ddd1;font-size:11px}
-.playtest-selectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:8px}
-.playtest-selectors label{display:grid;gap:4px;min-width:0;color:#d5c6aa;font-size:13px}
-.playtest-comparison{width:100%;margin-bottom:16px;border-collapse:collapse;table-layout:fixed;font-size:clamp(11px,2.4vw,14px)}
-.playtest-comparison caption{text-align:left;padding:6px 0;color:#edcf9f;font-weight:600}
-.playtest-comparison td,.playtest-comparison th{padding:7px 6px;border-bottom:1px solid #485b53;text-align:left;overflow-wrap:anywhere}
-.playtest-comparison thead th{background:#21332f;color:#f1e4ce}
-.playtest-comparison th:first-child{width:43%}
-.playtest-panel select{width:100%;padding:8px;color:#f1e4ce;background:#18282c;border:1px solid #65786d}
-body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchControls,body[data-playtest-frame] .controls{display:none!important}
 .save-card [data-load-slot]{background:#26383e;border-color:#85765e}
 #menuContent .save-card button span{color:#d8dacd}
 .armor-inventory .sorted-items{gap:12px}
@@ -287,8 +269,6 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 @media(max-width:520px){.armor-inventory .sorted-items{max-height:none;overflow:visible}}
 @media(max-width:500px){
   #beginnerGoal{top:73px;left:auto;right:11px;transform:none;max-width:49vw}
-  .save-card{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .save-card [data-load-slot]{grid-column:1/-1}
 }
 .loadout-overview{grid-template-columns:repeat(5,minmax(0,1fr))}
 #touchControls{position:absolute;inset:0;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none}
