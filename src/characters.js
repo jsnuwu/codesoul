@@ -6,28 +6,37 @@ const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
 const figureTints=new Map();
 const quietBladeAura=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const legacyWeaponFinishes=[
+  ['#e0ac70','#7a4f2c','#ffe0aa','#ff9d4a'],
+  ['#dde3ea','#6c7584','#ffffff','#9fdcff'],
+  ['#f4d274','#8a6622','#fff3c0','#ffcf55'],
+  ['#a08bd0','#3a2d5e','#e0d0ff','#b77cff'],
+  ['#bc5b4f','#4c1c20','#ffb8a4','#ff4b38'],
+  ['#4d4a56','#141318','#8f8b9c','#c9b4ff']
+];
+const legacyWeaponGrades={blade:1,watchhammer:1,watchrapier:2,axe:2,rivensabre:2,watchshield:2,
+  spear:3,kesselrapier:3,rivethammer:3,frostfang:4,glasssabre:4,floodshield:4,ember:5,bellhook:5,rootmaul:6,mistblade:6};
 
-function weaponAura(weapon,edge,place,time,strength,side){
-  const grade=weapon.grade;
+function weaponAura(grade,auraColor,edgeColor,edge,place,time,strength,side){
   const rank=(grade-1)/5;
   const pulse=.94+.06*Math.sin(time*(2+rank)+side);
   const tint=(color,alpha)=>color+Math.round(255*alpha*strength).toString(16).padStart(2,'0');
   const points=edge.map(vertex=>place(...vertex));
   const bands=[
-    {points,color:tint(grade===6?'#44266d':weapon.aura,(.10+.26*rank)*pulse),size:(.056+.235*rank)*pulse},
-    {points,color:tint(weapon.aura,.28+.35*rank),size:.026+.066*rank},
-    {points,color:tint(weapon.metal[2],.54+.34*rank),size:.012+.016*rank}
+    {points,color:tint(grade===6?'#44266d':auraColor,(.10+.26*rank)*pulse),size:(.056+.235*rank)*pulse},
+    {points,color:tint(auraColor,.28+.35*rank),size:.026+.066*rank},
+    {points,color:tint(edgeColor,.54+.34*rank),size:.012+.016*rank}
   ];
   const sparks=[];
   if(!quietBladeAura?.matches){
-    for(let i=0;i<grade-1;i++){
+    for(let i=0;i<grade;i++){
       const flow=(time*(.46+rank*.24)+i*.618+(side+1)*.27)%1;
       const index=Math.min(edge.length-2,Math.floor(flow*(edge.length-1)));
       const t=flow*(edge.length-1)-index;
       const [x,y,z]=edge[index].map((value,axis)=>value+(edge[index+1][axis]-value)*t);
       const drift=Math.sin(flow*Math.PI)*(.024+.11*rank);
       sparks.push({points:[place(x-.023,y-drift*.67,z+drift*.7),place(x+.021,y-drift,z+drift)],
-        color:tint(i%2?weapon.aura:weapon.metal[2],(.42+.40*rank)*Math.sin(flow*Math.PI)),size:.015+.017*rank});
+        color:tint(i%2?auraColor:edgeColor,(.27+.55*rank)*Math.sin(flow*Math.PI)),size:.012+.020*rank});
     }
   }
   return {lines:[...bands,...sparks],highlight:bands[2]};
@@ -366,6 +375,7 @@ export class CharacterRenderer {
     const bladeSparks=[];
     const bladeLight=[];
     const bladeHighlights=[];
+    const auraStrength=(game.profile.effectStrength??80)/100*(1-fall);
     const ramp=colors=>[figureTint(colors[0],'#fff6e4',.22),...colors];
     const armorTint=armorItems[body]?.colors||['#787673','#4f4944','#35312f'];
     const accent={jackpot:'#ffd27a',frostscale:'#a6ecff',basaltmail:'#ff936a',rootcoat:'#bfe384',reed:'#ade3a0',guard:'#d9e4ff',
@@ -540,23 +550,13 @@ export class CharacterRenderer {
     kit.line([[.09,-.13,1.0],[.11,-.12,1.12],[.08,-.06,1.22],[.05,0,1.25],[.08,.06,1.22],[.11,.12,1.12],[.09,.13,1.0]],
       figureTint(hood[0],'#ffffff',.1),.012,{halo:false});
     if(head==='reedhood') for(let i=0;i<5;i++) kit.line([[.06,(i-2)*.05,1.25-Math.abs(i-2)*.03],[.12,(i-2)*.06,1.16-Math.abs(i-2)*.04]],'#a49974',.008,{halo:false});
-    function drawWeapon(weapon,side){
-      const finishes={
-        bronze:['#e0ac70','#7a4f2c','#ffe0aa','#ff9d4a'],
-        silber:['#dde3ea','#6c7584','#ffffff','#9fdcff'],
-        gold:['#f4d274','#8a6622','#fff3c0','#ffcf55'],
-        violett:['#a08bd0','#3a2d5e','#e0d0ff','#b77cff'],
-        rot:['#bc5b4f','#4c1c20','#ffb8a4','#ff4b38'],
-        schwarz:['#4d4a56','#141318','#8f8b9c','#c9b4ff']
-      };
-      const finishOf={blade:'bronze',watchhammer:'bronze',watchrapier:'silber',axe:'silber',rivensabre:'silber',watchshield:'silber',
-        spear:'gold',kesselrapier:'gold',rivethammer:'gold',frostfang:'violett',glasssabre:'violett',floodshield:'violett',
-        ember:'rot',bellhook:'rot',rootmaul:'schwarz',mistblade:'schwarz'};
-      const finish=weapon.metal?[...weapon.metal,weapon.color]:finishes[finishOf[Object.keys(weapons).find(key=>weapons[key]===weapon)]]||finishes[['bronze','silber','violett'][Math.min(weapon.tier||0,2)]];
-      const [light,dark,,shine]=finish;
-      const glowA=shine+(weapon.tier===2?'cc':'88');
+    function drawWeapon(id,weapon,side){
+      const grade=weapon.grade??legacyWeaponGrades[id]??1;
+      const finish=weapon.metal?[...weapon.metal,weapon.color]:legacyWeaponFinishes[grade-1];
+      const [light,dark,edge,shine]=finish;
       const swinging=game.attack && combat.swingSide===side;
       if(weapon.block){
+        const glowA=shine+(weapon.tier===2?'cc':'88');
         const raised=combat.guarding;
         const bash=swinging?Math.sin((1-game.attack/weapon.duration)*Math.PI):0;
         const ward=(v,h,depth=0)=>point((raised?.05:.37)+v,.29+depth+bash*.48-hit*.15,(raised?.99:.65)+h+bash*.12-buckled*.22);
@@ -590,13 +590,13 @@ export class CharacterRenderer {
       const grip=point(across,front,height);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const model=weapon.model??(weapon===weapons.axe||weapon.style==='maul'?'greatsword':
-        weapon===weapons.spear||weapon.style==='pike'?'spear':
+      const model=weapon.model??(id==='axe'||weapon.style==='maul'?'greatsword':
+        id==='spear'||weapon.style==='pike'?'spear':
         glaive||weapon.style==='hook'?'scythe':'sword');
       const broad=weapon.model==='greatsword'||weapon.model==='scythe';
       const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.model?.08:0;
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch];
-      if(weapon===weapons.ember){
+      if(id==='ember'){
         const sections=swordBlade(weapon.length);
         for(let i=1;i<sections.length;i++){
           const [u0,w0,c0,z0]=sections[i-1],[u1,w1,c1,z1]=sections[i];
@@ -610,16 +610,16 @@ export class CharacterRenderer {
       }
       const {faces,cuttingEdge}=weaponGeometry(weapon,model,finish);
       for(const {points,color} of faces) face(points.map(point=>pos(...point)),color);
-      const intensity=(game.profile.effectStrength??80)/100*(1-fall);
-      if(weapon.grade && intensity>0){
-        const aura=weaponAura(weapon,cuttingEdge,pos,quietBladeAura?.matches?0:game.time,intensity,side);
+      if(auraStrength>0){
+        const aura=weaponAura(grade,weapon.aura??shine,edge,cuttingEdge,pos,quietBladeAura?.matches?0:game.time,auraStrength,side);
         bladeLight.push(...aura.lines);
         bladeHighlights.push(aura.highlight);
       }
     }
-    if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
-    if(!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal')
-      drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
+    if(!use && !unarmed)
+      drawWeapon(game.attack&&combat.swingSide===1?combat.swingWeapon:combat.workshop?.id??game.profile.weapon,mainWeapon,1);
+    if(offWeapon)
+      drawWeapon(game.attack&&combat.swingSide===-1?combat.swingWeapon:game.profile.offhand,offWeapon,-1);
     kit.worldPart(weaponFaces,bladeLight);
     kit.draw();
     for(const spark of bladeSparks){
