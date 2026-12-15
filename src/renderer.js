@@ -361,7 +361,7 @@ export class SceneRenderer {
     const swing=combat.swingSpec;
     if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
-        const thrust=swing.style==='rapier';
+        const thrust=swing.style==='rapier'||swing.model==='spear';
         const a=game.aim+(i-6)*(thrust?.023:swing.technique?(swing.arc??.9)/6:.15);
         const reach=swing.reach*(thrust?.30+i*.052:swing.technique?.91:.8);
         sceneRenderer.glyph(game.player.x+reach*Math.cos(a),game.player.y+reach*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));

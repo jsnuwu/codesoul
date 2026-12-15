@@ -533,6 +533,11 @@ export class World {
 
   shopGoods(site){
     const goods=shopCatalog[site.shop];
+    if(site.shop==='smith'){
+      const {defeatedBosses}=this.game.profile;
+      const defeated=beforeEyeBosses.filter(id=>defeatedBosses.includes(id)).length;
+      return Object.fromEntries(Object.entries(goods).filter(([id])=>(weapons[id]?.bosses??0)<=defeated));
+    }
     if(site.shop!=='outfitter') return goods;
     if(this.game.profile.delivery==='returned') return {...goods,heal:20,focus:15,reed:74};
     if(this.game.profile.delivery==='kept'){
@@ -608,6 +613,7 @@ export class World {
 
   resale(id){
     if(potions[id]) return id==='heal'?8:6;
+    if(weapons[id]?.grade) return Math.floor(weapons[id].price*.4);
     if(weapons[id] && id!=='fists') return [8,17,28][weapons[id].tier];
     if(armorItems[id]) return Math.max(5,Math.round(armorItems[id].guard*86));
     return 0;

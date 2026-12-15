@@ -1,5 +1,6 @@
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
+import { weaponMesh } from './weapon-models.js';
 
 const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
@@ -315,7 +316,7 @@ export class CharacterRenderer {
     const drift=figureLocal(motion,direction);
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
-    const fencing=game.attack>0 && activeWeapon.style==='rapier';
+    const fencing=game.attack>0 && (activeWeapon.style==='rapier' || activeWeapon.model==='spear');
     const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
     const gleveThrust=usingGleve||fencing?Math.sin(clamp((thrustStart-game.attack)/.29,0,1)*Math.PI):0;
     const gleveSwing=usingGleve?clamp((.70-game.attack)/.29,0,1):0;
@@ -438,7 +439,7 @@ export class CharacterRenderer {
       }
       const swinging=game.attack && combat.swingSide===side;
       const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
-      const thrust=(glaive||weapon.style==='rapier') && swinging?gleveThrust:0;
+      const thrust=(glaive||weapon.style==='rapier'||weapon.model==='spear') && swinging?gleveThrust:0;
       const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       const driving=swinging && weapon.technique==='Glockenbrecher'?clamp((game.attack-weapon.impact)/.3,0,1):0;
       return [.22+thrust*.56,side*(.335-thrust*.19),.61+thrust*.13+raising*.38+driving*.44];
@@ -515,20 +516,28 @@ export class CharacterRenderer {
       }
       const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
       const rapier=weapon.style==='rapier';
+      const stabbing=rapier||weapon.model==='spear';
       let swing=swinging?side*((1-game.attack/weapon.duration)*3.2-1.1):cast?side*(-.73+cast.age*.46):side*(-.28);
       if(weapon.strikes && swinging){
         const sweep=clamp((.67-game.attack)/.27,0,1);
         const align=clamp((.4-game.attack)/.11,0,1);
         swing=side*(-1.43+2.86*sweep*sweep*(3-2*sweep))*(1-align);
       }
-      if(rapier && swinging) swing=side*(-.22)*(1-gleveThrust);
-      const thrust=(glaive||rapier) && swinging?gleveThrust:0;
+      if(stabbing && swinging) swing=side*(-.22)*(1-gleveThrust);
+      const thrust=(glaive||stabbing) && swinging?gleveThrust:0;
       const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       const driving=swinging && weapon.technique==='Glockenbrecher'?clamp((game.attack-weapon.impact)/.3,0,1):0;
       swing-=side*(raising*.92+driving*.73);
       const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13+raising*.38+driving*.44);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
+      if(weapon.model){
+        const broad=weapon.model==='greatsword'||weapon.model==='scythe';
+        const pitch=broad?(swinging?clamp((game.attack-weapon.impact)/.34,-.32,1)*.44:.21):.08;
+        for(const {points,color} of weaponMesh(weapon))
+          face(points.map(([u,v,z])=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch]),color);
+        return;
+      }
       const metal=rapier?['#d5c6a2','#7d7972','#f8eabd']:
         weapon.style==='pike'?['#bde9ef','#5e829f','#d4f7ff']:
         weapon.style==='hook'?['#d6a77a','#866051','#ffddaa']:

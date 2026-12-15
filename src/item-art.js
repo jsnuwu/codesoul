@@ -1,4 +1,5 @@
 import { armorItems, keepsakes, talents, weapons } from "./data.js";
+import { weaponMesh } from './weapon-models.js';
 
 const itemImages=new Map();
 
@@ -40,7 +41,8 @@ function drawItemImage(id){
     return gradient;
   };
   const equipment=armorItems[id];
-  const glow=id==='ember'?'#d27846':id==='mistblade'?'#6ebaab':equipment?.colors[1]||'#69928c';
+  const weapon=weapons[id];
+  const glow=weapon?.metal?.[0]??(id==='ember'?'#d27846':id==='mistblade'?'#6ebaab':equipment?.colors[1]||'#69928c');
   const base=ctx.createRadialGradient(31,28,2,31,34,32);
   base.addColorStop(0,glow+'9c');
   base.addColorStop(1,'#0c171800');
@@ -82,7 +84,16 @@ function drawItemImage(id){
     shape([[18,16],[25,12],[39,12],[46,16],[43,37],[38,47],[32,51],[26,47],[21,37]],
       metal(id==='floodshield'?'#6a9c97':'#7b7662','#35494d'));
     shape([[32,16],[37,32],[32,47],[27,32]],color);
-  } else if(weapons[id]){
+  } else if(weapon?.model){
+    const faces=weaponMesh(weapon).map(({points,color})=>({color,points:points.map(([x,y,z])=>[
+      x*.61+y*.79,-x*.79+y*.61-z*.58
+    ])}));
+    const points=faces.flatMap(face=>face.points);
+    const [xs,ys]=[points.map(([x])=>x),points.map(([,y])=>y)];
+    const [left,right,top,bottom]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];
+    for(const {points,color} of faces)
+      shape(points.map(([x,y])=>[32+(x-(left+right)/2)*32,32+(y-(top+bottom)/2)*32]),color);
+  } else if(weapon){
     ctx.translate(16,53);
     ctx.rotate(.75);
     const style=weapons[id].style;

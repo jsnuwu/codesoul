@@ -856,8 +856,8 @@ export class Combat {
         game.stamina=Math.min(game.maxEnergy(),game.stamina+7);
         game.audio.play('rapierReady');
       }
-      const heavy=weapon.style==='maul'||this.swingWeapon==='axe';
-      const thrust=weapon.style==='rapier';
+      const heavy=weapon.style==='maul'||this.swingWeapon==='axe'||weapon.model==='greatsword';
+      const thrust=weapon.style==='rapier'||weapon.model==='spear';
       this.hitStop=heavy?.083:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
     }

@@ -651,14 +651,16 @@ export class GameInterface {
     const goods=world.shopGoods(merchant);
     const ids=(selling?[...profile.unlocked,...profile.armorOwned,...Object.keys(potions)]
       .filter(id=>world.ownedCount(id)>0&&world.resale(id)>0):Object.keys(goods))
-      .sort((a,b)=>lootItemName(a).localeCompare(lootItemName(b),'de'));
+      .sort((a,b)=>weapons[a]?.model && weapons[a].model===weapons[b]?.model?
+        weapons[a].grade-weapons[b].grade:lootItemName(a).localeCompare(lootItemName(b),'de'));
     if(!ids.length) this.emptyMessage(this.menuContent,'Du hast gerade nichts zum Verkaufen.');
     for(const id of ids){
       const owned=world.ownedCount(id);
       const cost=selling?world.resale(id):goods[id];
       const status=selling?cost+' Taler erhalten':
         !potions[id]&&owned?'Bereits im Gepäck':cost+' Taler';
-      const button=this.menuButton(lootItemName(id),status,()=>{
+      const description=weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status;
+      const button=this.menuButton(lootItemName(id),description,()=>{
         if(world.trade(merchant,id,selling)) this.showMenu('merchant');
       },{disabled:!selling&&((!potions[id]&&owned>0)||profile.coins<cost),itemId:id});
       button.dataset.tradeItem=id;

@@ -1,3 +1,27 @@
+const weaponGrades=[
+  {name:'Bronze',color:'#e4ad85',metal:['#a86743','#55362e','#f3c094'],price:20,bosses:0},
+  {name:'Silber',color:'#ccddeb',metal:['#a6b8c5','#4a6074','#edf7fc'],price:33,bosses:1},
+  {name:'Gold',color:'#f8d67c',metal:['#c9993f','#705021','#fff1ad'],price:49,bosses:2},
+  {name:'Violett',color:'#d7abff',metal:['#9068bb','#402858','#ecceff'],price:68,bosses:3},
+  {name:'Rot',color:'#ffa097',metal:['#ac404b','#591e2a','#ffaaa2'],price:94,bosses:4},
+  {name:'Schwarz',color:'#bbb7d0',metal:['#302a3a','#17151d','#a293b3'],price:125,bosses:6}
+];
+
+const weaponFamilies={
+  greatsword:{name:'Großschwert',damage:[38,49,61,75,90,109],reach:2.70,cost:34,duration:.72,impact:.32,arc:1.28},
+  sword:{name:'Schwert',damage:[26,35,45,56,69,85],reach:2.16,cost:20,duration:.42,impact:.23,arc:.98},
+  spear:{name:'Speer',damage:[25,33,42,52,64,78],reach:3.26,cost:21,duration:.47,impact:.24,arc:.44},
+  scythe:{name:'Sense',damage:[33,44,55,67,81,98],reach:2.87,cost:29,duration:.60,impact:.29,arc:1.48}
+};
+
+const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([model,{name,damage,...attack}])=>
+  weaponGrades.map((grade,index)=>{
+    const level=index+1;
+    return [model+'-'+level,{...attack,name:name+' · '+grade.name,tier:index+3,grade:level,model,
+      damage:damage[index],color:grade.color,metal:grade.metal,price:grade.price,bosses:grade.bosses,hiddenUntilFound:true}];
+  })
+));
+
 export const weapons = {
   fists:{name:'Fäuste',tier:0,damage:12,reach:1.04,cost:12,duration:.32,impact:.20,color:'#cacfcc'},
   blade:{name:'Wanderklinge',tier:0,damage:24,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
@@ -23,7 +47,8 @@ export const weapons = {
     strikes:[
       {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
       {impact:.24,damage:26,reach:3.15,arc:.32,sound:'mistThrust'}
-    ]}
+    ]},
+  ...gradedWeapons
 };
 
 export const weaponTechniques={
@@ -64,7 +89,8 @@ export function normalizeWeaponLoadout(profile) {
 export const weaponTiers = [
   {name:'Gewöhnlich',color:'#b8c5c6'},
   {name:'Selten',color:'#9cc9fb'},
-  {name:'Legendär',color:'#ffc581'}
+  {name:'Legendär',color:'#ffc581'},
+  ...weaponGrades.map(({name,color},index)=>({name:'Stufe '+(index+1)+' · '+name,color}))
 ];
 
 export const armorItems = {
@@ -103,7 +129,8 @@ export const talismans={
   emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
 };
 export const shopCatalog={
-  smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25},
+  smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25,
+    ...Object.fromEntries(Object.entries(gradedWeapons).map(([id,{price}])=>[id,price]))},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
