@@ -1,10 +1,10 @@
 const weaponGrades=[
-  {name:'Bronze',color:'#e4ad85',metal:['#a86743','#55362e','#f3c094'],price:20,bosses:0},
-  {name:'Silber',color:'#ccddeb',metal:['#a6b8c5','#4a6074','#edf7fc'],price:33,bosses:1},
-  {name:'Gold',color:'#f8d67c',metal:['#c9993f','#705021','#fff1ad'],price:49,bosses:2},
-  {name:'Violett',color:'#d7abff',metal:['#9068bb','#402858','#ecceff'],price:68,bosses:3},
-  {name:'Rot',color:'#ffa097',metal:['#ac404b','#591e2a','#ffaaa2'],price:94,bosses:4},
-  {name:'Schwarz',color:'#bbb7d0',metal:['#302a3a','#17151d','#a293b3'],aura:'#a885ef',price:125,bosses:6}
+  {name:'Bronze',color:'#e4ad85',metal:['#a86743','#55362e','#f3c094'],price:20},
+  {name:'Silber',color:'#ccddeb',metal:['#a6b8c5','#4a6074','#edf7fc'],price:33},
+  {name:'Gold',color:'#f8d67c',metal:['#c9993f','#705021','#fff1ad'],price:49},
+  {name:'Violett',color:'#d7abff',metal:['#9068bb','#402858','#ecceff'],price:68},
+  {name:'Rot',color:'#ffa097',metal:['#ac404b','#591e2a','#ffaaa2'],price:94},
+  {name:'Schwarz',color:'#bbb7d0',metal:['#302a3a','#17151d','#a293b3'],aura:'#a885ef',price:125}
 ];
 
 const weaponFamilies={
@@ -19,7 +19,7 @@ const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([
     const level=index+1;
     return [model+'-'+level,{...attack,name:name+' · '+grade.name,tier:index+3,grade:level,model,
       damage:damage[index],color:grade.color,metal:grade.metal,aura:grade.aura??grade.color,
-      price:grade.price,bosses:grade.bosses,hiddenUntilFound:true}];
+      price:grade.price,hiddenUntilFound:true}];
   })
 ));
 
@@ -131,8 +131,17 @@ export const talismans={
 };
 export const shopCatalog={
   smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,glasssabre:113,citycoat:72,focus:25,
-    ...Object.fromEntries(Object.entries(gradedWeapons).map(([id,{price}])=>[id,price]))},
+    ...Object.fromEntries(Object.entries(gradedWeapons).filter(([,weapon])=>weapon.grade===1).map(([id,{price}])=>[id,price]))},
   outfitter:{heal:30,focus:20,reedhood:37,woven:42,spear:56}
+};
+
+export const bossWeaponLoot={
+  'ford-raider':['sword-3','spear-3'],
+  'archive-keeper':['greatsword-3','scythe-3'],
+  'root-watcher':['greatsword-4','scythe-4','spear-5'],
+  'sluice-warden':['sword-4','spear-4','greatsword-5'],
+  founder:['sword-5','greatsword-6','sword-6'],
+  frostwing:['scythe-5','spear-6','scythe-6']
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
@@ -250,7 +259,8 @@ export const areas = [
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
     {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
     {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
-    {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}}
+    {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}},
+    {id:'silver-pike',x:4.77,y:5.21,requiresDiscovery:fordMillSluice.wheel,loot:{'spear-2':1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
@@ -288,7 +298,8 @@ export const areas = [
     ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
-      {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}}
+      {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}},
+      {id:'silver-scythe',x:-5.55,y:7.3,loot:{'scythe-2':1}}
     ],encounter:[
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
@@ -315,7 +326,8 @@ export const areas = [
       {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
       {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}},
-      {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}}
+      {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
+      {id:'silver-sword',x:-7.1,y:-8.0,loot:{'sword-2':1}}
     ],encounter:[
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
@@ -354,7 +366,8 @@ export const areas = [
       {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
       {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
       {id:'root-keeper',x:7.8,y:8.9,requiresBoss:'root-watcher',loot:{rootmaul:1,rootvisor:1,sigil:2}},
-      {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}}
+      {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}},
+      {id:'silver-greatsword',x:1.1,y:7.5,loot:{'greatsword-2':1}}
     ],encounter:[
       {x:-3.0,y:-4.2,hp:53,damage:12,speed:2.03,kind:'wisp'},
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
@@ -370,7 +383,7 @@ export const areas = [
         text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.',
         afterEye:'„Die roten Zeichen sind fort. Heute lasse ich die Fenster offen.“'},
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
-        text:'Ivos Klingen entstehen in der Kupferschmiede am Platz.',
+        text:'„Bronze schmiede ich selbst. Silber findest du in verborgenen Truhen. Für Gold und alles darüber musst du die großen Gegner bezwingen.“',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,

@@ -451,17 +451,19 @@ export class Combat {
       const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
       game.world.credit(coins);
       let cores=0;
+      const defeatedBosses=[];
       for(const foe of defeated){
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
           game.profile.bossMemories[foe.bossId]=bossEquipment(game.profile);
+          defeatedBosses.push(foe.bossId);
           cores++;
         }
       }
       if(cores){
         game.profile.forgeCores+=cores;
-        ui.revealLoot([['forgecore',cores]]);
+        ui.revealLoot([['forgecore',cores],...game.world.claimBossWeapons(defeatedBosses)]);
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);

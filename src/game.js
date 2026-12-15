@@ -132,7 +132,10 @@ export class Game {
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
     ui.findUntil=0;
-    if(wake) this.saveProfile();
+    const claimed=this.profile.claimedLoot.length;
+    const weapons=world.claimBossWeapons(this.profile.defeatedBosses);
+    if(weapons.length) ui.notify('Waffenbeute für bereits besiegte Bosse erhalten');
+    if(wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
   }
 
   restartRun() {

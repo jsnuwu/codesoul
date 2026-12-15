@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -533,11 +533,6 @@ export class World {
 
   shopGoods(site){
     const goods=shopCatalog[site.shop];
-    if(site.shop==='smith'){
-      const {defeatedBosses}=this.game.profile;
-      const defeated=beforeEyeBosses.filter(id=>defeatedBosses.includes(id)).length;
-      return Object.fromEntries(Object.entries(goods).filter(([id])=>(weapons[id]?.bosses??0)<=defeated));
-    }
     if(site.shop!=='outfitter') return goods;
     if(this.game.profile.delivery==='returned') return {...goods,heal:20,focus:15,reed:74};
     if(this.game.profile.delivery==='kept'){
@@ -584,6 +579,22 @@ export class World {
     else if(potions[id]) profile.stock[id]+=count;
     else if(id==='sigil') profile.points+=count;
     else if(id==='coins') this.credit(count);
+  }
+
+  claimBossWeapons(bossIds){
+    const {profile}=this.game;
+    const rewards=[];
+    for(const boss of bossIds){
+      const key='boss-weapons:'+boss;
+      if(!Object.hasOwn(bossWeaponLoot,boss) || !profile.defeatedBosses.includes(boss) || profile.claimedLoot.includes(key)) continue;
+      profile.claimedLoot.push(key);
+      for(const id of bossWeaponLoot[boss]){
+        if(this.ownedCount(id)) continue;
+        this.grantItem(id,1);
+        rewards.push([id,1]);
+      }
+    }
+    return rewards;
   }
 
   removeOwned(id){
