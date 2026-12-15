@@ -381,13 +381,16 @@ export class CharacterRenderer {
     const accent={jackpot:'#ffd27a',frostscale:'#a6ecff',basaltmail:'#ff936a',rootcoat:'#bfe384',reed:'#ade3a0',guard:'#d9e4ff',
       woven:'#a3ebc9',citycoat:'#ffd08c'}[body]??'#bb8cff';
     const glow=[figureTint(accent,'#ffffff',.55),accent,figureTint(accent,'#000000',.35),figureTint(accent,'#000000',.62)];
-    const cloth=[figureTint('#4c4656',armorTint[0],.12),figureTint('#332f3c',armorTint[1],.12),'#221f29','#131118'];
+    const cloth=[figureTint('#3e3846',armorTint[0],.1),figureTint('#26222d',armorTint[1],.1),'#18161d','#0c0b0f'];
     const trousers=['#3f3b46','#2c2932','#1e1c23','#121116'];
-    const plate=['#c4c8d2',figureTint('#545966',armorTint[0],.36),figureTint('#2f323c',armorTint[1],.28),'#15161c'];
+    const plate=['#7f8597',figureTint('#363944',armorTint[0],.3),figureTint('#22232b',armorTint[1],.22),'#0c0d11'];
+    const edgeLine=figureTint('#c9cfdc',accent,.12);
+    const glowSpots=[];
+    const facingViewer=forwardX*figureView[0]+forwardY*figureView[1]>-.12;
     const leather=['#6d554b','#48372f','#2e231f','#1a1311'];
     const metal=plate;
     const hoodTint=armorItems[head]?.colors?.[1];
-    const hood=hoodTint?[figureTint('#4f4859',hoodTint,.3),figureTint('#36313f',hoodTint,.28),'#231f2a','#131118']:cloth;
+    const hood=hoodTint?[figureTint('#433d4d',hoodTint,.28),figureTint('#2b2733',hoodTint,.24),'#1a171f','#0c0b0f']:cloth;
     const bob=Math.abs(stride)*.12;
     const kit=figureKit(sceneRenderer,(front,side,height)=>point(side,front,height>.42?height+bob:height),
       {flash:a.flash?1:0,ink:46});
@@ -401,8 +404,8 @@ export class CharacterRenderer {
         height-=(attackPose?attackPose.load*.105+attackPose.drive*.035:gleveThrust*.066)*upper;
       }
       front+=lean*Math.max(0,height-.3);
-      side*=1+squash*.6;
-      height*=1-squash;
+      side*=(1+squash*.6)*(height>.7?1.04:.9);
+      height*=(1-squash)*1.1;
       const vertical=height+breathe*Math.max(0,height-.41)-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
       const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
@@ -452,6 +455,13 @@ export class CharacterRenderer {
           [back-.04+sway,(left+right)*.56+sway*.62,hem-.03],[back+sway,left*1.12+sway*.62,hem+.06]],cloth);
       }
     }
+    for(const wing of [-1,1]){
+      const sway=.025*Math.sin(game.time*2.6+wing*1.7)+drift.side*.25;
+      const flare=Math.max(0,-drift.front)*.2+pace*.05;
+      const drape=[cloth[1],cloth[2],cloth[3],'#060508'];
+      kit.shade([[.02,wing*.29,.97],[.1,wing*.33,.9],[.12+sway*.3,wing*(.4+flare),.5],[.1,wing*(.45+flare),.2],
+        [-.04,wing*(.42+flare),.28],[-.1+sway,wing*(.44+flare),.13],[-.16,wing*(.38+flare),.3],[-.14,wing*.29,.92]],drape);
+    }
     const skirtLow=longCoat?.18:.27;
     kit.lathe([0,0,skirtLow],[0,0,.6],[[0,.205],[.45,.18],[1,.152]],cloth,{ratio:1.14,seg:12});
     for(const side of [-1,1]){
@@ -465,14 +475,17 @@ export class CharacterRenderer {
     kit.lathe([0,0,.56],[0,0,.63],[[0,.162],[1,.162]],leather,{ratio:1.15,seg:12});
     kit.blob([.17,0,.595],.02,.045,.04,plate,{seg:6});
     kit.blob([.19,0,.595],.012,.018,.018,glow,{seg:5});
+    if(facingViewer && !game.roll) glowSpots.push([point(0,.2,.595),accent,.06]);
     kit.blob([.02,.2,.52],.065,.042,.06,leather,{seg:7});
     kit.lathe([0,0,.6],[0,0,.99],[[0,.152],[.35,.162],[.75,.176],[1,.13]],cloth,{ratio:1.17,seg:12});
     kit.lathe([0,0,.67],[0,0,.96],[[0,.168],[.45,.19],[.85,.186],[1,.16]],plate,
       {ratio:1.17,seg:14,arc:[-Math.PI/2-1.12,-Math.PI/2+1.12]});
-    kit.line([[.2,0,.7],[.212,0,.93]],plate[0],.01,{halo:false});
-    kit.line([[.19,-.13,.9],[.2,0,.94],[.19,.13,.9]],plate[0],.009,{halo:false});
+    kit.line([[.2,0,.7],[.212,0,.93]],edgeLine,.01,{halo:false});
+    kit.line([[.19,-.13,.9],[.2,0,.94],[.19,.13,.9]],edgeLine,.009,{halo:false});
     kit.line([[.19,.15,.93],[.2,-.12,.66]],leather[1],.02,{halo:false});
     kit.blob([.215,.03,.79],.014,.022,.022,glow,{seg:6});
+    if(facingViewer && !game.roll) glowSpots.push([point(.03,.22,.79),accent,.075]);
+    kit.line([[.2,-.16,.68],[.215,0,.66],[.2,.16,.68]],edgeLine,.008,{halo:false});
     kit.lathe([0,0,.92],[0,0,1.0],[[0,.15],[.6,.13],[1,.1]],plate,{ratio:1.12,seg:12});
     for(const side of [-1,1]){
       for(let lame=0;lame<3;lame++){
@@ -480,8 +493,10 @@ export class CharacterRenderer {
         kit.lathe([0,side*(out-.06),z-.05],[0,side*(out+.02),z+.04-lame*.01],[[0,.125-lame*.01],[.55,.12-lame*.012],[1,.05]],plate,
           {seg:9,ratio:1.08,arc:side<0?[-Math.PI*1.2,.2]:[-Math.PI-.2,Math.PI*.2]});
       }
-      kit.lathe([-.02,side*.28,.99],[-.05,side*.33,1.06],[[0,.026],[1,0]],plate,{seg:5});
-      kit.line([[.08,side*.25,.99],[-.06,side*.29,1.0]],plate[0],.008,{halo:false});
+      kit.lathe([-.01,side*.29,.98],[-.07,side*.39,1.13],[[0,.034],[1,0]],plate,{seg:5});
+      kit.lathe([.05,side*.3,.94],[.08,side*.42,1.02],[[0,.024],[1,0]],plate,{seg:5});
+      kit.line([[.1,side*.26,.98],[.02,side*.34,.99],[-.08,side*.3,1.0]],edgeLine,.009,{halo:false});
+      kit.line([[.08,side*.28,.87],[-.06,side*.33,.88]],edgeLine,.007,{halo:false});
     }
     const gripFor=(weapon,side)=>{
       if(weapon.block){
@@ -537,17 +552,20 @@ export class CharacterRenderer {
     kit.limb([0,0,.95],[0,0,1.02],.07,.07,cloth,{seg:8});
     kit.lathe([-.03,0,.9],[-.04,0,1.0],[[0,.27],[.6,.22],[1,.15]],hood,{seg:14,ratio:1.12,arc:[-Math.PI/2+.62,Math.PI*1.5-.62]});
     const peak=head==='reedhood'?.03:.07;
-    kit.blob([-.035,0,1.12],.15,.148,.16,hood,{seg:12,shape:[[0,.55],[.25,.92],[.55,1],[.8,.85],[1,.4]]});
-    kit.lathe([-.08,0,1.22],[-.13-peak,0,1.29+peak],[[0,.1],[.6,.06],[1,0]],hood,{seg:8});
-    kit.blob([.05,0,1.09],.085,.098,.1,['#18161c','#110f14','#0b0a0d','#060507'],{seg:10});
+    kit.blob([-.035,0,1.1],.13,.13,.14,hood,{seg:12,shape:[[0,.55],[.25,.92],[.55,1],[.8,.85],[1,.4]]});
+    kit.lathe([-.07,0,1.19],[-.15-peak,0,1.27+peak],[[0,.09],[.6,.05],[1,0]],hood,{seg:6});
+    kit.blob([.045,0,1.08],.075,.086,.088,['#141218','#0d0c10','#08070a','#040305'],{seg:10});
     const eyes=foundryVisor?['#fff4d2','#ffc873','#d78f4f','#6b3a22']:glow;
-    for(const eye of [-1,1]) kit.blob([.128,eye*.038,1.085],.01,.02,.01,eyes,{seg:6});
+    for(const eye of [-1,1]){
+      kit.blob([.115,eye*.034,1.08],.01,.022,.009,eyes,{seg:6});
+      if(facingViewer && !game.roll) glowSpots.push([point(eye*.034,.12,1.08),eyes[1],.07]);
+    }
     if(foundryVisor || head==='helm' || head==='auroraMask' || head==='rootvisor'){
       const mask=head==='auroraMask'?['#c9eee5','#7fb3b0','#4b6c73','#26343e']:plate;
       kit.lathe([.05,0,1.0],[.05,0,1.15],[[0,.09],[.5,.095],[1,.08]],mask,{seg:10,arc:[-Math.PI/2-.95,-Math.PI/2+.95]});
       kit.line([[.142,-.05,1.085],[.142,.05,1.085]],foundryVisor?'#ffc873':accent,.012,{halo:false});
     }
-    kit.line([[.09,-.13,1.0],[.11,-.12,1.12],[.08,-.06,1.22],[.05,0,1.25],[.08,.06,1.22],[.11,.12,1.12],[.09,.13,1.0]],
+    kit.line([[.08,-.115,.99],[.1,-.105,1.1],[.07,-.05,1.19],[.04,0,1.22],[.07,.05,1.19],[.1,.105,1.1],[.08,.115,.99]],
       figureTint(hood[0],'#ffffff',.1),.012,{halo:false});
     if(head==='reedhood') for(let i=0;i<5;i++) kit.line([[.06,(i-2)*.05,1.25-Math.abs(i-2)*.03],[.12,(i-2)*.06,1.16-Math.abs(i-2)*.04]],'#a49974',.008,{halo:false});
     function drawWeapon(id,weapon,side){
@@ -595,7 +613,8 @@ export class CharacterRenderer {
         glaive||weapon.style==='hook'?'scythe':'sword');
       const broad=weapon.model==='greatsword'||weapon.model==='scythe';
       const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.model?.08:0;
-      const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch];
+      const grow=model==='greatsword'||model==='sword'?1.28:1.15;
+      const pos=(u,v,z=0)=>[grip[0]+(alongX*u-alongY*v)*grow,grip[1]+(alongY*u+alongX*v)*grow,grip[2]+z+u*pitch*grow];
       if(id==='ember'){
         const sections=swordBlade(weapon.length);
         for(let i=1;i<sections.length;i++){
@@ -622,6 +641,24 @@ export class CharacterRenderer {
       drawWeapon(game.attack&&combat.swingSide===-1?combat.swingWeapon:game.profile.offhand,offWeapon,-1);
     kit.worldPart(weaponFaces,bladeLight);
     kit.draw();
+    const depth=sceneRenderer.reveal?.()??0;
+    if(depth<.6){
+      const ctx=sceneRenderer.ctx;
+      const fade=1-depth/.6;
+      ctx.save();
+      ctx.globalCompositeOperation='lighter';
+      for(const [spot,color,radius] of glowSpots){
+        const [x,y]=sceneRenderer.project(...spot);
+        const size=sceneRenderer.scale*radius*1.5*(1+.12*Math.sin(game.time*3.1+x*.01));
+        const halo=ctx.createRadialGradient(x,y,0,x,y,size);
+        halo.addColorStop(0,color+Math.round(210*fade).toString(16).padStart(2,'0'));
+        halo.addColorStop(.3,color+Math.round(95*fade).toString(16).padStart(2,'0'));
+        halo.addColorStop(1,color+'00');
+        ctx.fillStyle=halo;
+        ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();
+    }
     for(const spark of bladeSparks){
       sceneRenderer.glyph(...spark.point,spark.seed,'#ffb96cd9',Math.max(6,sceneRenderer.scale*.16));
     }
