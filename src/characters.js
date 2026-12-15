@@ -1,10 +1,37 @@
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
-import { swordBlade, weaponAttackPose, weaponMesh } from './weapon-models.js';
+import { swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
 
 const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
 const figureTints=new Map();
+const quietBladeAura=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+function weaponAura(weapon,edge,place,time,strength,side){
+  const grade=weapon.grade;
+  const rank=(grade-1)/5;
+  const pulse=.94+.06*Math.sin(time*(2+rank)+side);
+  const tint=(color,alpha)=>color+Math.round(255*alpha*strength).toString(16).padStart(2,'0');
+  const points=edge.map(vertex=>place(...vertex));
+  const bands=[
+    {points,color:tint(grade===6?'#44266d':weapon.aura,(.10+.26*rank)*pulse),size:(.056+.235*rank)*pulse},
+    {points,color:tint(weapon.aura,.28+.35*rank),size:.026+.066*rank},
+    {points,color:tint(weapon.metal[2],.54+.34*rank),size:.012+.016*rank}
+  ];
+  const sparks=[];
+  if(!quietBladeAura?.matches){
+    for(let i=0;i<grade-1;i++){
+      const flow=(time*(.46+rank*.24)+i*.618+(side+1)*.27)%1;
+      const index=Math.min(edge.length-2,Math.floor(flow*(edge.length-1)));
+      const t=flow*(edge.length-1)-index;
+      const [x,y,z]=edge[index].map((value,axis)=>value+(edge[index+1][axis]-value)*t);
+      const drift=Math.sin(flow*Math.PI)*(.024+.11*rank);
+      sparks.push({points:[place(x-.023,y-drift*.67,z+drift*.7),place(x+.021,y-drift,z+drift)],
+        color:tint(i%2?weapon.aura:weapon.metal[2],(.42+.40*rank)*Math.sin(flow*Math.PI)),size:.015+.017*rank});
+    }
+  }
+  return {lines:[...bands,...sparks],highlight:bands[2]};
+}
 
 export function figureTint(color,toward,amount){
   if(amount<=.004 || !color.startsWith('#')) return color;
@@ -179,10 +206,10 @@ export function figureKit(r,place,{outline='#0b1116',flash=0,ink=32}={}){
     const center=points.reduce((sum,p)=>sum.map((v,k)=>v+p[k]/points.length),[0,0,0]);
     add([],center,[{points:points.map(toWorld),color:brighten(color),size,halo}]);
   }
-  function worldPart(faces){
+  function worldPart(faces,lines=[]){
     if(!faces.length) return;
     const all=faces.flatMap(face=>face.points);
-    parts.push({faces:faces.map(face=>({points:face.points,color:brighten(face.color)})),lines:[],ordered:true,
+    parts.push({faces:faces.map(face=>({points:face.points,color:brighten(face.color)})),lines,ordered:true,
       depth:all.reduce((sum,p)=>sum+depthOf(p),0)/all.length});
   }
   function draw(){
@@ -337,6 +364,8 @@ export class CharacterRenderer {
     const forwardX=Math.cos(direction), forwardY=Math.sin(direction);
     const weaponFaces=[];
     const bladeSparks=[];
+    const bladeLight=[];
+    const bladeHighlights=[];
     const ramp=colors=>[figureTint(colors[0],'#fff6e4',.22),...colors];
     const armorTint=armorItems[body]?.colors||['#787673','#4f4944','#35312f'];
     const accent={jackpot:'#ffd27a',frostscale:'#a6ecff',basaltmail:'#ff936a',rootcoat:'#bfe384',reed:'#ade3a0',guard:'#d9e4ff',
@@ -579,12 +608,19 @@ export class CharacterRenderer {
           bladeSparks.push({point:pos(u1-.07,c1+drift,z1+.095),seed:i});
         }
       }
-      for(const {points,color} of weaponMesh(weapon,model,finish)) face(points.map(point=>pos(...point)),color);
+      const {faces,cuttingEdge}=weaponGeometry(weapon,model,finish);
+      for(const {points,color} of faces) face(points.map(point=>pos(...point)),color);
+      const intensity=(game.profile.effectStrength??80)/100*(1-fall);
+      if(weapon.grade && intensity>0){
+        const aura=weaponAura(weapon,cuttingEdge,pos,quietBladeAura?.matches?0:game.time,intensity,side);
+        bladeLight.push(...aura.lines);
+        bladeHighlights.push(aura.highlight);
+      }
     }
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
     if(!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal')
       drawWeapon(game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand],-1);
-    kit.worldPart(weaponFaces);
+    kit.worldPart(weaponFaces,bladeLight);
     kit.draw();
     for(const spark of bladeSparks){
       sceneRenderer.glyph(...spark.point,spark.seed,'#ffb96cd9',Math.max(6,sceneRenderer.scale*.16));
@@ -602,6 +638,7 @@ export class CharacterRenderer {
         sceneRenderer.glyph(...point(.07,.41,1.15),1,'#ffd899',Math.max(6,sceneRenderer.scale*.19));
       }
     }
+    return bladeHighlights;
   }
 
   drawCigarette(start,tip,smokeTime) {

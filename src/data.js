@@ -4,7 +4,7 @@ const weaponGrades=[
   {name:'Gold',color:'#f8d67c',metal:['#c9993f','#705021','#fff1ad'],price:49,bosses:2},
   {name:'Violett',color:'#d7abff',metal:['#9068bb','#402858','#ecceff'],price:68,bosses:3},
   {name:'Rot',color:'#ffa097',metal:['#ac404b','#591e2a','#ffaaa2'],price:94,bosses:4},
-  {name:'Schwarz',color:'#bbb7d0',metal:['#302a3a','#17151d','#a293b3'],price:125,bosses:6}
+  {name:'Schwarz',color:'#bbb7d0',metal:['#302a3a','#17151d','#a293b3'],aura:'#a885ef',price:125,bosses:6}
 ];
 
 const weaponFamilies={
@@ -18,7 +18,8 @@ const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([
   weaponGrades.map((grade,index)=>{
     const level=index+1;
     return [model+'-'+level,{...attack,name:name+' · '+grade.name,tier:index+3,grade:level,model,
-      damage:damage[index],color:grade.color,metal:grade.metal,price:grade.price,bosses:grade.bosses,hiddenUntilFound:true}];
+      damage:damage[index],color:grade.color,metal:grade.metal,aura:grade.aura??grade.color,
+      price:grade.price,bosses:grade.bosses,hiddenUntilFound:true}];
   })
 ));
 

@@ -1,5 +1,5 @@
 import { armorItems, keepsakes, talents, weapons } from "./data.js";
-import { weaponMesh } from './weapon-models.js';
+import { weaponGeometry } from './weapon-models.js';
 
 const itemImages=new Map();
 
@@ -85,7 +85,7 @@ function drawItemImage(id){
       metal(id==='floodshield'?'#6a9c97':'#7b7662','#35494d'));
     shape([[32,16],[37,32],[32,47],[27,32]],color);
   } else if(weapon?.model){
-    const faces=weaponMesh(weapon).map(({points,color})=>({color,points:points.map(([x,y,z])=>[
+    const faces=weaponGeometry(weapon).faces.map(({points,color})=>({color,points:points.map(([x,y,z])=>[
       x*.61+y*.79,-x*.79+y*.61-z*.58
     ])}));
     const points=faces.flatMap(face=>face.points);

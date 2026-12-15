@@ -462,6 +462,7 @@ export class SceneRenderer {
     typography.prepareScene();
     typography.startSurfaceInk();
     this.captureSurface=typography.surfaceStrength>0;
+    let bladeHighlights=[];
     for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
@@ -476,7 +477,7 @@ export class SceneRenderer {
       }
       if(item===game.player){
         drawWard(game,false);
-        models.actor(item);
+        bladeHighlights=models.actor(item);
         drawWard(game,true);
       }
       else if(item.draw) item.draw();
@@ -531,6 +532,24 @@ export class SceneRenderer {
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
       if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);
+      if(bladeHighlights.length){
+        const {ctx,scale}=this;
+        ctx.save();
+        ctx.globalAlpha=codeWarning*.87;
+        ctx.setLineDash([scale*.037,scale*.043]);
+        for(const {points,color,size} of bladeHighlights){
+          ctx.beginPath();
+          points.forEach((point,i)=>{
+            const [x,y]=this.project(...point);
+            if(i) ctx.lineTo(x,y);
+            else ctx.moveTo(x,y);
+          });
+          ctx.strokeStyle=color;
+          ctx.lineWidth=Math.max(.85,scale*size);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       for(const foe of game.foes){
         const tell=foe.intent?.kind==='frostDive'?foe.intent:foe;
         if(!world.sameCombatSpace(foe) || !this.windingUp(foe) || this.worldReveal.visibility(tell.x,tell.y)<.13) continue;

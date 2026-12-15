@@ -39,13 +39,14 @@ export function swordBlade(length,rapier=false){
 }
 
 // Weapon vertices are relative to the grip. x points forward, y across and z up.
-export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,weapon.color]){
+export function weaponGeometry(weapon,model=weapon.model,finish=[...weapon.metal,weapon.color]){
   const cached=weaponMeshes.get(weapon);
   if(cached) return cached;
   const length=weapon.length??weaponLengths[model];
   const [light,dark,edge,shine]=finish;
   const glow=shine+(weapon.tier===2?'cc':'88');
   const faces=[];
+  let cuttingEdge;
   const face=(points,color)=>faces.push({points,color});
 
   function strip(a,b,r,s,colors){
@@ -70,6 +71,7 @@ export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,wea
   }
 
   function blade(sections){
+    cuttingEdge=sections.map(([x,width,y,z])=>[x,y-width,z+.015]);
     for(let i=1;i<sections.length;i++){
       const [a,r,y,z]=sections[i-1],[b,s,v,h]=sections[i];
       for(const side of [-1,1]){
@@ -105,6 +107,7 @@ export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,wea
     strip(length-.12,length+.02,.036,.034,[light,dark]);
     const outer=[[length,0],[length+.06,-.14],[length+.04,-.32],[length-.06,-.5],[length-.24,-.66]];
     const inner=[[length-.07,-.02],[length-.04,-.14],[length-.07,-.29],[length-.15,-.43],[length-.24,-.66]];
+    cuttingEdge=inner.map(([x,y],i)=>[x,y,.084+(i+1)*.005]);
     for(let i=1;i<outer.length;i++){
       const [a,b]=outer[i-1],[c,d]=outer[i],[e,f]=inner[i-1],[g,j]=inner[i];
       const z=.07+i*.005,h=z+.005;
@@ -123,6 +126,7 @@ export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,wea
     guard(rapier?.12:.16,.12);
     blade(swordBlade(length,rapier));
   }
-  weaponMeshes.set(weapon,faces);
-  return faces;
+  const geometry={faces,cuttingEdge};
+  weaponMeshes.set(weapon,geometry);
+  return geometry;
 }
