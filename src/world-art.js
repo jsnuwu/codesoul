@@ -100,6 +100,7 @@ export class WorldScenery {
         }
       }
     }
+    if(area==='aurora') this.drawAurora(horizon);
     if(game.profile.ending?.choice==='release' && ['meadow','ford','sanctum','kessel'].includes(area)){
       ctx.globalAlpha=.31;
       ctx.fillStyle='#192242';
@@ -129,6 +130,43 @@ export class WorldScenery {
           ctx.stroke();
         }
       }
+    }
+    ctx.restore();
+  }
+
+  drawAurora(horizon){
+    const {game}=this,{ctx,width,height}=game.sceneRenderer;
+    const time=stillWorld?.matches?0:game.time*.18;
+    const weight=.52+game.profile.effectStrength/100*.48;
+    ctx.save();
+    ctx.globalCompositeOperation='screen';
+    for(let i=0;i<3;i++){
+      const heightAt=x=>horizon*.54-i*height*.025+
+        Math.sin(x/width*4.9+time+i*.74)*height*.039+
+        Math.sin(x/width*9.5-time*.64+i)*height*.014;
+      const edge=Array.from({length:25},(_,j)=>{
+        const x=width*j/24;
+        return [x,heightAt(x)];
+      });
+      const curtain=ctx.createLinearGradient(0,horizon*.06,0,horizon*.77);
+      curtain.addColorStop(0,'#1b475800');
+      curtain.addColorStop(.38,i===1?'#655dd747':'#477ba64a');
+      curtain.addColorStop(.76,i===1?'#8f82daa4':'#60d7b192');
+      curtain.addColorStop(1,'#58bdad00');
+      ctx.globalAlpha=weight*(.58-i*.11);
+      ctx.beginPath();
+      edge.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      for(const [x,y] of [...edge].reverse()) ctx.lineTo(x,y-height*(.11+i*.011));
+      ctx.closePath();
+      ctx.fillStyle=curtain;
+      ctx.fill();
+
+      ctx.strokeStyle=i===1?'#9cadf0':'#a2ebca';
+      ctx.lineWidth=Math.max(.6,width*.0016);
+      ctx.globalAlpha=weight*(.35-i*.055);
+      ctx.beginPath();
+      edge.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1271,6 +1309,45 @@ export class WorldScenery {
     ctx.globalAlpha=alpha;
   }
 
+  drawRegionalWeather(area,strength,still){
+    if(strength<=0 || !['ford','aurora','slag'].includes(area)) return;
+    const {game}=this,{ctx,width,height,scale}=game.sceneRenderer;
+    const time=still?0:game.time;
+    const rain=area==='ford',snow=area==='aurora';
+    ctx.save();
+    if(rain){
+      ctx.strokeStyle='#c2dae0';
+      ctx.lineWidth=Math.max(.65,scale*.021);
+      ctx.globalAlpha=strength*.32;
+      ctx.beginPath();
+      for(let i=0;i<42;i++){
+        const phase=(scenicHash(i,94)+time*(.34+scenicHash(i,57)*.22))%1;
+        const x=width*((scenicHash(i,182)+phase*.16)%1),y=height*(.13+phase*.87);
+        const length=4+scenicHash(i,202)*11;
+        ctx.moveTo(x-length*.23,y-length);
+        ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }else{
+      const count=snow?31:23;
+      for(let i=0;i<count;i++){
+        const seed=scenicHash(i,27);
+        const travel=(scenicHash(i,94)+time*(snow?.075:.11)*(seed+.42))%1;
+        const drift=still?0:Math.sin(time*.9+i)*.017;
+        const x=width*((scenicHash(i,182)+travel*.13+drift+1)%1);
+        const y=height*(.17+(snow?travel:1-travel)*.81);
+        const fade=Math.sin(travel*Math.PI);
+        const size=Math.max(.65,scale*(.016+seed*.033));
+        ctx.globalAlpha=strength*fade*(.22+seed*.53);
+        ctx.fillStyle=snow?'#d4eef0':i%4?'#eb9d68':'#ffce87';
+        ctx.beginPath();
+        ctx.ellipse(x,y,size,size*(snow?1:.60),-.28,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   drawAir(){
     const {game}=this;
     const r=game.sceneRenderer,{ctx,width,height}=r;
@@ -1281,6 +1358,7 @@ export class WorldScenery {
     const speed=weather==='snow'?.021:weather==='ash'?.014:.032;
     const fighting=game.foes.some(foe=>foe.windup>0 || foe.intent);
     const strength=game.profile.effectStrength/100*(fighting?.65:1);
+    this.drawRegionalWeather(game.area().id,strength,still);
     ctx.save();
     ctx.globalAlpha=.24+strength*.76;
     for(let i=0;i<4;i++){

@@ -141,10 +141,11 @@ export function drawAreaMap(game,container,area=game.area()){
     const gate=arena.side==='west'?{x:west,y:arena.gate}:{x:arena.gate,y:south};
     if(known.has(chartIndex(gate.x,gate.y))){
       const [x,y]=pixel(west,north),[right,bottom]=pixel(east,south);
-      ctx.strokeStyle=arena.ink;
+      const defeated=profile.defeatedBosses.includes(arena.boss);
+      ctx.strokeStyle=defeated?'#86988b':arena.ink;
       ctx.lineWidth=1.5;
       ctx.strokeRect(x,y,right-x,bottom-y);
-      marker(gate,'◇',arena.name,arena.ink);
+      marker(gate,defeated?'✓':'◇',arena.name+(defeated?' · Boss besiegt':''),ctx.strokeStyle);
     }
   }
   const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));

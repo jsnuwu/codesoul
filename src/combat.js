@@ -464,9 +464,9 @@ export class Combat {
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
-      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
-        (defeatedBoss?defeatedBoss.name+' besiegt':advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+
-          ' · +'+coins+' Taler');
+      if(defeatedBoss) ui.showEncounter('victory',defeatedBoss,'Besiegt');
+      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
+        (advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+' · +'+coins+' Taler');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
     for(const split of fallen){

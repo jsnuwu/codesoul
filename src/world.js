@@ -77,7 +77,7 @@ export class World {
       this.arenaFight=room.boss;
       boss.alert=true;
       game.audio.play('arenaGate');
-      game.ui.notify(room.name+' · '+boss.name);
+      game.ui.showEncounter('arrival',boss,room.name);
       if(game.combat.companion.actor && !this.insideArena(game.combat.companion.actor,room)){
         Object.assign(game.combat.companion.actor,{x:game.player.x,y:game.player.y,elevation:game.player.elevation});
       }

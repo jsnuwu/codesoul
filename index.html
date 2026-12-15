@@ -435,6 +435,39 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   #menuContent.inventory .item-tabs{flex-wrap:wrap}
   #menuContent.inventory .item-tabs button{min-height:36px;padding:0 10px}
 }
+
+.encounter-title{
+  position:absolute;z-index:2;pointer-events:none;top:max(34px,env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);width:min(43vw,460px);min-width:220px;padding:12px 16px 15px;
+  color:#f8e6c6;text-align:center;border-block:1px solid #bba78a91;
+  background:linear-gradient(90deg,transparent 0%,#10181ae9 24% 76%,transparent 100%);
+  text-shadow:0 2px 6px #050708;
+}
+.encounter-title::after{
+  content:'';position:absolute;bottom:-1px;left:13%;width:74%;height:1px;transform-origin:center;
+  background:linear-gradient(90deg,transparent,var(--encounter-ink,#e5c597),transparent);
+}
+.encounter-title span,.encounter-title strong{display:block;overflow-wrap:anywhere}
+.encounter-title span{font-size:clamp(10px,1.4vw,14px);color:var(--encounter-ink,#e5c597)}
+.encounter-title strong{font:500 clamp(20px,3vw,34px)/1.12 Georgia,serif;margin-top:3px}
+.encounter-title[data-kind="arrival"]{animation:encounter-arrival 2.55s both}
+.encounter-title[data-kind="victory"]{animation:encounter-victory 3.4s both;border-color:#c5a36d99}
+.encounter-title::after{animation:encounter-line .7s both}
+@keyframes encounter-arrival{
+  0%{opacity:0;transform:translate(-50%,-6px)}
+  15%,78%{opacity:1;transform:translate(-50%,0)}
+  100%{opacity:0;transform:translate(-50%,-4px)}
+}
+@keyframes encounter-victory{
+  0%{opacity:0;transform:translate(-50%,6px)}
+  14%,84%{opacity:1;transform:translate(-50%,0)}
+  100%{opacity:0;transform:translate(-50%,-4px)}
+}
+@keyframes encounter-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(max-width:680px){
+  .encounter-title{top:clamp(98px,27dvh,218px);width:min(88vw,370px)}
+}
+@media(prefers-reduced-motion:reduce){.encounter-title[data-kind],.encounter-title::after{animation:none}}
 </style>
 <canvas id="gameCanvas" aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -453,6 +486,9 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   </div>
 </header>
 <section class="boss" aria-label="Gegner"><div id="bossName" class="boss-label">Der Steingolem</div><progress id="boss" max="160" aria-label="Leben des Bosses"></progress></section>
+<div id="encounterTitle" class="encounter-title" role="status" aria-atomic="true" hidden>
+  <span></span><strong></strong>
+</div>
 <div class="loadout" aria-label="Aktive Ausrüstung">
   <div class="slot"><kbd data-control="wheel">Q</kbd><img id="weaponImage" class="item-image" alt=""><div><span class="slot-label">Waffe</span><strong id="weaponText"></strong></div></div>
   <div class="slot"><kbd data-control="item">X</kbd><img id="potionImage" class="item-image" alt=""><div><span class="slot-label">Benutzen</span><strong id="potionText"></strong></div></div>
@@ -1761,10 +1797,11 @@ function drawAreaMap(game,container,area=game.area()){
     const gate=arena.side==='west'?{x:west,y:arena.gate}:{x:arena.gate,y:south};
     if(known.has(chartIndex(gate.x,gate.y))){
       const [x,y]=pixel(west,north),[right,bottom]=pixel(east,south);
-      ctx.strokeStyle=arena.ink;
+      const defeated=profile.defeatedBosses.includes(arena.boss);
+      ctx.strokeStyle=defeated?'#86988b':arena.ink;
       ctx.lineWidth=1.5;
       ctx.strokeRect(x,y,right-x,bottom-y);
-      marker(gate,'◇',arena.name,arena.ink);
+      marker(gate,defeated?'✓':'◇',arena.name+(defeated?' · Boss besiegt':''),ctx.strokeStyle);
     }
   }
   const sites=(area.sites||[]).filter(site=>!site.reflection && profile.discoveries.includes(site.id));
@@ -2380,7 +2417,7 @@ class World {
       this.arenaFight=room.boss;
       boss.alert=true;
       game.audio.play('arenaGate');
-      game.ui.notify(room.name+' · '+boss.name);
+      game.ui.showEncounter('arrival',boss,room.name);
       if(game.combat.companion.actor && !this.insideArena(game.combat.companion.actor,room)){
         Object.assign(game.combat.companion.actor,{x:game.player.x,y:game.player.y,elevation:game.player.elevation});
       }
@@ -5294,9 +5331,9 @@ class Combat {
       }
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
-      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Hüter des Auges besiegt · Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
-        (defeatedBoss?defeatedBoss.name+' besiegt':advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+
-          ' · +'+coins+' Taler');
+      if(defeatedBoss) ui.showEncounter('victory',defeatedBoss,'Besiegt');
+      ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
+        (advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+' · +'+coins+' Taler');
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
     for(const split of fallen){
@@ -6662,6 +6699,8 @@ class GameInterface {
     this.boss = document.querySelector('#boss');
     this.result = document.querySelector('#result');
     this.bossName = document.querySelector('#bossName');
+    this.encounterTitle=document.querySelector('#encounterTitle');
+    this.encounterCue=null;
     this.areaName = document.querySelector('#areaName');
     this.areaProgress = document.querySelector('#areaProgress');
     this.playerLevelLabel = document.querySelector('#playerLevel');
@@ -6781,6 +6820,28 @@ class GameInterface {
     this.findPreview.replaceChildren(...rows);
     this.findPreview.hidden=false;
     this.findUntil=this.game.time+4.4;
+  }
+
+  showEncounter(kind,foe,subtitle){
+    const {game,encounterTitle}=this;
+    this.encounterCue={visit:game.world.areaVisit,until:game.time+(kind==='victory'?3.4:2.55)};
+    encounterTitle.dataset.kind=kind;
+    encounterTitle.style.setProperty('--encounter-ink',game.world.arena()?.ink??'#e5c597');
+    encounterTitle.querySelector('span').textContent=subtitle;
+    encounterTitle.querySelector('strong').textContent=foe.name;
+    this.updateEncounterTitle();
+  }
+
+  updateEncounterTitle(){
+    const cue=this.encounterCue;
+    if(!cue) return;
+    const {game,encounterTitle}=this;
+    if(cue.visit!==game.world.areaVisit || game.time>=cue.until || !game.active){
+      this.encounterCue=null;
+      encounterTitle.hidden=true;
+      return;
+    }
+    encounterTitle.hidden=Boolean(this.menuType);
   }
 
   updateEncounterBar() {
@@ -7875,6 +7936,7 @@ class GameInterface {
     game.input.closePadText();
     if(ui.menuType==='bag' && type!=='bag') ui.invFilter='';
     ui.menuType=type;
+    ui.updateEncounterTitle();
     ui.menu.dataset.view=type;
     if(type) game.combat.weaponCharge=null;
     game.input.clearHeld();
@@ -8001,6 +8063,7 @@ class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
+    ui.updateEncounterTitle();
     const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
     const returning=roaming && world.nearbyHomecoming();
@@ -9555,6 +9618,7 @@ class WorldScenery {
         }
       }
     }
+    if(area==='aurora') this.drawAurora(horizon);
     if(game.profile.ending?.choice==='release' && ['meadow','ford','sanctum','kessel'].includes(area)){
       ctx.globalAlpha=.31;
       ctx.fillStyle='#192242';
@@ -9584,6 +9648,43 @@ class WorldScenery {
           ctx.stroke();
         }
       }
+    }
+    ctx.restore();
+  }
+
+  drawAurora(horizon){
+    const {game}=this,{ctx,width,height}=game.sceneRenderer;
+    const time=stillWorld?.matches?0:game.time*.18;
+    const weight=.52+game.profile.effectStrength/100*.48;
+    ctx.save();
+    ctx.globalCompositeOperation='screen';
+    for(let i=0;i<3;i++){
+      const heightAt=x=>horizon*.54-i*height*.025+
+        Math.sin(x/width*4.9+time+i*.74)*height*.039+
+        Math.sin(x/width*9.5-time*.64+i)*height*.014;
+      const edge=Array.from({length:25},(_,j)=>{
+        const x=width*j/24;
+        return [x,heightAt(x)];
+      });
+      const curtain=ctx.createLinearGradient(0,horizon*.06,0,horizon*.77);
+      curtain.addColorStop(0,'#1b475800');
+      curtain.addColorStop(.38,i===1?'#655dd747':'#477ba64a');
+      curtain.addColorStop(.76,i===1?'#8f82daa4':'#60d7b192');
+      curtain.addColorStop(1,'#58bdad00');
+      ctx.globalAlpha=weight*(.58-i*.11);
+      ctx.beginPath();
+      edge.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      for(const [x,y] of [...edge].reverse()) ctx.lineTo(x,y-height*(.11+i*.011));
+      ctx.closePath();
+      ctx.fillStyle=curtain;
+      ctx.fill();
+
+      ctx.strokeStyle=i===1?'#9cadf0':'#a2ebca';
+      ctx.lineWidth=Math.max(.6,width*.0016);
+      ctx.globalAlpha=weight*(.35-i*.055);
+      ctx.beginPath();
+      edge.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -10726,6 +10827,45 @@ class WorldScenery {
     ctx.globalAlpha=alpha;
   }
 
+  drawRegionalWeather(area,strength,still){
+    if(strength<=0 || !['ford','aurora','slag'].includes(area)) return;
+    const {game}=this,{ctx,width,height,scale}=game.sceneRenderer;
+    const time=still?0:game.time;
+    const rain=area==='ford',snow=area==='aurora';
+    ctx.save();
+    if(rain){
+      ctx.strokeStyle='#c2dae0';
+      ctx.lineWidth=Math.max(.65,scale*.021);
+      ctx.globalAlpha=strength*.32;
+      ctx.beginPath();
+      for(let i=0;i<42;i++){
+        const phase=(scenicHash(i,94)+time*(.34+scenicHash(i,57)*.22))%1;
+        const x=width*((scenicHash(i,182)+phase*.16)%1),y=height*(.13+phase*.87);
+        const length=4+scenicHash(i,202)*11;
+        ctx.moveTo(x-length*.23,y-length);
+        ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }else{
+      const count=snow?31:23;
+      for(let i=0;i<count;i++){
+        const seed=scenicHash(i,27);
+        const travel=(scenicHash(i,94)+time*(snow?.075:.11)*(seed+.42))%1;
+        const drift=still?0:Math.sin(time*.9+i)*.017;
+        const x=width*((scenicHash(i,182)+travel*.13+drift+1)%1);
+        const y=height*(.17+(snow?travel:1-travel)*.81);
+        const fade=Math.sin(travel*Math.PI);
+        const size=Math.max(.65,scale*(.016+seed*.033));
+        ctx.globalAlpha=strength*fade*(.22+seed*.53);
+        ctx.fillStyle=snow?'#d4eef0':i%4?'#eb9d68':'#ffce87';
+        ctx.beginPath();
+        ctx.ellipse(x,y,size,size*(snow?1:.60),-.28,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   drawAir(){
     const {game}=this;
     const r=game.sceneRenderer,{ctx,width,height}=r;
@@ -10736,6 +10876,7 @@ class WorldScenery {
     const speed=weather==='snow'?.021:weather==='ash'?.014:.032;
     const fighting=game.foes.some(foe=>foe.windup>0 || foe.intent);
     const strength=game.profile.effectStrength/100*(fighting?.65:1);
+    this.drawRegionalWeather(game.area().id,strength,still);
     ctx.save();
     ctx.globalAlpha=.24+strength*.76;
     for(let i=0;i<4;i++){

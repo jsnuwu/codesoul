@@ -28,6 +28,8 @@ export class GameInterface {
     this.boss = document.querySelector('#boss');
     this.result = document.querySelector('#result');
     this.bossName = document.querySelector('#bossName');
+    this.encounterTitle=document.querySelector('#encounterTitle');
+    this.encounterCue=null;
     this.areaName = document.querySelector('#areaName');
     this.areaProgress = document.querySelector('#areaProgress');
     this.playerLevelLabel = document.querySelector('#playerLevel');
@@ -147,6 +149,28 @@ export class GameInterface {
     this.findPreview.replaceChildren(...rows);
     this.findPreview.hidden=false;
     this.findUntil=this.game.time+4.4;
+  }
+
+  showEncounter(kind,foe,subtitle){
+    const {game,encounterTitle}=this;
+    this.encounterCue={visit:game.world.areaVisit,until:game.time+(kind==='victory'?3.4:2.55)};
+    encounterTitle.dataset.kind=kind;
+    encounterTitle.style.setProperty('--encounter-ink',game.world.arena()?.ink??'#e5c597');
+    encounterTitle.querySelector('span').textContent=subtitle;
+    encounterTitle.querySelector('strong').textContent=foe.name;
+    this.updateEncounterTitle();
+  }
+
+  updateEncounterTitle(){
+    const cue=this.encounterCue;
+    if(!cue) return;
+    const {game,encounterTitle}=this;
+    if(cue.visit!==game.world.areaVisit || game.time>=cue.until || !game.active){
+      this.encounterCue=null;
+      encounterTitle.hidden=true;
+      return;
+    }
+    encounterTitle.hidden=Boolean(this.menuType);
   }
 
   updateEncounterBar() {
@@ -1241,6 +1265,7 @@ export class GameInterface {
     game.input.closePadText();
     if(ui.menuType==='bag' && type!=='bag') ui.invFilter='';
     ui.menuType=type;
+    ui.updateEncounterTitle();
     ui.menu.dataset.view=type;
     if(type) game.combat.weaponCharge=null;
     game.input.clearHeld();
@@ -1367,6 +1392,7 @@ export class GameInterface {
     const world = game.world;
     const combat = game.combat;
     const ui = this;
+    ui.updateEncounterTitle();
     const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
     const returning=roaming && world.nearbyHomecoming();

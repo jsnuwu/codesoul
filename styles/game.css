@@ -430,3 +430,36 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   #menuContent.inventory .item-tabs{flex-wrap:wrap}
   #menuContent.inventory .item-tabs button{min-height:36px;padding:0 10px}
 }
+
+.encounter-title{
+  position:absolute;z-index:2;pointer-events:none;top:max(34px,env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);width:min(43vw,460px);min-width:220px;padding:12px 16px 15px;
+  color:#f8e6c6;text-align:center;border-block:1px solid #bba78a91;
+  background:linear-gradient(90deg,transparent 0%,#10181ae9 24% 76%,transparent 100%);
+  text-shadow:0 2px 6px #050708;
+}
+.encounter-title::after{
+  content:'';position:absolute;bottom:-1px;left:13%;width:74%;height:1px;transform-origin:center;
+  background:linear-gradient(90deg,transparent,var(--encounter-ink,#e5c597),transparent);
+}
+.encounter-title span,.encounter-title strong{display:block;overflow-wrap:anywhere}
+.encounter-title span{font-size:clamp(10px,1.4vw,14px);color:var(--encounter-ink,#e5c597)}
+.encounter-title strong{font:500 clamp(20px,3vw,34px)/1.12 Georgia,serif;margin-top:3px}
+.encounter-title[data-kind="arrival"]{animation:encounter-arrival 2.55s both}
+.encounter-title[data-kind="victory"]{animation:encounter-victory 3.4s both;border-color:#c5a36d99}
+.encounter-title::after{animation:encounter-line .7s both}
+@keyframes encounter-arrival{
+  0%{opacity:0;transform:translate(-50%,-6px)}
+  15%,78%{opacity:1;transform:translate(-50%,0)}
+  100%{opacity:0;transform:translate(-50%,-4px)}
+}
+@keyframes encounter-victory{
+  0%{opacity:0;transform:translate(-50%,6px)}
+  14%,84%{opacity:1;transform:translate(-50%,0)}
+  100%{opacity:0;transform:translate(-50%,-4px)}
+}
+@keyframes encounter-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(max-width:680px){
+  .encounter-title{top:clamp(98px,27dvh,218px);width:min(88vw,370px)}
+}
+@media(prefers-reduced-motion:reduce){.encounter-title[data-kind],.encounter-title::after{animation:none}}
