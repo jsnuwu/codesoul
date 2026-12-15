@@ -1,6 +1,6 @@
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
-import { weaponMesh } from './weapon-models.js';
+import { swordBlade, weaponMesh } from './weapon-models.js';
 
 const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
@@ -516,7 +516,7 @@ export class CharacterRenderer {
         spear:'gold',kesselrapier:'gold',rivethammer:'gold',frostfang:'violett',glasssabre:'violett',floodshield:'violett',
         ember:'rot',bellhook:'rot',rootmaul:'schwarz',mistblade:'schwarz'};
       const finish=weapon.metal?[...weapon.metal,weapon.color]:finishes[finishOf[Object.keys(weapons).find(key=>weapons[key]===weapon)]]||finishes[['bronze','silber','violett'][Math.min(weapon.tier||0,2)]];
-      const [light,dark,edgeTone,shine]=finish;
+      const [light,dark,,shine]=finish;
       const glowA=shine+(weapon.tier===2?'cc':'88');
       const swinging=game.attack && combat.swingSide===side;
       if(weapon.block){
@@ -552,98 +552,25 @@ export class CharacterRenderer {
       const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13+raising*.38+driving*.44);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      if(weapon.model){
-        const broad=weapon.model==='greatsword'||weapon.model==='scythe';
-        const pitch=broad?(swinging?clamp((game.attack-weapon.impact)/.34,-.32,1)*.44:.21):.08;
-        for(const {points,color} of weaponMesh(weapon))
-          face(points.map(([u,v,z])=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch]),color);
-        return;
-      }
-      const metal=[light,dark,edgeTone];
-      const wrap=['#3b2f33','#1b1619'];
-      const shaft=['#2f2c35','#141318'];
-      const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z];
-      function strip(x0,x1,r0,r1,colors){
-        face([pos(x0,-r0),pos(x1,-r1),pos(x1,0,r1*.67),pos(x0,0,r0*.67)],colors[0]);
-        face([pos(x0,0,r0*.67),pos(x1,0,r1*.67),pos(x1,r1),pos(x0,r0)],colors[1]);
-      }
-      function blade(sections){
-        if(weapon===weapons.ember){
-          for(let i=1;i<sections.length;i++){
-            const [u0,w0,c0,z0]=sections[i-1];
-            const [u1,w1,c1,z1]=sections[i];
-            const pulse=.027+Math.sin(game.time*6+i*.8)*.009;
-            const edge0=w0+pulse, edge1=w1+pulse;
-            face([pos(u0,c0-edge0,z0-.019),pos(u1,c1-edge1,z1-.019),
-              pos(u1,c1+edge1,z1-.019),pos(u0,c0+edge0,z0-.019)],'#ff5a3a4d');
-            const drift=Math.sin(game.time*4+i*2.7)*.095;
-            bladeSparks.push({point:pos(u1-.07,c1+drift,z1+.095),seed:i});
-          }
-        }
-        for(let i=1;i<sections.length;i++){
-          const [u0,w0,c0,z0]=sections[i-1];
-          const [u1,w1,c1,z1]=sections[i];
-          for(const edge of [-1,1]){
-            face([pos(u0,c0,z0+w0*.44),pos(u1,c1,z1+w1*.44),
-              pos(u1,c1+edge*w1,z1),pos(u0,c0+edge*w0,z0)],metal[edge>0?1:0]);
-            if(w0+w1>.012){
-              face([pos(u0,c0+edge*w0*.77,z0+w0*.11),pos(u1,c1+edge*w1*.77,z1+w1*.11),
-                pos(u1,c1+edge*w1,z1+.002),pos(u0,c0+edge*w0,z0+.002)],metal[2]);
-            }
-          }
-        }
-        const last=sections.length-1;
-        for(let i=1;i<last;i++){
-          const [u0,w0,c0,z0]=sections[i-1];
-          const [u1,w1,c1,z1]=sections[i];
-          if(w0<.02 || w1<.02) continue;
-          face([pos(u0,c0-.009,z0+w0*.47),pos(u1,c1-.009,z1+w1*.47),pos(u1,c1+.009,z1+w1*.47),pos(u0,c0+.009,z0+w0*.47)],glowA);
-        }
-      }
-      function guard(span,depth){
-        face([pos(depth,-span,.02),pos(depth+.06,-span*.82,.05),pos(depth+.07,0,.06),pos(depth+.06,span*.82,.05),pos(depth,span,.02),
-          pos(depth-.03,0,.01)],'#2b2a33');
-        face([pos(depth+.02,-span*.9,.045),pos(depth+.06,-span*.82,.05),pos(depth+.06,span*.82,.05),pos(depth+.02,span*.9,.045)],dark);
-        face([pos(depth+.01,-.03,.06),pos(depth+.05,0,.075),pos(depth+.01,.03,.06),pos(depth-.03,0,.05)],shine);
-      }
-      const family=weapon===weapons.axe||weapon.style==='maul'?'great':
+      const model=weapon.model??(weapon===weapons.axe||weapon.style==='maul'?'greatsword':
         weapon===weapons.spear||weapon.style==='pike'?'spear':
-        glaive||weapon.style==='hook'?'scythe':'sword';
-      if(family==='great'){
-        const reach=Math.max(weapon.length,1.08);
-        strip(-.3,.17,.03,.028,wrap);
-        face([pos(-.33,-.04,.02),pos(-.28,0,.04),pos(-.33,.04,.02),pos(-.38,0,.015)],dark);
-        guard(.2,.15);
-        blade([[.2,.078,0,.022],[.32,.088,0,.03],[.7,.082,0,.055],[reach-.16,.07,0,.08],[reach,0,0,.095]]);
-      } else if(family==='spear'){
-        const reach=weapon.length;
-        strip(-.28,reach-.24,.026,.02,shaft);
-        for(const ring of [-.2,.32,reach-.3]) strip(ring,ring+.05,.032,.032,[light,dark]);
-        face([pos(reach-.28,-.12,.03),pos(reach-.2,-.03,.04),pos(reach-.2,.03,.04),pos(reach-.28,.12,.03),pos(reach-.24,0,.03)],dark);
-        blade([[reach-.25,.024,0,.04],[reach-.17,.07,0,.05],[reach-.08,.06,0,.065],[reach+.12,0,0,.09]]);
-      } else if(family==='scythe'){
-        const reach=weapon.length;
-        strip(-.34,reach,.03,.026,shaft);
-        strip(-.34,-.26,.034,.03,[light,dark]);
-        strip(reach-.12,reach+.02,.036,.034,[light,dark]);
-        const outer=[[reach,0],[reach+.06,-.14],[reach+.04,-.32],[reach-.06,-.5],[reach-.24,-.66]];
-        const inner=[[reach-.07,-.02],[reach-.04,-.14],[reach-.07,-.29],[reach-.15,-.43],[reach-.24,-.66]];
-        for(let i=1;i<outer.length;i++){
-          const [a0,b0]=outer[i-1],[a1,b1]=outer[i],[c0,d0]=inner[i-1],[c1,d1]=inner[i];
-          const z0=.07+i*.005,z1=.07+(i+1)*.005;
-          face([pos(a0,b0,z0),pos(a1,b1,z1),pos((a1+c1)/2,(b1+d1)/2,z1+.02),pos((a0+c0)/2,(b0+d0)/2,z0+.02)],light);
-          face([pos((a0+c0)/2,(b0+d0)/2,z0+.02),pos((a1+c1)/2,(b1+d1)/2,z1+.02),pos(c1,d1,z1),pos(c0,d0,z0)],dark);
-          face([pos(c0,d0,z0+.004),pos(c1,d1,z1+.004),pos(c1+(a1-c1)*.18,d1+(b1-d1)*.18,z1+.008),pos(c0+(a0-c0)*.18,d0+(b0-d0)*.18,z0+.008)],glowA);
+        glaive||weapon.style==='hook'?'scythe':'sword');
+      const broad=weapon.model==='greatsword'||weapon.model==='scythe';
+      const pitch=broad?(swinging?clamp((game.attack-weapon.impact)/.34,-.32,1)*.44:.21):weapon.model?.08:0;
+      const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch];
+      if(weapon===weapons.ember){
+        const sections=swordBlade(weapon.length);
+        for(let i=1;i<sections.length;i++){
+          const [u0,w0,c0,z0]=sections[i-1],[u1,w1,c1,z1]=sections[i];
+          const pulse=.027+Math.sin(game.time*6+i*.8)*.009;
+          const edge0=w0+pulse,edge1=w1+pulse;
+          face([pos(u0,c0-edge0,z0-.019),pos(u1,c1-edge1,z1-.019),
+            pos(u1,c1+edge1,z1-.019),pos(u0,c0+edge0,z0-.019)],'#ff5a3a4d');
+          const drift=Math.sin(game.time*4+i*2.7)*.095;
+          bladeSparks.push({point:pos(u1-.07,c1+drift,z1+.095),seed:i});
         }
-        face([pos(reach-.02,.02,.08),pos(reach+.06,.1,.08),pos(reach+.02,.03,.09)],edgeTone);
-      } else {
-        const reach=weapon.length;
-        const slim=rapier?.62:1;
-        strip(-.14,.14,.026,.023,wrap);
-        face([pos(-.17,-.035,.018),pos(-.13,0,.03),pos(-.17,.035,.018),pos(-.21,0,.012)],dark);
-        guard(rapier?.12:.16,.12);
-        blade([[.16,.046*slim,0,.016],[.3,.05*slim,0,.022],[reach-.22,.04*slim,0,.06],[reach,0,0,.088]]);
       }
+      for(const {points,color} of weaponMesh(weapon,model,finish)) face(points.map(point=>pos(...point)),color);
     }
     if(!use && !unarmed) drawWeapon(game.attack&&combat.swingSide===1?activeWeapon:game.equipped(),1);
     if(!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal')

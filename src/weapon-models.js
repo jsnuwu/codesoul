@@ -1,47 +1,86 @@
-const grips=['#896653','#433537','#b89573'];
-
-const weaponSilhouettes={
-  sword:{haft:[-.18,.20,.030],guard:[[.10,-.148],[.165,-.13],[.187,.13],[.10,.148]],
-    blade:[[.17,0,.064],[.32,0,.061],[.88,0,.049],[1.08,0,0]]},
-  greatsword:{haft:[-.34,.26,.043],guard:[[.06,-.26],[.22,-.20],[.24,.20],[.06,.26]],
-    blade:[[.22,0,.116],[.37,0,.17],[1.18,0,.148],[1.38,0,.093],[1.48,0,0]]},
-  spear:{haft:[-.35,1.08,.026],guard:[[.96,-.042],[1.10,-.035],[1.10,.035],[.96,.042]],
-    blade:[[1.06,0,.027],[1.22,0,.081],[1.36,0,.049],[1.58,0,0]]},
-  scythe:{haft:[-.36,1.25,.033],guard:[[1.16,-.077],[1.30,-.063],[1.30,.058],[1.16,.058]],
-    blade:[[1.23,-.025,.062],[1.20,-.17,.102],[1.12,-.33,.102],[.99,-.48,.080],[.81,-.59,.046],[.63,-.63,0]]}
-};
-
-// Models share a grip origin. x is forward, y is across the weapon and z is height.
+const weaponLengths={sword:1.08,greatsword:1.48,spear:1.46,scythe:1.25};
+const wrap=['#3b2f33','#1b1619'];
+const shaft=['#2f2c35','#141318'];
 const weaponMeshes=new WeakMap();
 
-export function weaponMesh(weapon){
+export function swordBlade(length,rapier=false){
+  const slim=rapier?.62:1;
+  return [[.16,.046*slim,0,.016],[.30,.05*slim,0,.022],[length-.22,.04*slim,0,.06],[length,0,0,.088]];
+}
+
+// Weapon vertices are relative to the grip. x points forward, y across and z up.
+export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,weapon.color]){
   const cached=weaponMeshes.get(weapon);
   if(cached) return cached;
-  const {haft,guard,blade}=weaponSilhouettes[weapon.model];
-  const [start,end,radius]=haft;
-  const [light,shadow,edge]=weapon.metal;
+  const length=weapon.length??weaponLengths[model];
+  const [light,dark,edge,shine]=finish;
+  const glow=shine+(weapon.tier===2?'cc':'88');
   const faces=[];
-  const add=(color,points)=>faces.push({color,points});
-  const shaft=(a,b,r,colors)=>{
-    add(colors[0],[[a,-r,0],[b,-r,0],[b,0,r],[a,0,r]]);
-    add(colors[1],[[a,0,r],[b,0,r],[b,r,0],[a,r,0]]);
-  };
-  shaft(start,end,radius,grips);
-  shaft(start-.025,start+.055,radius*1.35,[light,shadow]);
-  for(let i=1;i<=5;i++){
-    const a=start+i*.047;
-    shaft(a,a+.011,radius*1.06,[grips[2],grips[0]]);
+  const face=(points,color)=>faces.push({points,color});
+
+  function strip(a,b,r,s,colors){
+    face([[a,-r,0],[b,-s,0],[b,0,s*.67],[a,0,r*.67]],colors[0]);
+    face([[a,0,r*.67],[b,0,s*.67],[b,s,0],[a,r,0]],colors[1]);
   }
-  add(light,guard.map(([x,y])=>[x,y,.032]));
-  add(shadow,[...guard.slice(2).map(([x,y])=>[x,y,.032]),...guard.slice(2).reverse().map(([x,y])=>[x,y,-.021])]);
-  for(let i=1;i<blade.length;i++){
-    const [a,y,r]=blade[i-1],[b,v,s]=blade[i];
-    const ridgeA=[a,y,.024+r*.41],ridgeB=[b,v,.024+s*.41];
-    const leftA=[a,y-r,.024],leftB=[b,v-s,.024];
-    const rightA=[a,y+r,.024],rightB=[b,v+s,.024];
-    add(light,[ridgeA,ridgeB,leftB,leftA]);
-    add(shadow,[ridgeA,rightA,rightB,ridgeB]);
-    add(edge,[leftA,leftB,[b,v-s*.81,.029],[a,y-r*.81,.029]]);
+
+  function guard(span,depth){
+    face([[depth,-span,.02],[depth+.06,-span*.82,.05],[depth+.07,0,.06],
+      [depth+.06,span*.82,.05],[depth,span,.02],[depth-.03,0,.01]],'#2b2a33');
+    face([[depth+.02,-span*.9,.045],[depth+.06,-span*.82,.05],
+      [depth+.06,span*.82,.05],[depth+.02,span*.9,.045]],dark);
+    face([[depth+.01,-.03,.06],[depth+.05,0,.075],[depth+.01,.03,.06],[depth-.03,0,.05]],shine);
+  }
+
+  function blade(sections){
+    for(let i=1;i<sections.length;i++){
+      const [a,r,y,z]=sections[i-1],[b,s,v,h]=sections[i];
+      for(const side of [-1,1]){
+        face([[a,y,z+r*.44],[b,v,h+s*.44],[b,v+side*s,h],[a,y+side*r,z]],side<0?light:dark);
+        if(r+s>.012) face([[a,y+side*r*.77,z+r*.11],[b,v+side*s*.77,h+s*.11],
+          [b,v+side*s,h+.002],[a,y+side*r,z+.002]],edge);
+      }
+    }
+    for(let i=1;i<sections.length-1;i++){
+      const [a,r,y,z]=sections[i-1],[b,s,v,h]=sections[i];
+      if(r<.02 || s<.02) continue;
+      face([[a,y-.009,z+r*.47],[b,v-.009,h+s*.47],[b,v+.009,h+s*.47],[a,y+.009,z+r*.47]],glow);
+    }
+  }
+
+  if(model==='greatsword'){
+    const tip=Math.max(length,1.08);
+    strip(-.3,.17,.03,.028,wrap);
+    face([[-.33,-.04,.02],[-.28,0,.04],[-.33,.04,.02],[-.38,0,.015]],dark);
+    guard(.2,.15);
+    blade([[.2,.078,0,.022],[.32,.088,0,.03],[.7,.082,0,.055],[tip-.16,.07,0,.08],[tip,0,0,.095]]);
+  }else if(model==='spear'){
+    strip(-.28,length-.24,.026,.02,shaft);
+    for(const ring of [-.2,.32,length-.3]) strip(ring,ring+.05,.032,.032,[light,dark]);
+    face([[length-.28,-.12,.03],[length-.2,-.03,.04],[length-.2,.03,.04],
+      [length-.28,.12,.03],[length-.24,0,.03]],dark);
+    blade([[length-.25,.024,0,.04],[length-.17,.07,0,.05],[length-.08,.06,0,.065],[length+.12,0,0,.09]]);
+  }else if(model==='scythe'){
+    strip(-.34,length,.03,.026,shaft);
+    strip(-.34,-.26,.034,.03,[light,dark]);
+    strip(length-.12,length+.02,.036,.034,[light,dark]);
+    const outer=[[length,0],[length+.06,-.14],[length+.04,-.32],[length-.06,-.5],[length-.24,-.66]];
+    const inner=[[length-.07,-.02],[length-.04,-.14],[length-.07,-.29],[length-.15,-.43],[length-.24,-.66]];
+    for(let i=1;i<outer.length;i++){
+      const [a,b]=outer[i-1],[c,d]=outer[i],[e,f]=inner[i-1],[g,j]=inner[i];
+      const z=.07+i*.005,h=z+.005;
+      const ridgeA=[(a+e)/2,(b+f)/2,z+.02],ridgeB=[(c+g)/2,(d+j)/2,h+.02];
+      face([[a,b,z],[c,d,h],ridgeB,ridgeA],light);
+      face([ridgeA,ridgeB,[g,j,h],[e,f,z]],dark);
+      face([[e,f,z+.004],[g,j,h+.004],[g+(c-g)*.18,j+(d-j)*.18,h+.008],
+        [e+(a-e)*.18,f+(b-f)*.18,z+.008]],glow);
+    }
+    face([[length-.02,.02,.08],[length+.06,.1,.08],[length+.02,.03,.09]],edge);
+  }else{
+    const rapier=weapon.style==='rapier';
+    strip(-.14,.14,.026,.023,wrap);
+    face([[-.17,-.035,.018],[-.13,0,.03],[-.17,.035,.018],[-.21,0,.012]],dark);
+    guard(rapier?.12:.16,.12);
+    blade(swordBlade(length,rapier));
   }
   weaponMeshes.set(weapon,faces);
   return faces;
