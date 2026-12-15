@@ -1,5 +1,6 @@
 import { clamp } from "./math.js";
-import { figureKit } from "./characters.js";
+import { figureKit, figureMotion, figureTurn } from "./characters.js";
+import { windAt } from "./terrain.js";
 import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard, arenaGateHalf, fordMillSluice } from "./data.js";
 import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
@@ -878,11 +879,13 @@ export class WorldScenery {
         const alpha=ctx.globalAlpha;
         for(let i=0;i<6;i++){
           const age=(time*.37+i*.17)%1;
-          const [sx,sy]=p(u+age*.9,v+age*.3,peek+.99+age*1.6);
-          const size=Math.max(3,scale*(.065+.17*age));
-          ctx.globalAlpha=alpha*(1-age)*.20;
+          const breeze=windAt(time,x+u,y+v)*3.2;
+          const curl=Math.sin(age*5.2+i*1.9+time*.8)*.09*age;
+          const [sx,sy]=p(u+age*(.55+breeze)+curl,v+age*.3-curl*.6,peek+.99+age*1.6-age*age*.25);
+          const size=Math.max(3,scale*(.065+.19*(1-(1-age)**2)));
+          ctx.globalAlpha=alpha*Math.sin(Math.min(1,age*1.6)*Math.PI*.5)*(1-age)**1.4*.26;
           ctx.fillStyle=smith?'#d8a78d':'#b5b4ab';
-          ctx.beginPath();ctx.ellipse(sx,sy,size,size*.62,.4,0,Math.PI*2);ctx.fill();
+          ctx.beginPath();ctx.ellipse(sx,sy,size,size*.62,.4+curl*2,0,Math.PI*2);ctx.fill();
         }
         ctx.globalAlpha=alpha;
       }
@@ -940,9 +943,14 @@ export class WorldScenery {
   npc(site){
     const {game}=this,{sceneRenderer:r,time}=game;
     const z=game.world.groundHeight(site.x,site.y);
-    const turn=site.facing??Math.atan2(game.player.y-site.y,game.player.x-site.x);
+    const motion=figureMotion(site,time);
+    const turn=figureTurn(motion,site.facing??Math.atan2(game.player.y-site.y,game.player.x-site.x),site.facing===undefined?3.2:9);
     const c=Math.cos(turn),s=Math.sin(turn);
-    const kit=figureKit(r,(front,side,h)=>[site.x+c*front-s*side,site.y+s*front+c*side,z+h]);
+    const shift=stillWorld?.matches?0:Math.sin(time*.62+site.x*1.7)*.022;
+    const kit=figureKit(r,(front,side,h)=>{
+      const sway=h>.3?shift*(h-.3):0;
+      return [site.x+c*front-s*(side+sway),site.y+s*front+c*(side+sway),z+h];
+    });
     const smith=site.shop==='smith',outfitter=site.shop==='outfitter',guard=!site.shop;
     const still=stillWorld?.matches;
     const breathe=still?0:Math.sin(time*2.15+site.x)*.018;
@@ -1024,7 +1032,7 @@ export class WorldScenery {
     const {game}=this;
     const {sceneRenderer:r,world,terrain}=game,{ctx,scale}=r;
     const z=world.groundHeight(x,y);
-    const wind=stillWorld?.matches?0:Math.sin(game.time*2+x*.7+y)*.11;
+    const wind=stillWorld?.matches?0:windAt(game.time,x,y)*1.4;
     const at=(u,v,h)=>r.project(x+u,y+v,z+h);
     const opacity=ctx.globalAlpha;
     ctx.save();

@@ -45,6 +45,12 @@ export class GlyphRenderer {
     this.game=game;
     this.samples=document.createElement('canvas');
     this.sampler=this.samples.getContext('2d',{willReadFrequently:true});
+    this.shrink=document.createElement('canvas');
+    this.shrinkContext=this.shrink.getContext('2d',{willReadFrequently:false});
+    this.captured={scene:null,terrain:null};
+    this.pending={scene:false,terrain:false};
+    this.aligned={scene:null,terrain:null};
+    this.deferred=typeof createImageBitmap==='function';
     this.glyphLayer=document.createElement('canvas');
     this.layerContext=this.glyphLayer.getContext('2d');
     this.surfaceLayer=document.createElement('canvas');
@@ -86,7 +92,7 @@ export class GlyphRenderer {
     const x0=anchorX-colOffset*cellWidth,y0=anchorY-rowOffset*cellHeight;
     this.grid={columns,rows,blend,cellWidth,cellHeight,colOffset,rowOffset,x0,y0};
     this.actorInk.fill(0);
-    if(blend>.24) this.terrainPixels=this.sampleScene();
+    if(blend>.24) this.terrainPixels=this.sampleScene('terrain');
   }
 
   markActor(actor,height,radius){
@@ -111,12 +117,56 @@ export class GlyphRenderer {
     }
   }
 
-  sampleScene(){
-    const {columns,rows,x0,y0,cellWidth,cellHeight}=this.grid;
+  sampleScene(kind='scene'){
+    const {columns,rows,x0,y0,cellWidth,cellHeight,colOffset,rowOffset}=this.grid;
     const r=this.game.sceneRenderer;
-    this.sampler.clearRect(0,0,columns,rows);
-    this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
-    return this.sampler.getImageData(0,0,columns,rows).data;
+    const stored=this.captured[kind];
+    const area=this.game.area().id;
+    this.frame=(this.frame??0)+(kind==='scene'?1:0);
+    const fits=stored && stored.area===area && this.frame-stored.frame<5 && stored.columns===columns && stored.rows===rows &&
+      Math.abs(stored.cellWidth-cellWidth)<.001 && Math.abs(stored.colOffset-colOffset)<columns*.2 && Math.abs(stored.rowOffset-rowOffset)<rows*.2;
+    if(!this.deferred || !fits){
+      this.sampler.clearRect(0,0,columns,rows);
+      this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
+      const data=this.sampler.getImageData(0,0,columns,rows).data;
+      this.captured[kind]={data,columns,rows,cellWidth,colOffset,rowOffset,area,frame:this.frame};
+      return data;
+    }
+    if(!this.pending[kind]){
+      if(this.shrink.width!==columns || this.shrink.height!==rows){
+        this.shrink.width=columns;
+        this.shrink.height=rows;
+      }
+      this.shrinkContext.clearRect(0,0,columns,rows);
+      this.shrinkContext.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
+      this.pending[kind]=true;
+      const meta={columns,rows,cellWidth,colOffset,rowOffset,area,frame:this.frame};
+      createImageBitmap(this.shrink).then(bitmap=>{
+        if(this.samples.width!==meta.columns || this.samples.height!==meta.rows){
+          this.samples.width=meta.columns;
+          this.samples.height=meta.rows;
+        }
+        this.sampler.clearRect(0,0,meta.columns,meta.rows);
+        this.sampler.drawImage(bitmap,0,0);
+        bitmap.close?.();
+        this.captured[kind]={...meta,data:this.sampler.getImageData(0,0,meta.columns,meta.rows).data};
+      },()=>{this.deferred=false;}).finally(()=>{this.pending[kind]=false;});
+    }
+    const shiftX=stored.colOffset-colOffset,shiftY=stored.rowOffset-rowOffset;
+    if(!shiftX && !shiftY) return stored.data;
+    let target=this.aligned[kind];
+    if(!target || target.length!==stored.data.length) target=this.aligned[kind]=new Uint8ClampedArray(stored.data.length);
+    for(let row=0;row<rows;row++){
+      const source=Math.min(rows-1,Math.max(0,row+shiftY))*columns;
+      for(let col=0;col<columns;col++){
+        const from=(source+Math.min(columns-1,Math.max(0,col+shiftX)))*4,to=(row*columns+col)*4;
+        target[to]=stored.data[from];
+        target[to+1]=stored.data[from+1];
+        target[to+2]=stored.data[from+2];
+        target[to+3]=stored.data[from+3];
+      }
+    }
+    return target;
   }
 
   startSurfaceInk(){

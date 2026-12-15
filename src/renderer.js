@@ -21,6 +21,12 @@ const bossDebris={
 };
 const quietBossFall=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+function settle(offset,speed,stiffness,dt){
+  const decay=Math.exp(-stiffness*dt);
+  const drift=(speed+stiffness*offset)*dt;
+  return [(offset+drift)*decay,(speed-stiffness*drift)*decay];
+}
+
 export class SceneRenderer {
   constructor(game, canvas) {
     this.game = game;
@@ -129,20 +135,36 @@ export class SceneRenderer {
   }
 
   updateCamera(dt) {
-    const game = this.game;
-    const sceneRenderer = this;
-    const blend=1-Math.exp(-dt*8);
-    sceneRenderer.zoom+=(sceneRenderer.targetZoom-sceneRenderer.zoom)*blend;
-    const framed=.76+sceneRenderer.reveal()*.24;
-    sceneRenderer.camera[0]+=(game.player.x*framed-sceneRenderer.camera[0])*blend;
-    sceneRenderer.camera[1]+=(game.player.y*framed-sceneRenderer.camera[1])*blend;
-    sceneRenderer.cameraLift+=(game.player.elevation*sceneRenderer.reveal()-sceneRenderer.cameraLift)*blend;
+    const {player}=this.game;
+    const step=Math.min(Math.max(dt,0),.05);
+    if(this.follow && this.follow.camera!==this.camera) this.zoomVelocity=0;
+    const zoomSpeed=Math.max(-5,Math.min(5,this.zoomVelocity??0));
+    [this.zoom,this.zoomVelocity]=settle(this.zoom-this.targetZoom,zoomSpeed,10,step).map((v,i)=>i?v:v+this.targetZoom);
+    const framed=.76+this.reveal()*.24;
+    let follow=this.follow;
+    if(!follow || follow.camera!==this.camera || Math.hypot(player.x-follow.x,player.y-follow.y)>2.5){
+      follow=this.follow={camera:this.camera,x:player.x,y:player.y,lead:[0,0],speed:[0,0]};
+    }
+    const velocity=step>0?[(player.x-follow.x)/step,(player.y-follow.y)/step]:[0,0];
+    follow.x=player.x;
+    follow.y=player.y;
+    const lean=1-Math.exp(-step*2.6);
+    for(let axis=0;axis<2;axis++){
+      const lead=quietBossFall?.matches?0:Math.max(-1.1,Math.min(1.1,velocity[axis]*.17));
+      follow.lead[axis]+=(lead-follow.lead[axis])*lean;
+      const target=(axis?player.y:player.x)*framed+follow.lead[axis]*framed;
+      const [offset,speed]=settle(this.camera[axis]-target,follow.speed[axis],8.5,step);
+      this.camera[axis]=target+offset;
+      follow.speed[axis]=speed;
+    }
+    const lift=player.elevation*this.reveal();
+    this.cameraLift+=(lift-this.cameraLift)*(1-Math.exp(-step*7));
   }
 
   renderFrame(now, dt) {
     const sceneRenderer = this;
     const typography = this.game.typography;
-    if(now-sceneRenderer.lastDraw>=15){
+    if(now-sceneRenderer.lastDraw>=10.5){
       const started=performance.now();
       sceneRenderer.draw(sceneRenderer.lastDraw===-Infinity?dt:Math.min(.08,(now-sceneRenderer.lastDraw)/1000));
       const elapsed=performance.now()-started;
@@ -435,11 +457,24 @@ export class SceneRenderer {
       sceneRenderer.ctx.fillStyle='#ffefea';
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1.5,sceneRenderer.scale*.057),0,Math.PI*2);sceneRenderer.ctx.fill();
     }
+    const strength=.21+.79*game.profile.effectStrength/100;
     for(const p of game.particles){
-      const [x,y]=sceneRenderer.project(p.x,p.y,p.z);
-      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4)*(.21+.79*game.profile.effectStrength/100);
-      sceneRenderer.ctx.font=Math.max(9,sceneRenderer.scale*.24)+'px monospace';
-      sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
+      p.life??=p.age;
+      p.origin??=[p.x,p.y,p.z];
+      const t=clamp(1-p.age/p.life,0,1);
+      const ease=2-t;
+      const [ox,oy,oz]=p.origin;
+      const [x,y]=sceneRenderer.project(ox+(p.x-ox)*ease,oy+(p.y-oy)*ease,oz+(p.z-oz)*ease-t*t*.22);
+      const fade=Math.min(1,t/.12)*(1-t*t*t);
+      const size=Math.max(8,sceneRenderer.scale*.24*(1.08-t*.38));
+      sceneRenderer.ctx.globalAlpha=fade*strength;
+      sceneRenderer.ctx.font=size+'px monospace';
+      sceneRenderer.ctx.fillStyle=p.color;
+      sceneRenderer.ctx.save();
+      sceneRenderer.ctx.translate(x,y);
+      sceneRenderer.ctx.rotate(Math.sin((p.dir??0)*3)*t*.7);
+      sceneRenderer.ctx.fillText(p.glyph,0,0);
+      sceneRenderer.ctx.restore();
     }
     sceneRenderer.ctx.globalAlpha=1;
     this.captureSurface=false;

@@ -1,4 +1,4 @@
-import { figureKit } from "./characters.js";
+import { figureBlend, figureKit, figureLocal, figureMotion, figureTurn } from "./characters.js";
 import { distance, facing } from "./math.js";
 import { companionMaxLife } from "./data.js";
 
@@ -119,8 +119,12 @@ export class CombatCompanion {
     if(!actor) return;
     const {sceneRenderer:r,time}=this.game;
     const {ctx}=r;
-    const {x,y,elevation,angle=0,pace=0,pounce=0}=actor;
+    const {x,y,elevation,pounce=0}=actor;
     const down=actor.hp===0;
+    const motion=figureMotion(actor,time);
+    const angle=figureTurn(motion,actor.angle??0,10,pounce>0||down);
+    const pace=figureBlend(motion,'pace',actor.pace??0,8);
+    const drift=figureLocal(motion,angle);
     const c=Math.cos(angle),s=Math.sin(angle);
     const leap=Math.sin(pounce/.30*Math.PI);
     const at=(u,v,z)=>r.project(x+c*u-s*v,y+s*u+c*v,elevation+z*(down?.41:1)+leap*.22);
@@ -141,13 +145,15 @@ export class CombatCompanion {
       kit.limb(knee,paw,.038,.03,soot,{seg:6});
       kit.blob([paw[0]+.025,paw[1],paw[2]],.04,.032,.026,soot,{seg:6});
     }
-    const sway=Math.sin(time*4+x)*.16;
-    kit.limb([-.3,0,.38-crouch],[-.48,sway*.5,.42],.075,.115,fur,{seg:9});
-    kit.limb([-.48,sway*.5,.42],[-.66,sway,.53],.115,.07,fur,{seg:9});
-    kit.blob([-.7,sway*1.05,.56],.07,.06,.065,cream,{seg:8});
+    const sway=Math.sin(time*(4+pace*3)+x)*(.16-pace*.06)+drift.side*1.4;
+    const stream=Math.max(0,-drift.front)*.55+pace*.05;
+    const curl=.42+.05*Math.sin(time*2.2+x)-stream*.3;
+    kit.limb([-.3,0,.38-crouch],[-.48-stream*.3,sway*.5,curl],.075,.115,fur,{seg:9});
+    kit.limb([-.48-stream*.3,sway*.5,curl],[-.66-stream*.55,sway,curl+.11-stream*.25],.115,.07,fur,{seg:9});
+    kit.blob([-.7-stream*.6,sway*1.05,curl+.14-stream*.28],.07,.06,.065,cream,{seg:8});
     kit.limb([-.27,0,.37-crouch],[.22,0,.39-crouch],.135,.125,fur,{seg:11});
     kit.blob([.2,0,.33-crouch],.1,.095,.1,cream,{seg:9});
-    const nod=Math.sin(time*2.3+x)*.02+(pounce>0?-.05*(1-leap):0);
+    const nod=Math.sin(time*(2.3+pace*14)+x)*(.02-pace*.008)+(pounce>0?-.05*(1-leap):0)-pace*.025;
     kit.blob([.39,0,.53+nod-crouch],.125,.11,.1,fur,{seg:11});
     kit.limb([.44,0,.5+nod-crouch],[.62,0,.465+nod-crouch],.062,.024,cream,{seg:8});
     kit.blob([.635,0,.468+nod-crouch],.025,.022,.02,soot,{seg:6});

@@ -1,6 +1,6 @@
 import { angleDelta, clamp, distance, facing } from "./math.js";
 import { sluiceLanes } from "./data.js";
-import { figureKit } from "./characters.js";
+import { figureKit, figureLocal, figureMotion, figureTurn } from "./characters.js";
 
 const huntPatterns={
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
@@ -456,8 +456,10 @@ export function drawHuntBoss(game,foe){
   const founder=foe.kind==='founder';
   const intent=foe.intent;
   const action=intent?clamp(intent.age/intent.duration,0,1):0;
-  const aim=intent?.angle??facing(foe,game.player);
+  const motion=figureMotion(foe,game.time);
+  const aim=figureTurn(motion,intent?.angle??facing(foe,game.player),dragon?4.5:5.5,Boolean(intent));
   const c=Math.cos(aim),s=Math.sin(aim);
+  const squash=figureLocal(motion,aim).squash*.05;
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
   const diving=dragon && intent?.kind==='frostDive';
@@ -474,7 +476,8 @@ export function drawHuntBoss(game,foe){
   const far=c>s?-1:1;
   const flash=foe.flash>0;
   const crest=dragon?'#b9dbe5':'#b0a579';
-  const kit=figureKit(r,(u,v,z)=>[foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,foe.elevation+z*bodyScale+leap],
+  const kit=figureKit(r,(u,v,z)=>[originX+(c*u-s*v*(1+squash*.5))*bodyScale,originY+(s*u+c*v*(1+squash*.5))*bodyScale,
+    foe.elevation+z*(1-squash)*bodyScale+leap],
     {flash:flash?1:0,outline:'#090c10',ink:44});
   const burst=foe.burst?.age<.34?1-foe.burst.age/.34:0;
   ctx.save();
@@ -661,12 +664,15 @@ export function drawHuntBoss(game,foe){
 export function drawLesserFoe(game,foe){
   const r=game.sceneRenderer;
   const mite=foe.kind==='mite';
-  const angle=foe.lunge>0||foe.windup>0?foe.attackDirection:facing(foe,game.player);
+  const motion=figureMotion(foe,game.time);
+  const angle=figureTurn(motion,foe.lunge>0||foe.windup>0?foe.attackDirection:facing(foe,game.player),13,foe.lunge>0||foe.windup>0);
   const c=Math.cos(angle),s=Math.sin(angle);
+  const squash=figureLocal(motion,angle).squash*.14;
   const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
   const dash=foe.lunge>0?1:0;
   const pace=foe.step*Math.sin(game.time*16);
-  const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+z],{flash:foe.flash?1:0,outline:'#0b0d0c',ink:14});
+  const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v*(1+squash*.6),foe.y+s*u+c*v*(1+squash*.6),foe.elevation+z*(1-squash)],
+    {flash:foe.flash?1:0,outline:'#0b0d0c',ink:14});
   const shell=mite?['#e2bd7c','#b78a4f','#7f5a31','#4e3520']:['#a9d6a8','#73a585','#4a7563','#2d4a42'];
   const belly=mite?['#f3d9a3','#d3b07a','#a78256','#6c5136']:['#f4e7a3','#d8c47a','#a8935a','#6b5c3a'];
   const eye=charge>.4?'#fff4c2':mite?'#ffe9a7':'#e5ffd0';

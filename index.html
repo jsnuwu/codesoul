@@ -4215,8 +4215,12 @@ class CombatCompanion {
     if(!actor) return;
     const {sceneRenderer:r,time}=this.game;
     const {ctx}=r;
-    const {x,y,elevation,angle=0,pace=0,pounce=0}=actor;
+    const {x,y,elevation,pounce=0}=actor;
     const down=actor.hp===0;
+    const motion=figureMotion(actor,time);
+    const angle=figureTurn(motion,actor.angle??0,10,pounce>0||down);
+    const pace=figureBlend(motion,'pace',actor.pace??0,8);
+    const drift=figureLocal(motion,angle);
     const c=Math.cos(angle),s=Math.sin(angle);
     const leap=Math.sin(pounce/.30*Math.PI);
     const at=(u,v,z)=>r.project(x+c*u-s*v,y+s*u+c*v,elevation+z*(down?.41:1)+leap*.22);
@@ -4237,13 +4241,15 @@ class CombatCompanion {
       kit.limb(knee,paw,.038,.03,soot,{seg:6});
       kit.blob([paw[0]+.025,paw[1],paw[2]],.04,.032,.026,soot,{seg:6});
     }
-    const sway=Math.sin(time*4+x)*.16;
-    kit.limb([-.3,0,.38-crouch],[-.48,sway*.5,.42],.075,.115,fur,{seg:9});
-    kit.limb([-.48,sway*.5,.42],[-.66,sway,.53],.115,.07,fur,{seg:9});
-    kit.blob([-.7,sway*1.05,.56],.07,.06,.065,cream,{seg:8});
+    const sway=Math.sin(time*(4+pace*3)+x)*(.16-pace*.06)+drift.side*1.4;
+    const stream=Math.max(0,-drift.front)*.55+pace*.05;
+    const curl=.42+.05*Math.sin(time*2.2+x)-stream*.3;
+    kit.limb([-.3,0,.38-crouch],[-.48-stream*.3,sway*.5,curl],.075,.115,fur,{seg:9});
+    kit.limb([-.48-stream*.3,sway*.5,curl],[-.66-stream*.55,sway,curl+.11-stream*.25],.115,.07,fur,{seg:9});
+    kit.blob([-.7-stream*.6,sway*1.05,curl+.14-stream*.28],.07,.06,.065,cream,{seg:8});
     kit.limb([-.27,0,.37-crouch],[.22,0,.39-crouch],.135,.125,fur,{seg:11});
     kit.blob([.2,0,.33-crouch],.1,.095,.1,cream,{seg:9});
-    const nod=Math.sin(time*2.3+x)*.02+(pounce>0?-.05*(1-leap):0);
+    const nod=Math.sin(time*(2.3+pace*14)+x)*(.02-pace*.008)+(pounce>0?-.05*(1-leap):0)-pace*.025;
     kit.blob([.39,0,.53+nod-crouch],.125,.11,.1,fur,{seg:11});
     kit.limb([.44,0,.5+nod-crouch],[.62,0,.465+nod-crouch],.062,.024,cream,{seg:8});
     kit.blob([.635,0,.468+nod-crouch],.025,.022,.02,soot,{seg:6});
@@ -4750,8 +4756,10 @@ function drawHuntBoss(game,foe){
   const founder=foe.kind==='founder';
   const intent=foe.intent;
   const action=intent?clamp(intent.age/intent.duration,0,1):0;
-  const aim=intent?.angle??facing(foe,game.player);
+  const motion=figureMotion(foe,game.time);
+  const aim=figureTurn(motion,intent?.angle??facing(foe,game.player),dragon?4.5:5.5,Boolean(intent));
   const c=Math.cos(aim),s=Math.sin(aim);
+  const squash=figureLocal(motion,aim).squash*.05;
   const still=huntReduced?.matches;
   const idle=still?0:Math.sin(game.time*(dragon?3.4:2.6))*.065;
   const diving=dragon && intent?.kind==='frostDive';
@@ -4768,7 +4776,8 @@ function drawHuntBoss(game,foe){
   const far=c>s?-1:1;
   const flash=foe.flash>0;
   const crest=dragon?'#b9dbe5':'#b0a579';
-  const kit=figureKit(r,(u,v,z)=>[foe.x+(c*u-s*v)*bodyScale,foe.y+(s*u+c*v)*bodyScale,foe.elevation+z*bodyScale+leap],
+  const kit=figureKit(r,(u,v,z)=>[originX+(c*u-s*v*(1+squash*.5))*bodyScale,originY+(s*u+c*v*(1+squash*.5))*bodyScale,
+    foe.elevation+z*(1-squash)*bodyScale+leap],
     {flash:flash?1:0,outline:'#090c10',ink:44});
   const burst=foe.burst?.age<.34?1-foe.burst.age/.34:0;
   ctx.save();
@@ -4955,12 +4964,15 @@ function drawHuntBoss(game,foe){
 function drawLesserFoe(game,foe){
   const r=game.sceneRenderer;
   const mite=foe.kind==='mite';
-  const angle=foe.lunge>0||foe.windup>0?foe.attackDirection:facing(foe,game.player);
+  const motion=figureMotion(foe,game.time);
+  const angle=figureTurn(motion,foe.lunge>0||foe.windup>0?foe.attackDirection:facing(foe,game.player),13,foe.lunge>0||foe.windup>0);
   const c=Math.cos(angle),s=Math.sin(angle);
+  const squash=figureLocal(motion,angle).squash*.14;
   const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
   const dash=foe.lunge>0?1:0;
   const pace=foe.step*Math.sin(game.time*16);
-  const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+z],{flash:foe.flash?1:0,outline:'#0b0d0c',ink:14});
+  const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v*(1+squash*.6),foe.y+s*u+c*v*(1+squash*.6),foe.elevation+z*(1-squash)],
+    {flash:foe.flash?1:0,outline:'#0b0d0c',ink:14});
   const shell=mite?['#e2bd7c','#b78a4f','#7f5a31','#4e3520']:['#a9d6a8','#73a585','#4a7563','#2d4a42'];
   const belly=mite?['#f3d9a3','#d3b07a','#a78256','#6c5136']:['#f4e7a3','#d8c47a','#a8935a','#6b5c3a'];
   const eye=charge>.4?'#fff4c2':mite?'#ffe9a7':'#e5ffd0';
@@ -10525,11 +10537,13 @@ class WorldScenery {
         const alpha=ctx.globalAlpha;
         for(let i=0;i<6;i++){
           const age=(time*.37+i*.17)%1;
-          const [sx,sy]=p(u+age*.9,v+age*.3,peek+.99+age*1.6);
-          const size=Math.max(3,scale*(.065+.17*age));
-          ctx.globalAlpha=alpha*(1-age)*.20;
+          const breeze=windAt(time,x+u,y+v)*3.2;
+          const curl=Math.sin(age*5.2+i*1.9+time*.8)*.09*age;
+          const [sx,sy]=p(u+age*(.55+breeze)+curl,v+age*.3-curl*.6,peek+.99+age*1.6-age*age*.25);
+          const size=Math.max(3,scale*(.065+.19*(1-(1-age)**2)));
+          ctx.globalAlpha=alpha*Math.sin(Math.min(1,age*1.6)*Math.PI*.5)*(1-age)**1.4*.26;
           ctx.fillStyle=smith?'#d8a78d':'#b5b4ab';
-          ctx.beginPath();ctx.ellipse(sx,sy,size,size*.62,.4,0,Math.PI*2);ctx.fill();
+          ctx.beginPath();ctx.ellipse(sx,sy,size,size*.62,.4+curl*2,0,Math.PI*2);ctx.fill();
         }
         ctx.globalAlpha=alpha;
       }
@@ -10587,9 +10601,14 @@ class WorldScenery {
   npc(site){
     const {game}=this,{sceneRenderer:r,time}=game;
     const z=game.world.groundHeight(site.x,site.y);
-    const turn=site.facing??Math.atan2(game.player.y-site.y,game.player.x-site.x);
+    const motion=figureMotion(site,time);
+    const turn=figureTurn(motion,site.facing??Math.atan2(game.player.y-site.y,game.player.x-site.x),site.facing===undefined?3.2:9);
     const c=Math.cos(turn),s=Math.sin(turn);
-    const kit=figureKit(r,(front,side,h)=>[site.x+c*front-s*side,site.y+s*front+c*side,z+h]);
+    const shift=stillWorld?.matches?0:Math.sin(time*.62+site.x*1.7)*.022;
+    const kit=figureKit(r,(front,side,h)=>{
+      const sway=h>.3?shift*(h-.3):0;
+      return [site.x+c*front-s*(side+sway),site.y+s*front+c*(side+sway),z+h];
+    });
     const smith=site.shop==='smith',outfitter=site.shop==='outfitter',guard=!site.shop;
     const still=stillWorld?.matches;
     const breathe=still?0:Math.sin(time*2.15+site.x)*.018;
@@ -10671,7 +10690,7 @@ class WorldScenery {
     const {game}=this;
     const {sceneRenderer:r,world,terrain}=game,{ctx,scale}=r;
     const z=world.groundHeight(x,y);
-    const wind=stillWorld?.matches?0:Math.sin(game.time*2+x*.7+y)*.11;
+    const wind=stillWorld?.matches?0:windAt(game.time,x,y)*1.4;
     const at=(u,v,h)=>r.project(x+u,y+v,z+h);
     const opacity=ctx.globalAlpha;
     ctx.save();
@@ -11071,6 +11090,12 @@ const bossDebris={
 };
 const quietBossFall=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+function settle(offset,speed,stiffness,dt){
+  const decay=Math.exp(-stiffness*dt);
+  const drift=(speed+stiffness*offset)*dt;
+  return [(offset+drift)*decay,(speed-stiffness*drift)*decay];
+}
+
 class SceneRenderer {
   constructor(game, canvas) {
     this.game = game;
@@ -11179,20 +11204,36 @@ class SceneRenderer {
   }
 
   updateCamera(dt) {
-    const game = this.game;
-    const sceneRenderer = this;
-    const blend=1-Math.exp(-dt*8);
-    sceneRenderer.zoom+=(sceneRenderer.targetZoom-sceneRenderer.zoom)*blend;
-    const framed=.76+sceneRenderer.reveal()*.24;
-    sceneRenderer.camera[0]+=(game.player.x*framed-sceneRenderer.camera[0])*blend;
-    sceneRenderer.camera[1]+=(game.player.y*framed-sceneRenderer.camera[1])*blend;
-    sceneRenderer.cameraLift+=(game.player.elevation*sceneRenderer.reveal()-sceneRenderer.cameraLift)*blend;
+    const {player}=this.game;
+    const step=Math.min(Math.max(dt,0),.05);
+    if(this.follow && this.follow.camera!==this.camera) this.zoomVelocity=0;
+    const zoomSpeed=Math.max(-5,Math.min(5,this.zoomVelocity??0));
+    [this.zoom,this.zoomVelocity]=settle(this.zoom-this.targetZoom,zoomSpeed,10,step).map((v,i)=>i?v:v+this.targetZoom);
+    const framed=.76+this.reveal()*.24;
+    let follow=this.follow;
+    if(!follow || follow.camera!==this.camera || Math.hypot(player.x-follow.x,player.y-follow.y)>2.5){
+      follow=this.follow={camera:this.camera,x:player.x,y:player.y,lead:[0,0],speed:[0,0]};
+    }
+    const velocity=step>0?[(player.x-follow.x)/step,(player.y-follow.y)/step]:[0,0];
+    follow.x=player.x;
+    follow.y=player.y;
+    const lean=1-Math.exp(-step*2.6);
+    for(let axis=0;axis<2;axis++){
+      const lead=quietBossFall?.matches?0:Math.max(-1.1,Math.min(1.1,velocity[axis]*.17));
+      follow.lead[axis]+=(lead-follow.lead[axis])*lean;
+      const target=(axis?player.y:player.x)*framed+follow.lead[axis]*framed;
+      const [offset,speed]=settle(this.camera[axis]-target,follow.speed[axis],8.5,step);
+      this.camera[axis]=target+offset;
+      follow.speed[axis]=speed;
+    }
+    const lift=player.elevation*this.reveal();
+    this.cameraLift+=(lift-this.cameraLift)*(1-Math.exp(-step*7));
   }
 
   renderFrame(now, dt) {
     const sceneRenderer = this;
     const typography = this.game.typography;
-    if(now-sceneRenderer.lastDraw>=15){
+    if(now-sceneRenderer.lastDraw>=10.5){
       const started=performance.now();
       sceneRenderer.draw(sceneRenderer.lastDraw===-Infinity?dt:Math.min(.08,(now-sceneRenderer.lastDraw)/1000));
       const elapsed=performance.now()-started;
@@ -11485,11 +11526,24 @@ class SceneRenderer {
       sceneRenderer.ctx.fillStyle='#ffefea';
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1.5,sceneRenderer.scale*.057),0,Math.PI*2);sceneRenderer.ctx.fill();
     }
+    const strength=.21+.79*game.profile.effectStrength/100;
     for(const p of game.particles){
-      const [x,y]=sceneRenderer.project(p.x,p.y,p.z);
-      sceneRenderer.ctx.globalAlpha=Math.min(1,p.age*4)*(.21+.79*game.profile.effectStrength/100);
-      sceneRenderer.ctx.font=Math.max(9,sceneRenderer.scale*.24)+'px monospace';
-      sceneRenderer.ctx.fillStyle=p.color;sceneRenderer.ctx.fillText(p.glyph,x,y);
+      p.life??=p.age;
+      p.origin??=[p.x,p.y,p.z];
+      const t=clamp(1-p.age/p.life,0,1);
+      const ease=2-t;
+      const [ox,oy,oz]=p.origin;
+      const [x,y]=sceneRenderer.project(ox+(p.x-ox)*ease,oy+(p.y-oy)*ease,oz+(p.z-oz)*ease-t*t*.22);
+      const fade=Math.min(1,t/.12)*(1-t*t*t);
+      const size=Math.max(8,sceneRenderer.scale*.24*(1.08-t*.38));
+      sceneRenderer.ctx.globalAlpha=fade*strength;
+      sceneRenderer.ctx.font=size+'px monospace';
+      sceneRenderer.ctx.fillStyle=p.color;
+      sceneRenderer.ctx.save();
+      sceneRenderer.ctx.translate(x,y);
+      sceneRenderer.ctx.rotate(Math.sin((p.dir??0)*3)*t*.7);
+      sceneRenderer.ctx.fillText(p.glyph,0,0);
+      sceneRenderer.ctx.restore();
     }
     sceneRenderer.ctx.globalAlpha=1;
     this.captureSurface=false;
@@ -11542,6 +11596,11 @@ class SceneRenderer {
 
 // src/terrain.js
 const quietWater=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+function windAt(time,x,y){
+  const calm=quietWater?.matches?.3:1;
+  return (Math.sin(time*1.72+x*.39+y*.61)*.06+Math.sin(time*.61+x*.13-y*.08)*.055+Math.sin(time*2.9+x*.83-y*.4)*.012)*calm;
+}
 
 const hillSamples=Array.from({length:6},(_,band)=>
   Array.from({length:40},(_,i)=>{
@@ -11677,7 +11736,17 @@ class TerrainRenderer {
     const ctx=sceneRenderer.ctx;
     const seed=Math.abs(x*71+y*139+x*y*11);
     const light=['#697d49','#84935e','#9ba568','#adb579'][shade];
-    const wind=Math.sin(time*1.72+x*.39+y*.61)*.105;
+    const wind=windAt(time,x+.5,y+.5)*1.25;
+    const {player}=this.game;
+    const pet=this.game.combat.companion.actor;
+    const push=(actor,u,v)=>{
+      if(!actor) return [0,0];
+      const dx=u-actor.x,dy=v-actor.y,gap=Math.hypot(dx,dy);
+      if(gap>.55 || gap<.001) return [0,0];
+      const strength=(1-gap/.55)*.09;
+      return [dx/gap*strength,dy/gap*strength];
+    };
+    const near=Math.hypot(x+.5-player.x,y+.5-player.y)<1.3 || pet && Math.hypot(x+.5-pet.x,y+.5-pet.y)<1.3;
     ctx.lineWidth=Math.max(.5,sceneRenderer.scale*.012);
     for(let band=0;band<2;band++){
       ctx.strokeStyle=band?light:'#455944';
@@ -11688,7 +11757,9 @@ class TerrainRenderer {
         const v=y+.07+(key*43%97)*.0086;
         const height=.075+(key*13%9)*.025;
         const root=sceneRenderer.project(u,v,.01);
-        const tip=sceneRenderer.project(u+wind+(i%3-1)*.025,v-.015,height);
+        const flutter=Math.sin(time*(2.6+key%5*.31)+key)*.014;
+        const [pushX,pushY]=near?push(player,u,v).map((value,k)=>value+push(pet,u,v)[k]):[0,0];
+        const tip=sceneRenderer.project(u+wind+flutter+pushX+(i%3-1)*.025,v-.015+pushY,height-Math.hypot(pushX,pushY)*.35);
         ctx.moveTo(...root);
         ctx.quadraticCurveTo(root[0]+(tip[0]-root[0])*.25,tip[1]+(root[1]-tip[1])*.30,...tip);
       }
@@ -11824,9 +11895,11 @@ class TerrainRenderer {
       [x-.35,y-.14,1.55,x-.74,y+.14,2.12,.061],
       [x+.29,y-.04,1.82,x+.76,y-.31,2.31,.048]
     ];
+    const sway=windAt(game.time,x,y)*.9;
+    const bend=height=>sway*Math.pow(Math.max(0,height)/2.3,1.6);
     sceneRenderer.ctx.lineCap='round';
     for(const [a,b,z,c,d,v,w] of branches){
-      const from=sceneRenderer.project(a,b,z+ground),to=sceneRenderer.project(c,d,v+ground);
+      const from=sceneRenderer.project(a+bend(z),b,z+ground),to=sceneRenderer.project(c+bend(v),d,v+ground);
       sceneRenderer.ctx.strokeStyle='#59463a';
       sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*w);
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(...from);sceneRenderer.ctx.lineTo(...to);sceneRenderer.ctx.stroke();
@@ -11841,8 +11914,8 @@ class TerrainRenderer {
       [-.1,-.17,2.55,.61,.49], [.16,-.02,2.71,.42,.34]
     ];
     leaves.forEach(([u,v,z,rx,ry],i)=>{
-      const breeze=Math.sin(game.time*1.25+i*.61)*.038;
-      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v,z+ground);
+      const breeze=bend(z)+Math.sin(game.time*(1.9+i*.17)+i*.61+x)*.022;
+      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v+breeze*.3,z+ground);
       const points=[];
       for(let n=0;n<14;n++){
         const a=n*Math.PI/7;
@@ -11875,7 +11948,7 @@ class TerrainRenderer {
           const ly=cy+Math.sin(a)*ry*scale*distance;
           const size=scale*(.024+scenicHash(leaf,i+tone*5)*.064);
           ctx.moveTo(lx+size,ly);
-          ctx.ellipse(lx,ly,size,size*.55,a+.8,0,Math.PI*2);
+          ctx.ellipse(lx,ly,size,size*.55,a+.8+Math.sin(game.time*2.4+leaf*1.7+i)*.2,0,Math.PI*2);
         }
         ctx.fill();
       }
@@ -12135,7 +12208,8 @@ class TerrainRenderer {
     this.block(x-.09,y-.09,z,.18,.18,.66,['#62574a','#43392f','#3b372f']);
     const [px,py]=sceneRenderer.project(x,y,z+.74);
     const ctx=sceneRenderer.ctx;
-    const r=Math.max(2,sceneRenderer.scale*(.16+Math.sin(time*7+x)*.02));
+    const flicker=quietWater?.matches?0:Math.sin(time*7.3+x)*.012+Math.sin(time*13.1+y*3)*.008+Math.sin(time*23.7+x*5)*.004;
+    const r=Math.max(2,sceneRenderer.scale*(.16+flicker));
     const glow=ctx.createRadialGradient(px,py,0,px,py,r);
     glow.addColorStop(0,'#fff1c3');
     glow.addColorStop(.34,'#f3bf75b0');
@@ -12300,6 +12374,64 @@ function figureTint(color,toward,amount){
   cached='#'+from.map((v,i)=>Math.round(v+(to[i]-v)*step).toString(16).padStart(2,'0')).join('')+color.slice(7);
   figureTints.set(key,cached);
   return cached;
+}
+
+const figureStates=new WeakMap();
+
+function figureMotion(actor,time){
+  let state=figureStates.get(actor);
+  if(!state){
+    state={time,x:actor.x,y:actor.y,vx:0,vy:0,speed:0,angle:null,blends:{},drag:[0,0],dragSpeed:[0,0],impact:0,flashed:false,dt:0};
+    figureStates.set(actor,state);
+  }
+  const dt=clamp(time-state.time,0,.1);
+  state.time=time;
+  state.dt=dt;
+  const dx=actor.x-state.x,dy=actor.y-state.y;
+  state.x=actor.x;
+  state.y=actor.y;
+  if(Math.hypot(dx,dy)>2.5){
+    state.vx=state.vy=state.speed=0;
+    state.drag=[0,0];
+    state.dragSpeed=[0,0];
+  }else if(dt>0){
+    const follow=1-Math.exp(-dt*11);
+    state.vx+=(dx/dt-state.vx)*follow;
+    state.vy+=(dy/dt-state.vy)*follow;
+    state.speed=Math.hypot(state.vx,state.vy);
+    const pull=[-state.vx*.055,-state.vy*.055];
+    for(let axis=0;axis<2;axis++){
+      const force=(pull[axis]-state.drag[axis])*70-state.dragSpeed[axis]*7.5;
+      state.dragSpeed[axis]+=force*dt;
+      state.drag[axis]=clamp(state.drag[axis]+state.dragSpeed[axis]*dt,-.4,.4);
+    }
+  }
+  const hit=Boolean(actor.flash);
+  if(hit && !state.flashed) state.impact=1;
+  state.flashed=hit;
+  state.impact*=Math.exp(-dt*8);
+  return state;
+}
+
+function figureBlend(state,key,target,rate=9){
+  const value=state.blends[key]??target;
+  return state.blends[key]=value+(target-value)*(1-Math.exp(-state.dt*rate));
+}
+
+function figureTurn(state,target,rate=14,snap=false){
+  if(snap || state.angle===null){
+    state.angle=target;
+    return target;
+  }
+  const delta=Math.atan2(Math.sin(target-state.angle),Math.cos(target-state.angle));
+  state.angle+=delta*(1-Math.exp(-state.dt*rate));
+  return state.angle;
+}
+
+function figureLocal(state,angle){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  return {front:state.drag[0]*c+state.drag[1]*s,side:-state.drag[0]*s+state.drag[1]*c,
+    speed:state.speed,squash:state.impact};
 }
 
 function figureHull(points){
@@ -12533,10 +12665,13 @@ class CharacterRenderer {
     const unarmed=game.equipped()===weapons.fists;
     const lift=use?clamp(Math.min(use.elapsed/.25,1,(potions[use.id].duration-use.elapsed)/.22),0,1):0;
     const size=1;
-    const direction=game.aim;
     const cast=combat.riftCast;
     const charging=combat.weaponCharge;
+    const motion=figureMotion(a,game.time);
+    const direction=figureTurn(motion,game.aim,15,Boolean(game.attack||game.roll||charging||cast||combat.guarding||use||combat.playerDeath));
     const moving=!charging && game.active && game.input.movement().some(Boolean) && !game.attack && !game.roll && !combat.riftCast;
+    const pace=figureBlend(motion,'pace',moving?1:0,moving?10:7);
+    const drift=figureLocal(motion,direction);
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
     const fencing=game.attack>0 && activeWeapon.style==='rapier';
@@ -12546,7 +12681,9 @@ class CharacterRenderer {
     const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
     const twist=(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
     const weight=usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
-    const stride=moving?Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.25:.17):0;
+    const stride=Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.25:.17)*pace;
+    const lean=clamp(drift.speed*.016,0,.085)*pace-drift.front*.25;
+    const squash=drift.squash*.075;
     const rollPhase=game.roll?1-game.roll/rollDuration:0;
     const fall=combat.playerDeath?clamp(combat.playerDeath.age/.65,0,1)**1.65:0;
     const buckled=combat.guardBreak>0?Math.sin((1-combat.guardBreak/.85)*Math.PI)**.72:0;
@@ -12566,10 +12703,10 @@ class CharacterRenderer {
     const trim=['#e8d6b0','#cfbd9d','#847965','#534e4c'];
     const scarfColors=['#c47f6c','#9a5d52','#74443f','#4f2f30'];
     const veil=ramp(armorItems[head]?.colors||['#525660','#30333b','#23282f']);
-    const bob=moving?Math.abs(stride)*.12:0;
+    const bob=Math.abs(stride)*.12;
     const kit=figureKit(sceneRenderer,(front,side,height)=>point(side,front,height>.42?height+bob:height),
       {flash:a.flash?1:0,ink:46});
-    const breathe=!game.roll && !game.attack ? Math.sin(game.time*(moving?8:2.35))*(moving?.018:.009) : 0;
+    const breathe=!game.roll && !game.attack ? Math.sin(game.time*(2.35+5.65*pace))*(.009+.009*pace) : 0;
     const palette={trim:trim.slice(1)};
     function point(side,front,height){
       if(usingGleve||fencing){
@@ -12579,6 +12716,9 @@ class CharacterRenderer {
         [side,front]=[side*c+front*s,front*c-side*s+weight*(.28+upper*.72)];
         height-=gleveThrust*.066*upper;
       }
+      front+=lean*Math.max(0,height-.3);
+      side*=1+squash*.6;
+      height*=1-squash;
       const vertical=height+breathe*Math.max(0,height-.41)-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
       const z=.61+vertical*Math.cos(turn)*(1-tuck)-front*Math.sin(turn)-tuck*.19;
@@ -12595,7 +12735,7 @@ class CharacterRenderer {
     for(const leg of [-1,1]){
       const step=usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
-      const raise=moving?Math.max(0,Math.sin(game.time*(use?9:combat.sprinting?21:15)+(leg>0?Math.PI*.5:-Math.PI*.5)))*.07:0;
+      const raise=Math.max(0,Math.sin(game.time*(use?9:combat.sprinting?21:15)+(leg>0?Math.PI*.5:-Math.PI*.5)))*.07*pace;
       const ankle=[foot,leg*.115,.1+raise];
       const knee=[foot*.5+.05+raise*.6,leg*.11,.31+raise*.5];
       const hip=[0,leg*.09,.52];
@@ -12608,11 +12748,13 @@ class CharacterRenderer {
     }
     {
       const wind=.028*Math.sin(game.time*2.35+a.x*.9+a.y*.7);
-      const trail=moving?(combat.sprinting?(longCoat?.31:.17):.09):.013;
+      const trail=.013+(combat.sprinting?(longCoat?.3:.16):.08)*pace+Math.max(0,-drift.front)*.7;
+      const lift=Math.max(0,-drift.front)*.35;
       for(const wing of [-1,1]){
-        const sway=wind+.03*Math.sin(game.time*(moving?11:3)+wing);
-        const hem=(longCoat?.16:.3)-Math.abs(stride)*.15;
-        kit.shade([[-.13,wing*.05,.9],[-.15,wing*.24,.86],[-.27-trail+sway,wing*.27,hem],[-.3-trail+sway,wing*.05,hem-.03]],cloth);
+        const sway=wind+.03*Math.sin(game.time*(3+8*pace)+wing);
+        const hem=(longCoat?.16:.3)-Math.abs(stride)*.15+lift;
+        const swing=drift.side*.55;
+        kit.shade([[-.13,wing*.05,.9],[-.15,wing*.24,.86],[-.27-trail+sway,wing*.27+swing,hem],[-.3-trail+sway,wing*.05+swing,hem-.03]],cloth);
       }
     }
     const skirtLow=longCoat?.2:.33;
@@ -12635,8 +12777,11 @@ class CharacterRenderer {
     }
     kit.lathe([0,0,.92],[0,0,.995],[[0,.145],[.5,.13],[1,.1]],scarfColors,{ratio:1.12,seg:10});
     {
-      const flutter=.054*Math.sin(game.time*4.3)+Math.abs(stride)*.36;
-      kit.shade([[-.1,-.09,.99],[-.14,-.02,.97],[-.42-flutter,-.06,.74],[-.5-flutter,-.15,.56],[-.33-flutter,-.15,.8]],scarfColors);
+      const flutter=.054*Math.sin(game.time*4.3)+Math.abs(stride)*.36+Math.max(0,-drift.front)*.9;
+      const rise=Math.max(0,-drift.front)*.45;
+      const swing=drift.side*.8+.03*Math.sin(game.time*3.1);
+      kit.shade([[-.1,-.09,.99],[-.14,-.02,.97],[-.42-flutter,-.06+swing*.6,.74+rise*.6],[-.5-flutter,-.15+swing,.56+rise],
+        [-.33-flutter,-.15+swing*.7,.8+rise*.5]],scarfColors);
     }
     kit.blob([0,-.235,.9],.11,.1,.08,metal,{seg:10,shape:[[0,.75],[.3,1],[.6,.92],[.85,.62],[1,0]]});
     kit.lathe([0,-.26,.8],[0,-.28,.86],[[0,.12],[1,.12]],metal,{seg:9,ratio:1.05,arc:[-Math.PI*1.1,.1]});
@@ -12674,7 +12819,7 @@ class CharacterRenderer {
       }else if(side===-1 && offWeapon){
         hand=gripFor(offWeapon,-1);
       }else{
-        const swing=moving?-stride*side*1.4:0;
+        const swing=-stride*side*1.4;
         hand=[.07+swing,side*.27,.5];
       }
       const reach=[hand[0]-shoulder[0],hand[1]-shoulder[1],hand[2]-shoulder[2]];
@@ -12903,10 +13048,14 @@ class CharacterRenderer {
     const focus=gaze?clamp(gaze.age/gaze.charge,0,1):0;
     const recoil=aftershock?.age<.34?1-aftershock.age/.34:0;
     const brace=gaze?Math.sin(focus*Math.PI)*.17+focus*.13:.13*recoil+.095*Math.sin(recoil*Math.PI);
-    const facingAngle=facing(foe,gaze?.target??game.player);
+    const motion=figureMotion(foe,game.time);
+    const facingAngle=figureTurn(motion,facing(foe,gaze?.target??game.player),small?12:7,Boolean(gaze||foe.windup>0||foe.impact>0));
     const c=Math.cos(facingAngle),s=Math.sin(facingAngle);
     const launchHeight=foe.hop>0?Math.sin(foe.hop/.48*Math.PI)*.82:0;
-    const step=gaze||foe.windup>0||foe.recovery>0?0:Math.sin(game.time*(small?17:10))*.105;
+    const walking=figureBlend(motion,'walk',!gaze && foe.windup<=0 && foe.recovery<=0 && motion.speed>.25?1:0,6);
+    const step=Math.sin(game.time*(small?17:10))*.105*walking;
+    const squash=figureLocal(motion,facingAngle).squash*.09;
+    const heave=Math.sin(game.time*1.7+foe.x*1.3)*.018*(1-walking);
     const charge=foe.windup>0?1-foe.windup/(foe.windupLength||1):0;
     const slam=foe.impact>0?foe.impact/.27:0;
     const pose=charge*(small?.18:.47)-(foe.stagger>0?.23:0);
@@ -12919,8 +13068,10 @@ class CharacterRenderer {
     const glow=foe.windup>0?'#fff2bf':small?'#1e3a3c':'#ffb266';
     const stone=[figureTint(rock[0],'#fff4dd',.2),...rock];
     const k=scaleFactor;
-    const kit=figureKit(sceneRenderer,(f,side,h)=>[foe.x+(c*f-s*side)*k,foe.y+(s*f+c*side)*k,foe.elevation+launchHeight+h*k],
-      {flash:foe.flash?1:0,outline:'#0d1114'});
+    const kit=figureKit(sceneRenderer,(f,side,h)=>{
+      const sway=h>.45?heave*(h-.45):0;
+      return [foe.x+(c*f-s*side*(1+squash*.6))*k,foe.y+(s*f+c*side*(1+squash*.6))*k,foe.elevation+launchHeight+(h*(1-squash)+sway)*k];
+    },{flash:foe.flash?1:0,outline:'#0d1114'});
     const raider=foe.bossId==='ford-raider',keeper=foe.bossId==='eye-keeper',archive=foe.bossId==='archive-keeper';
     const lean=-charge*.16+slam*.2+brace*.2;
     const raise=small?charge*.5:charge*1.05;
@@ -13046,8 +13197,11 @@ class CharacterRenderer {
     const flight=foe.lunge>0?1-foe.lunge/move.lunge:0;
     const lift=this.foeLift(foe);
     const landing=foe.impact>0?Math.sin(foe.impact*Math.PI/.26)*.12:0;
-    const angle=attacking?foe.attackDirection:facing(foe,game.player);
+    const motion=figureMotion(foe,game.time);
+    const angle=figureTurn(motion,attacking?foe.attackDirection:facing(foe,game.player),11,attacking);
     const c=Math.cos(angle),s=Math.sin(angle);
+    const squash=figureLocal(motion,angle).squash*.1;
+    const breath=Math.sin(game.time*2.6+foe.x*2)*.012;
     const gait=(foe.gait||0)*2;
     const tuck=charge*charge*.22+landing;
     const body=grasshopper?.55-tuck:spider?.44-tuck*.35:.65-tuck*.29;
@@ -13057,7 +13211,10 @@ class CharacterRenderer {
     const top=flash?'#fff3cf':grasshopper?'#a6ab67':spider?'#85948e':'#b98d5e';
     const eye=charge>.4?'#fff0b5':grasshopper?'#e7ab5e':spider?'#d4e5ac':'#f3885c';
     const ramp=[figureTint(top,'#fff6e0',.18),top,mid,dark];
-    const kit=figureKit(r,(u,v,z)=>[foe.x+c*u-s*v,foe.y+s*u+c*v,foe.elevation+lift+z],{flash:flash?1:0,outline:'#090c0f'});
+    const kit=figureKit(r,(u,v,z)=>{
+      const swell=z>.2?breath*(z-.2)*2:0;
+      return [foe.x+c*u-s*v*(1+squash*.5),foe.y+s*u+c*v*(1+squash*.5),foe.elevation+lift+z*(1-squash)+swell];
+    },{flash:flash?1:0,outline:'#090c0f'});
     const legLine=(points,size,color=dark)=>kit.line(points,color,size);
     r.ring(foe,grasshopper?.43:.5,'#080e135d');
     const beetle=!spider && !grasshopper;
@@ -13239,6 +13396,12 @@ class GlyphRenderer {
     this.game=game;
     this.samples=document.createElement('canvas');
     this.sampler=this.samples.getContext('2d',{willReadFrequently:true});
+    this.shrink=document.createElement('canvas');
+    this.shrinkContext=this.shrink.getContext('2d',{willReadFrequently:false});
+    this.captured={scene:null,terrain:null};
+    this.pending={scene:false,terrain:false};
+    this.aligned={scene:null,terrain:null};
+    this.deferred=typeof createImageBitmap==='function';
     this.glyphLayer=document.createElement('canvas');
     this.layerContext=this.glyphLayer.getContext('2d');
     this.surfaceLayer=document.createElement('canvas');
@@ -13280,7 +13443,7 @@ class GlyphRenderer {
     const x0=anchorX-colOffset*cellWidth,y0=anchorY-rowOffset*cellHeight;
     this.grid={columns,rows,blend,cellWidth,cellHeight,colOffset,rowOffset,x0,y0};
     this.actorInk.fill(0);
-    if(blend>.24) this.terrainPixels=this.sampleScene();
+    if(blend>.24) this.terrainPixels=this.sampleScene('terrain');
   }
 
   markActor(actor,height,radius){
@@ -13305,12 +13468,56 @@ class GlyphRenderer {
     }
   }
 
-  sampleScene(){
-    const {columns,rows,x0,y0,cellWidth,cellHeight}=this.grid;
+  sampleScene(kind='scene'){
+    const {columns,rows,x0,y0,cellWidth,cellHeight,colOffset,rowOffset}=this.grid;
     const r=this.game.sceneRenderer;
-    this.sampler.clearRect(0,0,columns,rows);
-    this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
-    return this.sampler.getImageData(0,0,columns,rows).data;
+    const stored=this.captured[kind];
+    const area=this.game.area().id;
+    this.frame=(this.frame??0)+(kind==='scene'?1:0);
+    const fits=stored && stored.area===area && this.frame-stored.frame<5 && stored.columns===columns && stored.rows===rows &&
+      Math.abs(stored.cellWidth-cellWidth)<.001 && Math.abs(stored.colOffset-colOffset)<columns*.2 && Math.abs(stored.rowOffset-rowOffset)<rows*.2;
+    if(!this.deferred || !fits){
+      this.sampler.clearRect(0,0,columns,rows);
+      this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
+      const data=this.sampler.getImageData(0,0,columns,rows).data;
+      this.captured[kind]={data,columns,rows,cellWidth,colOffset,rowOffset,area,frame:this.frame};
+      return data;
+    }
+    if(!this.pending[kind]){
+      if(this.shrink.width!==columns || this.shrink.height!==rows){
+        this.shrink.width=columns;
+        this.shrink.height=rows;
+      }
+      this.shrinkContext.clearRect(0,0,columns,rows);
+      this.shrinkContext.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
+      this.pending[kind]=true;
+      const meta={columns,rows,cellWidth,colOffset,rowOffset,area,frame:this.frame};
+      createImageBitmap(this.shrink).then(bitmap=>{
+        if(this.samples.width!==meta.columns || this.samples.height!==meta.rows){
+          this.samples.width=meta.columns;
+          this.samples.height=meta.rows;
+        }
+        this.sampler.clearRect(0,0,meta.columns,meta.rows);
+        this.sampler.drawImage(bitmap,0,0);
+        bitmap.close?.();
+        this.captured[kind]={...meta,data:this.sampler.getImageData(0,0,meta.columns,meta.rows).data};
+      },()=>{this.deferred=false;}).finally(()=>{this.pending[kind]=false;});
+    }
+    const shiftX=stored.colOffset-colOffset,shiftY=stored.rowOffset-rowOffset;
+    if(!shiftX && !shiftY) return stored.data;
+    let target=this.aligned[kind];
+    if(!target || target.length!==stored.data.length) target=this.aligned[kind]=new Uint8ClampedArray(stored.data.length);
+    for(let row=0;row<rows;row++){
+      const source=Math.min(rows-1,Math.max(0,row+shiftY))*columns;
+      for(let col=0;col<columns;col++){
+        const from=(source+Math.min(columns-1,Math.max(0,col+shiftX)))*4,to=(row*columns+col)*4;
+        target[to]=stored.data[from];
+        target[to+1]=stored.data[from+1];
+        target[to+2]=stored.data[from+2];
+        target[to+3]=stored.data[from+3];
+      }
+    }
+    return target;
   }
 
   startSurfaceInk(){

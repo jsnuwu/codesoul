@@ -4,6 +4,11 @@ import { hillside, hillRadius } from "./landscape.js";
 import { returnLamps } from "./data.js";
 const quietWater=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+export function windAt(time,x,y){
+  const calm=quietWater?.matches?.3:1;
+  return (Math.sin(time*1.72+x*.39+y*.61)*.06+Math.sin(time*.61+x*.13-y*.08)*.055+Math.sin(time*2.9+x*.83-y*.4)*.012)*calm;
+}
+
 const hillSamples=Array.from({length:6},(_,band)=>
   Array.from({length:40},(_,i)=>{
     const angle=i*Math.PI*2/40;
@@ -138,7 +143,17 @@ export class TerrainRenderer {
     const ctx=sceneRenderer.ctx;
     const seed=Math.abs(x*71+y*139+x*y*11);
     const light=['#697d49','#84935e','#9ba568','#adb579'][shade];
-    const wind=Math.sin(time*1.72+x*.39+y*.61)*.105;
+    const wind=windAt(time,x+.5,y+.5)*1.25;
+    const {player}=this.game;
+    const pet=this.game.combat.companion.actor;
+    const push=(actor,u,v)=>{
+      if(!actor) return [0,0];
+      const dx=u-actor.x,dy=v-actor.y,gap=Math.hypot(dx,dy);
+      if(gap>.55 || gap<.001) return [0,0];
+      const strength=(1-gap/.55)*.09;
+      return [dx/gap*strength,dy/gap*strength];
+    };
+    const near=Math.hypot(x+.5-player.x,y+.5-player.y)<1.3 || pet && Math.hypot(x+.5-pet.x,y+.5-pet.y)<1.3;
     ctx.lineWidth=Math.max(.5,sceneRenderer.scale*.012);
     for(let band=0;band<2;band++){
       ctx.strokeStyle=band?light:'#455944';
@@ -149,7 +164,9 @@ export class TerrainRenderer {
         const v=y+.07+(key*43%97)*.0086;
         const height=.075+(key*13%9)*.025;
         const root=sceneRenderer.project(u,v,.01);
-        const tip=sceneRenderer.project(u+wind+(i%3-1)*.025,v-.015,height);
+        const flutter=Math.sin(time*(2.6+key%5*.31)+key)*.014;
+        const [pushX,pushY]=near?push(player,u,v).map((value,k)=>value+push(pet,u,v)[k]):[0,0];
+        const tip=sceneRenderer.project(u+wind+flutter+pushX+(i%3-1)*.025,v-.015+pushY,height-Math.hypot(pushX,pushY)*.35);
         ctx.moveTo(...root);
         ctx.quadraticCurveTo(root[0]+(tip[0]-root[0])*.25,tip[1]+(root[1]-tip[1])*.30,...tip);
       }
@@ -285,9 +302,11 @@ export class TerrainRenderer {
       [x-.35,y-.14,1.55,x-.74,y+.14,2.12,.061],
       [x+.29,y-.04,1.82,x+.76,y-.31,2.31,.048]
     ];
+    const sway=windAt(game.time,x,y)*.9;
+    const bend=height=>sway*Math.pow(Math.max(0,height)/2.3,1.6);
     sceneRenderer.ctx.lineCap='round';
     for(const [a,b,z,c,d,v,w] of branches){
-      const from=sceneRenderer.project(a,b,z+ground),to=sceneRenderer.project(c,d,v+ground);
+      const from=sceneRenderer.project(a+bend(z),b,z+ground),to=sceneRenderer.project(c+bend(v),d,v+ground);
       sceneRenderer.ctx.strokeStyle='#59463a';
       sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*w);
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(...from);sceneRenderer.ctx.lineTo(...to);sceneRenderer.ctx.stroke();
@@ -302,8 +321,8 @@ export class TerrainRenderer {
       [-.1,-.17,2.55,.61,.49], [.16,-.02,2.71,.42,.34]
     ];
     leaves.forEach(([u,v,z,rx,ry],i)=>{
-      const breeze=Math.sin(game.time*1.25+i*.61)*.038;
-      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v,z+ground);
+      const breeze=bend(z)+Math.sin(game.time*(1.9+i*.17)+i*.61+x)*.022;
+      const [cx,cy]=sceneRenderer.project(x+u+breeze,y+v+breeze*.3,z+ground);
       const points=[];
       for(let n=0;n<14;n++){
         const a=n*Math.PI/7;
@@ -336,7 +355,7 @@ export class TerrainRenderer {
           const ly=cy+Math.sin(a)*ry*scale*distance;
           const size=scale*(.024+scenicHash(leaf,i+tone*5)*.064);
           ctx.moveTo(lx+size,ly);
-          ctx.ellipse(lx,ly,size,size*.55,a+.8,0,Math.PI*2);
+          ctx.ellipse(lx,ly,size,size*.55,a+.8+Math.sin(game.time*2.4+leaf*1.7+i)*.2,0,Math.PI*2);
         }
         ctx.fill();
       }
@@ -596,7 +615,8 @@ export class TerrainRenderer {
     this.block(x-.09,y-.09,z,.18,.18,.66,['#62574a','#43392f','#3b372f']);
     const [px,py]=sceneRenderer.project(x,y,z+.74);
     const ctx=sceneRenderer.ctx;
-    const r=Math.max(2,sceneRenderer.scale*(.16+Math.sin(time*7+x)*.02));
+    const flicker=quietWater?.matches?0:Math.sin(time*7.3+x)*.012+Math.sin(time*13.1+y*3)*.008+Math.sin(time*23.7+x*5)*.004;
+    const r=Math.max(2,sceneRenderer.scale*(.16+flicker));
     const glow=ctx.createRadialGradient(px,py,0,px,py,r);
     glow.addColorStop(0,'#fff1c3');
     glow.addColorStop(.34,'#f3bf75b0');
