@@ -228,6 +228,9 @@ export class GameInterface {
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
     const move=item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
       item.style==='maul'?' · 55 % mehr Haltungsschaden im Konterfenster.':
+      item.tipBonus?' · +18 % Schaden mit der Speerspitze auf Distanz.':
+      item.model==='greatsword'?' · Schwere Hiebe verursachen mehr Haltungsschaden.':
+      item.model==='scythe'?' · Weiter Schwung gegen mehrere Gegner.':
       item.block?' · '+this.game.input.label('guard')+' halten. Fängt Treffer von vorne ab. Schwere Hiebe kosten mehr Ausdauer.':'';
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m'+move;

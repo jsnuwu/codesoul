@@ -544,10 +544,10 @@ const weaponGrades=[
 ];
 
 const weaponFamilies={
-  greatsword:{name:'Großschwert',damage:[38,49,61,75,90,109],reach:2.70,cost:34,duration:.72,impact:.32,arc:1.28},
-  sword:{name:'Schwert',damage:[26,35,45,56,69,85],reach:2.16,cost:20,duration:.42,impact:.23,arc:.98},
-  spear:{name:'Speer',damage:[25,33,42,52,64,78],reach:3.26,cost:21,duration:.47,impact:.24,arc:.44},
-  scythe:{name:'Sense',damage:[33,44,55,67,81,98],reach:2.87,cost:29,duration:.60,impact:.29,arc:1.48}
+  greatsword:{name:'Großschwert',damage:[38,49,61,75,90,109],reach:2.70,cost:34,duration:.76,impact:.32,arc:1.28,postureBonus:1.30},
+  sword:{name:'Schwert',damage:[26,35,45,56,69,85],reach:2.16,cost:20,duration:.39,impact:.19,arc:.98},
+  spear:{name:'Speer',damage:[25,33,42,52,64,78],reach:3.26,cost:21,duration:.47,impact:.24,arc:.44,tipBonus:1.18},
+  scythe:{name:'Sense',damage:[33,44,55,67,81,98],reach:2.87,cost:29,duration:.64,impact:.31,arc:1.62}
 };
 
 const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([model,{name,damage,...attack}])=>
@@ -606,7 +606,7 @@ const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
   const recovery={...base,duration:base.duration-removed};
   if(base.strikes) recovery.strikes=base.strikes.map(strike=>({...strike,impact:strike.impact-removed}));
   else recovery.impact=base.impact-removed;
-  return [id,{impact:{...base,postureBonus:1.35},recovery}];
+  return [id,{impact:{...base,postureBonus:(base.postureBonus??1)*1.35},recovery}];
 }));
 
 function forgedWeapon(id,path){
@@ -5829,19 +5829,21 @@ class Combat {
     const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
-      if(!foe.hop && game.world.sameCombatSpace(foe) && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
+      const gap=distance(game.player,foe);
+      if(!foe.hop && game.world.sameCombatSpace(foe) && gap<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         const riposte=poised&&!hit;
         const fire=heated&&!hit;
         const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
         const puncture=weapon.style==='rapier' && opening;
         const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
-        const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
+        const tip=weapon.tipBonus && gap>=strike.reach*.75;
+        const total=(tip?Math.round(damage*weapon.tipBonus):damage)+(riposte?12:fire?10:0)+(puncture?5:0);
         if(workshop){
           foe.flash=.22;
           workshop.damage+=total;
           workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
-        }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
         quickCounter ||= puncture;
         hit=true;
       }
@@ -5860,7 +5862,7 @@ class Combat {
       }
       const heavy=weapon.style==='maul'||this.swingWeapon==='axe'||weapon.model==='greatsword';
       const thrust=weapon.style==='rapier'||weapon.model==='spear';
-      this.hitStop=heavy?.083:thrust?.022:.033;
+      this.hitStop=weapon.model==='greatsword'?.095:heavy?.083:weapon.model==='scythe'?.057:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
     }
   }
@@ -6020,7 +6022,35 @@ class Combat {
 const weaponLengths={sword:1.08,greatsword:1.48,spear:1.46,scythe:1.25};
 const wrap=['#3b2f33','#1b1619'];
 const shaft=['#2f2c35','#141318'];
+const binding=['#62514d','#34282b'];
 const weaponMeshes=new WeakMap();
+const attackPoses={
+  sword:{draw:.56,sweep:1.02,pull:.13,reach:.19,lift:.15,drop:.02,twist:.22},
+  greatsword:{draw:1.22,sweep:1.26,pull:.16,reach:.26,lift:.46,drop:.05,twist:.39},
+  spear:{draw:.10,sweep:.24,pull:.26,reach:.46,lift:.11,drop:.01,twist:.14},
+  scythe:{draw:1.45,sweep:1.57,pull:.19,reach:.22,lift:.28,drop:.14,twist:.44}
+};
+
+function weaponAttackPose(weapon,remaining){
+  const pose=attackPoses[weapon.model];
+  if(!pose||remaining<=0) return null;
+  const ease=value=>{
+    const t=clamp(value,0,1);
+    return t*t*(3-2*t);
+  };
+  const approach=(weapon.duration-remaining)/(weapon.duration-weapon.impact);
+  const release=ease((approach-.64)/.36);
+  const recovery=ease((weapon.impact-remaining)/weapon.impact);
+  const load=ease(approach/.64)*(1-release);
+  const drive=release*(1-recovery);
+  return {
+    angle:pose.sweep*drive-pose.draw*load,
+    front:pose.reach*drive-pose.pull*load,
+    lift:pose.lift*load-pose.drop*drive,
+    twist:pose.twist*(drive-load),
+    drive,load
+  };
+}
 
 function swordBlade(length,rapier=false){
   const slim=rapier?.62:1;
@@ -6050,6 +6080,14 @@ function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,weapon.col
     face([[depth+.01,-.03,.06],[depth+.05,0,.075],[depth+.01,.03,.06],[depth-.03,0,.05]],shine);
   }
 
+  function grip(start,end,radius){
+    strip(start,end,radius,radius*.92,wrap);
+    for(let i=0;i<5;i++){
+      const x=start+.028+i*(end-start-.05)/5;
+      strip(x,x+.012,radius*1.04,radius,binding);
+    }
+  }
+
   function blade(sections){
     for(let i=1;i<sections.length;i++){
       const [a,r,y,z]=sections[i-1],[b,s,v,h]=sections[i];
@@ -6068,18 +6106,20 @@ function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,weapon.col
 
   if(model==='greatsword'){
     const tip=Math.max(length,1.08);
-    strip(-.3,.17,.03,.028,wrap);
+    grip(-.3,.17,.033);
     face([[-.33,-.04,.02],[-.28,0,.04],[-.33,.04,.02],[-.38,0,.015]],dark);
     guard(.2,.15);
-    blade([[.2,.078,0,.022],[.32,.088,0,.03],[.7,.082,0,.055],[tip-.16,.07,0,.08],[tip,0,0,.095]]);
+    blade([[.2,.078,0,.022],[.32,.118,0,.03],[.7,.108,0,.055],[tip-.19,.082,0,.08],[tip,0,0,.095]]);
   }else if(model==='spear'){
     strip(-.28,length-.24,.026,.02,shaft);
+    grip(-.13,.14,.030);
     for(const ring of [-.2,.32,length-.3]) strip(ring,ring+.05,.032,.032,[light,dark]);
     face([[length-.28,-.12,.03],[length-.2,-.03,.04],[length-.2,.03,.04],
       [length-.28,.12,.03],[length-.24,0,.03]],dark);
     blade([[length-.25,.024,0,.04],[length-.17,.07,0,.05],[length-.08,.06,0,.065],[length+.12,0,0,.09]]);
   }else if(model==='scythe'){
     strip(-.34,length,.03,.026,shaft);
+    grip(-.17,.23,.033);
     strip(-.34,-.26,.034,.03,[light,dark]);
     strip(length-.12,length+.02,.036,.034,[light,dark]);
     const outer=[[length,0],[length+.06,-.14],[length+.04,-.32],[length-.06,-.5],[length-.24,-.66]];
@@ -6094,9 +6134,10 @@ function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,weapon.col
         [e+(a-e)*.18,f+(b-f)*.18,z+.008]],glow);
     }
     face([[length-.02,.02,.08],[length+.06,.1,.08],[length+.02,.03,.09]],edge);
+    face([[length-.055,-.075,.095],[length-.115,-.113,.102],[length-.15,-.068,.085]],light);
   }else{
     const rapier=weapon.style==='rapier';
-    strip(-.14,.14,.026,.023,wrap);
+    grip(-.14,.14,.026);
     face([[-.17,-.035,.018],[-.13,0,.03],[-.17,.035,.018],[-.21,0,.012]],dark);
     guard(rapier?.12:.16,.12);
     blade(swordBlade(length,rapier));
@@ -6739,6 +6780,9 @@ class GameInterface {
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
     const move=item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
       item.style==='maul'?' · 55 % mehr Haltungsschaden im Konterfenster.':
+      item.tipBonus?' · +18 % Schaden mit der Speerspitze auf Distanz.':
+      item.model==='greatsword'?' · Schwere Hiebe verursachen mehr Haltungsschaden.':
+      item.model==='scythe'?' · Weiter Schwung gegen mehrere Gegner.':
       item.block?' · '+this.game.input.label('guard')+' halten. Fängt Treffer von vorne ab. Schwere Hiebe kosten mehr Ausdauer.':'';
     return (item===weapons.fists?'Unbewaffnet':weaponTiers[item.tier].name)+' · '+damage+' Schaden · '+item.cost+' AP · '+
       item.reach.toLocaleString('de-DE')+' m'+move;
@@ -10994,6 +11038,51 @@ class SceneRenderer {
     ctx.globalAlpha=1;
   }
 
+  drawWeaponTrail(weapon,opacity=1){
+    const {game,ctx,scale}=this;
+    const elapsed=weapon.impact-game.attack;
+    const duration=weapon.model==='spear'?.15:.19;
+    const phase=clamp((elapsed+.035)/duration,0,1);
+    if(!game.attack || elapsed<-.035 || phase>=1 || !game.profile.effectStrength) return;
+    const {player,aim,combat}=game;
+    const thrust=weapon.model==='spear';
+    const heavy=weapon.model==='greatsword'||weapon.model==='scythe';
+    const reach=weapon.reach;
+    const angleAt=t=>aim+(thrust?0:(t*2-1)*weapon.arc*combat.swingSide);
+    const point=(angle,distance,height)=>this.project(player.x+Math.cos(angle)*distance,
+      player.y+Math.sin(angle)*distance,player.elevation+height);
+    const brightness=Math.sin(phase*Math.PI)**.56*game.profile.effectStrength/100*opacity;
+    const tip=point(aim,reach,.67);
+    ctx.save();
+    ctx.globalAlpha*=brightness;
+    ctx.lineCap='round';
+    if(thrust){
+      const tail=Math.max(.24,phase*.69);
+      this.polygon([point(aim-.047,reach*tail,.62),tip,point(aim+.047,reach*tail,.62)],weapon.color+'60');
+      ctx.beginPath();
+      ctx.moveTo(...point(aim,reach*tail,.62));
+      ctx.lineTo(...tip);
+    }else{
+      const front=clamp(.17+phase*1.72,0,1);
+      const back=Math.max(0,front-.54);
+      const outer=[],inner=[];
+      for(let i=0;i<=12;i++){
+        const u=i/12,t=back+(front-back)*u,angle=angleAt(t);
+        const height=.82-t*(heavy?.39:.18);
+        const radius=reach*(.90+.10*Math.sin(t*Math.PI));
+        outer.push(point(angle,radius,height));
+        inner.unshift(point(angle,radius*(1-(heavy?.23:.15)*Math.sin(u*Math.PI)),height-.045));
+      }
+      this.polygon([...outer,...inner],weapon.color+'55');
+      ctx.beginPath();
+      outer.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    }
+    ctx.lineWidth=Math.max(.85,scale*(heavy?.035:.024));
+    ctx.strokeStyle=weapon.metal[2];
+    ctx.stroke();
+    ctx.restore();
+  }
+
   draw(dt) {
     const game = this.game;
     const sceneRenderer = this;
@@ -11070,9 +11159,10 @@ class SceneRenderer {
       }
     }
     const swing=combat.swingSpec;
-    if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
+    if(swing.model) this.drawWeaponTrail(swing);
+    else if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
-        const thrust=swing.style==='rapier'||swing.model==='spear';
+        const thrust=swing.style==='rapier';
         const a=game.aim+(i-6)*(thrust?.023:swing.technique?(swing.arc??.9)/6:.15);
         const reach=swing.reach*(thrust?.30+i*.052:swing.technique?.91:.8);
         sceneRenderer.glyph(game.player.x+reach*Math.cos(a),game.player.y+reach*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
@@ -11195,6 +11285,7 @@ class SceneRenderer {
     typography.finishSurfaceInk();
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
+      if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);
       for(const foe of game.foes){
         const tell=foe.intent?.kind==='frostDive'?foe.intent:foe;
         if(!world.sameCombatSpace(foe) || !this.windingUp(foe) || this.worldReveal.visibility(tell.x,tell.y)<.13) continue;
@@ -12316,13 +12407,15 @@ class CharacterRenderer {
     const drift=figureLocal(motion,direction);
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
-    const fencing=game.attack>0 && (activeWeapon.style==='rapier' || activeWeapon.model==='spear');
+    const fencing=game.attack>0 && activeWeapon.style==='rapier';
+    const attackPose=weaponAttackPose(activeWeapon,game.attack);
+    const clothPose=attackPose && weaponAttackPose(activeWeapon,Math.min(activeWeapon.duration,game.attack+.055));
     const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
     const gleveThrust=usingGleve||fencing?Math.sin(clamp((thrustStart-game.attack)/.29,0,1)*Math.PI):0;
     const gleveSwing=usingGleve?clamp((.70-game.attack)/.29,0,1):0;
     const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
-    const twist=(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
-    const weight=usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
+    const twist=attackPose?attackPose.twist*combat.swingSide:(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
+    const weight=attackPose?attackPose.front*.36:usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
     const stride=Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.25:.17)*pace;
     const lean=clamp(drift.speed*.016,0,.085)*pace-drift.front*.25;
     const squash=drift.squash*.075;
@@ -12352,12 +12445,12 @@ class CharacterRenderer {
       {flash:a.flash?1:0,ink:46});
     const breathe=!game.roll && !game.attack ? Math.sin(game.time*(2.35+5.65*pace))*(.009+.009*pace) : 0;
     function point(side,front,height){
-      if(usingGleve||fencing){
+      if(usingGleve||fencing||attackPose){
         const upper=clamp(height/.84,0,1);
         const lean=twist*upper;
         const c=Math.cos(lean),s=Math.sin(lean);
         [side,front]=[side*c+front*s,front*c-side*s+weight*(.28+upper*.72)];
-        height-=gleveThrust*.066*upper;
+        height-=(attackPose?attackPose.load*.105+attackPose.drive*.035:gleveThrust*.066)*upper;
       }
       front+=lean*Math.max(0,height-.3);
       side*=1+squash*.6;
@@ -12376,7 +12469,8 @@ class CharacterRenderer {
     }
     sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
-      const step=usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
+      const step=attackPose?(leg===combat.swingSide?.25:-.12)*attackPose.drive-.07*attackPose.load:
+        usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
       const raise=Math.max(0,Math.sin(game.time*(use?9:combat.sprinting?21:15)+(leg>0?Math.PI*.5:-Math.PI*.5)))*.07*pace;
       const ankle=[foot,leg*.115,.1+raise];
@@ -12399,11 +12493,15 @@ class CharacterRenderer {
       for(let i=0;i<strips;i++){
         const left=edge(i),right=edge(i+1);
         const phase=game.time*(3.2+7*pace)+i*1.3;
-        const sway=wind+.035*Math.sin(phase)+drift.side*.5*(1+i*.08);
-        const hem=(longCoat?.08:.14)+((i*7)%3)*.05-Math.abs(stride)*.1+lift*(.8+i%2*.4);
+        const drag=(clothPose?.twist??0)*combat.swingSide;
+        const sway=wind+.035*Math.sin(phase)+drift.side*.5*(1+i*.08)-drag*.55;
+        const hem=(longCoat?.08:.14)+((i*7)%3)*.05-Math.abs(stride)*.1+lift*(.8+i%2*.4)+Math.abs(drag)*.26;
         const back=-.32-trail*(1+(i%3)*.15);
-        kit.shade([[-.15,left*.9,.9],[-.15,right*.9,.9],[back+sway,right*1.12+sway*.4,hem+.05],
-          [back-.04+sway,(left+right)*.56+sway*.4,hem-.03],[back+sway,left*1.12+sway*.4,hem+.06]],cloth);
+        const seamLeft=[(back-.15)*.5+sway*.18,left+sway*.23,.57+Math.abs(drag)*.12];
+        const seamRight=[(back-.15)*.5+sway*.18,right+sway*.23,.57+Math.abs(drag)*.12];
+        kit.shade([[-.15,left*.9,.9],[-.15,right*.9,.9],seamRight,seamLeft],cloth);
+        kit.shade([seamLeft,seamRight,[back+sway,right*1.12+sway*.62,hem+.05],
+          [back-.04+sway,(left+right)*.56+sway*.62,hem-.03],[back+sway,left*1.12+sway*.62,hem+.06]],cloth);
       }
     }
     const skirtLow=longCoat?.18:.27;
@@ -12445,6 +12543,7 @@ class CharacterRenderer {
         return [.24+bash*.48-hit*.15,(raised?.05:.37)-.06,(raised?.99:.65)+bash*.12-buckled*.22];
       }
       const swinging=game.attack && combat.swingSide===side;
+      if(swinging && attackPose) return [.22+attackPose.front,side*(.335+.07*attackPose.load-.14*attackPose.drive),.61+attackPose.lift];
       const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
       const thrust=(glaive||weapon.style==='rapier'||weapon.model==='spear') && swinging?gleveThrust:0;
       const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
@@ -12469,7 +12568,7 @@ class CharacterRenderer {
         hand=gripFor(offWeapon,-1);
       }else{
         const swing=-stride*side*1.4;
-        hand=[.07+swing,side*.27,.5];
+        hand=attackPose?[.07-.14*attackPose.drive,side*(.27+.11*attackPose.load),.5+.2*attackPose.load]:[.07+swing,side*.27,.5];
       }
       const reach=[hand[0]-shoulder[0],hand[1]-shoulder[1],hand[2]-shoulder[2]];
       const span=Math.hypot(...reach);
@@ -12545,18 +12644,19 @@ class CharacterRenderer {
         swing=side*(-1.43+2.86*sweep*sweep*(3-2*sweep))*(1-align);
       }
       if(stabbing && swinging) swing=side*(-.22)*(1-gleveThrust);
-      const thrust=(glaive||stabbing) && swinging?gleveThrust:0;
-      const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       const driving=swinging && weapon.technique==='Glockenbrecher'?clamp((game.attack-weapon.impact)/.3,0,1):0;
+      const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       swing-=side*(raising*.92+driving*.73);
-      const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13+raising*.38+driving*.44);
+      if(swinging && attackPose) swing=side*(attackPose.angle-.28);
+      const [front,across,height]=gripFor(weapon,side);
+      const grip=point(across,front,height);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
       const model=weapon.model??(weapon===weapons.axe||weapon.style==='maul'?'greatsword':
         weapon===weapons.spear||weapon.style==='pike'?'spear':
         glaive||weapon.style==='hook'?'scythe':'sword');
       const broad=weapon.model==='greatsword'||weapon.model==='scythe';
-      const pitch=broad?(swinging?clamp((game.attack-weapon.impact)/.34,-.32,1)*.44:.21):weapon.model?.08:0;
+      const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.model?.08:0;
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch];
       if(weapon===weapons.ember){
         const sections=swordBlade(weapon.length);

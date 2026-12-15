@@ -1,6 +1,6 @@
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
-import { swordBlade, weaponMesh } from './weapon-models.js';
+import { swordBlade, weaponAttackPose, weaponMesh } from './weapon-models.js';
 
 const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
@@ -316,13 +316,15 @@ export class CharacterRenderer {
     const drift=figureLocal(motion,direction);
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
-    const fencing=game.attack>0 && (activeWeapon.style==='rapier' || activeWeapon.model==='spear');
+    const fencing=game.attack>0 && activeWeapon.style==='rapier';
+    const attackPose=weaponAttackPose(activeWeapon,game.attack);
+    const clothPose=attackPose && weaponAttackPose(activeWeapon,Math.min(activeWeapon.duration,game.attack+.055));
     const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
     const gleveThrust=usingGleve||fencing?Math.sin(clamp((thrustStart-game.attack)/.29,0,1)*Math.PI):0;
     const gleveSwing=usingGleve?clamp((.70-game.attack)/.29,0,1):0;
     const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
-    const twist=(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
-    const weight=usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
+    const twist=attackPose?attackPose.twist*combat.swingSide:(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
+    const weight=attackPose?attackPose.front*.36:usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
     const stride=Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.25:.17)*pace;
     const lean=clamp(drift.speed*.016,0,.085)*pace-drift.front*.25;
     const squash=drift.squash*.075;
@@ -352,12 +354,12 @@ export class CharacterRenderer {
       {flash:a.flash?1:0,ink:46});
     const breathe=!game.roll && !game.attack ? Math.sin(game.time*(2.35+5.65*pace))*(.009+.009*pace) : 0;
     function point(side,front,height){
-      if(usingGleve||fencing){
+      if(usingGleve||fencing||attackPose){
         const upper=clamp(height/.84,0,1);
         const lean=twist*upper;
         const c=Math.cos(lean),s=Math.sin(lean);
         [side,front]=[side*c+front*s,front*c-side*s+weight*(.28+upper*.72)];
-        height-=gleveThrust*.066*upper;
+        height-=(attackPose?attackPose.load*.105+attackPose.drive*.035:gleveThrust*.066)*upper;
       }
       front+=lean*Math.max(0,height-.3);
       side*=1+squash*.6;
@@ -376,7 +378,8 @@ export class CharacterRenderer {
     }
     sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
-      const step=usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
+      const step=attackPose?(leg===combat.swingSide?.25:-.12)*attackPose.drive-.07*attackPose.load:
+        usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
       const raise=Math.max(0,Math.sin(game.time*(use?9:combat.sprinting?21:15)+(leg>0?Math.PI*.5:-Math.PI*.5)))*.07*pace;
       const ankle=[foot,leg*.115,.1+raise];
@@ -399,11 +402,15 @@ export class CharacterRenderer {
       for(let i=0;i<strips;i++){
         const left=edge(i),right=edge(i+1);
         const phase=game.time*(3.2+7*pace)+i*1.3;
-        const sway=wind+.035*Math.sin(phase)+drift.side*.5*(1+i*.08);
-        const hem=(longCoat?.08:.14)+((i*7)%3)*.05-Math.abs(stride)*.1+lift*(.8+i%2*.4);
+        const drag=(clothPose?.twist??0)*combat.swingSide;
+        const sway=wind+.035*Math.sin(phase)+drift.side*.5*(1+i*.08)-drag*.55;
+        const hem=(longCoat?.08:.14)+((i*7)%3)*.05-Math.abs(stride)*.1+lift*(.8+i%2*.4)+Math.abs(drag)*.26;
         const back=-.32-trail*(1+(i%3)*.15);
-        kit.shade([[-.15,left*.9,.9],[-.15,right*.9,.9],[back+sway,right*1.12+sway*.4,hem+.05],
-          [back-.04+sway,(left+right)*.56+sway*.4,hem-.03],[back+sway,left*1.12+sway*.4,hem+.06]],cloth);
+        const seamLeft=[(back-.15)*.5+sway*.18,left+sway*.23,.57+Math.abs(drag)*.12];
+        const seamRight=[(back-.15)*.5+sway*.18,right+sway*.23,.57+Math.abs(drag)*.12];
+        kit.shade([[-.15,left*.9,.9],[-.15,right*.9,.9],seamRight,seamLeft],cloth);
+        kit.shade([seamLeft,seamRight,[back+sway,right*1.12+sway*.62,hem+.05],
+          [back-.04+sway,(left+right)*.56+sway*.62,hem-.03],[back+sway,left*1.12+sway*.62,hem+.06]],cloth);
       }
     }
     const skirtLow=longCoat?.18:.27;
@@ -445,6 +452,7 @@ export class CharacterRenderer {
         return [.24+bash*.48-hit*.15,(raised?.05:.37)-.06,(raised?.99:.65)+bash*.12-buckled*.22];
       }
       const swinging=game.attack && combat.swingSide===side;
+      if(swinging && attackPose) return [.22+attackPose.front,side*(.335+.07*attackPose.load-.14*attackPose.drive),.61+attackPose.lift];
       const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
       const thrust=(glaive||weapon.style==='rapier'||weapon.model==='spear') && swinging?gleveThrust:0;
       const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
@@ -469,7 +477,7 @@ export class CharacterRenderer {
         hand=gripFor(offWeapon,-1);
       }else{
         const swing=-stride*side*1.4;
-        hand=[.07+swing,side*.27,.5];
+        hand=attackPose?[.07-.14*attackPose.drive,side*(.27+.11*attackPose.load),.5+.2*attackPose.load]:[.07+swing,side*.27,.5];
       }
       const reach=[hand[0]-shoulder[0],hand[1]-shoulder[1],hand[2]-shoulder[2]];
       const span=Math.hypot(...reach);
@@ -545,18 +553,19 @@ export class CharacterRenderer {
         swing=side*(-1.43+2.86*sweep*sweep*(3-2*sweep))*(1-align);
       }
       if(stabbing && swinging) swing=side*(-.22)*(1-gleveThrust);
-      const thrust=(glaive||stabbing) && swinging?gleveThrust:0;
-      const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       const driving=swinging && weapon.technique==='Glockenbrecher'?clamp((game.attack-weapon.impact)/.3,0,1):0;
+      const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       swing-=side*(raising*.92+driving*.73);
-      const grip=point(side*(.335-thrust*.19),.22+thrust*.56,.61+thrust*.13+raising*.38+driving*.44);
+      if(swinging && attackPose) swing=side*(attackPose.angle-.28);
+      const [front,across,height]=gripFor(weapon,side);
+      const grip=point(across,front,height);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
       const model=weapon.model??(weapon===weapons.axe||weapon.style==='maul'?'greatsword':
         weapon===weapons.spear||weapon.style==='pike'?'spear':
         glaive||weapon.style==='hook'?'scythe':'sword');
       const broad=weapon.model==='greatsword'||weapon.model==='scythe';
-      const pitch=broad?(swinging?clamp((game.attack-weapon.impact)/.34,-.32,1)*.44:.21):weapon.model?.08:0;
+      const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.model?.08:0;
       const pos=(u,v,z=0)=>[grip[0]+alongX*u-alongY*v,grip[1]+alongY*u+alongX*v,grip[2]+z+u*pitch];
       if(weapon===weapons.ember){
         const sections=swordBlade(weapon.length);

@@ -827,19 +827,21 @@ export class Combat {
     const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
-      if(!foe.hop && game.world.sameCombatSpace(foe) && distance(game.player,foe)<strike.reach+(poised?.16:0) &&
+      const gap=distance(game.player,foe);
+      if(!foe.hop && game.world.sameCombatSpace(foe) && gap<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         const riposte=poised&&!hit;
         const fire=heated&&!hit;
         const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
         const puncture=weapon.style==='rapier' && opening;
         const posture=(weapon.postureBonus??1)*(weapon.style==='maul' && opening?1.55:1)*(fire?1.30:1);
-        const total=damage+(riposte?12:fire?10:0)+(puncture?5:0);
+        const tip=weapon.tipBonus && gap>=strike.reach*.75;
+        const total=(tip?Math.round(damage*weapon.tipBonus):damage)+(riposte?12:fire?10:0)+(puncture?5:0);
         if(workshop){
           foe.flash=.22;
           workshop.damage+=total;
           workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
-        }else this.hurt(foe,total,riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
         quickCounter ||= puncture;
         hit=true;
       }
@@ -858,7 +860,7 @@ export class Combat {
       }
       const heavy=weapon.style==='maul'||this.swingWeapon==='axe'||weapon.model==='greatsword';
       const thrust=weapon.style==='rapier'||weapon.model==='spear';
-      this.hitStop=heavy?.083:thrust?.022:.033;
+      this.hitStop=weapon.model==='greatsword'?.095:heavy?.083:weapon.model==='scythe'?.057:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
     }
   }

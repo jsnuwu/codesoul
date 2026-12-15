@@ -1,7 +1,37 @@
+import { clamp } from './math.js';
+
 const weaponLengths={sword:1.08,greatsword:1.48,spear:1.46,scythe:1.25};
 const wrap=['#3b2f33','#1b1619'];
 const shaft=['#2f2c35','#141318'];
+const binding=['#62514d','#34282b'];
 const weaponMeshes=new WeakMap();
+const attackPoses={
+  sword:{draw:.56,sweep:1.02,pull:.13,reach:.19,lift:.15,drop:.02,twist:.22},
+  greatsword:{draw:1.22,sweep:1.26,pull:.16,reach:.26,lift:.46,drop:.05,twist:.39},
+  spear:{draw:.10,sweep:.24,pull:.26,reach:.46,lift:.11,drop:.01,twist:.14},
+  scythe:{draw:1.45,sweep:1.57,pull:.19,reach:.22,lift:.28,drop:.14,twist:.44}
+};
+
+export function weaponAttackPose(weapon,remaining){
+  const pose=attackPoses[weapon.model];
+  if(!pose||remaining<=0) return null;
+  const ease=value=>{
+    const t=clamp(value,0,1);
+    return t*t*(3-2*t);
+  };
+  const approach=(weapon.duration-remaining)/(weapon.duration-weapon.impact);
+  const release=ease((approach-.64)/.36);
+  const recovery=ease((weapon.impact-remaining)/weapon.impact);
+  const load=ease(approach/.64)*(1-release);
+  const drive=release*(1-recovery);
+  return {
+    angle:pose.sweep*drive-pose.draw*load,
+    front:pose.reach*drive-pose.pull*load,
+    lift:pose.lift*load-pose.drop*drive,
+    twist:pose.twist*(drive-load),
+    drive,load
+  };
+}
 
 export function swordBlade(length,rapier=false){
   const slim=rapier?.62:1;
@@ -31,6 +61,14 @@ export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,wea
     face([[depth+.01,-.03,.06],[depth+.05,0,.075],[depth+.01,.03,.06],[depth-.03,0,.05]],shine);
   }
 
+  function grip(start,end,radius){
+    strip(start,end,radius,radius*.92,wrap);
+    for(let i=0;i<5;i++){
+      const x=start+.028+i*(end-start-.05)/5;
+      strip(x,x+.012,radius*1.04,radius,binding);
+    }
+  }
+
   function blade(sections){
     for(let i=1;i<sections.length;i++){
       const [a,r,y,z]=sections[i-1],[b,s,v,h]=sections[i];
@@ -49,18 +87,20 @@ export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,wea
 
   if(model==='greatsword'){
     const tip=Math.max(length,1.08);
-    strip(-.3,.17,.03,.028,wrap);
+    grip(-.3,.17,.033);
     face([[-.33,-.04,.02],[-.28,0,.04],[-.33,.04,.02],[-.38,0,.015]],dark);
     guard(.2,.15);
-    blade([[.2,.078,0,.022],[.32,.088,0,.03],[.7,.082,0,.055],[tip-.16,.07,0,.08],[tip,0,0,.095]]);
+    blade([[.2,.078,0,.022],[.32,.118,0,.03],[.7,.108,0,.055],[tip-.19,.082,0,.08],[tip,0,0,.095]]);
   }else if(model==='spear'){
     strip(-.28,length-.24,.026,.02,shaft);
+    grip(-.13,.14,.030);
     for(const ring of [-.2,.32,length-.3]) strip(ring,ring+.05,.032,.032,[light,dark]);
     face([[length-.28,-.12,.03],[length-.2,-.03,.04],[length-.2,.03,.04],
       [length-.28,.12,.03],[length-.24,0,.03]],dark);
     blade([[length-.25,.024,0,.04],[length-.17,.07,0,.05],[length-.08,.06,0,.065],[length+.12,0,0,.09]]);
   }else if(model==='scythe'){
     strip(-.34,length,.03,.026,shaft);
+    grip(-.17,.23,.033);
     strip(-.34,-.26,.034,.03,[light,dark]);
     strip(length-.12,length+.02,.036,.034,[light,dark]);
     const outer=[[length,0],[length+.06,-.14],[length+.04,-.32],[length-.06,-.5],[length-.24,-.66]];
@@ -75,9 +115,10 @@ export function weaponMesh(weapon,model=weapon.model,finish=[...weapon.metal,wea
         [e+(a-e)*.18,f+(b-f)*.18,z+.008]],glow);
     }
     face([[length-.02,.02,.08],[length+.06,.1,.08],[length+.02,.03,.09]],edge);
+    face([[length-.055,-.075,.095],[length-.115,-.113,.102],[length-.15,-.068,.085]],light);
   }else{
     const rapier=weapon.style==='rapier';
-    strip(-.14,.14,.026,.023,wrap);
+    grip(-.14,.14,.026);
     face([[-.17,-.035,.018],[-.13,0,.03],[-.17,.035,.018],[-.21,0,.012]],dark);
     guard(rapier?.12:.16,.12);
     blade(swordBlade(length,rapier));

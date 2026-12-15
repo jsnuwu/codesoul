@@ -8,10 +8,10 @@ const weaponGrades=[
 ];
 
 const weaponFamilies={
-  greatsword:{name:'Großschwert',damage:[38,49,61,75,90,109],reach:2.70,cost:34,duration:.72,impact:.32,arc:1.28},
-  sword:{name:'Schwert',damage:[26,35,45,56,69,85],reach:2.16,cost:20,duration:.42,impact:.23,arc:.98},
-  spear:{name:'Speer',damage:[25,33,42,52,64,78],reach:3.26,cost:21,duration:.47,impact:.24,arc:.44},
-  scythe:{name:'Sense',damage:[33,44,55,67,81,98],reach:2.87,cost:29,duration:.60,impact:.29,arc:1.48}
+  greatsword:{name:'Großschwert',damage:[38,49,61,75,90,109],reach:2.70,cost:34,duration:.76,impact:.32,arc:1.28,postureBonus:1.30},
+  sword:{name:'Schwert',damage:[26,35,45,56,69,85],reach:2.16,cost:20,duration:.39,impact:.19,arc:.98},
+  spear:{name:'Speer',damage:[25,33,42,52,64,78],reach:3.26,cost:21,duration:.47,impact:.24,arc:.44,tipBonus:1.18},
+  scythe:{name:'Sense',damage:[33,44,55,67,81,98],reach:2.87,cost:29,duration:.64,impact:.31,arc:1.62}
 };
 
 const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([model,{name,damage,...attack}])=>
@@ -70,7 +70,7 @@ const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
   const recovery={...base,duration:base.duration-removed};
   if(base.strikes) recovery.strikes=base.strikes.map(strike=>({...strike,impact:strike.impact-removed}));
   else recovery.impact=base.impact-removed;
-  return [id,{impact:{...base,postureBonus:1.35},recovery}];
+  return [id,{impact:{...base,postureBonus:(base.postureBonus??1)*1.35},recovery}];
 }));
 
 export function forgedWeapon(id,path){

@@ -283,6 +283,51 @@ export class SceneRenderer {
     ctx.globalAlpha=1;
   }
 
+  drawWeaponTrail(weapon,opacity=1){
+    const {game,ctx,scale}=this;
+    const elapsed=weapon.impact-game.attack;
+    const duration=weapon.model==='spear'?.15:.19;
+    const phase=clamp((elapsed+.035)/duration,0,1);
+    if(!game.attack || elapsed<-.035 || phase>=1 || !game.profile.effectStrength) return;
+    const {player,aim,combat}=game;
+    const thrust=weapon.model==='spear';
+    const heavy=weapon.model==='greatsword'||weapon.model==='scythe';
+    const reach=weapon.reach;
+    const angleAt=t=>aim+(thrust?0:(t*2-1)*weapon.arc*combat.swingSide);
+    const point=(angle,distance,height)=>this.project(player.x+Math.cos(angle)*distance,
+      player.y+Math.sin(angle)*distance,player.elevation+height);
+    const brightness=Math.sin(phase*Math.PI)**.56*game.profile.effectStrength/100*opacity;
+    const tip=point(aim,reach,.67);
+    ctx.save();
+    ctx.globalAlpha*=brightness;
+    ctx.lineCap='round';
+    if(thrust){
+      const tail=Math.max(.24,phase*.69);
+      this.polygon([point(aim-.047,reach*tail,.62),tip,point(aim+.047,reach*tail,.62)],weapon.color+'60');
+      ctx.beginPath();
+      ctx.moveTo(...point(aim,reach*tail,.62));
+      ctx.lineTo(...tip);
+    }else{
+      const front=clamp(.17+phase*1.72,0,1);
+      const back=Math.max(0,front-.54);
+      const outer=[],inner=[];
+      for(let i=0;i<=12;i++){
+        const u=i/12,t=back+(front-back)*u,angle=angleAt(t);
+        const height=.82-t*(heavy?.39:.18);
+        const radius=reach*(.90+.10*Math.sin(t*Math.PI));
+        outer.push(point(angle,radius,height));
+        inner.unshift(point(angle,radius*(1-(heavy?.23:.15)*Math.sin(u*Math.PI)),height-.045));
+      }
+      this.polygon([...outer,...inner],weapon.color+'55');
+      ctx.beginPath();
+      outer.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    }
+    ctx.lineWidth=Math.max(.85,scale*(heavy?.035:.024));
+    ctx.strokeStyle=weapon.metal[2];
+    ctx.stroke();
+    ctx.restore();
+  }
+
   draw(dt) {
     const game = this.game;
     const sceneRenderer = this;
@@ -359,9 +404,10 @@ export class SceneRenderer {
       }
     }
     const swing=combat.swingSpec;
-    if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
+    if(swing.model) this.drawWeaponTrail(swing);
+    else if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
-        const thrust=swing.style==='rapier'||swing.model==='spear';
+        const thrust=swing.style==='rapier';
         const a=game.aim+(i-6)*(thrust?.023:swing.technique?(swing.arc??.9)/6:.15);
         const reach=swing.reach*(thrust?.30+i*.052:swing.technique?.91:.8);
         sceneRenderer.glyph(game.player.x+reach*Math.cos(a),game.player.y+reach*Math.sin(a),game.player.elevation+.6,i,swing.color,Math.max(9,sceneRenderer.scale*.27));
@@ -484,6 +530,7 @@ export class SceneRenderer {
     typography.finishSurfaceInk();
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
+      if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);
       for(const foe of game.foes){
         const tell=foe.intent?.kind==='frostDive'?foe.intent:foe;
         if(!world.sameCombatSpace(foe) || !this.windingUp(foe) || this.worldReveal.visibility(tell.x,tell.y)<.13) continue;
