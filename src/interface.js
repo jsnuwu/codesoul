@@ -6,6 +6,14 @@ import { PlaytestPanel } from './playtest-archive.js';
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
+
+function formatRunTime(ms,precise=false){
+  const duration=Math.max(0,ms);
+  const seconds=Math.floor(duration/1000);
+  const clock=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(unit=>String(unit).padStart(2,'0')).join(':');
+  return precise?clock+','+String(Math.floor(duration%1000/10)).padStart(2,'0'):clock;
+}
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
 const machineOutcomeText=roll=>{
   if(!roll) return '';
@@ -52,6 +60,9 @@ export class GameInterface {
     this.riftProgress=document.querySelector('#riftProgress');
     this.workshopHint=document.querySelector('#workshopHint');
     this.beginnerGoal=document.querySelector('#beginnerGoal');
+    this.runTimer=document.querySelector('#runTimer');
+    this.runTimerLabel=this.runTimer.firstElementChild;
+    this.runTimerValue=this.runTimer.lastElementChild;
     this.memoryHint=document.querySelector('#memoryHint');
     this.shrineTab='travel';
     this.shrineBoss=null;
@@ -78,6 +89,7 @@ export class GameInterface {
   refreshStatus() {
     const game = this.game;
     const ui = this;
+    ui.updateRunTimer();
     ui.life.max=game.maxLife();
     ui.energy.max=game.maxEnergy();
     ui.coinText.textContent=game.profile.coins+' Taler';
@@ -953,9 +965,10 @@ export class GameInterface {
   }
 
   drawEpilogue(){
-    const ending=this.game.profile.ending;
+    const {ending,runTiming}=this.game.profile;
     this.menuTitle.textContent=endings[ending.choice].name;
-    this.menuDetail.textContent='Epilog';
+    this.menuDetail.textContent=runTiming?.finish!=null?
+      'Epilog · Zielzeit '+formatRunTime(runTiming.finish-runTiming.start,true):'Epilog';
     const share=ending.choice==='share';
     this.emptyMessage(this.menuContent,share?
       'Eine Lampe nach der anderen zündet am Ufer. Im Schein sieht Kesselstadt zum ersten Mal den ganzen Weg hinab zur Furt.':
@@ -977,7 +990,7 @@ export class GameInterface {
   }
 
   drawRunSummary(){
-    const {profile}=this.game,{ending}=profile;
+    const {profile}=this.game,{ending,runTiming}=profile;
     const section=(title,rows)=>{
       const panel=document.createElement('section');
       panel.className='run-summary';
@@ -994,6 +1007,7 @@ export class GameInterface {
     };
     const delivery={returned:'Zurückgebracht',kept:'Behalten',found:'Geborgen',idle:'Nicht begonnen',
       search:'Suche begonnen',trace:'Spur gefunden'};
+    if(runTiming?.finish!=null) section('Zielzeit',[formatRunTime(runTiming.finish-runTiming.start,true)]);
     section('Dein Weg zum Finale',[
       endings[ending.choice].action,
       'Maras Lieferung · '+delivery[ending.delivery],
@@ -1341,11 +1355,23 @@ export class GameInterface {
     ui.closeMenu.focus();
   }
 
+  updateRunTimer(){
+    const timing=this.game.profile.runTiming;
+    this.runTimer.hidden=!timing;
+    if(!timing) return;
+    const finished=timing.finish!==null;
+    const label=finished?'Zielzeit':'Laufzeit';
+    const text=formatRunTime((timing.finish??Date.now())-timing.start,finished);
+    if(this.runTimerLabel.textContent!==label) this.runTimerLabel.textContent=label;
+    if(this.runTimerValue.textContent!==text) this.runTimerValue.textContent=text;
+  }
+
   updatePrompts() {
     const game = this.game;
     const world = game.world;
     const combat = game.combat;
     const ui = this;
+    ui.updateRunTimer();
     ui.updateEncounterTitle();
     const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();

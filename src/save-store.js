@@ -12,7 +12,7 @@ export const defaultProfile = ()=>({
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{},ending:null,
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,runTiming:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
   talismanOwned:[],talisman:null
 });
@@ -23,6 +23,14 @@ export const slotNumbers=[1,2,3];
 const slotKey=slot=>slot===1?saveKey:saveKey+'-slot-'+slot;
 const safeInt=(value,fallback,max=1000000)=>Number.isSafeInteger(value)?Math.min(max,Math.max(0,value)):fallback;
 const validList=(value,collection)=>Array.isArray(value)?[...new Set(value.filter(id=>Object.hasOwn(collection,id)))]:[];
+
+function loadRunTiming(timing,defeatedBosses){
+  const start=timing?.start;
+  if(!Number.isSafeInteger(start) || start<=0) return null;
+  const finish=timing.finish;
+  if(!defeatedBosses.includes('eye-keeper')) return {start,finish:null};
+  return Number.isSafeInteger(finish) && finish>=start?{start,finish}:null;
+}
 
 
 function loadBossEquipment(snapshot){
@@ -90,6 +98,7 @@ function decodeProfile(stored){
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
+        runTiming:loadRunTiming(saved.runTiming,defeatedBosses),
         ending:validEnding?
           {choice:ending.choice,delivery:deliveryStages.includes(ending.delivery)?ending.delivery:'idle',
             names:ending.names===true,coolant:ending.coolant===true}:null,

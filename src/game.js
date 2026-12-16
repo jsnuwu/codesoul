@@ -15,7 +15,9 @@ import { GameInput } from "./controls.js";
 export class Game {
   constructor(canvas, {storage}={}) {
     this.saveStore = new SaveStore(storage);
-    this.profile = this.saveStore.load();
+    const saved=this.saveStore.read();
+    this.profile=saved??defaultProfile();
+    this.freshRun=!saved;
     this.audio = new GameAudio(this);
     this.keys = new Set();
     this.input=new GameInput(this,storage);
@@ -76,7 +78,7 @@ export class Game {
     ui.refreshStatus();
   }
 
-  reset({wake=false}={}) {
+  reset({wake=false,beginRun=true}={}) {
     const ui = this.ui;
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
@@ -132,10 +134,15 @@ export class Game {
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
     ui.findUntil=0;
+    const startTimer=beginRun && this.freshRun;
+    if(startTimer){
+      this.profile.runTiming={start:Date.now(),finish:null};
+      this.freshRun=false;
+    }
     const claimed=this.profile.claimedLoot.length;
     const weapons=world.claimBossWeapons(this.profile.defeatedBosses);
     if(weapons.length) ui.notify('Waffenbeute für bereits besiegte Bosse erhalten');
-    if(wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
+    if(startTimer || wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
   }
 
   restartRun() {
@@ -147,6 +154,7 @@ export class Game {
     world.machineUntil=0;
     const {playerName,audio,effectStrength}=this.profile;
     this.profile={...defaultProfile(),playerName,audio,effectStrength};
+    this.freshRun=true;
     ui.invItem=null;
     ui.invTab='weapons';
     ui.mapArea=null;
@@ -154,7 +162,6 @@ export class Game {
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
-    this.saveProfile();
     ui.notify('Neuer Durchlauf · Mooswiese');
   }
 
@@ -165,7 +172,9 @@ export class Game {
       if(!this.saveStore.activate(slot)) return false;
     }
     this.combat.finishWorkshop();
-    this.profile=this.saveStore.load();
+    const saved=this.saveStore.read();
+    this.profile=saved??defaultProfile();
+    this.freshRun=!saved;
     this.world.visited.clear();
     this.world.chartCell=null;
     this.world.chartDirty=false;
@@ -277,7 +286,7 @@ export class Game {
     this.bindInput();
     this.ui.bindControls();
     this.input.refreshLabels();
-    this.reset();
+    this.reset({beginRun:false});
     this.active = false;
     this.ui.showWelcome(Boolean(this.profile.ending));
     if(schedule) requestAnimationFrame(this.frame);

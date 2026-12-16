@@ -172,6 +172,8 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #findPreview figcaption,.found-print figcaption{font-size:12px;margin:6px 0 0}
 .found-print{width:min(270px,100%);box-sizing:border-box}
 .coin-balance{font-weight:650;color:#eed1a1;margin:.4rem 0 0;font-size:12px}
+.run-timer{margin-top:5px}
+.run-timer strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 #companionStatus{margin-top:7px}
 #companionLife{accent-color:#e3a168}
 #companionLife::-webkit-progress-value{background:#d79565}
@@ -584,6 +586,7 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
   <div class="meter-head"><span>Ausdauer</span><span id="energyText"></span></div>
   <progress id="energy" max="100" aria-label="Ausdauer"></progress>
   <div class="coin-balance" id="coinText"></div>
+  <div id="runTimer" class="meta run-timer" role="timer" hidden><span>Laufzeit</span><strong></strong></div>
   <div id="companionStatus" hidden>
     <div class="meter-head"><span>Kohlenfuchs</span><span id="companionText"></span></div>
     <progress id="companionLife" max="64" aria-label="Leben des Kohlenfuchses"></progress>
@@ -2099,7 +2102,7 @@ const defaultProfile = ()=>({
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
-  shrines:[],bossMemories:{},memoryTimes:{},ending:null,
+  shrines:[],bossMemories:{},memoryTimes:{},ending:null,runTiming:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
   talismanOwned:[],talisman:null
 });
@@ -2110,6 +2113,14 @@ const slotNumbers=[1,2,3];
 const slotKey=slot=>slot===1?saveKey:saveKey+'-slot-'+slot;
 const safeInt=(value,fallback,max=1000000)=>Number.isSafeInteger(value)?Math.min(max,Math.max(0,value)):fallback;
 const validList=(value,collection)=>Array.isArray(value)?[...new Set(value.filter(id=>Object.hasOwn(collection,id)))]:[];
+
+function loadRunTiming(timing,defeatedBosses){
+  const start=timing?.start;
+  if(!Number.isSafeInteger(start) || start<=0) return null;
+  const finish=timing.finish;
+  if(!defeatedBosses.includes('eye-keeper')) return {start,finish:null};
+  return Number.isSafeInteger(finish) && finish>=start?{start,finish}:null;
+}
 
 
 function loadBossEquipment(snapshot){
@@ -2177,6 +2188,7 @@ function decodeProfile(stored){
         coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
+        runTiming:loadRunTiming(saved.runTiming,defeatedBosses),
         ending:validEnding?
           {choice:ending.choice,delivery:deliveryStages.includes(ending.delivery)?ending.delivery:'idle',
             names:ending.names===true,coolant:ending.coolant===true}:null,
@@ -5611,6 +5623,9 @@ class Combat {
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
+          const timing=game.profile.runTiming;
+          if(foe.bossId==='eye-keeper' && timing && timing.finish===null)
+            timing.finish=Math.max(timing.start,Date.now());
           game.profile.bossMemories[foe.bossId]=bossEquipment(game.profile);
           defeatedBosses.push(foe.bossId);
           cores++;
@@ -7093,6 +7108,14 @@ class PlaytestPanel {
 
 // src/interface.js
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
+
+function formatRunTime(ms,precise=false){
+  const duration=Math.max(0,ms);
+  const seconds=Math.floor(duration/1000);
+  const clock=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(unit=>String(unit).padStart(2,'0')).join(':');
+  return precise?clock+','+String(Math.floor(duration%1000/10)).padStart(2,'0'):clock;
+}
 const machinePrizeText=prize=>(prize.count>1?prize.count+'× ':'')+machineItemName(prize.id);
 const machineOutcomeText=roll=>{
   if(!roll) return '';
@@ -7139,6 +7162,9 @@ class GameInterface {
     this.riftProgress=document.querySelector('#riftProgress');
     this.workshopHint=document.querySelector('#workshopHint');
     this.beginnerGoal=document.querySelector('#beginnerGoal');
+    this.runTimer=document.querySelector('#runTimer');
+    this.runTimerLabel=this.runTimer.firstElementChild;
+    this.runTimerValue=this.runTimer.lastElementChild;
     this.memoryHint=document.querySelector('#memoryHint');
     this.shrineTab='travel';
     this.shrineBoss=null;
@@ -7165,6 +7191,7 @@ class GameInterface {
   refreshStatus() {
     const game = this.game;
     const ui = this;
+    ui.updateRunTimer();
     ui.life.max=game.maxLife();
     ui.energy.max=game.maxEnergy();
     ui.coinText.textContent=game.profile.coins+' Taler';
@@ -8040,9 +8067,10 @@ class GameInterface {
   }
 
   drawEpilogue(){
-    const ending=this.game.profile.ending;
+    const {ending,runTiming}=this.game.profile;
     this.menuTitle.textContent=endings[ending.choice].name;
-    this.menuDetail.textContent='Epilog';
+    this.menuDetail.textContent=runTiming?.finish!=null?
+      'Epilog · Zielzeit '+formatRunTime(runTiming.finish-runTiming.start,true):'Epilog';
     const share=ending.choice==='share';
     this.emptyMessage(this.menuContent,share?
       'Eine Lampe nach der anderen zündet am Ufer. Im Schein sieht Kesselstadt zum ersten Mal den ganzen Weg hinab zur Furt.':
@@ -8064,7 +8092,7 @@ class GameInterface {
   }
 
   drawRunSummary(){
-    const {profile}=this.game,{ending}=profile;
+    const {profile}=this.game,{ending,runTiming}=profile;
     const section=(title,rows)=>{
       const panel=document.createElement('section');
       panel.className='run-summary';
@@ -8081,6 +8109,7 @@ class GameInterface {
     };
     const delivery={returned:'Zurückgebracht',kept:'Behalten',found:'Geborgen',idle:'Nicht begonnen',
       search:'Suche begonnen',trace:'Spur gefunden'};
+    if(runTiming?.finish!=null) section('Zielzeit',[formatRunTime(runTiming.finish-runTiming.start,true)]);
     section('Dein Weg zum Finale',[
       endings[ending.choice].action,
       'Maras Lieferung · '+delivery[ending.delivery],
@@ -8428,11 +8457,23 @@ class GameInterface {
     ui.closeMenu.focus();
   }
 
+  updateRunTimer(){
+    const timing=this.game.profile.runTiming;
+    this.runTimer.hidden=!timing;
+    if(!timing) return;
+    const finished=timing.finish!==null;
+    const label=finished?'Zielzeit':'Laufzeit';
+    const text=formatRunTime((timing.finish??Date.now())-timing.start,finished);
+    if(this.runTimerLabel.textContent!==label) this.runTimerLabel.textContent=label;
+    if(this.runTimerValue.textContent!==text) this.runTimerValue.textContent=text;
+  }
+
   updatePrompts() {
     const game = this.game;
     const world = game.world;
     const combat = game.combat;
     const ui = this;
+    ui.updateRunTimer();
     ui.updateEncounterTitle();
     const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
@@ -14240,7 +14281,9 @@ class BackgroundEye {
 class Game {
   constructor(canvas, {storage}={}) {
     this.saveStore = new SaveStore(storage);
-    this.profile = this.saveStore.load();
+    const saved=this.saveStore.read();
+    this.profile=saved??defaultProfile();
+    this.freshRun=!saved;
     this.audio = new GameAudio(this);
     this.keys = new Set();
     this.input=new GameInput(this,storage);
@@ -14301,7 +14344,7 @@ class Game {
     ui.refreshStatus();
   }
 
-  reset({wake=false}={}) {
+  reset({wake=false,beginRun=true}={}) {
     const ui = this.ui;
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
@@ -14357,10 +14400,15 @@ class Game {
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
     ui.findUntil=0;
+    const startTimer=beginRun && this.freshRun;
+    if(startTimer){
+      this.profile.runTiming={start:Date.now(),finish:null};
+      this.freshRun=false;
+    }
     const claimed=this.profile.claimedLoot.length;
     const weapons=world.claimBossWeapons(this.profile.defeatedBosses);
     if(weapons.length) ui.notify('Waffenbeute für bereits besiegte Bosse erhalten');
-    if(wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
+    if(startTimer || wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
   }
 
   restartRun() {
@@ -14372,6 +14420,7 @@ class Game {
     world.machineUntil=0;
     const {playerName,audio,effectStrength}=this.profile;
     this.profile={...defaultProfile(),playerName,audio,effectStrength};
+    this.freshRun=true;
     ui.invItem=null;
     ui.invTab='weapons';
     ui.mapArea=null;
@@ -14379,7 +14428,6 @@ class Game {
     sceneRenderer.zoom=sceneRenderer.targetZoom=1;
     sceneRenderer.cameraLift=0;
     this.reset();
-    this.saveProfile();
     ui.notify('Neuer Durchlauf · Mooswiese');
   }
 
@@ -14390,7 +14438,9 @@ class Game {
       if(!this.saveStore.activate(slot)) return false;
     }
     this.combat.finishWorkshop();
-    this.profile=this.saveStore.load();
+    const saved=this.saveStore.read();
+    this.profile=saved??defaultProfile();
+    this.freshRun=!saved;
     this.world.visited.clear();
     this.world.chartCell=null;
     this.world.chartDirty=false;
@@ -14502,7 +14552,7 @@ class Game {
     this.bindInput();
     this.ui.bindControls();
     this.input.refreshLabels();
-    this.reset();
+    this.reset({beginRun:false});
     this.active = false;
     this.ui.showWelcome(Boolean(this.profile.ending));
     if(schedule) requestAnimationFrame(this.frame);

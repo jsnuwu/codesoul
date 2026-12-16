@@ -456,6 +456,9 @@ export class Combat {
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
+          const timing=game.profile.runTiming;
+          if(foe.bossId==='eye-keeper' && timing && timing.finish===null)
+            timing.finish=Math.max(timing.start,Date.now());
           game.profile.bossMemories[foe.bossId]=bossEquipment(game.profile);
           defeatedBosses.push(foe.bossId);
           cores++;
