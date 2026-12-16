@@ -7437,6 +7437,124 @@ class FoeArt {
     }
     ctx.restore();
   }
+  sluiceWarden(spot,{turn=0,pose='idle',phase2=false,size=1.6}={}){
+    const time=this.time(),p=this.poseOf(pose);
+    const kit=this.kit(spot,turn,120,size);
+    const iron=phase2?['#d9b8a8','#9a7a6e','#5e4a44','#2e2422']:['#b9c4c0','#7d8c88','#4e5c5a','#262e2e'];
+    const bronze=['#f2d08a','#c99a4a','#8a6424','#4a3410'];
+    const pipe=['#9ab0aa','#6a807a','#44544f','#222c2a'];
+    const water=phase2?['#ffffff','#ffd9c8','#ff9a7a','#8a3a2a']:['#ffffff','#bff4ff','#5ac8e8','#1a5a78'];
+    this.game.sceneRenderer.ring(spot,.55*size,'#090f1470');
+    for(const side of [-1,1]){
+      const stepOut=p.lunge*(side>0?1:-.4);
+      kit.limb([0,side*.22,.6-p.crouch],[.06+stepOut,side*.3,.3],.14,.12,iron,{seg:9});
+      kit.blob([.06+stepOut,side*.3,.3],.1,.1,.1,bronze,{seg:7});
+      kit.limb([.06+stepOut,side*.3,.3],[.1+stepOut,side*.32,.06],.12,.11,iron,{seg:9});
+      kit.blob([.18+stepOut,side*.33,.06],.22,.15,.07,iron,{seg:9});
+      for(let k=0;k<3;k++) kit.blob([.3+stepOut,side*(.24+k*.08),.08],.025,.025,.025,bronze,{seg:5});
+    }
+    const lean=p.lunge*.3;
+    kit.lathe([lean,0,.45-p.crouch],[lean,0,1.2-p.crouch],[[0,.32],[.3,.4],[.7,.42],[1,.3]],iron,{seg:14,ratio:1.12});
+    for(let row=0;row<4;row++) for(let k=0;k<7;k++){
+      const a=-Math.PI/2+(k-3)*.32;
+      kit.blob([lean+Math.cos(a)*.42,Math.sin(a)*.42,.58+row*.16-p.crouch],.018,.018,.018,phase2?['#fff2c0','#ffb04a','#c8641a','#6a2a08']:bronze,{seg:4});
+    }
+    const gauge=[lean+.43,-.14,.95-p.crouch];
+    kit.lathe([gauge[0]-.02,gauge[1],gauge[2]],[gauge[0]+.05,gauge[1],gauge[2]],[[0,.11],[1,.1]],bronze,{seg:12,roll:Math.PI/2});
+    kit.lathe([gauge[0]+.05,gauge[1],gauge[2]],[gauge[0]+.06,gauge[1],gauge[2]],[[0,.085],[1,.085]],['#fbf6e8','#e8e0c8','#b8ae94','#6e6650'],{seg:12,roll:Math.PI/2});
+    const needle=phase2?.9+Math.sin(time*18)*.15:-.6+Math.sin(time*1.3)*.25;
+    kit.line([[gauge[0]+.07,gauge[1],gauge[2]],[gauge[0]+.07,gauge[1]+Math.sin(needle)*.07,gauge[2]+Math.cos(needle)*.07]],phase2?'#ff3b2f':'#2a2a2a',.012,{halo:false});
+    for(const side of [-1,1]){
+      kit.limb([lean-.1,side*.25,1.15-p.crouch],[lean-.38,side*.35,.8-p.crouch],.05,.05,pipe,{seg:7});
+      kit.limb([lean-.38,side*.35,.8-p.crouch],[lean-.3,side*.32,.45-p.crouch],.05,.05,pipe,{seg:7});
+      kit.blob([lean-.38,side*.35,.8-p.crouch],.07,.07,.07,bronze,{seg:7});
+    }
+    const gear=[lean-.42,0,1.05-p.crouch];
+    const spin=time*(phase2?3.5:1.2);
+    kit.lathe([gear[0]-.04,0,gear[2]],[gear[0]+.04,0,gear[2]],[[0,.34],[1,.34]],bronze,{seg:16,roll:Math.PI/2});
+    for(let k=0;k<10;k++){
+      const a=spin+k/10*Math.PI*2;
+      kit.blob([gear[0],Math.cos(a)*.38,gear[2]+Math.sin(a)*.38],.04,.05,.05,bronze,{seg:5});
+    }
+    kit.blob([gear[0]-.05,0,gear[2]],.06,.08,.08,iron,{seg:7});
+    const head=[.1+lean*1.4,0,1.42-p.crouch];
+    kit.blob(head,.24,.23,.22,bronze,{seg:12});
+    kit.lathe([head[0]+.14,0,head[2]],[head[0]+.24,0,head[2]],[[0,.13],[1,.12]],bronze,{seg:12,roll:Math.PI/2});
+    kit.lathe([head[0]+.24,0,head[2]],[head[0]+.25,0,head[2]],[[0,.1],[1,.1]],water,{seg:12,roll:Math.PI/2});
+    for(const side of [-1,1]) kit.lathe([head[0]+.02,side*.2,head[2]],[head[0]+.02,side*.27,head[2]],[[0,.07],[1,.06]],bronze,{seg:10});
+    kit.limb([head[0]-.05,0,head[2]+.2],[head[0]-.25,0,head[2]+.42],.03,.03,pipe,{seg:6});
+    const arm=p.raise>0?1:p.raise<0?-.5:0;
+    const slab=(u,v,z)=>[u+p.lunge*.6,v,z+arm*.75-p.crouch];
+    for(const side of [-1,1]){
+      const shoulder=[lean,side*.46,1.08-p.crouch];
+      const hand=slab(.62,side*.5,.85);
+      const elbow=[(shoulder[0]+hand[0])/2-.06,side*.66,(shoulder[2]+hand[2])/2-.1];
+      kit.blob(shoulder,.2,.18,.16,iron,{seg:10});
+      kit.blob([shoulder[0],shoulder[1]*1.1,shoulder[2]+.12],.08,.08,.08,bronze,{seg:6});
+      kit.limb(shoulder,elbow,.12,.1,pipe,{seg:9});
+      kit.blob(elbow,.1,.1,.1,bronze,{seg:7});
+      kit.limb(elbow,hand,.11,.1,iron,{seg:9});
+    }
+    kit.shade([slab(.64,-.72,.55),slab(.74,.72,.55),slab(.76,.72,1.25),slab(.66,-.72,1.25)],['#8a9a96','#5e6e6a','#3a4846','#1c2423']);
+    kit.shade([slab(.74,-.72,.55),slab(.86,.72,.55),slab(.88,.72,1.25),slab(.76,-.72,1.25)],['#8a9a96','#5e6e6a','#3a4846','#1c2423']);
+    for(const z of [.66,.9,1.14]) kit.line([slab(.89,-.7,z),slab(.9,.7,z)],'#c99a4a',.03,{halo:false});
+    for(const v of [-.5,0,.5]) for(const z of [.66,.9,1.14]) kit.blob(slab(.9,v,z),.022,.022,.022,bronze,{seg:4});
+    kit.lathe(slab(.9,0,.9),slab(.95,0,.9),[[0,.16],[1,.14]],bronze,{seg:12,roll:Math.PI/2});
+    for(let k=0;k<6;k++){
+      const a=spin*.5+k/6*Math.PI*2;
+      kit.line([slab(.95,0,.9),slab(.96,Math.cos(a)*.14,.9+Math.sin(a)*.14)],'#8a6424',.02,{halo:false});
+    }
+    for(const side of [-1,1]){
+      const swing=Math.sin(time*2+side)*.06;
+      kit.line([slab(.7,side*.7,1.25),slab(.6+swing,side*.85,.95),slab(.55-swing,side*.9,.6)],'#8a8a86',.025,{halo:false});
+    }
+    kit.draw();
+    const r=this.game.sceneRenderer,{ctx,scale}=r;
+    const z=spot.elevation??this.game.world.groundHeight(spot.x,spot.y);
+    const c=Math.cos(turn),s=Math.sin(turn);
+    const world=(u,v,h)=>r.project(spot.x+(c*u-s*v)*size,spot.y+(s*u+c*v)*size,z+h*size);
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    const [px,py]=world(head[0]+.26,0,head[2]);
+    const port=ctx.createRadialGradient(px,py,0,px,py,scale*.3*size);
+    port.addColorStop(0,(phase2?'#ffb08a':'#9fefff')+'e0');port.addColorStop(1,(phase2?'#ff5a3a':'#3ac8e8')+'00');
+    ctx.fillStyle=port;ctx.fillRect(px-scale*.3*size,py-scale*.3*size,scale*.6*size,scale*.6*size);
+    ctx.restore();
+    ctx.save();
+    for(const [u,v,h] of [[lean-.38,.35,.45],[lean-.38,-.35,.45],[.1,.3,.3],[.1,-.3,.3]]){
+      for(let k=0;k<6;k++){
+        const t=(time*1.6+k/6+u)%1;
+        const [x,y]=world(u+t*.05,v*(1+t*.2),h-t*h);
+        ctx.globalAlpha=(1-t)*.85;
+        ctx.fillStyle=water[1];
+        ctx.beginPath();ctx.ellipse(x,y,scale*.02*size,scale*.035*size,0,0,Math.PI*2);ctx.fill();
+      }
+    }
+    if(phase2){
+      for(let k=0;k<14;k++){
+        const t=(time*.9+k/14)%1;
+        const side=k%2?1:-1;
+        const [x,y]=world(lean-.3-t*.3,side*(.2+t*.3),1.3+t*1.1);
+        const size2=scale*(.12+t*.35)*size;
+        const steam=ctx.createRadialGradient(x,y,0,x,y,size2);
+        steam.addColorStop(0,'#f4f4f4'+Math.round((1-t)*150).toString(16).padStart(2,'0'));
+        steam.addColorStop(1,'#f4f4f400');
+        ctx.globalAlpha=1;ctx.fillStyle=steam;
+        ctx.fillRect(x-size2,y-size2,size2*2,size2*2);
+      }
+    }
+    const [wx,wy]=world(.3,0,.01);
+    ctx.globalAlpha=.45;
+    ctx.fillStyle=phase2?'#5a2a22':'#2a6a88';
+    ctx.beginPath();ctx.ellipse(wx,wy,scale*.9*size,scale*.42*size,0,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=.6;ctx.strokeStyle=water[1];ctx.lineWidth=1;
+    for(let k=0;k<2;k++){
+      const t=(time*.8+k*.5)%1;
+      ctx.beginPath();ctx.ellipse(wx,wy,scale*(.3+t*.7)*size,scale*(.14+t*.32)*size,0,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
+    if(phase2) this.halo(spot,1*size,1.5*size,'#ff6a3a',.2+.08*Math.sin(time*6));
+  }
 }
 
 // src/biome-art.js
