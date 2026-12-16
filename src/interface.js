@@ -799,7 +799,8 @@ export class GameInterface {
       area.sites?.some(site=>profile.discoveries.includes(site.id)));
     const area=known.find(area=>area.id===this.mapArea)??game.area();
     this.mapArea=area.id;
-    this.menuDetail.textContent='Erkundetes Gelände · Klicke auf die Karte, um eine Markierung zu setzen';
+    this.menuDetail.textContent=game.input.device==='touch'?
+      'Tippe auf die Karte, um eine Markierung zu setzen.':'Klicke auf die Karte, um eine Markierung zu setzen.';
     const label=document.createElement('label');
     label.className='map-select';
     label.textContent='Gebiet';
@@ -1207,6 +1208,7 @@ export class GameInterface {
   showMenu(type) {
     const game = this.game;
     const ui = this;
+    const previousType=ui.menuType;
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
     if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
@@ -1238,6 +1240,7 @@ export class GameInterface {
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
+    if(previousType!==type) ui.menuContent.scrollTop=0;
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
       ui.emptyMessage(ui.menuContent,'Ausrüstung, Talente, Taler, Begleiter und Weltfortschritt werden gelöscht.');
@@ -1316,6 +1319,7 @@ export class GameInterface {
         ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
           item.restore+' · ×'+game.profile.stock[id],false])
       ];
+      ui.menuContent.classList.toggle('wheel-grid',entries.length>6);
       entries.forEach(([kind,id,label,info,disabled],index)=>{
         const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id,itemId:id});
         if(kind==='weapon') button.style.setProperty('--weapon-color',weaponTiers[weapons[id].tier].color);

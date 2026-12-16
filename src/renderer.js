@@ -346,7 +346,8 @@ export class SceneRenderer {
       sceneRenderer.scene.height=sceneRenderer.canvas.height;
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
-    sceneRenderer.scale=Math.min(sceneRenderer.width/28.1,sceneRenderer.height/17.8)*sceneRenderer.zoom;
+    const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
+    sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom;
     this.worldReveal.update(game.player,dt);
     this.landscapes.drawSky();
     backgroundEye.drawHorizonLight();

@@ -150,7 +150,7 @@ export class GameInput {
 
   paintStick(){
     const puck=this.stick?.firstElementChild;
-    if(puck) puck.style.transform='translate('+this.touchMove.map(value=>value*30+'px').join(',')+')';
+    if(puck) puck.style.transform='translate('+this.touchMove.map(value=>value*68+'%').join(',')+')';
   }
 
   bindTouch(){
@@ -188,9 +188,10 @@ export class GameInput {
     this.touchButtons=new Map();
     for(const button of this.touchPanel.querySelectorAll('[data-touch-action]')){
       const action=button.dataset.touchAction;
+      const needsHold=action==='strike'||action==='rift'||action==='guard';
       this.touchButtons.set(action,button);
       button.onpointerdown=event=>{
-        if(event.pointerType!=='touch') return;
+        if(!needsHold || event.pointerType!=='touch') return;
         event.preventDefault();
         this.use('touch');
         this.touchHeld.set(event.pointerId,action);
@@ -202,7 +203,7 @@ export class GameInput {
         if(this.touchHeld.delete(event.pointerId) && action==='strike') this.game.combat.weaponCharge=null;
       };
       button.onclick=event=>{
-        if(event.detail===0) this.game.controlAction(action);
+        if(!needsHold || event.detail===0) this.game.controlAction(action);
       };
     }
   }

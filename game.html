@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>codesoul</title>
 <link rel="stylesheet" href="./styles/game.css">
 <canvas id="gameCanvas" aria-label="Kampfarena aus schräger Draufsicht"></canvas>
@@ -30,7 +30,11 @@
 <div id="riftCharge" hidden><label for="riftProgress"></label><progress id="riftProgress" max="1" value="0"></progress></div>
 <div id="workshopHint" role="status" hidden></div>
 <div id="memoryHint" hidden></div>
-<div id="beginnerGoal" hidden></div>
+<div class="game-feedback">
+  <div id="beginnerGoal" hidden></div>
+  <div id="notice" role="status"></div>
+  <aside id="findPreview" aria-label="Eingesammelte Beute" hidden></aside>
+</div>
 <div id="touchControls" hidden aria-label="Touch-Steuerung">
   <div id="touchStick" role="group" aria-label="Steuerknüppel. Am Rand sprintest du."><span></span></div>
   <div class="touch-zoom" role="group" aria-label="Kamera-Zoom">
@@ -71,8 +75,6 @@
   <button type="button" data-menu="pause"><kbd data-control="pause">Esc</kbd> Einstellungen</button>
   <button type="button" id="restartRun"><kbd data-control="restart">R</kbd> Neuer Durchlauf</button>
 </footer>
-<div id="notice" role="status"></div>
-<aside id="findPreview" aria-label="Eingesammelte Beute" hidden></aside>
 <div id="interact" hidden></div>
 <div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>

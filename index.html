@@ -1,13 +1,12 @@
 <!doctype html>
 <!-- Generated from game.html, styles/game.css and src/. Run node scripts/build.mjs. -->
-<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>codesoul</title>
 <style>
 :root{color-scheme:dark;--ink:#f0ecdf;--muted:#a9b5b0;--gold:#dcc18c;--line:#465552;--deep:#10191c;--life:#e38274;--energy:#90c4a4}
 *{box-sizing:border-box}
 body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
-canvas{display:block;width:100vw;height:100dvh}
-#gameCanvas{touch-action:none}
+#gameCanvas{display:block;width:100%;height:100vh;height:100dvh;touch-action:none}
 [hidden]{display:none!important}
 button{color:inherit;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -278,44 +277,86 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .loadout-overview{grid-template-columns:repeat(5,minmax(0,1fr))}
 #touchControls{position:absolute;inset:0;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none}
 #touchControls button,#touchStick{pointer-events:auto;touch-action:none}
-#touchStick{position:absolute;left:max(19px,env(safe-area-inset-left));bottom:calc(21px + env(safe-area-inset-bottom));
-  width:108px;height:108px;border-radius:50%;border:1px solid #a68a686e;background:#14232c92;display:grid;place-items:center;
-  box-shadow:inset 0 0 0 9px #0f191f68}
-#touchStick span{width:44px;height:44px;border-radius:50%;background:#c9aa8275;border:1px solid #d7bc929d;pointer-events:none}
-.touch-zoom{position:absolute;left:max(19px,env(safe-area-inset-left));bottom:calc(139px + env(safe-area-inset-bottom));display:flex;gap:6px}
-#touchControls .touch-zoom button{font-size:21px;line-height:1;font-variant-numeric:tabular-nums;min-width:45px;padding:0 6px}
-.touch-utilities{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:7px}
-.touch-actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(15px + env(safe-area-inset-bottom));
-  display:grid;gap:7px;justify-items:end}
-.touch-powers{display:flex;justify-content:flex-end;gap:5px}
-.touch-combat{display:grid;grid-template-columns:repeat(2,69px);gap:6px}
-#touchControls button{min-height:44px;min-width:49px;padding:4px 7px;border:1px solid #9a8068a8;background:#17262dee;
+body[data-touch]{
+  --touch-left:max(10px,env(safe-area-inset-left));
+  --touch-right:max(10px,env(safe-area-inset-right));
+  --touch-top:max(8px,env(safe-area-inset-top));
+  --touch-bottom:calc(10px + env(safe-area-inset-bottom));
+  --stick-size:clamp(84px,24vw,110px);
+  --touch-deck:104px;
+}
+body[data-touch]:has(.touch-powers button:not([hidden])){--touch-deck:156px}
+body[data-touch]:has(.touch-powers button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])){--touch-deck:204px}
+#touchStick{position:absolute;left:var(--touch-left);bottom:var(--touch-bottom);
+  width:var(--stick-size);height:var(--stick-size);border-radius:50%;border:1px solid #a68a686e;background:#14232c92;display:grid;place-items:center;
+  box-shadow:inset 0 0 0 8px #0f191f68}
+#touchStick span{width:41%;height:41%;border-radius:50%;background:#c9aa8275;border:1px solid #d7bc929d;pointer-events:none}
+.touch-zoom{position:absolute;left:var(--touch-left);bottom:calc(var(--touch-bottom) + var(--stick-size) + 7px);display:flex;gap:4px}
+#touchControls .touch-zoom button{font-size:21px;line-height:1;font-variant-numeric:tabular-nums;width:44px;padding:0}
+.touch-utilities{position:absolute;right:var(--touch-right);top:var(--touch-top);display:flex;gap:6px}
+.touch-actions{position:absolute;right:var(--touch-right);bottom:var(--touch-bottom);display:grid;gap:6px;justify-items:end}
+.touch-powers,.touch-combat{display:grid;grid-template-columns:repeat(2,minmax(68px,1fr));gap:4px;width:clamp(146px,43vw,192px)}
+.touch-powers:not(:has(button:not([hidden]))){display:none}
+#touchControls button{min-height:44px;min-width:44px;padding:3px 6px;border:1px solid #9a8068a8;background:#17262dee;
   color:#f1ddba;font-weight:650;font-size:12px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px #0005}
-#touchControls .touch-combat button{min-height:51px}
+#touchControls .touch-combat button{min-height:50px}
 #touchControls [data-touch-action=strike]{background:#684942ef;border-color:#c49b77}
 #touchControls [data-guarding]{background:#285349;border-color:#9dd2b6}
 #touchControls button:not(:disabled):active{background:#a28058;color:#101a22}
 #touchControls button:disabled{opacity:.48}
 #touchControls small{display:block;color:#c6a891;font-size:9px}
 body[data-touch] .controls,body[data-touch] .loadout{display:none}
-body[data-touch] #beginnerGoal{top:68px;right:12px;left:auto;transform:none;max-width:49vw}
-body[data-touch] #notice{top:147px;right:12px;max-width:49vw}
-body[data-touch] #interact{bottom:calc(208px + env(safe-area-inset-bottom));max-width:70vw;text-align:center}
-body[data-touch] .boss{bottom:calc(229px + env(safe-area-inset-bottom))}
-body[data-touch] #riftCharge,body[data-touch] #workshopHint,body[data-touch] #memoryHint{
-  bottom:calc(267px + env(safe-area-inset-bottom))}
-body[data-touch] .abilities{bottom:calc(180px + env(safe-area-inset-bottom));right:12px;max-width:70vw;font-size:10px}
-body[data-touch] .panel{max-height:calc(100dvh - 26px);overflow:auto}
+body[data-touch] .hud{top:var(--touch-top);left:var(--touch-left);width:min(190px,45vw);padding:3px 5px 5px 0}
+body[data-touch] .hud h1{margin-bottom:5px}
+body[data-touch] .hud .meta,body[data-touch] .hud .meter-head{gap:4px}
+body[data-touch] .hud .meta strong{overflow-wrap:anywhere}
+body[data-touch] .game-feedback{
+  position:absolute;z-index:2;right:var(--touch-right);top:calc(var(--touch-top) + 50px);
+  display:grid;gap:4px;justify-items:end;width:min(200px,45vw);pointer-events:none
+}
+body[data-touch] :is(#beginnerGoal,#notice,#findPreview){
+  position:static;transform:none;width:100%;max-width:none;padding:5px 7px;font-size:11px;overflow-wrap:anywhere
+}
+body[data-touch] #findPreview figure{grid-template-columns:25px minmax(0,1fr);gap:4px;padding:2px}
+body[data-touch] #findPreview img{width:25px;max-height:25px}
+body[data-touch] #findPreview figcaption{font-size:10px}
+body[data-touch] #interact{
+  bottom:calc(var(--touch-bottom) + var(--touch-deck) + 8px);
+  width:max-content;max-width:85vw;text-align:center;white-space:normal;overflow-wrap:anywhere
+}
+body[data-touch] .boss{bottom:calc(var(--touch-bottom) + var(--touch-deck) + 63px);width:min(340px,76vw)}
+body[data-touch] .boss-label{margin-bottom:5px;font-size:13px}
+body[data-touch] :is(#riftCharge,#workshopHint,#memoryHint){
+  bottom:calc(var(--touch-bottom) + var(--touch-deck) + 93px);max-width:82vw;padding:6px 9px
+}
+body[data-touch] .abilities{
+  bottom:calc(var(--touch-bottom) + var(--touch-deck) + 4px);right:var(--touch-right);max-width:45vw;font-size:10px
+}
+body[data-touch]:has(#interact:not([hidden])) .abilities{bottom:calc(var(--touch-bottom) + var(--touch-deck) + 54px)}
 body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px}
 @media(max-width:550px){
   .loadout-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
   #menuContent.inventory .item-tabs{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(max-height:500px){
-  body[data-touch] #riftCharge,body[data-touch] #workshopHint,body[data-touch] #memoryHint{bottom:145px;max-width:38vw}
-  body[data-touch] #interact{bottom:92px;max-width:36vw}
-  body[data-touch] .boss{bottom:57px;width:33vw}
-  body[data-touch] .abilities{bottom:179px;max-width:30vw}
+@media(orientation:landscape) and (max-height:520px){
+  body[data-touch]{
+    --touch-left:max(12px,env(safe-area-inset-left));
+    --touch-right:max(12px,env(safe-area-inset-right));
+    --stick-size:86px
+  }
+  body[data-touch] .hud{width:min(165px,27vw)}
+  body[data-touch] .hud h1{font-size:19px}
+  body[data-touch] .touch-actions{display:flex;align-items:end;gap:7px}
+  body[data-touch] .touch-powers,body[data-touch] .touch-combat{width:140px}
+  body[data-touch] #interact{bottom:calc(var(--touch-bottom) + 113px);max-width:44vw}
+  body[data-touch] .boss{top:calc(var(--touch-top) + 4px);bottom:auto;width:min(350px,38vw)}
+  body[data-touch] :is(#riftCharge,#workshopHint,#memoryHint){bottom:calc(var(--touch-bottom) + 163px);max-width:42vw}
+  body[data-touch] .abilities,
+  body[data-touch]:has(#interact:not([hidden])) .abilities{
+    bottom:calc(var(--touch-bottom) + 109px);max-width:26vw
+  }
+  body[data-touch] .game-feedback{width:min(159px,26vw)}
+  body[data-touch] .encounter-title{top:calc(var(--touch-top) + 38px);min-width:0;width:min(360px,43vw)}
 }
 
 #menu[data-view="bag"] .panel{
@@ -467,6 +508,70 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
 body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchControls,body[data-playtest-frame] .controls{display:none!important}
 #result[data-death] .start-playtest{display:none}
 .playtest-log{max-height:19rem;overflow:auto;padding:8px 10px 8px 48px;background:#0e171c;color:#c6ddd1;font-size:12px;overflow-wrap:anywhere}
+
+#menu,#result{
+  --dialog-gap:clamp(8px,2.4vmin,16px);
+  padding:max(var(--dialog-gap),env(safe-area-inset-top)) max(var(--dialog-gap),env(safe-area-inset-right))
+    max(var(--dialog-gap),env(safe-area-inset-bottom)) max(var(--dialog-gap),env(safe-area-inset-left));
+  grid-template-rows:minmax(0,1fr)
+}
+#menu > .panel,#menu[data-view="bag"] > .panel{
+  display:grid;grid-template-rows:auto minmax(0,1fr);max-height:100%;overflow:hidden
+}
+#result > .panel{max-height:100%;overscroll-behavior:contain}
+.panel-header > div{min-width:0;overflow-wrap:anywhere}
+#closeMenu{flex:none;min-height:44px}
+#menuContent{min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#menuContent.wheel{overflow:visible}
+#menuContent.wheel.wheel-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:auto;width:100%;overflow:auto
+}
+#menuContent.wheel.wheel-grid::before{display:none}
+#menuContent.wheel.wheel-grid button{
+  position:static;transform:none;width:100%;min-width:0;padding:7px;min-height:54px
+}
+#menuContent.wheel.wheel-grid .wheelCenter{
+  position:static;transform:none;width:100%;grid-column:1/-1;order:-1;padding:6px;border-bottom:1px solid var(--line)
+}
+#menu[data-view="playtest"] .panel{width:min(850px,100%)}
+.playtest-frame{max-height:65dvh}
+
+@media(max-width:680px),(max-height:520px){
+  #menu > .panel,#menu[data-view="bag"] > .panel,#result > .panel{padding:clamp(9px,2.8vmin,16px)}
+  .panel-header,#menu[data-view="bag"] .panel-header{align-items:center;gap:8px;padding-bottom:8px}
+  .panel-header h2{font-size:clamp(21px,4.7vmin,29px)}
+  .panel-header p{margin-top:4px}
+  #menuContent,#menuContent.inventory{margin-top:9px}
+  #menuContent.wheel{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:auto;width:100%;overflow:auto
+  }
+  #menuContent.wheel::before{display:none}
+  #menuContent.wheel button{
+    position:static;transform:none;width:100%;min-width:0;padding:7px;min-height:54px;text-align:left
+  }
+  #menuContent.wheel .item-button{grid-template-columns:auto minmax(0,1fr);justify-items:start}
+  #menuContent.wheel .wheelCenter{
+    position:static;transform:none;width:100%;grid-column:1/-1;order:-1;padding:6px;border-bottom:1px solid var(--line)
+  }
+  #menuContent.skill-tree{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #menuContent.skill-tree button[data-skill]{grid-area:auto;min-width:0;overflow-wrap:anywhere}
+  #menuContent.skill-tree button[data-child]::before{display:none}
+  #menuContent.inventory .item-tabs{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;gap:4px;overflow:visible
+  }
+  #menuContent.inventory .item-tabs button{width:100%;min-width:0;min-height:44px;padding:4px;white-space:normal}
+  .map-key button,#closeMenu,.start-panel button{min-height:44px}
+  body[data-touch] :is(input[type="search"],input[type="text"],select,textarea){font-size:16px}
+}
+@media(max-width:360px){
+  .map-key{grid-template-columns:1fr}
+  .inventory-metrics>div{padding:6px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .map-plot canvas{max-height:44dvh;width:auto;max-width:100%;justify-self:center}
+  #menuContent.playtest-panel .playtest-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .playtest-frame{max-height:none;min-height:175px}
+}
 </style>
 <canvas id="gameCanvas" aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
@@ -496,7 +601,11 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 <div id="riftCharge" hidden><label for="riftProgress"></label><progress id="riftProgress" max="1" value="0"></progress></div>
 <div id="workshopHint" role="status" hidden></div>
 <div id="memoryHint" hidden></div>
-<div id="beginnerGoal" hidden></div>
+<div class="game-feedback">
+  <div id="beginnerGoal" hidden></div>
+  <div id="notice" role="status"></div>
+  <aside id="findPreview" aria-label="Eingesammelte Beute" hidden></aside>
+</div>
 <div id="touchControls" hidden aria-label="Touch-Steuerung">
   <div id="touchStick" role="group" aria-label="Steuerknüppel. Am Rand sprintest du."><span></span></div>
   <div class="touch-zoom" role="group" aria-label="Kamera-Zoom">
@@ -537,8 +646,6 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
   <button type="button" data-menu="pause"><kbd data-control="pause">Esc</kbd> Einstellungen</button>
   <button type="button" id="restartRun"><kbd data-control="restart">R</kbd> Neuer Durchlauf</button>
 </footer>
-<div id="notice" role="status"></div>
-<aside id="findPreview" aria-label="Eingesammelte Beute" hidden></aside>
 <div id="interact" hidden></div>
 <div id="menu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
   <div class="panel-header"><div><h2 id="menuTitle"></h2><p id="menuDetail"></p></div><button id="closeMenu">Schließen</button></div>
@@ -1238,7 +1345,7 @@ class GameInput {
 
   paintStick(){
     const puck=this.stick?.firstElementChild;
-    if(puck) puck.style.transform='translate('+this.touchMove.map(value=>value*30+'px').join(',')+')';
+    if(puck) puck.style.transform='translate('+this.touchMove.map(value=>value*68+'%').join(',')+')';
   }
 
   bindTouch(){
@@ -1276,9 +1383,10 @@ class GameInput {
     this.touchButtons=new Map();
     for(const button of this.touchPanel.querySelectorAll('[data-touch-action]')){
       const action=button.dataset.touchAction;
+      const needsHold=action==='strike'||action==='rift'||action==='guard';
       this.touchButtons.set(action,button);
       button.onpointerdown=event=>{
-        if(event.pointerType!=='touch') return;
+        if(!needsHold || event.pointerType!=='touch') return;
         event.preventDefault();
         this.use('touch');
         this.touchHeld.set(event.pointerId,action);
@@ -1290,7 +1398,7 @@ class GameInput {
         if(this.touchHeld.delete(event.pointerId) && action==='strike') this.game.combat.weaponCharge=null;
       };
       button.onclick=event=>{
-        if(event.detail===0) this.game.controlAction(action);
+        if(!needsHold || event.detail===0) this.game.controlAction(action);
       };
     }
   }
@@ -7778,7 +7886,8 @@ class GameInterface {
       area.sites?.some(site=>profile.discoveries.includes(site.id)));
     const area=known.find(area=>area.id===this.mapArea)??game.area();
     this.mapArea=area.id;
-    this.menuDetail.textContent='Erkundetes Gelände · Klicke auf die Karte, um eine Markierung zu setzen';
+    this.menuDetail.textContent=game.input.device==='touch'?
+      'Tippe auf die Karte, um eine Markierung zu setzen.':'Klicke auf die Karte, um eine Markierung zu setzen.';
     const label=document.createElement('label');
     label.className='map-select';
     label.textContent='Gebiet';
@@ -8186,6 +8295,7 @@ class GameInterface {
   showMenu(type) {
     const game = this.game;
     const ui = this;
+    const previousType=ui.menuType;
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
     if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
@@ -8217,6 +8327,7 @@ class GameInterface {
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
+    if(previousType!==type) ui.menuContent.scrollTop=0;
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
       ui.emptyMessage(ui.menuContent,'Ausrüstung, Talente, Taler, Begleiter und Weltfortschritt werden gelöscht.');
@@ -8295,6 +8406,7 @@ class GameInterface {
         ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
           item.restore+' · ×'+game.profile.stock[id],false])
       ];
+      ui.menuContent.classList.toggle('wheel-grid',entries.length>6);
       entries.forEach(([kind,id,label,info,disabled],index)=>{
         const button=ui.menuButton(label,info,()=>ui.equip(kind,id),{disabled,selected:game.profile[kind]===id,itemId:id});
         if(kind==='weapon') button.style.setProperty('--weapon-color',weaponTiers[weapons[id].tier].color);
@@ -11533,7 +11645,8 @@ class SceneRenderer {
       sceneRenderer.scene.height=sceneRenderer.canvas.height;
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
-    sceneRenderer.scale=Math.min(sceneRenderer.width/28.1,sceneRenderer.height/17.8)*sceneRenderer.zoom;
+    const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
+    sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom;
     this.worldReveal.update(game.player,dt);
     this.landscapes.drawSky();
     backgroundEye.drawHorizonLight();
