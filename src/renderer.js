@@ -91,9 +91,9 @@ export class SceneRenderer {
       {x:0,y:-13.1,draw:()=>terrain.block(-13.1,-13.18,0,26.2,.22,2.9,wall)},
       {x:-13.05,y:0,draw:()=>terrain.block(-13.12,-13,0,.24,25,1.7,wall)},
       {x:13.05,y:0,draw:()=>terrain.block(12.98,-13,0,.24,25,.6,wall)},
-      {x:-2,y:12.1,draw:()=>terrain.block(-13,12,0,22.2,.25,.5,wall)},
-      {x:12.5,y:12.1,draw:()=>terrain.block(12,12,0,1,.25,.5,wall)},
-      {x:10.6,y:12.2,draw:()=>venue.casinoDoor({x:10.6,y:12.2})},
+      {x:-2,y:12.1,draw:()=>terrain.block(-13,12,0,22.4,.25,.5,wall)},
+      {x:12.5,y:12.1,draw:()=>terrain.block(11.8,12,0,1.2,.25,.5,wall)},
+      {x:10.6,y:12.2,draw:()=>venue.casinoDoor({x:10.6,y:12.12},{turn:-Math.PI/2})},
       ...[[-6,'JACKPOT','#ffd84a'],[0,'CASINO','#2fe0ff'],[6,'ROULETTE','#ff4fd8']].map(([x,label,color])=>
         ({x,y:-12.95,draw:()=>venue.neonWall({x,y:-12.95},{turn:Math.PI/2,label,length:4,color})})),
       {x:-12.9,y:-2,draw:()=>venue.neonWall({x:-12.9,y:-2},{label:'SLOTS',length:4.4,color:'#7dff6a'})},
@@ -553,7 +553,7 @@ export class SceneRenderer {
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
       ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:9.55,draw:()=>{
-        this.venue.casinoDoor({x:-8.6,y:9.72},{turn:0});
+        this.venue.casinoDoor({x:-8.6,y:9.72},{turn:-Math.PI/2});
         this.venue.casinoSign({x:-6.7,y:8.2},{turn:.9});
       }}]:[]),
       ...(game.area().venue?this.casinoScenery():[]),
