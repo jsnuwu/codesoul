@@ -27,7 +27,8 @@ const habitats={
   heart:[[-5.4,7.3,'shale'],[5.2,7,'shale'],[-7.6,-5.3,'basalt'],[6.1,-6.8,'basalt']],
   cistern:[[-6.3,4.4,'fungi'],[-4.8,2.25,'shale'],[5.8,4.45,'shale'],[-6.7,-3.9,'fungi'],
     [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']],
-  sluiceworks:[[-8.05,3.8,'fungi'],[7.48,4.4,'shale'],[-8.3,-6.8,'shale'],[7.68,-7.7,'fungi']]
+  sluiceworks:[[-8.05,3.8,'fungi'],[7.48,4.4,'shale'],[-8.3,-6.8,'shale'],[7.68,-7.7,'fungi']],
+  webwood:[[-7.2,-6.4,'fungi'],[6.8,-5.2,'shale'],[-7.8,8.2,'fungi'],[7.4,10.2,'shale']]
 };
 
 export class WorldScenery {

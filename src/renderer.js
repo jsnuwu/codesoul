@@ -1,6 +1,7 @@
 import basaltSpriteUrl from '../assets/furt-basalt.png?url';
 import { FoeArt } from './foe-art.js';
 import { VenueArt } from './venue-art.js';
+import { SpiderBiomeArt } from './biome-art.js';
 import { EncounterArt } from './encounter-art.js';
 import { drawMistbladeSwing, drawPulse, drawWard } from "./ability-art.js";
 import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
@@ -12,7 +13,8 @@ import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { enemyMoves, mapRadius, areas, glyphs, fordReflection } from "./data.js";
-import { clamp } from "./math.js";
+import { clamp, facing } from "./math.js";
+const quietScare=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 import { drawStoneShard, shardHeight } from "./debris-art.js";
 
 const bossDebris={
@@ -50,10 +52,31 @@ export class SceneRenderer {
     this.landscapes=new WorldScenery(game);
     this.venue=new VenueArt(game);
     this.foeArt=new FoeArt(game);
+    this.biome=new SpiderBiomeArt(game);
     this.basaltSprite=new Image();
     this.basaltSprite.src=basaltSpriteUrl;
     this.encounters=new EncounterArt(game);
     this.lastDraw = -Infinity;
+  }
+
+  webScenery(){
+    const biome=this.biome,foes=this.foeArt;
+    const trees=[[-6.2,-9],[5.8,-8.4],[-7.4,-2.6],[7,-1.2],[-4.4,3.4],[6.8,4.6],[-7.6,9.8],[3.6,10.6],[1.8,-5.6],[-3.6,-6.8]];
+    const items=trees.map(([x,y],i)=>({x,y,draw:()=>biome.deadTree({x,y},{size:1.05+(i%3)*.18,seed:i+1})}));
+    const pairs=[[0,9],[9,8],[2,3],[4,6],[5,7],[1,3]];
+    for(const [a,b] of pairs){
+      const [ax,ay]=trees[a],[bx,by]=trees[b];
+      items.push({x:(ax+bx)/2,y:(ay+by)/2,draw:()=>biome.web({x:ax,y:ay},{x:bx,y:by},{sag:.7})});
+    }
+    for(const [x,y,radius] of [[.4,-7.2,1.3],[-4.2,-.6,1.4],[2.2,4.4,1.2],[-5.8,5.4,1.5],[5.6,6.6,1.3],[-1.6,-2.2,1]])
+      items.push({x,y:y-.01,draw:()=>biome.groundWeb({x,y},{radius})});
+    for(const [x,y,h] of [[-6,-8.6,2.4],[5.6,-8,2.2],[-4.2,3.8,2.6],[6.6,5,2],[3.4,10.2,2.4],[-7.2,9.4,2.2]])
+      items.push({x:x+.3,y:y+.3,draw:()=>biome.hangingCocoon({x:x+.3,y:y+.3},{height:h})});
+    for(const [x,y] of [[-3,-4.2],[4.2,2.2],[-6.2,6.6],[1.2,8.6]]) items.push({x,y,draw:()=>biome.bonePile({x,y},{seed:x})});
+    for(const [x,y,color] of [[-5.2,-5,'#7fe0c8'],[4.6,-4.6,'#c98bff'],[-2.4,2.4,'#7fe0c8'],[5.2,3.6,'#7fe0c8'],[-5,8.4,'#c98bff'],[2.6,7.4,'#7fe0c8'],[.2,-11,'#7fe0c8']])
+      items.push({x,y,draw:()=>biome.glowShrooms({x,y},{color})});
+    items.push({x:-1,y:10.2,draw:()=>foes.spiderLair({x:-1,y:10.2},{radius:2,eggs:5})});
+    return items;
   }
 
   casinoScenery(){
@@ -509,6 +532,7 @@ export class SceneRenderer {
         this.venue.casinoSign({x:-6.7,y:8.2},{turn:.9});
       }}]:[]),
       ...(game.area().venue?this.casinoScenery():[]),
+      ...(game.area().id==='webwood'?this.webScenery():[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},
         ...[{x:-3.5,y:-3.25},{x:7.7,y:-7.9},{x:8.9,y:5.7}].map(spot=>({...spot,draw:()=>{
           if(!this.basaltSprite.naturalWidth) return;
@@ -583,6 +607,10 @@ export class SceneRenderer {
       }
       else if(item.draw) item.draw();
       else if(item.eyeFinale){}
+      else if(item.ambush===true){}
+      else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
+      else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.big?1.6:1.15,
+        pose:item.windup>0?'windup':item.lunge>0?'strike':'idle',scuttle:item.step?game.time*12:0});
       else if(isHuntBoss(item)) drawHuntBoss(game,item);
       else if(isLesser(item)) drawLesserFoe(game,item);
       else if(item.kind==='wisp') models.drawWisp(item);
@@ -597,6 +625,12 @@ export class SceneRenderer {
     combat.eyeEncounter.drawGaze();
     combat.eyeEncounter.drawDebris();
     combat.eyeEncounter.drawDeath();
+    if(game.area().id==='webwood' && !voided){
+      this.biome.fogBank([-12,-13,12,12],{density:1.1});
+      this.biome.gloom([-14,-14,14,14],{strength:.9});
+      const scare=game.time-(game.lastScare??-99);
+      if(scare<.9) this.biome.scareFlash(this.ctx,this.width,this.height,quietScare?.matches?.6:scare);
+    }
     combat.eyeFinale.drawLasers();
     combat.eyeFinale.drawEyes();
     if(game.lockedTarget) this.encounters.lockOn(game.lockedTarget,{height:game.lockedTarget.boss?1.8:1.1});

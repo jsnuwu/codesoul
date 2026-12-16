@@ -193,9 +193,12 @@ export function updateHuntBoss(combat,foe,dt){
 function serpentSpot(game,foe,target){
   const room=game.world.arena();
   const [west,north,east,south]=room?.bounds??[foe.x-4,foe.y-4,foe.x+4,foe.y+4];
-  const a=Math.random()*Math.PI*2,d=2.6+Math.random()*1.6;
-  const spot={x:clamp(target.x+Math.cos(a)*d,west+1,east-1),y:clamp(target.y+Math.sin(a)*d,north+1,south-1)};
-  return game.world.blocked(spot.x,spot.y)?{x:foe.x,y:foe.y}:spot;
+  for(let i=0;i<16;i++){
+    const a=Math.random()*Math.PI*2,d=2.4+Math.random()*2;
+    const spot={x:clamp(target.x+Math.cos(a)*d,west+1,east-1),y:clamp(target.y+Math.sin(a)*d,north+1,south-1)};
+    if(!game.world.blocked(spot.x,spot.y) && game.world.floodwater(spot.x,spot.y)) return spot;
+  }
+  return {x:foe.x,y:foe.y};
 }
 
 function updateSluiceBoss(combat,foe,dt){

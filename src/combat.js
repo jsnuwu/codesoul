@@ -393,6 +393,7 @@ export class Combat {
     const flight=actor.kind==='dragon' && actor.intent?.kind==='frostDive' && actor.intent.age/actor.intent.duration;
     if(flight>.06 && flight<.94) return;
     if(actor.kind==='sluicewarden' && (actor.rise??1)<.55) return;
+    if(actor.ambush) return;
     if(actor===this.companion.actor){
       this.companion.hurt(damage);
       return;
@@ -693,6 +694,24 @@ export class Combat {
     const game = this.game;
     const world = game.world;
     if(!world.sameCombatSpace(foe)) return;
+    if(foe.ambush===true){
+      if(game.player.hp>0 && distance(foe,game.player)<2.7 && game.time-(game.lastScare??-99)>5){
+        const a=facing(game.player,foe);
+        const spot={x:game.player.x+Math.cos(a)*1.1,y:game.player.y+Math.sin(a)*1.1};
+        if(!world.blocked(spot.x,spot.y)){foe.x=spot.x;foe.y=spot.y;}
+        foe.ambush='drop';
+        foe.dropAge=0;
+        game.lastScare=game.time;
+        game.audio.play('spiderScare');
+        game.ui.notify('Eine Spinne lässt sich fallen');
+      }
+      return;
+    }
+    if(foe.ambush==='drop'){
+      foe.dropAge+=dt;
+      if(foe.dropAge>=.85){foe.ambush=null;foe.alert=true;foe.recovery=.35;}
+      return;
+    }
     const combat = this;
     const move=enemyMoves[foe.kind];
     const locked=foe.windup>0||foe.lunge>0?foe.attackTarget:null;

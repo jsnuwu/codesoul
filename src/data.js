@@ -192,6 +192,8 @@ export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,n
 export const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
   text:'Hier kannst du Waffen gegen die Puppe testen und mit Schilden einen Übungshieb abfangen.'};
 export const drainValve='cistern-drain';
+export const serpentIslands=[{x:0,y:4.4,rx:2.2,ry:1.4},{x:-3.9,y:-1.5,rx:1.7,ry:1.5},{x:3.9,y:-1.5,rx:1.7,ry:1.5},
+  {x:0,y:-1.5,rx:1.3,ry:1.1},{x:0,y:-6.8,rx:2.4,ry:1.4},{x:-4.6,y:3.9,rx:1.1,ry:.9},{x:4.6,y:3.9,rx:1.1,ry:.9}];
 export const sluiceLanes={x:[-4.35,0,4.35],from:-9.24,to:6.25,half:.78};
 export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
@@ -470,7 +472,7 @@ export const areas = [
   {id:'sluiceworks',name:'Alter Schleusengang',optional:true,underground:true,entry:{x:0,y:8.65},
     shrine:{x:-2.9,y:8.05},sites:[
       {id:'sluiceworks-warning',name:'Schild an der Rohrbrücke',x:-2.27,y:6.03,
-        text:'Bei hämmernden Rohren auf die trockenen Stege wechseln.'}
+        text:'Die Schlange zeigt sich nur im Wasser. Bleib auf den Inseln und Stegen.'}
     ],treasure:[
       {id:'watch-coat',x:3.0,y:8.0,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
     ],encounter:[
@@ -481,14 +483,30 @@ export const areas = [
     {id:'casino-slots',name:'Spielautomat',x:-5.2,y:.4,casino:'slots'},
     {id:'casino-blackjack',name:'Blackjack',x:.4,y:-2.3,casino:'blackjack'},
     {id:'casino-roulette',name:'Roulette',x:5.25,y:.45,casino:'roulette'}
-  ],treasure:[],encounter:[]}
+  ],treasure:[],encounter:[]},
+  {id:'webwood',name:'Spinnenhain',optional:true,underground:true,side:true,entry:{x:0,y:-12.9},
+    shrine:{x:1.6,y:-11.2},sites:[
+      {id:'webwood-note',name:'Zerrissener Zettel',x:-1.3,y:-10.4,text:'Schau nach oben, bevor du stehen bleibst.'}
+    ],treasure:[
+      {id:'cocoon-cache',x:-6.4,y:6.2,loot:{coins:16,heal:1}},
+      {id:'lair-hoard',x:5.4,y:8.1,loot:{sigil:1,coins:22,focus:1}}
+    ],encounter:[
+      {x:-2.6,y:-4.6,hp:72,damage:15,speed:1.9,kind:'spider',creepy:true},
+      {x:3.4,y:1.2,hp:76,damage:16,speed:1.9,kind:'spider',creepy:true},
+      {x:.4,y:-7.2,hp:64,damage:15,speed:2,kind:'spider',creepy:true,ambush:true},
+      {x:-4.2,y:-.6,hp:68,damage:16,speed:2,kind:'spider',creepy:true,ambush:true},
+      {x:2.2,y:4.4,hp:70,damage:16,speed:2,kind:'spider',creepy:true,ambush:true},
+      {x:-5.8,y:5.4,hp:74,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
+      {x:5.6,y:6.6,hp:80,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
+      {x:-1,y:8.6,hp:90,damage:18,speed:1.7,kind:'spider',creepy:true,big:true}
+    ]}
 ];
 
 export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
-export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart' && !area.venue).map(area=>area.id);
+export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart' && !area.venue && !area.side).map(area=>area.id);
 export const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper' && !bossIndex[id].foe.sideBoss);
 
 export const bossRooms={
@@ -533,7 +551,8 @@ export const routes=[
     {index:8,x:9.85,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',opensFrom:'Schlackenkamm'}],
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:3,x:east,y:7.85,dx:1,dy:0,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
-  [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
+  [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true},
+    {index:13,x:-6.5,y:east,dx:0,dy:1,label:'Spinnenhain'}],
   [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:-8.6,y:9.55,dx:0,dy:1,door:true,label:'Casino'},
     {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
       gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
@@ -547,7 +566,8 @@ export const routes=[
       requires:[drainValve],requiredText:'Wasserdruck hält das Schott zu. Auf der Tafel der Furtwache steht, welche Schleuse du öffnen musst.',
       label:'In den Alten Schleusengang'}],
   [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}],
-  [{index:7,x:0,y:9.30,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}]
+  [{index:7,x:0,y:9.30,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}],
+  [{index:6,x:0,y:west,dx:0,dy:-1,label:'Zurück ins Wurzelgewölbe'}]
 ];
 
 export const enemyMoves = {

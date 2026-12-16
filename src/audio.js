@@ -61,6 +61,7 @@ const soundVoices={
   eyeFall:[['triangle',153,30,.73,.32],['noise',1850,260,.48,.20,.09],['sine',98,40,1.28,.19,.28]],
   iceCharge:[['sine',98,277,.91,.19],['noise',560,2000,.62,.16,.12]],
   iceBlast:[['noise',2320,293,.52,.33],['triangle',170,42,.35,.23]],
+  spiderScare:[['noise',3200,900,.32,.34],['triangle',880,140,.4,.22],['sine',1460,320,.25,.14,.05]],
   rootCharge:[['triangle',82,144,.74,.15],['noise',442,915,.52,.13,.08]],
   rootSlam:[['noise',900,185,.46,.25],['triangle',132,27,.42,.25]],
   foxBite:[['noise',1800,680,.091,.18],['triangle',510,170,.10,.08]],

@@ -53,7 +53,7 @@ export class TerrainRenderer {
     const path=surface.path(x+.5,y+.5)>.21;
     const region=game.area().id;
     if((region==='kessel'||region==='heart'||region==='cistern'||region==='sluiceworks')&&path) this.cobbles(x,y);
-    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart','cistern','sluiceworks'].includes(region)){
+    if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart','cistern','sluiceworks','webwood'].includes(region)){
       this.grass(x,y,Math.floor(seed*4));
     }
     if(seed>.46) this.gravel(x,y);
@@ -428,7 +428,8 @@ export class TerrainRenderer {
       slag:[[-9.2,1.9],[-4.9,.85],[-1.63,-1.0],[3.32,2.08],[6.8,-1.84],[2.7,9.3]],
       heart:[[-2.5,8.9],[2.3,6.95],[-2.32,1.83],[2.61,.12],[-2.38,-4.88],[2.45,-5.1]],
       cistern:[[-1.85,7.85],[1.5,4.2],[-2.65,-2.14],[1.99,-4.07],[-1.18,-8.13]],
-      sluiceworks:[[-2.55,7.12],[2.31,5.9],[-6.36,1.15],[6.36,1.15],[-2.15,-7.3],[2.1,-7.3]]
+      sluiceworks:[[-2.55,7.12],[2.31,5.9],[-6.36,1.15],[6.36,1.15],[-2.15,-7.3],[2.1,-7.3]],
+      webwood:[]
     };
     const posts=(lights[area]??[]).map(([x,y])=>({x,y}));
     if(this.game.profile.ending?.choice==='share' && area==='ford')
@@ -452,7 +453,7 @@ export class TerrainRenderer {
     }
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]
       .map(([x,y])=>({x,y,draw:()=>this.tree(x,y)}));
-    if(area==='roots'||area==='kessel'||area==='slag'||area==='casino') return [];
+    if(area==='roots'||area==='kessel'||area==='slag'||area==='casino'||area==='webwood') return [];
     if(area==='sluiceworks') return [[-7.15,1.8],[7.15,1.8],[-7.15,-5],[7.15,-5]].map(([x,y],i)=>({
       x,y,draw:()=>this.archivePillar(x,y,i)
     }));

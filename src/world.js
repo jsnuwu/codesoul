@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
+import { serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -1190,6 +1190,7 @@ export class World {
   }
 
   causeway(x,y,region=this.game.area().id) {
+    if(region==='sluiceworks') return Math.abs(x)<.5 && y>-6.6 && y<6.4 || Math.abs(y+1.5)<.5 && Math.abs(x)<4.3 || Math.abs(y-3.9)<.45 && Math.abs(x)<4.6;
     if(region==='gorge') return Math.abs(y+3.4)<.96;
     if(region==='aurora'){
       return Math.abs(y+3.4)<.95 || x>3 && Math.abs(x-4.3-Math.sin(y*.5)*.49)<1.08;
@@ -1230,10 +1231,7 @@ export class World {
     if(region==='cistern')
       return this.inEllipse(x,y,{x:4.7,y:1.55,rx:3.60,ry:4.6}) ||
         this.inEllipse(x,y,{x:-5.05,y:-.74,rx:2.55,ry:3.18});
-    if(region==='sluiceworks'){
-      const {x:lanes,from,to,half}=sluiceLanes;
-      return y>=from && y<=to && lanes.some(u=>Math.abs(x-u)<half);
-    }
+    if(region==='sluiceworks') return x>-6.5 && x<6.5 && y>-9.1 && y<6.1 && !serpentIslands.some(isle=>this.inEllipse(x,y,isle));
     if(region!=='ford') return false;
     const north=Math.hypot((x-2.6)/5.7,(y+4.0)/3.35)<1;
     const south=Math.hypot((x-3.1)/5.2,(y-4.1)/2.9)<1;
