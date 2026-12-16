@@ -1,7 +1,7 @@
 const weaponGrades=[
   {name:'Bronze',color:'#e4ad85',metal:['#a86743','#55362e','#f3c094'],price:20},
   {name:'Silber',color:'#ccddeb',metal:['#a6b8c5','#4a6074','#edf7fc'],price:33},
-  {name:'Gold',color:'#f8d67c',metal:['#c9993f','#705021','#fff1ad'],price:49},
+  {name:'Gold',color:'#f8d67c',metal:['#c9993f','#705021','#fff1ad'],price:49,retired:true},
   {name:'Violett',color:'#d7abff',metal:['#9068bb','#402858','#ecceff'],price:68},
   {name:'Rot',color:'#ffa097',metal:['#ac404b','#591e2a','#ffaaa2'],price:94},
   {name:'Schwarz',color:'#bbb7d0',metal:['#302a3a','#17151d','#a293b3'],aura:'#a885ef',price:125}
@@ -15,7 +15,7 @@ const weaponFamilies={
 };
 
 const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([model,{name,damage,...attack}])=>
-  weaponGrades.map((grade,index)=>{
+  weaponGrades.map((grade,index)=>[grade,index]).filter(([grade])=>!grade.retired).map(([grade,index])=>{
     const level=index+1;
     return [model+'-'+level,{...attack,name:name+' · '+grade.name,tier:index+3,grade:level,model,
       damage:damage[index],color:grade.color,metal:grade.metal,aura:grade.aura??grade.color,
@@ -176,10 +176,10 @@ export const shopCatalog={
 export const bossWeaponLoot={
   reaper:['reaperscythe'],
   'ford-raider':['sword-2','spear-2'],
-  'archive-keeper':['greatsword-3','scythe-3'],
+  'archive-keeper':['greatsword-4','scythe-4'],
   'root-watcher':['greatsword-4','scythe-4','spear-4'],
-  'sluice-warden':['sword-3','spear-3','greatsword-3'],
-  founder:['sword-3','greatsword-3','sword-4'],
+  'sluice-warden':['sword-4','spear-4','greatsword-4'],
+  founder:['sword-4','greatsword-4','spear-4'],
   frostwing:['scythe-5','spear-5','scythe-6']
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];

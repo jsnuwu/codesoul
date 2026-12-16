@@ -819,6 +819,8 @@ export class World {
       Object.keys(weapons).filter(id=>id!=='fists' && !weapons[id].hiddenUntilFound && !unlocked.includes(id)),
       Object.keys(armorItems).filter(id=>id!=='starter' && !armorItems[id].hiddenUntilFound && !armorOwned.includes(id))
     ].filter(pool=>pool.length);
+    const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !unlocked.includes(id));
+    if(black.length && Math.random()<.08) return {id:black[Math.floor(Math.random()*black.length)],count:1,keepStake:true};
     const pool=pools[Math.floor(Math.random()*pools.length)];
     const id=pool[Math.floor(Math.random()*pool.length)];
     return {id,count:1,keepStake:true};

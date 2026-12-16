@@ -148,7 +148,7 @@ export class SaveStore {
 
   read(slot=this.slot){
     if(!slotNumbers.includes(slot)) return null;
-    try{return decodeProfile(JSON.parse((this.storage??localStorage).getItem(slotKey(slot))));}catch{return null;}
+    try{return decodeProfile(JSON.parse(String((this.storage??localStorage).getItem(slotKey(slot))).replace(/"(greatsword|sword|spear|scythe)-3"/g,'"$1-4"')));}catch{return null;}
   }
 
   load(){return this.read()??defaultProfile();}
