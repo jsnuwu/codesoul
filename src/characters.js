@@ -480,7 +480,28 @@ export class CharacterRenderer {
     kit.blob([.17,0,.595],.02,.045,.04,plate,{seg:6});
     kit.blob([.19,0,.595],.012,.018,.018,glow,{seg:5});
     if(facingViewer && !game.roll) glowSpots.push([point(0,.2,.595),accent,.06]);
-    kit.blob([.02,.2,.52],.065,.042,.06,leather,{seg:7});
+    kit.blob([.02,.2,.52],.065,.042,.06,medic?['#f6f3ec','#ddd7cb','#aaa397','#6e6961']:leather,{seg:7});
+    if(medic){
+      kit.panel([[.088,.2,.5],[.088,.24,.5],[.088,.24,.56],[.088,.2,.56]].map(([u,v,h])=>[u-.002,v-.02,h]),'#d8262e');
+      glowSpots.push([point(.2,.09,.53),'#ff5a5a',.04]);
+    }
+    if(heavy){
+      kit.blob([.19,0,.6],.03,.07,.055,['#ffe9b0','#d9ad5c','#94672c','#4f3314'],{seg:8});
+      for(let i=0;i<7;i++){
+        const a=-Math.PI/2+(i-3)*.32;
+        kit.line([[Math.cos(a)*.24+.02,Math.sin(a)*.24,.56],[Math.cos(a)*.26+.02,Math.sin(a)*.26,.32]],edgeLine,.007,{halo:false});
+      }
+    }
+    if(light){
+      kit.line([[.2,.17,.92],[.21,-.15,.6]],leather[0],.016,{halo:false});
+      for(let i=0;i<3;i++) kit.lathe([.205,.1-i*.08,.84-i*.06],[.225,.13-i*.08,.92-i*.06],[[0,.012],[1,0]],plate,{seg:4});
+    }
+    if(!light && !heavy && !medic){
+      kit.shade([[.2,-.05,.6],[.2,.05,.6],[.24+Math.max(0,-drift.front)*.08,.06,.26],[.24+Math.max(0,-drift.front)*.08,-.06,.26]],
+        [figureTint(accent,'#000000',.05),figureTint(accent,'#000000',.3),figureTint(accent,'#000000',.55),'#1a1222']);
+      kit.line([[.21,-.05,.59],[.25,-.06,.27]],['#ffe9b0','#d9ad5c','#94672c','#4f3314'][1],.006,{halo:false});
+      kit.line([[.21,.05,.59],[.25,.06,.27]],['#ffe9b0','#d9ad5c','#94672c','#4f3314'][1],.006,{halo:false});
+    }
     kit.lathe([0,0,.6],[0,0,.99],[[0,.152],[.35,.162],[.75,.176],[1,.13]],cloth,{ratio:1.17,seg:12});
     if(light){
       kit.lathe([0,0,.67],[0,0,.94],[[0,.165],[.5,.18],[1,.155]],leather,{ratio:1.17,seg:12,arc:[-Math.PI/2-.95,-Math.PI/2+.95]});
@@ -514,6 +535,11 @@ export class CharacterRenderer {
         kit.lathe([-.01,side*.29,.98],[-.07,side*.39,1.13],[[0,.034],[1,0]],plate,{seg:5});
         kit.lathe([.05,side*.3,.94],[.08,side*.42,1.02],[[0,.024],[1,0]],plate,{seg:5});
       }
+      if(heavy){
+        kit.line([[.06,side*.22,1.06],[-.02,side*.38,1.04],[-.1,side*.4,.93]],['#ffe9b0','#d9ad5c','#94672c','#4f3314'][1],.012,{halo:false});
+        kit.blob([.05,side*.36,1.02],.018,.018,.018,['#ffe9b0','#d9ad5c','#94672c','#4f3314'],{seg:5});
+      }
+      if(!light && !heavy && !medic) kit.line([[.09,side*.25,.96],[.04,side*.32,.97],[-.04,side*.31,.98]],accent,.008,{halo:false});
       if(medic) kit.panel([[0,side*.31,.9],[0,side*.31,.99],[.05,side*.31,.99],[.05,side*.31,.9]].map(([u,v,h],i)=>[u+.02,v,h]),'#d8262e');
       kit.line([[.1,side*.26,.98],[.02,side*.34,.99],[-.08,side*.3,1.0]],edgeLine,.009,{halo:false});
       kit.line([[.08,side*.28,.87],[-.06,side*.33,.88]],edgeLine,.007,{halo:false});
@@ -594,6 +620,24 @@ export class CharacterRenderer {
     }
     kit.line([[.08,-.115,.99],[.1,-.105,1.1],[.07,-.05,1.19],[.04,0,1.22],[.07,.05,1.19],[.1,.105,1.1],[.08,.115,.99]],
       figureTint(hood[0],'#ffffff',.1),.012,{halo:false});
+    if(heavy){
+      for(const side of [-1,1]) kit.lathe([-.02,side*.13,1.2],[-.08,side*.27,1.36],[[0,.035],[.6,.022],[1,0]],['#ffe9b0','#d9ad5c','#94672c','#4f3314'],{seg:6});
+      kit.line([[.1,0,1.29],[0,0,1.34],[-.12,0,1.27]],['#ffe9b0','#d9ad5c','#94672c','#4f3314'][1],.016,{halo:false});
+    }
+    if(light){
+      const scarf=['#c2464f','#8c2f3a','#5e1d26','#320d13'];
+      kit.lathe([.0,0,.96],[.0,0,1.03],[[0,.13],[1,.12]],scarf,{seg:12,ratio:1.1});
+      const flutter=game.time*(4+8*pace);
+      for(const tail of [-1,1]){
+        const sway=Math.sin(flutter+tail)*.05+drift.side*.4;
+        kit.shade([[-.1,tail*.04,1.0],[-.1,tail*.09,.98],[-.34-pace*.18,tail*.12+sway,.86+Math.sin(flutter*1.3+tail)*.04],
+          [-.32-pace*.18,tail*.06+sway,.9]],scarf);
+      }
+    }
+    if(medic){
+      kit.line([[.08,-.12,.99],[.1,-.11,1.1],[.07,-.05,1.19],[.04,0,1.22],[.07,.05,1.19],[.1,.11,1.1],[.08,.12,.99]],'#f6f3ec',.016,{halo:false});
+      if(facingViewer && !game.roll) glowSpots.push([point(0,.22,.82),'#ff3b3b',.11]);
+    }
     if(head==='reedhood') for(let i=0;i<5;i++) kit.line([[.06,(i-2)*.05,1.25-Math.abs(i-2)*.03],[.12,(i-2)*.06,1.16-Math.abs(i-2)*.04]],'#a49974',.008,{halo:false});
     function drawWeapon(id,weapon,side){
       const grade=weapon.grade??legacyWeaponGrades[id]??1;
