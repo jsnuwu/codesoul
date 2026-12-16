@@ -91,9 +91,9 @@ export class SceneRenderer {
       {x:0,y:-13.1,wide:true,draw:()=>terrain.block(-13.1,-13.18,0,26.2,.22,2.9,wall)},
       {x:-13.05,y:0,wide:true,draw:()=>terrain.block(-13.12,-13,0,.24,25,1.7,wall)},
       {x:13.05,y:0,wide:true,draw:()=>terrain.block(12.98,-13,0,.24,25,.6,wall)},
-      {x:-2,y:12.1,wide:true,draw:()=>terrain.block(-13,12,0,22.4,.25,.5,wall)},
-      {x:12.5,y:12.1,draw:()=>terrain.block(11.8,12,0,1.2,.25,.5,wall)},
-      {x:10.6,y:12.2,draw:()=>venue.casinoDoor({x:10.6,y:12.12},{turn:-Math.PI/2})},
+      {x:-7,y:12.1,wide:true,draw:()=>terrain.block(-13,12,0,11.8,.25,.5,wall)},
+      {x:7,y:12.1,wide:true,draw:()=>terrain.block(1.2,12,0,11.8,.25,.5,wall)},
+      {x:0,y:12.2,draw:()=>venue.casinoDoor({x:0,y:12.12},{turn:-Math.PI/2})},
       ...[[-6,'JACKPOT','#ffd84a'],[0,'CASINO','#2fe0ff'],[6,'ROULETTE','#ff4fd8']].map(([x,label,color])=>
         ({x,y:-12.95,draw:()=>venue.neonWall({x,y:-12.95},{turn:Math.PI/2,label,length:4,color})})),
       {x:-12.9,y:-2,draw:()=>venue.neonWall({x:-12.9,y:-2},{label:'SLOTS',length:4.4,color:'#7dff6a'})},
@@ -138,7 +138,7 @@ export class SceneRenderer {
       const x=Math.cos(a)*4.4,y=Math.sin(a)*4.4;
       items.push(person(x,y,a+Math.PI/2,i+20));
     }
-    for(const [x,y,turn,i] of [[-1.2,7.8,0,30],[1.4,6.2,Math.PI,31],[-9,0,.4,32],[9.4,-.6,2.6,33],[-4.4,-2.6,1,34],[4.6,2.4,-2,35],[3.6,10.2,-1.4,36]])
+    for(const [x,y,turn,i] of [[-1.2,7.8,0,30],[1.4,6.2,Math.PI,31],[-9,0,.4,32],[9.4,-.6,2.6,33],[-4.4,-2.6,1,34],[4.6,2.4,-2,35],[-3.6,10.2,-1.4,36]])
       items.push(person(x,y,turn,i));
     for(const [x,y] of [[-8,-3],[8,-3],[0,-7.2],[-8.6,6],[8.6,6],[0,7.6]])
       items.push({x,y,draw:()=>venue.chandelier({x,y},{height:3.2})});
