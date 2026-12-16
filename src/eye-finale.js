@@ -1,4 +1,4 @@
-import { clamp, facing } from "./math.js";
+import { angleDelta, clamp, distance, facing } from "./math.js";
 import { paintEye } from "./eye.js";
 
 const riseTime=3.1;
@@ -8,8 +8,14 @@ const laserCharge=1.15;
 const laserLock=.45;
 const laserWidth=.52;
 const laserLength=17;
-const eyeLife=360;
+const armLife=380;
+const sweepWarning=1.28;
+const sweepMotion=.52;
+const sweepLength=12.4;
+const sweepWidth=1.5;
 const coreLife=460;
+const eyeLife=300;
+const handIds={handL:'left',handR:'right'};
 const quietFinale=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 export class EyeFinale {
@@ -20,8 +26,11 @@ export class EyeFinale {
 
   reset(){
     this.stage='idle';
+    this.phase='hands';
     this.age=0;
     this.lasers=[];
+    this.armSweep=null;
+    this.knownParts=[];
     this.beams=[];
     this.volley=0;
     this.delay=0;
@@ -54,20 +63,22 @@ export class EyeFinale {
       y:clamp(center.y+back.y*behind+across.y*side,north+1.3,south-1.3)
     });
     this.anchors={left:spot(4.2,-1.35),right:spot(4.2,1.35),core:spot(3.2,0)};
+    this.hands={handL:spot(.35,-3.3),handR:spot(.35,3.3)};
     this.back=back;
     game.combat.eyeEncounter.cancel();
     game.combat.eyeEncounter.fissures=[];
     game.combat.projectiles=[];
-    for(const side of ['left','right']) game.foes.push(this.part(side,eyeLife,side==='left'?'Linkes Auge':'Rechtes Auge'));
+    for(const id of ['handL','handR']) game.foes.push(this.part(id,armLife,id==='handL'?'Linke Klammerhand':'Rechte Klammerhand'));
     game.audio.play('eyeLock');
     game.ui.notify('Ein zweites Auge öffnet sich');
     game.ui.updateEncounterBar();
   }
 
   part(id,hp,name,extra={}){
-    const at=this.anchors[id];
+    const at=this.anchors[handIds[id]??id];
     return {x:at.x,y:at.y,elevation:this.floor,hp,maxHp:hp,rewardHp:60,boss:true,alert:true,eyeFinale:id,name,
-      region:'sanctum',speed:0,damage:36,flash:0,windup:0,recovery:0,posture:0,hop:1,opened:0,...extra};
+      region:'sanctum',speed:0,damage:36,flash:0,windup:0,recovery:0,posture:0,hop:1,opened:0,
+      ...(this.hands[id]??{}),...extra};
   }
 
   parts(){
@@ -91,12 +102,12 @@ export class EyeFinale {
       if(this.age<riseTime) return;
       this.stage='fight';
       this.delay=.6;
-      game.ui.notify('Die Augen kommen näher · Triff sie, wenn sie offen sind');
+      game.ui.notify('Zerstöre beide Hände · Rolle durch den Armschlag');
     }
     const parts=this.parts();
     for(const part of parts){
       part.opened=Math.max(0,part.opened-dt);
-      part.hop=part.eyeFinale==='core' || part.opened>0?0:1;
+      part.hop=0;
       part.opening=part.opened;
       part.elevation=this.floor;
     }
@@ -106,6 +117,7 @@ export class EyeFinale {
     }
     this.knownParts=parts;
     if(game.player.hp<=0) return;
+    this.updateSweep(dt);
     for(const laser of this.lasers){
       laser.age+=dt;
       if(laser.source.hp>0 && laser.age<laser.charge*laserLock)
@@ -113,17 +125,31 @@ export class EyeFinale {
     }
     for(const laser of this.lasers.filter(laser=>laser.age>=laser.charge)) this.fire(laser);
     this.lasers=this.lasers.filter(laser=>laser.age<laser.charge);
-    const eyes=parts.filter(part=>part.eyeFinale!=='core');
+    const arms=parts.filter(part=>handIds[part.eyeFinale]);
+    const eyes=parts.filter(part=>part.eyeFinale==='left'||part.eyeFinale==='right');
     const core=parts.find(part=>part.eyeFinale==='core');
-    if(!eyes.length && !core){
-      game.foes.push(this.part('core',coreLife,'Kern des Auges',{bossId:'eye-keeper',hop:0,phaseTwo:true}));
+    if(this.phase==='hands' && !arms.length){
+      this.phase='eyes';
+      this.armSweep=null;
+      for(const id of ['left','right']) game.foes.push(this.part(id,eyeLife,id==='left'?'Linkes Auge':'Rechtes Auge'));
+      this.delay=1.3;
+      game.audio.play('eyeLock');
+      game.ui.notify('Die Hände brechen ab · Die Augen erwachen');
+      game.ui.updateEncounterBar();
+      return;
+    }
+    if(this.phase==='eyes' && !eyes.length){
+      this.phase='core';
+      this.lasers=[];
+      game.foes.push(this.part('core',coreLife,'Goldener Kern',{bossId:'eye-keeper',hop:0,phaseTwo:true}));
       this.delay=1.4;
+      game.loadColossusCore?.();
       game.audio.play('eyeSealLock');
       game.ui.notify('Der Kern liegt offen');
       game.ui.updateEncounterBar();
       return;
     }
-    if(this.lasers.length) return;
+    if(this.lasers.length || this.armSweep) return;
     this.delay-=dt;
     if(this.delay>0) return;
     this.volley++;
@@ -131,15 +157,72 @@ export class EyeFinale {
       const spread=core.hp<core.maxHp*.5?[-.5,-.25,0,.25,.5]:[-.36,0,.36];
       for(const offset of spread) this.lasers.push(this.aim(core,offset,laserCharge*1.05));
       this.delay=core.hp<core.maxHp*.5?1.35:1.75;
-    }else if(eyes.length===2 && this.volley%3===0){
-      for(const eye of eyes) this.lasers.push(this.aim(eye,0,laserCharge*1.1));
-      this.delay=1.5;
-    }else{
-      const eye=eyes[this.volley%eyes.length];
-      this.lasers.push(this.aim(eye,0,laserCharge));
-      this.delay=eyes.length===2?1.15:.85;
+    }else if(this.phase==='eyes'){
+      if(eyes.length===2){
+        const eye=eyes[(this.volley-1)%2];
+        this.lasers.push(this.aim(eye,0,laserCharge));
+        this.lasers.push(this.aim(eyes[1-(this.volley-1)%2],this.volley%2?.32:-.32,laserCharge*1.25));
+        this.delay=1.5;
+      }else{
+        for(const offset of [-.3,0,.3]) this.lasers.push(this.aim(eyes[0],offset,laserCharge));
+        this.delay=1.15;
+      }
+    }else if(arms.length){
+      const arm=arms[(this.volley-1)%arms.length];
+      const origin=this.anchors[handIds[arm.eyeFinale]];
+      this.armSweep={source:arm,origin:{...origin,elevation:this.floor},
+        angle:facing(origin,game.player),age:0,hit:new Set()};
+      this.delay=.78;
+      game.audio.play('hammerHeld');
+      return;
     }
     game.audio.play('eyeLock');
+  }
+
+  sweepRisk(player){
+    const sweep=this.armSweep;
+    if(!sweep || !sweep.source.hp) return null;
+    const relative=angleDelta(facing(sweep.origin,player),sweep.angle);
+    const radius=distance(sweep.origin,player);
+    if(radius>sweepLength+.2 || Math.abs(relative)>1.24 || radius<.2) return null;
+    const when=sweepWarning+sweepMotion*clamp((relative+1.1)/2.2,0,1);
+    const started=sweep.age>=sweepWarning;
+    if(started && sweep.age>when+.13) return null;
+    return {remaining:Math.max(0,when-sweep.age),angle:facing(sweep.origin,player)};
+  }
+
+  updateSweep(dt){
+    const sweep=this.armSweep;
+    if(!sweep) return;
+    if(!sweep.source.hp){this.armSweep=null;return;}
+    const before=sweep.age;
+    sweep.age+=dt;
+    if(sweep.age<sweepWarning) return;
+    const {game}=this;
+    if(before<sweepWarning) game.audio.play('bellSlam');
+    const angleAt=age=>sweep.angle-1.1+2.2*clamp((age-sweepWarning)/sweepMotion,0,1);
+    const lo=angleAt(before),hi=angleAt(sweep.age);
+    for(const actor of game.combat.defenders()){
+      const radius=distance(sweep.origin,actor);
+      if(sweep.hit.has(actor) || radius>sweepLength+.2) continue;
+      const bearing=angleDelta((lo+hi)/2,facing(sweep.origin,actor));
+      if(Math.abs(bearing)>(hi-lo)/2+Math.atan2(sweepWidth*.5,radius)) continue;
+      sweep.hit.add(actor);
+      game.combat.enemyHit(actor,59,'#ffb867',undefined,'Koloss · Armschlag');
+    }
+    if(sweep.age>=sweepWarning+sweepMotion+.18){
+      sweep.source.opened=1.5;
+      this.armSweep=null;
+    }
+  }
+
+  drawSweep(){
+    const sweep=this.armSweep;
+    if(!sweep) return;
+    this.game.sceneRenderer.encounters.colossusArmSweep(sweep.origin,{
+      angle:sweep.angle,length:sweepLength,width:sweepWidth,warning:sweep.age<sweepWarning,
+      progress:clamp((sweep.age-sweepWarning)/sweepMotion,0,1)
+    });
   }
 
   aim(source,offset,charge){
@@ -159,7 +242,7 @@ export class EyeFinale {
       if(Math.abs(dy*c-dx*s)<=laserWidth)
         combat.enemyHit(victim,source.eyeFinale==='core'?30:36,'#ffb399',facing(victim,source),'Laser · '+source.name);
     }
-    if(source.eyeFinale!=='core') source.opened=3.2;
+    if(source.eyeFinale!=='core') source.opened=1.6;
     game.audio.play('eyeFracture');
   }
 
@@ -168,6 +251,7 @@ export class EyeFinale {
     this.stage='fade';
     this.age=0;
     this.lasers=[];
+    this.armSweep=null;
   }
 
   visual(id){
@@ -282,9 +366,11 @@ export class EyeFinale {
     ctx.fillRect(hx-shoulderW*1.2,hy-headH,shoulderW*2.4,shoulderW*2.4);
     for(const side of [-1,1]){
       const shoulder=[hx+side*shoulderW*.46,shoulderY+span*.1];
-      const hand=side<0?[lx,ly]:[rx,ry];
+      const gone=this.stage==='fight' && this.phase!=='hands' || this.stage==='fight' && !this.parts().some(part=>part.eyeFinale===(side<0?'handL':'handR'));
       const sway=quietFinale?.matches?0:Math.sin(game.time*.9+side)*scale*.12;
-      const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+hand[1])/2-span*.35+sway];
+      const grip=side<0?[lx,ly]:[rx,ry];
+      const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+grip[1])/2-span*.35+sway];
+      const hand=gone?[elbow[0]+side*span*.25,elbow[1]+span*1.1]:grip;
       const segment=(a,b,wa,wb,bulge=1.12)=>{
         const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
         const mid=[a[0]+dx*.5,a[1]+dy*.5],wm=(wa+wb)/2*bulge;
@@ -322,7 +408,7 @@ export class EyeFinale {
         shape([[base[0]-span*.12,base[1]],[base[0]+side*span*(.18+k*.1),base[1]-span*(.75-k*.2)],[base[0]+span*.12,base[1]]],stone[3],'#0c080b',true);
       }
       const [fx,fy]=hand;
-      hands.push(()=>{
+      if(!gone) hands.push(()=>{
         shape([[fx-span*.5,fy-span*.38],[fx-span*.18,fy-span*.52],[fx+span*.22,fy-span*.5],[fx+span*.52,fy-span*.34],[fx+span*.56,fy+span*.02],[fx-span*.56,fy+span*.04]],
           shade(fx,fy-span*.5,fx,fy+span*.05),'#0c080b',true);
         for(let f=0;f<4;f++){
@@ -571,22 +657,24 @@ export class EyeFinale {
     if(!this.covers()) return;
     const {game}=this,r=game.sceneRenderer,{ctx}=r;
     const fading=this.stage==='fade'?1-clamp(this.age/fadeTime,0,1):1;
+    this.drawSweep();
     const living=new Map(this.parts().map(part=>[part.eyeFinale,part]));
     for(const id of ['left','right','core']){
       const part=living.get(id);
       const burst=this.bursts.find(entry=>entry.id===id);
-      if(!part && !burst && !(this.stage==='rise' && id!=='core')) continue;
+      const dormant=id!=='core' && this.stage==='fight' && this.phase==='hands';
+      if(!part && !burst && !dormant && !(this.stage==='rise' && id!=='core')) continue;
       const eye=this.screenEye(id);
       const charging=this.lasers.find(laser=>laser.source===part);
       const focus=charging?clamp(charging.age/charging.charge,0,1):0;
       const closing=burst?clamp(burst.age/.7,0,1):0;
       const sleeping=part && id!=='core' && this.stage==='fight' && !part.opened && !charging?.35:0;
-      const shutter=Math.max(1-eye.open,closing,sleeping);
+      const shutter=Math.max(1-eye.open,closing,sleeping,dormant?.82:0);
       const gaze=this.gaze(eye);
       const bob=quietFinale?.matches?0:Math.sin(game.time*1.7+(id==='right'?2:0))*eye.r*.05;
       if(part?.opened>0 || id==='core' && part){
         const glow=ctx.createRadialGradient(eye.x,eye.y+bob,0,eye.x,eye.y+bob,eye.r*1.3);
-        glow.addColorStop(0,id==='core'?'#ff6a5a55':'#ffcf7a44');
+        glow.addColorStop(0,id==='core'?'#ffc42dbb':'#ffcf7a44');
         glow.addColorStop(1,'#00000000');
         ctx.save();
         ctx.globalCompositeOperation='lighter';
@@ -595,7 +683,30 @@ export class EyeFinale {
         ctx.fillRect(eye.x-eye.r*1.3,eye.y+bob-eye.r*1.3,eye.r*2.6,eye.r*2.6);
         ctx.restore();
       }
-      paintEye(ctx,eye.x,eye.y+bob,eye.r,gaze.x,gaze.y,{focus,shutter,alpha:fading*(burst?1-clamp((burst.age-.5)/.6,0,1):1),
+      if(id==='core' && this.game.colossusCore && !quietFinale?.matches){
+        ctx.save();
+        ctx.globalAlpha=fading;
+        this.game.colossusCore(ctx,eye.x,eye.y,eye.r*1.35,game.time);
+        ctx.restore();
+      }else if(id==='core'){
+        ctx.save();
+        ctx.globalAlpha=fading;
+        const radius=eye.r*.76;
+        const gradient=ctx.createRadialGradient(eye.x,eye.y,0,eye.x,eye.y,radius);
+        gradient.addColorStop(0,'#fffce0');
+        gradient.addColorStop(.52,'#ffe184');
+        gradient.addColorStop(1,'#da821d');
+        ctx.fillStyle=gradient;
+        ctx.strokeStyle='#ffdc8a';
+        ctx.lineWidth=Math.max(2,r.scale*.044);
+        ctx.beginPath();
+        for(let i=0;i<6;i++){
+          const a=Math.PI*(i/3-.5);
+          ctx.lineTo(eye.x+Math.cos(a)*radius*.83,eye.y+Math.sin(a)*radius);
+        }
+        ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.restore();
+      }else paintEye(ctx,eye.x,eye.y+bob,eye.r,gaze.x,gaze.y,{focus,shutter,alpha:fading*(burst?1-clamp((burst.age-.5)/.6,0,1):1),
         flash:part?.flash?part.flash*3:0});
       if(part?.opened>0){
         ctx.save();

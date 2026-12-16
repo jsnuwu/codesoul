@@ -3,10 +3,12 @@ import { openBrowser } from './playtest/browser.mjs';
 
 const { values } = parseArgs({ options: {
   chromium: { type: 'string', default: process.env.CHROMIUM_BIN ?? 'chromium' },
-  'no-sandbox': { type: 'boolean', default: false }
+  'no-sandbox': { type: 'boolean', default: false },
+  width: { type:'string', default:'1200' },
+  height: { type:'string', default:'800' }
 } });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const browser = await openBrowser({ width: 1200, height: 800, binary: values.chromium, noSandbox: values['no-sandbox'], build: true });
+const browser = await openBrowser({ width: Number(values.width), height: Number(values.height), binary: values.chromium, noSandbox: values['no-sandbox'], build: true });
 const problems = [];
 try {
   for (const slot of [1, 2]) {

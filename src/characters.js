@@ -55,6 +55,9 @@ export function figureTint(color,toward,amount){
 }
 
 const figureStates=new WeakMap();
+let sampleFigureRig=null;
+export function useFigureRig(sample){sampleFigureRig=sample;}
+const quietFigureRig=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 export function figureMotion(actor,time){
   let state=figureStates.get(actor);
@@ -84,6 +87,7 @@ export function figureMotion(actor,time){
       state.drag[axis]=clamp(state.drag[axis]+state.dragSpeed[axis]*dt,-.4,.4);
     }
   }
+  state.rig=quietFigureRig?.matches?null:sampleFigureRig?.(time,state.speed);
   const hit=Boolean(actor.flash);
   if(hit && !state.flashed) state.impact=1;
   state.flashed=hit;
@@ -108,8 +112,8 @@ export function figureTurn(state,target,rate=14,snap=false){
 
 export function figureLocal(state,angle){
   const c=Math.cos(angle),s=Math.sin(angle);
-  return {front:state.drag[0]*c+state.drag[1]*s,side:-state.drag[0]*s+state.drag[1]*c,
-    speed:state.speed,squash:state.impact};
+  return {front:state.drag[0]*c+state.drag[1]*s,side:-state.drag[0]*s+state.drag[1]*c+(state.rig?.twist??0),
+    speed:state.speed,squash:state.impact+(state.rig?.lift??0)};
 }
 
 function figureHull(points){

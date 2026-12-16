@@ -1,4 +1,4 @@
-import { weapons, mapLimit, areas, normalizeWeaponLoadout } from "./data.js";
+import { weapons, mapLimit, areas, activeArmorSet, limitPotionStock, normalizeWeaponLoadout } from "./data.js";
 import { clamp, facing } from "./math.js";
 import { World } from "./world.js";
 import { Combat } from "./combat.js";
@@ -40,11 +40,11 @@ export class Game {
   }
 
   maxLife() {
-    return 100+(this.profile.talents.includes('vigor')?25:0);
+    return 100+(this.profile.talents.includes('vigor')?25:0)+(activeArmorSet(this.profile.armor)==='life'?25:0);
   }
 
   maxEnergy() {
-    return 100+(this.profile.talents.includes('breath')?20:0)+(this.profile.talents.includes('endurance')?30:0);
+    return 115+(this.profile.talents.includes('breath')?20:0)+(this.profile.talents.includes('endurance')?30:0)+(activeArmorSet(this.profile.armor)==='stamina'?30:0);
   }
 
   equipped() {
@@ -92,8 +92,10 @@ export class Game {
       this.profile.area=checkpoint;
       world.visited.delete(this.area().id);
     }
-    const spawn=checkpoint>=0?this.area().shrine:this.area().entry||
+    const spawn=checkpoint>=0?(this.profile.bossRest && world.restStone()?.boss===this.profile.bossRest?world.restStone():this.area().shrine):this.area().entry||
       {x:this.profile.area===0?-2:-mapLimit+1.35,y:this.profile.area===0?2:.55};
+    this.lockedTarget=null;
+    if(wake) limitPotionStock(this.profile,true);
     this.player={...spawn,hp:this.maxLife(),flash:0,elevation:world.groundHeight(spawn.x,spawn.y)};
     if(wake){
       if(checkpoint>=0) combat.companion.rest();
@@ -153,6 +155,9 @@ export class Game {
     world.visited.clear();
     world.chartCell=null;
     world.machineUntil=0;
+    world.blackjack=null;
+    world.roulette=null;
+    world.rouletteSpin=0;
     const {playerName,audio,effectStrength}=this.profile;
     this.profile={...defaultProfile(),playerName,audio,effectStrength};
     this.freshRun=true;
@@ -180,6 +185,9 @@ export class Game {
     this.world.chartCell=null;
     this.world.chartDirty=false;
     this.world.machineUntil=0;
+    this.world.blackjack=null;
+    this.world.roulette=null;
+    this.world.rouletteSpin=0;
     this.sceneRenderer.zoom=this.sceneRenderer.targetZoom=1;
     this.ui.invTab='weapons';
     this.ui.invItem=null;
@@ -202,6 +210,8 @@ export class Game {
   step(dt) {
     this.time += dt;
     this.input.poll();
+    if(this.lockedTarget && (!this.foes.includes(this.lockedTarget) || !this.world.sameCombatSpace(this.lockedTarget) ||
+      Math.hypot(this.lockedTarget.x-this.player.x,this.lockedTarget.y-this.player.y)>11)) this.lockedTarget=null;
     this.combat.update(dt);
     this.world.updateEscort(dt);
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
@@ -246,6 +256,12 @@ export class Game {
     if(ui.menuType || !this.active) return;
     const actions={
       interact:()=>world.interact(),shrine:()=>world.openShrine(),
+      lockOn:()=>{
+        const gap=foe=>Math.hypot(foe.x-this.player.x,foe.y-this.player.y);
+        this.lockedTarget=this.lockedTarget?null:this.foes.filter(foe=>foe.hp>0 && gap(foe)<9 &&
+          world.sameCombatSpace(foe) && this.sceneRenderer.worldReveal.visibility(foe.x,foe.y)>.25)
+          .sort((a,b)=>gap(a)-gap(b))[0]??null;
+      },
       cycle:()=>combat.cyclePotion(),item:()=>combat.usePotion(),
       healFox:()=>combat.usePotion('companion'),recallFox:()=>combat.companion.recall(),
       pulse:()=>combat.useAbility('pulse'),ward:()=>combat.useAbility('ward'),rift:()=>combat.useAbility('rift'),

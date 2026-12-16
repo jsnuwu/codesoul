@@ -1,3 +1,6 @@
+import '@fontsource-variable/jetbrains-mono';
+import { loadGlyphFont } from "./glyphs.js";
+import { useFigureRig } from "./characters.js";
 import { Game } from "./game.js";
 import { runPlaytestFrame } from './playtest-runner.js';
 
@@ -8,4 +11,24 @@ const storage=frameStorage?{getItem:key=>frameStorage.get(key)??null,setItem:(ke
 if(frameToken) document.body.dataset.playtestFrame='';
 const game=new Game(document.querySelector('canvas'),{storage});
 game.start({schedule:!frameToken});
+loadGlyphFont().catch(()=>{});
 if(frameToken) runPlaytestFrame(game,frameToken,query.get('playtest-mode')==='explore'?'explore':'campaign');
+
+if(!frameToken) window.addEventListener('pointerdown',()=>{
+  import('./spatial-audio.js').then(({attachSpatialAudio})=>attachSpatialAudio(game.audio)).catch(()=>{});
+},{once:true});
+
+if(!frameToken && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(matchMedia('(pointer: fine)').matches)
+    import('./pixi-effects.js').then(({createPixiEffects})=>{
+      game.sceneRenderer.gpuEffects=createPixiEffects();
+    }).catch(()=>{});
+  import('./figure-rig.js').then(({buildFigureRig})=>buildFigureRig()).then(useFigureRig).catch(()=>{});
+  game.loadColossusCore=()=>{
+    game.loadColossusCore=null;
+    import('./colossus-core.js').then(({createColossusCore})=>{
+      game.colossusCore=createColossusCore();
+    }).catch(()=>{});
+  };
+  import('./menu-motion.js').then(({attachMenuMotion})=>attachMenuMotion(game.ui)).catch(()=>{});
+}

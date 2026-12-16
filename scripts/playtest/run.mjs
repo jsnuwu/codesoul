@@ -151,7 +151,8 @@ try {
       const activeBoss = previous.arena?.inside ? previous.arena : state.arena?.inside ? state.arena : null;
       if (activeBoss) {
         const fight = fights[activeBoss.id] ??= { name: activeBoss.boss, area: previous.region, start: previous.ms,
-          end: null, damage: 0, deaths: 0, potions: 0 };
+          end: null, duration: 0, damage: 0, deaths: 0, potions: 0 };
+        if(fight.end===null) fight.duration+=Math.max(0,state.ms-previous.ms);
         fight.damage += lost;
         fight.potions += drunk;
       }
@@ -227,7 +228,7 @@ function balancingSection({ balancing: { areaTime, areaDeaths, fights }, potions
     ...areas.map(([area, ms]) => '| ' + area + ' | ' + seconds(ms) + ' | ' + (areaDeaths[area] ?? 0) + ' |'), '',
     '| Boss | Gebiet | Kampfdauer | Schaden erlitten | Tode | Heiltränke |', '|---|---|---:|---:|---:|---:|',
     ...Object.values(fights).map(fight => '| ' + fight.name + ' | ' + fight.area + ' | ' +
-      (fight.end === null ? 'nicht besiegt' : seconds(fight.end - fight.start)) + ' | ' + Math.round(fight.damage) + ' | ' +
+      (fight.end === null ? 'nicht besiegt' : seconds(fight.duration)) + ' | ' + Math.round(fight.damage) + ' | ' +
       fight.deaths + ' | ' + fight.potions + ' |'), ''];
 }
 

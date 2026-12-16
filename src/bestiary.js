@@ -4,13 +4,13 @@ import { figureKit, figureLocal, figureMotion, figureTurn } from "./characters.j
 import { drawReaper } from './relic-art.js';
 
 const huntPatterns={
-  reaper:{name:'Der Tod beschleunigt seine Hiebe',color:'#b48fd5',
-    attacks:[{kind:'fan',name:'Sensenhieb',length:3.85,arc:1.28,damage:31,time:1.03},
-      {kind:'ring',name:'Totenring',radius:4.25,inner:1.38,damage:33,time:1.24},
-      {kind:'lane',name:'Seelenschnitt',length:5.1,width:.65,damage:34,time:.88}]},
+  reaper:{name:'Zweite Phase · Der Tod zerreißt den Boden',color:'#b48fd5',
+    attacks:[{kind:'fan',name:'Sensenhieb',length:3.85,arc:1.28,damage:49,time:1.03},
+      {kind:'ring',name:'Totenring',radius:4.25,inner:1.38,damage:56,time:1.24},
+      {kind:'lane',name:'Seelenschnitt',length:5.1,width:.65,damage:52,time:.97}]},
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
-    attacks:[{kind:'fan',length:7.25,arc:.34,damage:34,time:1.12},
-      {kind:'circles',radius:1.6,damage:28,time:.98}]},
+    attacks:[{kind:'fan',name:'Drachenfeuer',length:8.2,arc:.40,damage:44,time:1.38},
+      {kind:'circles',name:'Flügelschlag',radius:2,damage:34,time:1.15}]},
   rootwarden:{name:'Die Wurzeln erwachen',color:'#efd48d',
     attacks:[{kind:'lane',length:5.7,width:.65,damage:25,time:.90},
       {kind:'circles',radius:1.37,damage:31,time:1.02}]},
@@ -32,6 +32,7 @@ export const founderReleaseCue=.30;
 const lesserKinds=new Set(['mite','newt']);
 const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+const burstTime=move=>move.kind==='fan'?1.15:.48;
 export function isHuntBoss(foe){return Object.hasOwn(huntPatterns,foe.kind);}
 export function isLesser(foe){return lesserKinds.has(foe.kind);}
 
@@ -48,7 +49,7 @@ function dragonDive(game,foe,target){
   const landing=[inside(target.x,target.y),inside(target.x,target.y+1.05),inside(target.x-.95,target.y)]
     .find(point=>!game.world.blocked(point.x,point.y))??{x:foe.x,y:foe.y};
   const bounds=landing.x<=mid?[west+.22,north+.22,mid,south-.22]:[mid,north+.22,east-.22,south-.22];
-  foe.intent={kind:'frostDive',name:'Frostlandung',age:0,duration:1.55,damage:37,radius:2.33,
+  foe.intent={kind:'frostDive',name:'Frostlandung',age:0,duration:1.66,damage:51,radius:2.66,
     x:landing.x,y:landing.y,fromX:foe.x,fromY:foe.y,angle:facing(foe,landing),bounds};
   foe.frostDivePending=false;
   game.audio.play('iceCharge');
@@ -66,11 +67,12 @@ export function updateHuntBoss(combat,foe,dt){
   if(!foe.alert) return;
   if(foe.burst){
     foe.burst.age+=dt;
-    if(foe.burst.age>.48) foe.burst=null;
+    if(foe.burst.age>burstTime(foe.burst)) foe.burst=null;
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
     if(foe.kind==='dragon') foe.frostDivePending=true;
+    if(foe.kind==='reaper') foe.recovery=Math.max(foe.recovery,.8);
     game.ui.notify(spec.name);
   }
   if(foe.kind==='founder' && !foe.phaseThree && foe.hp<=foe.maxHp*.22){
@@ -89,6 +91,7 @@ export function updateHuntBoss(combat,foe,dt){
       game.audio.play('bellRelease');
     if(intent.age<intent.duration) return;
     foe.intent=null;
+    foe.hop=0;
     foe.burst={...intent,age:0};
     if(intent.kind==='frostDive'){
       foe.x=intent.x;
@@ -126,8 +129,10 @@ export function updateHuntBoss(combat,foe,dt){
     return;
   }
   if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
-  if(foe.kind==='dragon' && foe.frostDivePending){
-    dragonDive(game,foe,target);
+  if(foe.kind==='dragon' && (foe.frostDivePending || (foe.patternCount??0)%4===2)){
+    foe.patternCount=(foe.patternCount??0)+1;
+    foe.hop=1;
+    dragonDive(game,foe,game.player);
     return;
   }
   if(gap>(foe.kind==='reaper'?3.85:6.8)){
@@ -138,6 +143,8 @@ export function updateHuntBoss(combat,foe,dt){
   const molten=foe.kind==='founder'&&foe.phaseThree;
   const cycle=molten?foe.hotPattern:foe.patternCount??0;
   let next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
+  if(foe.kind==='reaper' && foe.phaseTwo && cycle%3===0)
+    next={kind:'circles',name:'Knochenbruch',radius:1.73,damage:58,time:1.47};
   if(foe.kind==='founder'){
     if((molten && cycle%6===5) || (foe.phaseTwo && !molten && next.kind==='lane' && cycle%2===1)) next=heldHammer;
     else if(next.kind==='lane') next={...next,name:'Schneller Hammerschwung',timing:'quick'};
@@ -160,13 +167,13 @@ export function updateHuntBoss(combat,foe,dt){
 
 function updateSluiceBoss(combat,foe,dt){
   const {game}=combat;
-  const target=combat.enemyTarget(foe);
+  const target=game.player;
   const gap=distance(target,foe);
   if(gap<7.7) foe.alert=true;
   if(!foe.alert) return;
   if(foe.burst){
     foe.burst.age+=dt;
-    if(foe.burst.age>.48) foe.burst=null;
+    if(foe.burst.age>burstTime(foe.burst)) foe.burst=null;
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
@@ -181,9 +188,9 @@ function updateSluiceBoss(combat,foe,dt){
     for(const victim of combat.defenders()){
       const gap=distance(move,victim);
       const channel=heavy && victim.y>=from && victim.y<=to && move.lanes.some(x=>Math.abs(victim.x-x)<=half);
-      const swing=gap<move.length && (heavy || Math.abs(angleDelta(move.angle,facing(move,victim)))<=move.arc);
+      const swing=gap<move.length && (heavy || gap<.7 || Math.abs(angleDelta(move.angle,facing(move,victim)))<=move.arc);
       if(channel || swing){
-        const damage=swing?move.damage:foe.phaseTwo?36:31;
+        const damage=swing?move.damage:foe.phaseTwo?49:37;
         combat.enemyHit(victim,damage,'#9bdfdc',swing?facing(victim,foe):-Math.PI/2,
           swing?move.name:'Wasserstoß aus der Schleuse');
       }
@@ -196,24 +203,24 @@ function updateSluiceBoss(combat,foe,dt){
     return;
   }
   if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
-  if(gap>4.5){
+  if(gap>7.5){
     game.world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.12:1));
     foe.step=1;
     return;
   }
   const index=foe.patternCount??0;
-  const heavy=index%2===0;
+  const heavy=index%2===0 || gap>4.5;
   const angle=facing(foe,target);
   if(heavy){
-    const channel=(Math.floor(index/2)+1)%sluiceLanes.x.length;
+    const channel=sluiceLanes.x.reduce((nearest,x,i)=>Math.abs(x-target.x)<Math.abs(sluiceLanes.x[nearest]-target.x)?i:nearest,0);
     const adjacent=(channel+1)%sluiceLanes.x.length;
     const lanes=(foe.phaseTwo?[channel,adjacent]:[channel]).map(i=>sluiceLanes.x[i]);
-    foe.intent={kind:'sluice',name:'Schotthieb',x:foe.x,y:foe.y,angle,lanes,length:1.68,
-      damage:43,duration:foe.phaseTwo?1.33:1.24,age:0};
+    foe.intent={kind:'sluice',name:'Schotthieb',x:foe.x,y:foe.y,angle,lanes,length:2.55,
+      damage:53,duration:foe.phaseTwo?1.33:1.24,age:0};
     for(const x of lanes) game.audio.playAt('sluiceRattle',{x,y:Math.max(sluiceLanes.from,target.y-1.6)},11);
   }else{
-    foe.intent={kind:'fan',name:'Querhieb der Schleusenwache',x:foe.x,y:foe.y,angle,length:3.64,arc:.89,
-      damage:27,duration:foe.phaseTwo?.61:.79,age:0};
+    foe.intent={kind:'fan',name:'Querhieb der Schleusenwache',x:foe.x,y:foe.y,angle,length:4.7,arc:1.09,
+      damage:38,duration:foe.phaseTwo?.76:.91,age:0};
     game.audio.play('sluiceSweep',.52);
   }
   foe.patternCount=index+1;
@@ -361,6 +368,20 @@ export function drawHuntTell(game,foe){
     ctx.restore();
     return;
   }
+  const {encounters}=game.sceneRenderer;
+  if(foe.kind==='dragon' && move.kind==='fan' && foe.intent && move.age>move.duration*.62)
+    encounters.fireBreath(move,{turn:move.angle,height:1.45,power:(move.age/move.duration-.62)*.9,reach:move.length*.35,spread:.2});
+  if(!foe.intent){
+    const progress=clamp(move.age/burstTime(move),0,1);
+    if(foe.kind==='dragon' && move.kind==='fan') encounters.fireBreath(move,{turn:move.angle,height:1.45,power:1-progress*progress,reach:move.length,spread:.5});
+    if(foe.kind==='dragon' && move.kind==='circles') encounters.wingGust(move,{strength:1-progress,radius:3.8});
+    if(foe.kind==='rootwarden' && move.kind==='lane') encounters.rootBurst(move,{angle:move.angle,length:move.length,progress});
+    if(foe.kind==='founder' && ['ring','core'].includes(move.kind)) encounters.bellShockwave(move,{progress,radius:move.radius});
+    if(foe.kind==='founder' && move.kind==='circles') for(const center of move.centers) encounters.moltenPool(center,{radius:move.radius,progress:1-progress});
+    if(foe.kind==='reaper' && move.kind==='circles') for(const center of move.centers) encounters.fallingPillar(center,{progress,height:3});
+    if(move.kind==='sluice') for(const x of move.lanes)
+      encounters.sluiceJet({x,y:sluiceLanes.from},{angle:Math.PI/2,length:sluiceLanes.to-sluiceLanes.from,power:1-progress});
+  }
   if(move.kind==='sluice'){
     drawSluiceSurge(game,move,Boolean(foe.intent));
     return;
@@ -368,7 +389,7 @@ export function drawHuntTell(game,foe){
   const r=game.sceneRenderer,{ctx,scale}=r;
   const opacity=ctx.globalAlpha;
   const active=!!foe.intent;
-  const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
+  const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/burstTime(move),0,1);
   const releasing=active && foe.kind==='founder' && move.duration-move.age<=founderReleaseCue;
   const color=releasing?'#ffd293':huntPatterns[foe.kind].color;
   const at=(x,y,z=0)=>r.project(x,y,game.world.groundHeight(x,y)+.035+z);
@@ -455,8 +476,23 @@ export function drawHuntTell(game,foe){
 }
 
 export function drawHuntBoss(game,foe){
-  if(foe.kind==='reaper'){drawReaper(game,foe);return;}
+  if(foe.kind==='reaper'){
+    if(foe.phaseTwo) game.sceneRenderer.encounters.reaperAscended(foe,{turn:foe.intent?.angle??facing(foe,game.player),
+      rage:foe.intent?Math.min(1,foe.intent.age/foe.intent.duration+.55):.55});
+    else drawReaper(game,foe);
+    return;
+  }
   const r=game.sceneRenderer;
+  if(foe.kind==='sluicewarden'){
+    const pose=foe.intent?'windup':foe.burst?'strike':'idle';
+    r.foeArt.sluiceWarden(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:foe.phaseTwo});
+    return;
+  }
+  if(foe.kind==='founder'){
+    const pose=foe.intent?'windup':foe.burst?'strike':'idle';
+    r.foeArt.bellFounder(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:Boolean(foe.phaseTwo||foe.phaseThree),size:1.45});
+    return;
+  }
   const {ctx}=r,alpha=ctx.globalAlpha;
   const dragon=foe.kind==='dragon';
   const founder=foe.kind==='founder';
@@ -473,8 +509,13 @@ export function drawHuntBoss(game,foe){
   const glide=flight*flight*(3-2*flight);
   const originX=diving?foe.x+(intent.x-foe.x)*glide:foe.x;
   const originY=diving?foe.y+(intent.y-foe.y)*glide:foe.y;
-  const leap=diving?(still?.48:2.32*Math.sin(Math.PI*action)**.83):
+  const leap=diving?(still?.9:4.6*Math.sin(Math.PI*action)**.6):
     dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
+  if(diving){
+    r.encounters.dragonFlight({x:originX,y:originY,elevation:foe.elevation},{turn:aim,height:leap,
+      gust:action<.22?{strength:1-action/.22,radius:3.3}:null});
+    return;
+  }
   if(dragon) game.typography.markActor({x:originX,y:originY,elevation:foe.elevation+leap},2.16,2.35);
   const bodyScale=dragon?1.40:founder?1.45:foe.kind==='sluicewarden'?1.52:1.22;
   const at=(u,v,z)=>r.project(originX+(c*u-s*v)*bodyScale,originY+(s*u+c*v)*bodyScale,

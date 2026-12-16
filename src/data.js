@@ -52,10 +52,10 @@ export const weapons = {
   waterfallblade:{name:'Wellenklinge',tier:4,grade:2,model:'sword',damage:37,reach:2.20,cost:23,duration:.44,impact:.22,arc:1,
     color:'#81dfef',metal:['#528996','#234651','#d2ffff'],aura:'#76d9ed',hiddenUntilFound:true,
     relic:{kind:'wave',damage:15,description:'Jeder Hieb schickt eine kurze Welle mit 15 Schaden voraus.'}},
-  excalibur:{name:'Exkalibur',tier:7,grade:5,model:'sword',damage:70,reach:2.36,cost:26,duration:.46,impact:.22,arc:1.04,
+  excalibur:{name:'Exkalibur',tier:8,grade:6,model:'sword',damage:118,reach:2.36,cost:26,duration:.46,impact:.22,arc:1.04,
     color:'#ffe298',metal:['#c38f4b','#5b4143','#fff4ba'],aura:'#ffd36d',hiddenUntilFound:true,
     relic:{kind:'storm',damage:18,description:'Ein Treffer ruft einen Blitz mit 18 Schaden. Er kann auf einen nahen Gegner überspringen.'}},
-  reaperscythe:{name:'Sense des Todes',tier:8,grade:6,model:'scythe',damage:80,reach:2.87,cost:31,duration:.64,impact:.31,arc:1.60,
+  reaperscythe:{name:'Sense des Todes',tier:8,grade:6,model:'scythe',damage:118,reach:2.87,cost:31,duration:.64,impact:.31,arc:1.60,
     color:'#c3a6f1',metal:['#2c2533','#12101a','#b197d5'],aura:'#a885ef',hiddenUntilFound:true,
     relic:{kind:'drain',damage:4,healing:3,description:'Treffer verdunkeln Gegner und entziehen dreimal 4 LP. Jeder Entzug heilt dich um bis zu 3 LP.'}},
   echothorn:{name:'Echodorn',tier:5,grade:3,model:'spear',damage:43,reach:3.10,cost:21,duration:.45,impact:.23,arc:.51,
@@ -109,21 +109,47 @@ export const weaponTiers = [
 export const armorItems = {
   starter:{name:'Flickwams',slot:'body',guard:.06,colors:['#787673','#4f4944','#35312f']},
   jackpot:{name:'Vergoldeter Schuppenpanzer',slot:'body',guard:.19,colors:['#c3a773','#887250','#5a4837']},
-  woven:{name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
-  guard:{name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
-  hood:{name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
-  helm:{name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
+  woven:{set:'stamina',look:'light',name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
+  guard:{set:'life',look:'heavy',name:'Furtpanzer',slot:'body',guard:.26,colors:['#a4a8a2','#626d70','#414d53']},
+  hood:{set:'stamina',name:'Schleierhaube',slot:'head',guard:.09,colors:['#777884','#4b4c5d','#343440']},
+  helm:{set:'life',name:'Schreinmaske',slot:'head',guard:.17,colors:['#afa293','#6e6266','#473e46']},
   auroraMask:{name:'Polarlichtmaske',slot:'head',guard:.15,colors:['#a4d5c9','#507d82','#33475d']},
-  reed:{name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']},
+  reed:{set:'damage',name:'Schilfpanzer',slot:'body',guard:.22,colors:['#81917b','#4e6458','#334a43']},
   rootcoat:{name:'Wurzelharnisch',slot:'body',guard:.24,colors:['#9a9677','#626b52','#3a4840']},
-  reedhood:{name:'Jägerhaube',slot:'head',guard:.13,colors:['#a49974','#5e6950','#343e39']},
+  reedhood:{set:'damage',name:'Jägerhaube',slot:'head',guard:.13,colors:['#a49974','#5e6950','#343e39']},
   basaltmail:{name:'Basaltkette',slot:'body',guard:.29,colors:['#a5a0ad','#60586b','#383445']},
   frostscale:{name:'Reifschuppenpanzer',slot:'body',guard:.32,colors:['#b8d5d8','#5f8593','#364d62'],hiddenUntilFound:true},
   rootvisor:{name:'Wurzelvisier',slot:'head',guard:.19,colors:['#bc9c74','#776450','#403e38'],hiddenUntilFound:true},
-  citycoat:{name:'Nietenmantel',slot:'body',guard:.25,colors:['#b8a18e','#77615b','#443f48'],hiddenUntilFound:true},
-  forgemask:{name:'Gießermaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true},
+  citycoat:{set:'stock',look:'medic',name:'Feldsanitätsmantel',slot:'body',guard:.25,colors:['#b8a18e','#77615b','#443f48'],hiddenUntilFound:true},
+  forgemask:{set:'stock',name:'Feldsanitätsmaske',slot:'head',guard:.21,colors:['#c9ac83','#7b6658','#463839'],hiddenUntilFound:true},
   sluicecoat:{name:'Mantel der Schleusenwache',slot:'body',guard:.28,colors:['#78998b','#45635f','#2b4446'],hiddenUntilFound:true}
 };
+
+export const armorSets={
+  life:{name:'Schutzwacht',bonus:'+25 maximale LP',color:'#f0b887'},
+  stamina:{name:'Pfadläufer',bonus:'+30 maximale AP',color:'#a9e3b2'},
+  damage:{name:'Schilfwacht',bonus:'+15 % Waffenschaden',color:'#f5a37d'},
+  stock:{name:'Feldsanität',bonus:'Bis zu 9 Tränke je Sorte',color:'#ffe2de'}
+};
+
+export function activeArmorSet(armor){
+  const set=armorItems[armor.body]?.set;
+  return set===armorItems[armor.head]?.set?set:null;
+}
+
+export const potionLimit=armor=>activeArmorSet(armor)==='stock'?9:6;
+
+export function limitPotionStock(profile,withdraw=false){
+  const limit=potionLimit(profile.armor);
+  for(const id of Object.keys(potions)){
+    const overflow=Math.max(0,profile.stock[id]-limit);
+    const available=profile.reserve[id]+overflow;
+    profile.stock[id]-=overflow;
+    const refill=withdraw?Math.min(limit-profile.stock[id],available):0;
+    profile.stock[id]+=refill;
+    profile.reserve[id]=available-refill;
+  }
+}
 
 export const keepsakes={
   rootprint:{name:'Mond über den Wurzeln',description:'Ein kleiner, handkolorierter Druck aus dem Wurzelgewölbe.'},
@@ -149,12 +175,12 @@ export const shopCatalog={
 
 export const bossWeaponLoot={
   reaper:['reaperscythe'],
-  'ford-raider':['sword-3','spear-3'],
+  'ford-raider':['sword-2','spear-2'],
   'archive-keeper':['greatsword-3','scythe-3'],
-  'root-watcher':['greatsword-4','scythe-4','spear-5'],
-  'sluice-warden':['sword-4','spear-4','greatsword-5'],
-  founder:['sword-5','greatsword-6','sword-6'],
-  frostwing:['scythe-5','spear-6','scythe-6']
+  'root-watcher':['greatsword-4','scythe-4','spear-4'],
+  'sluice-warden':['sword-3','spear-3','greatsword-3'],
+  founder:['sword-3','greatsword-3','sword-4'],
+  frostwing:['scythe-5','spear-5','scythe-6']
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
@@ -214,7 +240,7 @@ export const talents = {
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
 };
 
-export const mapRadius = 13;
+export const mapRadius = 15;
 
 export const mapLimit = mapRadius-.65;
 
@@ -227,19 +253,13 @@ export const mistBridge = {
 
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
-    {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
-      text:'Im Westen geht es zur Nebelklamm.'},
-    {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
-      text:'Der Südhang führt zum Wurzelgewölbe.'},
-    {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
-      text:'Treppe zum Wurzelgewölbe.'}
+    {id:'trail-sign',name:'Weg in die Versunkene Furt',x:7.95,y:.55,
+      text:'Folge den Fackeln nach Osten.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
     {x:-5.05,y:-5.14,loot:{focus:1}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
-    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}},
-    {id:'root',x:-9.75,y:7.8,loot:{coins:9,heal:1}},
-    {id:'hunter',x:1.55,y:8.55,loot:{reedhood:1,sigil:1}}
+    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}}
   ],encounter:[
     {x:1.6,y:-1.6,hp:64,damage:13,speed:1.75,small:true,variant:0},
     {x:3.85,y:1.65,hp:52,damage:12,speed:1.6,small:true,variant:1},
@@ -273,9 +293,7 @@ export const areas = [
     {x:4.7,y:3.85,loot:{spear:1,focus:1}},
     {x:-4.6,y:1.55,loot:{heal:1}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
-    {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
     {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
-    {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}},
     {id:'silver-pike',x:3.40,y:5.38,requiresDiscovery:fordMillSluice.wheel,loot:{'spear-2':1}},
     {id:'waterfall-blade',x:4.35,y:-7.95,requiresDiscovery:'ford-waterfall',loot:{waterfallblade:1}}
   ],encounter:[
@@ -291,9 +309,8 @@ export const areas = [
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Die Treppe öffnet sich nach dem Sieg über das Auge.'}
   ],treasure:[
-    {x:-4.6,y:1.55,loot:{coins:9,heal:1}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
-    {id:'ember',x:5.7,y:-.5,requiresBoss:'eye-keeper',loot:{ember:1}}
+    {id:'ember',x:-5.5,y:2.35,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
     {x:4.15,y:.08,hp:266,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
@@ -307,13 +324,13 @@ export const areas = [
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
       {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
-        text:'Das Gitter öffnet sich vom Wurzelgewölbe aus.'},
+        text:'Das Südtor führt zum Wurzelgewölbe.'},
       {id:'archive-tapping',name:'Klopfzeichen im Putz',x:-4.55,y:-6.11,
         text:'Setz Runenstoß vor den drei Bögen ein.'},
       {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
         text:'Der Gang hinter der Wand ist offen.'}
     ],treasure:[
-      {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
+      {id:'reed',x:2.3,y:7.9,requiresBoss:'archive-keeper',loot:{reed:1,reedhood:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
       {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}},
       {id:'silver-scythe',x:-5.55,y:7.3,loot:{'scythe-2':1}}
@@ -328,7 +345,7 @@ export const areas = [
     ]},
   {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
-      {id:reaperGrave,name:'Grab des Todes',x:9.25,y:2.40,relicSite:'grave',text:'Der Tod erhebt sich.'},
+      {id:reaperGrave,name:'Grab des Todes',x:5.65,y:2.40,relicSite:'grave',text:'Der Tod erhebt sich.'},
       {id:'gorge-low',name:'Signalstein am Ufer',x:-5.5,y:5.7,signal:true,
         text:'Signal aktiviert.'},
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
@@ -341,13 +358,12 @@ export const areas = [
         text:'Gegenüber führt ein Pfad zur Furt.'}
     ],treasure:[
       {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
-      {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
       {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}},
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
       {id:'silver-sword',x:-7.1,y:-8.0,loot:{'sword-2':1}}
     ],encounter:[
-      {x:9.55,y:4.14,hp:280,damage:31,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
+      {x:10.55,y:4.14,hp:665,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
         name:'Der Tod',requiresDiscovery:reaperGrave},
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
@@ -368,8 +384,8 @@ export const areas = [
         text:'Ausblick auf den Damm und die Insel.'}
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
-      {id:'observatory',x:1.8,y:4.1,loot:{coins:9,heal:1}},
-      {id:'icehoard',x:8.65,y:1.26,requiresBoss:'frostwing',loot:{frostfang:1,frostscale:1,sigil:2}}
+      {id:'observatory',x:-2.7,y:4.3,loot:{coins:9,heal:1}},
+      {id:'icehoard',x:-4.05,y:1.35,requiresBoss:'frostwing',loot:{frostfang:1,frostscale:1,sigil:2}}
     ],encounter:[
       {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
@@ -381,15 +397,14 @@ export const areas = [
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
     shrine:{x:-6.10,y:-6.85},sites:[
       {id:'roots-column',name:'Halle der Wurzeln',x:-1.15,y:1.05,
-        text:'Am Südauslass liegt der Riegel zum Schilfarchiv.'},
+        text:'Am Nordausgang geht es ins Schilfarchiv.'},
       {id:'roots-cache',name:'Verlassene Werkbank',x:2.55,y:7.85,
         text:'Bei der Werkbank liegt eine Rüstung.'}
     ],treasure:[
-      {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
+      {id:'watch',x:.4,y:6.42,loot:{rootcoat:1,sigil:1}},
       {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
-      {id:'root-keeper',x:7.8,y:8.9,requiresBoss:'root-watcher',loot:{rootmaul:1,rootvisor:1,sigil:2}},
-      {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}},
-      {id:'silver-greatsword',x:1.1,y:7.5,loot:{'greatsword-2':1}}
+      {id:'root-keeper',x:1.1,y:10.3,requiresBoss:'root-watcher',loot:{rootmaul:1,rootvisor:1,sigil:2}},
+      {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}}
     ],encounter:[
       {x:-3.0,y:-4.2,hp:53,damage:12,speed:2.03,kind:'wisp'},
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
@@ -423,8 +438,8 @@ export const areas = [
       {id:'slag-coolant',name:'Kühlrad',x:-5.49,y:8.42,fieldValve:true,
         text:'Der Kühlgang ist frei.'}
     ],treasure:[
-      {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
-      {id:'emberband',x:9.55,y:-2.85,requiresBoss:'founder',loot:{emberband:1}},
+      {id:'foundry',x:-1.2,y:-2.2,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
+      {id:'emberband',x:-1.2,y:3.85,requiresBoss:'founder',loot:{emberband:1}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
       {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}},
@@ -457,25 +472,31 @@ export const areas = [
       {id:'sluiceworks-warning',name:'Schild an der Rohrbrücke',x:-2.27,y:6.03,
         text:'Bei hämmernden Rohren auf die trockenen Stege wechseln.'}
     ],treasure:[
-      {id:'watch-coat',x:-2.25,y:-7.85,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
+      {id:'watch-coat',x:3.0,y:8.0,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
     ],encounter:[
       {x:1.75,y:-2.85,hp:398,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
         bossId:'sluice-warden',name:'Der Schleusenwächter'}
-    ]}
+    ]},
+  {id:'casino',name:'Casino',safe:true,venue:true,entry:{x:0,y:8.45},shrine:{x:-7.9,y:6.8},sites:[
+    {id:'casino-slots',name:'Spielautomat',x:-5.2,y:.4,casino:'slots'},
+    {id:'casino-blackjack',name:'Blackjack',x:.4,y:-2.3,casino:'blackjack'},
+    {id:'casino-roulette',name:'Roulette',x:5.25,y:.45,casino:'roulette'}
+  ],treasure:[],encounter:[]}
 ];
 
 export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
-export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart').map(area=>area.id);
+export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart' && !area.venue).map(area=>area.id);
 export const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper' && !bossIndex[id].foe.sideBoss);
 
 export const bossRooms={
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
   sanctum:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
   archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[4.25,1.30,11.85,10.45],side:'west',gate:5.67,ink:'#a7c7b1'},
-  aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[2.20,-3.15,11.75,5.25],side:'west',gate:.73,ink:'#b7e7ed'},
+  gorge:{boss:'reaper',name:'Hof der Gebeine',bounds:[7.2,-.25,13.7,7.6],side:'west',gate:2.40,ink:'#b489d4'},
+  aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[.55,-6.45,13.50,6.85],side:'west',gate:.73,ink:'#b7e7ed'},
   roots:{boss:'root-watcher',name:'Wurzelkammer',bounds:[2.65,5.11,11.23,11.52],side:'west',gate:8.29,ink:'#d7bd85'},
   slag:{boss:'founder',name:'Glockengießerei',bounds:[.62,-5.75,11.70,4.85],side:'west',gate:.33,ink:'#ecbd8d'},
   sluiceworks:{boss:'sluice-warden',name:'Schleusenhalle',bounds:[-6.82,-9.41,6.82,6.43],side:'south',gate:0,ink:'#a0ded5'}
@@ -491,11 +512,10 @@ export function bossEquipment(profile){
 const east=mapLimit-.25;
 const west=-east;
 export const routes=[
-  [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0},
-    {index:6,x:-4.25,y:east,dx:0,dy:1,label:'Zum Wurzelgewölbe'}],
+  [{index:1,x:east,y:.55,dx:1,dy:0,label:'Zur Versunkenen Furt'}],
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0,gate:'Tor zum Schrein des Auges'},
     {index:3,x:1.55,y:east,dx:0,dy:1},
-    {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},
+    {index:4,x:-7.40,y:east,dx:0,dy:1},
     {index:7,x:7.35,y:east,dx:0,dy:1},
     {index:10,x:fordReflection.x,y:fordReflection.y,dx:0,dy:-1,shaft:true,hiddenUntilOpen:true,
       requires:[fordReflection.id],label:'Treppe zur Versunkenen Zisterne'}],
@@ -507,16 +527,14 @@ export const routes=[
     {index:2,x:west,y:.55,dx:-1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
       boss:'eye-keeper',opensFrom:'Schrein des Auges'},
     {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'},
-    {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',opensFrom:'Wurzelgewölbe'}],
-  [{index:0,x:east,y:-8.05,dx:1,dy:0},
-    {index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']},
-    {index:1,x:3.85,y:west,dx:0,dy:-1,shortcut:'cliff-stair',gate:'Klammtreppe',canUnlock:true},
+    {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
+  [{index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']},
+    {index:1,x:3.85,y:west,dx:0,dy:-1},
     {index:8,x:9.85,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',opensFrom:'Schlackenkamm'}],
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:3,x:east,y:7.85,dx:1,dy:0,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
-  [{index:0,x:-4.25,y:west,dx:0,dy:-1},
-    {index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
-  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},
+  [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
+  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:6.4,y:9.55,dx:0,dy:1,door:true,label:'Casino'},
     {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
       gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
@@ -528,7 +546,8 @@ export const routes=[
     {index:11,x:-.28,y:-8.27,dx:0,dy:-1,shaft:true,gate:'Schott zum Wartungsgang',
       requires:[drainValve],requiredText:'Wasserdruck hält das Schott zu. Auf der Tafel der Furtwache steht, welche Schleuse du öffnen musst.',
       label:'In den Alten Schleusengang'}],
-  [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}]
+  [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}],
+  [{index:7,x:0,y:9.30,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}]
 ];
 
 export const enemyMoves = {

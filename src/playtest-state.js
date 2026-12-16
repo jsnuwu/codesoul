@@ -1,4 +1,4 @@
-import { areas, armorItems, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { areas, armorItems, activeArmorSet, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -27,7 +27,7 @@ export function playtestCoverage(game){
     .filter(chest=>!profile.collected.includes(chest.id) &&
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) &&
       (!chest.requiresDiscovery || profile.discoveries.includes(chest.requiresDiscovery))).map(chest=>chest.id));
-  const bosses=Object.values(bossRooms).map(room=>room.boss);
+  const bosses=Object.values(bossRooms).map(room=>room.boss).filter(id=>!bossIndex[id].foe.sideBoss);
   return {areas:playable.filter(area=>profile.charted[area.id]?.length).length,areasTotal:playable.length,
     bosses:bosses.filter(id=>profile.defeatedBosses.includes(id)).length,bossesTotal:bosses.length,open,loot,
     missing:playable.filter(area=>!profile.charted[area.id]?.length).map(area=>area.id)};
@@ -115,16 +115,21 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const target=(actor,radius)=>({...playtestPoint(actor),navigation:navigation(actor,radius)});
   const exitTarget=exit=>({
     ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
-    locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate,dx:exit.dx,dy:exit.dy
+    locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate && !exit.door,dx:exit.dx,dy:exit.dy
   });
   const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
-    quest:site.delivery,blocked:site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
-  const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
-    .filter(id=>armorItems[id].slot===slot)
-    .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
+    quest:site.delivery,casino:site.casino,blocked:site.weaponBoss && !profile.defeatedBosses.includes(site.weaponBoss) ||
+      site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
+  const choices=slot=>[null,...profile.armorOwned.filter(id=>armorItems[id].slot===slot)];
+  const armorValue=armor=>(armorItems[armor.head]?.guard??0)+(armorItems[armor.body]?.guard??0)+
+    ({life:.16,stamina:.10,damage:.15,stock:.08}[activeArmorSet(armor)]??0);
+  const preferredArmor=choices('head').flatMap(head=>choices('body').map(body=>({head,body})))
+    .reduce((best,armor)=>armorValue(armor)>armorValue(best)?armor:best,profile.armor);
+  const bestArmor=Object.entries(preferredArmor)
+    .filter(([slot,id])=>id && profile.armor[slot]!==id).map(([,id])=>id);
   const ranking=playtestWeaponRanking(profile);
   const current=playtestWeaponValue(profile,profile.weapon);
-  const bestWeapon=ranking[0] && ranking[0].value>current*1.03?ranking[0].id:profile.weapon;
+  const bestWeapon=ranking[0] && ranking[0].value>current?ranking[0].id:profile.weapon;
   const merchantStock=game.ui.menuType==='merchant'?Object.keys(shopCatalog[game.ui.merchant?.shop]??{}):[];
   const weaponOffers=merchantStock.filter(id=>weapons[id] && !profile.unlocked.includes(id))
     .map(id=>({id,price:shopCatalog[game.ui.merchant.shop][id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
@@ -134,6 +139,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
   const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
+  const restStone=world.restStone();
   const nearbyChest=world.nearbyChest();
   const nearbySite=world.nearbySiteOrExit().site;
   const foyer=game.ui.menuType==='merchant'?game.ui.merchant:null;
@@ -143,6 +149,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const search=clue&&target(clue,1.15);
   const echo=profile.echo?.area===game.area().id && visible(profile.echo)?profile.echo:null;
   const eye=game.combat.eyeEncounter.tell;
+  const armSweep=game.combat.eyeFinale.sweepRisk(player);
   const dive=game.foes.find(foe=>foe.intent?.kind==='frostDive')?.intent;
   const eyeDanger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
     {kind:'eye',remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
@@ -184,21 +191,23 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     chests:world.chests.filter(chest=>chest.state!=='empty' && world.chestVisible(chest) &&
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) && visible(chest))
       .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
-    sites:game.area().sites.filter(site=>world.siteVisible(site) && visible(site)).map(siteTarget),
+    sites:game.area().sites.filter(site=>world.siteVisible(site) && (site.casino || visible(site))).map(siteTarget),
     storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
       (site.delivery || site.companion || site.npc || site.finale || site.signal || site.reflection ||
-       ['root-entrance','cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
+       ['cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
-    danger:eyeDanger??diveDanger??laserDanger,
+    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger,
+    bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
       ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
     secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
       clueRead:profile.discoveries.includes(secret.clue),search,inside:secret.ability==='ward'&&world.insidePocket(hotPassage,player),
       cooldown:game.combat.cooldowns[secret.ability]}:null,
-    nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),echo:Boolean(world.nearbyEcho())},
+    nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),
+      bossRest:Boolean(world.nearbyRestStone()),echo:Boolean(world.nearbyEcho())},
     foes:game.foes.filter(foe=>foe.hp>0 && world.sameCombatSpace(foe) && visible(foe,9))
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
@@ -208,9 +217,9 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),
     menuOptions:{
-      merchant:foyer?.id,tabs:options('data-tab'),trades:options('data-trade-item'),
+      merchant:foyer?.id,loading:Boolean(document.querySelector('.merchant-catalog[data-loading]')),tabs:options('data-tab'),trades:options('data-trade-item'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
-      quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
+      casino:options('data-casino-action'),casinoStakes:options('data-casino-stake'),quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),
       selected:document.querySelector('#menuContent [data-inventory-item][data-equipped]')?.dataset.inventoryItem,
       dialogue:foyer
@@ -249,6 +258,9 @@ export function playtestConsequences(before,after,action){
       [after.notice].filter(line=>line&&line!==before.notice);
     describe('dialogue',action.name,{speaker:action.target,lines});
   }
+  if(action.interaction==='casino') describe('casino',action.name,{coins:after.coins});
+  if(action.interaction==='boss-rest' && after.bossRest?.active && !before.bossRest?.active)
+    describe('rest','Boss-Raststein aktiviert',{boss:after.bossRest.id});
   if(action.interaction==='shop' && after.coins<before.coins)
     describe('purchase',lootItemName(action.target)+' gekauft',{price:before.coins-after.coins});
   if(after.delivery!==before.delivery){
