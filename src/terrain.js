@@ -38,19 +38,36 @@ export class TerrainRenderer {
     this.frontier = new FrontierScenery(game,this);
   }
 
+  tileInfo(x,y){
+    const {game}=this;
+    const region=game.area().id;
+    const key=region+'|'+(region==='ford'?game.world.fordDrained():'')+'|'+game.profile.discoveries.length;
+    if(this.tileKey!==key){this.tileKey=key;this.tiles=new Map();}
+    const id=x*64+y;
+    let info=game.combat?.eyeFinale?.covers()?null:this.tiles.get(id);
+    if(!info){
+      const r=game.sceneRenderer;
+      const high=game.world.groundHeight(x+.5,y+.5)>.15;
+      const water=!high && r.surface.water(x+.5,y+.5);
+      info={high,water,path:!high && !water && r.surface.path(x+.5,y+.5)>.21,seed:scenicHash(x,y)};
+      if(!game.combat?.eyeFinale?.covers()) this.tiles.set(id,info);
+    }
+    return info;
+  }
+
   surfaceDetails(x,y){
     const {game}=this;
     const {sceneRenderer:r}=game;
-    if(game.world.groundHeight(x+.5,y+.5)>.15) return;
     const [sx,sy]=r.project(x+.5,y+.5);
     if(sx<-r.scale || sx>r.width+r.scale || sy<-r.scale || sy>r.height+r.scale) return;
-    const surface=r.surface;
-    const seed=scenicHash(x,y);
-    if(surface.water(x+.5,y+.5)){
+    const info=this.tileInfo(x,y);
+    if(info.high) return;
+    const seed=info.seed;
+    if(info.water){
       if(seed>.24) this.ripples(x,y,Math.floor(seed*8));
       return;
     }
-    const path=surface.path(x+.5,y+.5)>.21;
+    const path=info.path;
     const region=game.area().id;
     if((region==='kessel'||region==='heart'||region==='cistern'||region==='sluiceworks')&&path) this.cobbles(x,y);
     if(seed>.45 && !path && !['gorge','sanctum','kessel','slag','heart','cistern','sluiceworks','webwood'].includes(region)){

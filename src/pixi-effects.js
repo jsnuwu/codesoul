@@ -10,10 +10,11 @@ export function createPixiEffects(){
   const marks=new Graphics();
   stage.addChild(marks,sparks);
   const glow=new GlowFilter({distance:5,outerStrength:1.55,innerStrength:0,color:0xffa45e,quality:.12});
-  const bloom=new AdvancedBloomFilter({threshold:.55,bloomScale:.65,brightness:1,blur:2,quality:2});
+  const bloom=new AdvancedBloomFilter({threshold:.55,bloomScale:.65,brightness:1,blur:2,quality:1});
   const color=new AdjustmentFilter({saturation:1.12});
   const twist=new TwistFilter({radius:25,angle:0});
-  marks.filters=[glow,bloom,color,twist];
+  const calm=[glow,bloom,color],twisting=[glow,bloom,color,twist];
+  marks.filters=calm;
   const emitter=new Emitter(sparks,{
     lifetime:{min:.22,max:.40},frequency:1,emit:false,autoUpdate:false,maxParticles:34,particlesPerWave:5,
     behaviors:[
@@ -29,20 +30,15 @@ export function createPixiEffects(){
   return {
     draw(r,dt,ratio){
       const {game}=r,{combat}=game;
-      const lock=game.lockedTarget;
       const fresh=game.foes.filter(foe=>foe.flash>.10 && (targets.get(foe)??-1)+.22<game.time &&
         game.world.sameCombatSpace(foe) && r.worldReveal.visibility(foe.x,foe.y)>.2);
       const rift=combat.riftWake;
       const encounter=combat.eyeFinale.covers();
-      if(!lock && !fresh.length && !rift && !encounter && !emitter.particleCount) return;
+      if(!fresh.length && !rift && !encounter && !emitter.particleCount) return;
       const width=Math.round(r.width),height=Math.round(r.height);
       if(gpu.width!==width || gpu.height!==height) gpu.resize(width,height);
       marks.clear();
       stage.alpha=game.profile.effectStrength/100;
-      if(lock){
-        const [x,y]=r.project(lock.x,lock.y,lock.elevation+(lock.boss?1.12:.72));
-        marks.lineStyle(1.3,0xffd392,.82).drawCircle(x,y,5.5);
-      }
       if(encounter){
         for(const beam of combat.eyeFinale.beams){
           const a=r.project(beam.x,beam.y,combat.eyeFinale.floor+2.2);
@@ -54,8 +50,9 @@ export function createPixiEffects(){
         const [x,y]=r.project(game.player.x,game.player.y,game.player.elevation+.12);
         twist.offset.set(x,y);
         twist.angle=.32;
+        marks.filters=twisting;
         marks.lineStyle(1.4,0xa9d9ff,.6).drawEllipse(x,y,18,8);
-      }else twist.angle=0;
+      }else{twist.angle=0;marks.filters=calm;}
       for(const foe of fresh){
         const [x,y]=r.project(foe.x,foe.y,foe.elevation+.8);
         targets.set(foe,game.time);

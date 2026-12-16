@@ -88,10 +88,10 @@ export class SceneRenderer {
     const person=(x,y,turn,i,extra={})=>({x,y,draw:()=>venue.gambler({x,y},{turn,coat:coats[i%coats.length],hat:i%3===0,bowtie:i%4===1,shades:i%5===2,
       cheer:quiet?0:Math.max(0,Math.sin(time*1.1+i*1.7))>.85?1:0,...extra})});
     const items=[
-      {x:0,y:-13.1,draw:()=>terrain.block(-13.1,-13.18,0,26.2,.22,2.9,wall)},
-      {x:-13.05,y:0,draw:()=>terrain.block(-13.12,-13,0,.24,25,1.7,wall)},
-      {x:13.05,y:0,draw:()=>terrain.block(12.98,-13,0,.24,25,.6,wall)},
-      {x:-2,y:12.1,draw:()=>terrain.block(-13,12,0,22.4,.25,.5,wall)},
+      {x:0,y:-13.1,wide:true,draw:()=>terrain.block(-13.1,-13.18,0,26.2,.22,2.9,wall)},
+      {x:-13.05,y:0,wide:true,draw:()=>terrain.block(-13.12,-13,0,.24,25,1.7,wall)},
+      {x:13.05,y:0,wide:true,draw:()=>terrain.block(12.98,-13,0,.24,25,.6,wall)},
+      {x:-2,y:12.1,wide:true,draw:()=>terrain.block(-13,12,0,22.4,.25,.5,wall)},
       {x:12.5,y:12.1,draw:()=>terrain.block(11.8,12,0,1.2,.25,.5,wall)},
       {x:10.6,y:12.2,draw:()=>venue.casinoDoor({x:10.6,y:12.12},{turn:-Math.PI/2})},
       ...[[-6,'JACKPOT','#ffd84a'],[0,'CASINO','#2fe0ff'],[6,'ROULETTE','#ff4fd8']].map(([x,label,color])=>
@@ -279,8 +279,9 @@ export class SceneRenderer {
       const started=performance.now();
       sceneRenderer.draw(sceneRenderer.lastDraw===-Infinity?dt:Math.min(.08,(now-sceneRenderer.lastDraw)/1000));
       const elapsed=performance.now()-started;
-      if(elapsed>15 && typography.glyphBudget<1.6) typography.glyphBudget=Math.min(1.6,typography.glyphBudget+.04);
-      else if(elapsed<8 && typography.glyphBudget>1) typography.glyphBudget=Math.max(1,typography.glyphBudget-.008);
+      sceneRenderer.frameCost=(sceneRenderer.frameCost??elapsed)*.9+elapsed*.1;
+      if(elapsed>14 && typography.glyphBudget<2.2) typography.glyphBudget=Math.min(2.2,typography.glyphBudget+.06);
+      else if(elapsed<7 && typography.glyphBudget>1) typography.glyphBudget=Math.max(1,typography.glyphBudget-.006);
       sceneRenderer.lastDraw=now;
     }
   }
@@ -595,7 +596,13 @@ export class SceneRenderer {
       ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[])
     ];
     const props=concealed?scenery.filter(item=>!world.insideArena(item,room,.25)):scenery;
-    for(const item of [...props,game.player,...shownFoes]){
+    const margin=this.scale*6;
+    const actors=[...props,game.player,...shownFoes].filter(item=>{
+      if(item===game.player || item.wide) return true;
+      const [sx,sy]=this.project(item.x,item.y,item.elevation??world.groundHeight(item.x,item.y));
+      return sx>-margin && sx<this.width+margin && sy>-margin && sy<this.height+margin*.6;
+    });
+    for(const item of actors){
       const alpha=this.worldReveal.visibility(item.x,item.y);
       if(alpha<.025) continue;
       this.ctx.globalAlpha=alpha;
@@ -611,7 +618,7 @@ export class SceneRenderer {
     typography.startSurfaceInk();
     this.captureSurface=typography.surfaceStrength>0;
     let bladeHighlights=[];
-    for(const item of [...props,game.player,...shownFoes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+    for(const item of actors.sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
       const hiddenInFog=item.role==='ambusher' && !item.alert;

@@ -261,6 +261,15 @@ export class GlyphRenderer {
     const {game}=this;
     const {ctx,width,height}=game.sceneRenderer;
     const {columns,rows,blend,cellWidth,cellHeight,colOffset,rowOffset,x0,y0}=this.grid;
+    const kept=this.kept;
+    this.glyphTick=(this.glyphTick??0)+1;
+    const slow=(game.sceneRenderer.frameCost??0)>9;
+    if(blend<.05 && kept && this.glyphTick%(slow?3:2) && kept.columns===columns && kept.rows===rows &&
+       Math.abs(kept.cellWidth-cellWidth)<.001 && Math.abs(kept.colOffset-colOffset)<3 && Math.abs(kept.rowOffset-rowOffset)<3){
+      ctx.drawImage(this.glyphLayer,x0+(colOffset-kept.colOffset)*cellWidth,y0+(rowOffset-kept.rowOffset)*cellHeight,columns*cellWidth,rows*cellHeight);
+      return;
+    }
+    this.kept={columns,rows,cellWidth,colOffset,rowOffset};
     const pixels=this.sampleScene();
     const terrain=this.terrainPixels;
     const light=this.luminance;
