@@ -121,6 +121,7 @@ export class TerrainSurface {
     }
     ctx.putImageData(data,0,0);
     if(this.atlases.size>=5) this.atlases.delete(this.atlases.keys().next().value);
+    canvas.pixels=data.data;
     this.atlases.set(key,canvas);
     return canvas;
   }
@@ -131,6 +132,7 @@ export class TerrainSurface {
     const area=game.area().id;
     const key=area==='ford' && game.world.fordDrained()?'ford-drained':area;
     const atlas=this.atlases.get(key)||this.build(key);
+    this.current=atlas;
     const reveal=r.worldReveal;
     const last=this.lastMask;
     if(!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||

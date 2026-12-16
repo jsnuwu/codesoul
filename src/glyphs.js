@@ -1,5 +1,6 @@
 import { terrainMarks } from "./landscape.js";
 import { clamp } from "./math.js";
+import { mapRadius } from "./data.js";
 
 const tones=' .,:;+ox%#@';
 const textCode='0123456789ABCDEF{}[]<>/+=';
@@ -124,9 +125,41 @@ export class GlyphRenderer {
     }
   }
 
+  sampleGround(){
+    const {columns,rows,x0,y0,cellWidth,cellHeight}=this.grid;
+    const r=this.game.sceneRenderer;
+    const atlas=r.surface?.current;
+    if(!atlas?.pixels) return null;
+    const size=atlas.width,unit=size/(mapRadius*2);
+    const length=columns*rows*4;
+    if(!this.groundSample || this.groundSample.length!==length) this.groundSample=new Uint8ClampedArray(length);
+    const out=this.groundSample,source=atlas.pixels;
+    const across=r.scale*.866,down=r.scale*.46;
+    const lift=(r.cameraLift??0)*r.scale;
+    for(let row=0;row<rows;row++){
+      const sy=y0+(row+.5)*cellHeight;
+      const b=(sy-r.height*.52-lift)/down;
+      for(let col=0;col<columns;col++){
+        const a=(x0+(col+.5)*cellWidth-r.width/2)/across;
+        const x=(a+b)/2+r.camera[0],y=(b-a)/2+r.camera[1];
+        const px=Math.floor((x+mapRadius)*unit),py=Math.floor((y+mapRadius)*unit);
+        const o=(row*columns+col)*4;
+        if(px<0||py<0||px>=size||py>=size){out[o+3]=0;continue;}
+        const s=(py*size+px)*4;
+        const seen=r.worldReveal.visibility(x,y);
+        out[o]=source[s];out[o+1]=source[s+1];out[o+2]=source[s+2];out[o+3]=Math.round(source[s+3]*seen);
+      }
+    }
+    return out;
+  }
+
   sampleScene(kind='scene'){
     const {columns,rows,x0,y0,cellWidth,cellHeight,colOffset,rowOffset}=this.grid;
     const r=this.game.sceneRenderer;
+    if(kind==='scene' && this.grid.blend<.05){
+      const ground=this.sampleGround();
+      if(ground) return ground;
+    }
     const stored=this.captured[kind];
     const area=this.game.area().id;
     this.frame=(this.frame??0)+(kind==='scene'?1:0);
