@@ -683,12 +683,12 @@ export class CharacterRenderer {
       const grip=point(across,front,height);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
       const alongX=Math.cos(angle),alongY=Math.sin(angle);
-      const model=weapon.model??(id==='axe'||weapon.style==='maul'?'greatsword':
+      const model=weapon.model??(id==='axe'?'axe':weapon.style==='maul'?'greatsword':
         id==='spear'||weapon.style==='pike'?'spear':
         glaive||weapon.style==='hook'?'scythe':'sword');
       const broad=weapon.model==='greatsword'||weapon.model==='scythe';
       const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.model?.08:0;
-      const grow=model==='greatsword'||model==='sword'?1.28:1.15;
+      const grow=model==='greatsword'||model==='sword'||model==='axe'?1.28:1.15;
       const pos=(u,v,z=0)=>[grip[0]+(alongX*u-alongY*v)*grow,grip[1]+(alongY*u+alongX*v)*grow,grip[2]+z+u*pitch*grow];
       if(id==='ember'){
         const sections=swordBlade(weapon.length);

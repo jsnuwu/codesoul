@@ -1,6 +1,6 @@
 import { clamp } from './math.js';
 
-const weaponLengths={sword:1.08,greatsword:1.48,spear:1.46,scythe:1.25};
+const weaponLengths={sword:1.08,greatsword:1.48,spear:1.46,scythe:1.25,axe:1.12};
 const wrap=['#3b2f33','#1b1619'];
 const shaft=['#2f2c35','#141318'];
 const binding=['#62514d','#34282b'];
@@ -93,6 +93,29 @@ export function weaponGeometry(weapon,model=weapon.model,finish=[...weapon.metal
     face([[-.33,-.04,.02],[-.28,0,.04],[-.33,.04,.02],[-.38,0,.015]],dark);
     guard(.2,.15);
     blade([[.2,.078,0,.022],[.32,.118,0,.03],[.7,.108,0,.055],[tip-.19,.082,0,.08],[tip,0,0,.095]]);
+  }else if(model==='axe'){
+    const top=length;
+    strip(-.3,top+.04,.03,.026,shaft);
+    grip(-.27,.05,.033);
+    strip(-.32,-.27,.036,.034,[light,dark]);
+    const z=.06;
+    const cheek=[[top-.26,.03],[top+.03,.03],[top+.04,-.06],[top-.27,-.06]];
+    const bit=[[top-.27,-.06],[top+.04,-.06],[top+.13,-.2],[top+.16,-.38],[top+.02,-.42],[top-.2,-.44],[top-.36,-.36],[top-.3,-.2]];
+    const poll=[[top-.22,.03],[top-.02,.03],[top-.04,.13],[top-.2,.13]];
+    face(poll.map(([x,y])=>[x,y,z]),dark);
+    face(cheek.map(([x,y])=>[x,y,z+.01]),dark);
+    const mid=bit.map(([x,y])=>[x,y]);
+    const ridge=[[top-.25,-.08],[top+.02,-.08],[top+.06,-.24],[top-.22,-.26]];
+    face(mid.map(([x,y])=>[x,y,z+.006]),light);
+    face(ridge.map(([x,y])=>[x,y,z+.02]),dark);
+    const edgeLine=[[top+.16,-.38],[top+.02,-.42],[top-.2,-.44],[top-.36,-.36]];
+    cuttingEdge=edgeLine.map(([x,y])=>[x,y,z+.02]);
+    for(let i=1;i<edgeLine.length;i++){
+      const [a,b]=edgeLine[i-1],[c,d]=edgeLine[i];
+      face([[a,b,z+.012],[c,d,z+.012],[c+.01,d+.05,z+.016],[a+.01,b+.05,z+.016]],edge);
+    }
+    face([[top+.13,-.2,z+.014],[top+.16,-.38,z+.014],[top+.12,-.37,z+.018],[top+.09,-.21,z+.018]],glow);
+    face([[top-.16,.0,z+.03],[top-.08,.0,z+.03],[top-.08,-.04,z+.03],[top-.16,-.04,z+.03]],shine);
   }else if(model==='spear'){
     strip(-.28,length-.24,.026,.02,shaft);
     grip(-.13,.14,.030);
