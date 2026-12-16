@@ -78,42 +78,59 @@ export class PropArt {
     kit.draw();
   }
 
-  bridge(spot,{turn=0,length=4,width=1.4}={}){
-    const {game}=this,r=game.sceneRenderer,{ctx}=r,time=quietProps?.matches?0:game.time;
+  bridge(spot,{turn=0,length=4.6,width=1.3,water=2.6}={}){
+    const {game}=this,r=game.sceneRenderer,{ctx,scale}=r,time=quietProps?.matches?0:game.time;
     const z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
     const c=Math.cos(turn),s=Math.sin(turn);
+    const at=(u,v,h=0)=>r.project(spot.x+c*u-s*v,spot.y+s*u+c*v,z+h);
     ctx.save();
     ctx.beginPath();
-    for(const [u,v] of [[-length/2-.8,-width],[length/2+.8,-width],[length/2+.8,width],[-length/2-.8,width]])
-      ctx.lineTo(...r.project(spot.x+c*u-s*v,spot.y+s*u+c*v,z-.25));
+    for(let i=0;i<=32;i++){
+      const a=i/32*Math.PI*2,wob=1+Math.sin(a*3+1)*.12+Math.sin(a*5)*.06;
+      ctx.lineTo(...at(Math.cos(a)*water*.5*wob,Math.sin(a)*water*1.15*wob,-.02));
+    }
     ctx.closePath();
-    ctx.fillStyle='#2f6f8f';ctx.fill();
+    ctx.fillStyle='#6b5a44';ctx.fill();
+    ctx.beginPath();
+    for(let i=0;i<=32;i++){
+      const a=i/32*Math.PI*2,wob=1+Math.sin(a*3+1)*.12+Math.sin(a*5)*.06;
+      ctx.lineTo(...at(Math.cos(a)*water*.45*wob,Math.sin(a)*water*1.05*wob,-.2));
+    }
+    ctx.closePath();
+    const pond=ctx.createLinearGradient(...at(0,-water,-.2),...at(0,water,-.2));
+    pond.addColorStop(0,'#2f6f8f');pond.addColorStop(1,'#1c4a63');
+    ctx.fillStyle=pond;ctx.fill();
     ctx.strokeStyle='#bfe7f5';ctx.lineWidth=1;
-    for(let i=0;i<6;i++){
-      const u=-length/2+((time*.4+i/6)%1)*length;
-      ctx.globalAlpha=.4;
-      ctx.beginPath();
-      ctx.moveTo(...r.project(spot.x+c*u-s*(-width*.8),spot.y+s*u+c*(-width*.8),z-.24));
-      ctx.lineTo(...r.project(spot.x+c*(u+.3)-s*(-width*.4),spot.y+s*(u+.3)+c*(-width*.4),z-.24));
-      ctx.stroke();
+    for(let i=0;i<7;i++){
+      const v=-water*.8+((time*.25+i/7)%1)*water*1.6;
+      ctx.globalAlpha=.45;
+      ctx.beginPath();ctx.moveTo(...at(-water*.25,v,-.19));ctx.lineTo(...at(water*.15,v+.2,-.19));ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI*2;
+      const [x,y]=at(Math.cos(a)*water*.5,Math.sin(a)*water*1.15,0);
+      ctx.strokeStyle='#6f8f3e';ctx.lineWidth=Math.max(1,scale*.03);
+      for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(x+(k-1)*scale*.06,y);ctx.lineTo(x+(k-1)*scale*.1,y-scale*(.25+k*.06));ctx.stroke();}
     }
     ctx.restore();
-    const kit=this.kit(spot,turn,70);
-    const planks=Math.round(length/.25);
+    const kit=this.kit(spot,turn+Math.PI/2,70);
+    const planks=Math.round(length/.22);
     for(let i=0;i<planks;i++){
-      const u=-length/2+i*length/planks,arch=Math.sin((i+.5)/planks*Math.PI)*.35;
-      this.block(kit,[u+.1,0,arch],[.21,width,.06],i%3?wood:['#b88a5e','#8a623f','#5e4128','#332214']);
+      const t=(i+.5)/planks,u=-length/2+t*length,arch=Math.sin(t*Math.PI)*.42;
+      this.block(kit,[u,0,arch],[.19,width,.06],i%3?wood:['#b88a5e','#8a623f','#5e4128','#332214']);
     }
     for(const side of [-1,1]){
-      for(let i=0;i<=4;i++){
-        const u=-length/2+i*length/4,arch=Math.sin(i/4*Math.PI)*.35;
-        kit.limb([u,side*width/2,arch-.3],[u,side*width/2,arch+.65],.05,.045,wood,{seg:6});
+      for(let i=0;i<=5;i++){
+        const t=i/5,u=-length/2+t*length,arch=Math.sin(t*Math.PI)*.42;
+        kit.limb([u,side*width/2,arch-(i===0||i===5?0:.5)],[u,side*width/2,arch+.62],.05,.045,wood,{seg:6});
       }
-      for(let i=0;i<4;i++){
-        const u0=-length/2+i*length/4,u1=u0+length/4;
-        kit.limb([u0,side*width/2,Math.sin(i/4*Math.PI)*.35+.6],[u1,side*width/2,Math.sin((i+1)/4*Math.PI)*.35+.6],.03,.03,wood,{seg:5});
+      for(let i=0;i<5;i++){
+        const t0=i/5,t1=(i+1)/5;
+        kit.limb([-length/2+t0*length,side*width/2,Math.sin(t0*Math.PI)*.42+.58],[-length/2+t1*length,side*width/2,Math.sin(t1*Math.PI)*.42+.58],.03,.03,wood,{seg:5});
       }
     }
+    for(const end of [-1,1]) this.block(kit,[end*(length/2+.15),0,-.05],[.4,width+.2,.08],ruinStone);
     kit.draw();
   }
 }

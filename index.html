@@ -4576,26 +4576,54 @@ class EyeFinale {
       const hand=side<0?[lx,ly]:[rx,ry];
       const sway=quietFinale?.matches?0:Math.sin(game.time*.9+side)*scale*.12;
       const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+hand[1])/2-span*.35+sway];
-      const limb=(a,b,wa,wb)=>{
+      const segment=(a,b,wa,wb,bulge=1.12)=>{
         const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
-        shape([[a[0]+nx*wa,a[1]+ny*wa],[b[0]+nx*wb,b[1]+ny*wb],[b[0]-nx*wb,b[1]-ny*wb],[a[0]-nx*wa,a[1]-ny*wa]],shade(a[0]-nx*wa,a[1],a[0]+nx*wa,a[1]+wa));
-        for(let i=1;i<4;i++){
-          const t=i/4,cx=a[0]+dx*t,cy=a[1]+dy*t,w=wa+(wb-wa)*t;
-          ctx.strokeStyle='#120d10';ctx.lineWidth=Math.max(1,scale*.03);
-          ctx.beginPath();ctx.moveTo(cx+nx*w,cy+ny*w);ctx.lineTo(cx-nx*w,cy-ny*w);ctx.stroke();
+        const mid=[a[0]+dx*.5,a[1]+dy*.5],wm=(wa+wb)/2*bulge;
+        shape([[a[0]+nx*wa,a[1]+ny*wa],[mid[0]+nx*wm,mid[1]+ny*wm],[b[0]+nx*wb,b[1]+ny*wb],[b[0]-nx*wb,b[1]-ny*wb],[mid[0]-nx*wm*.9,mid[1]-ny*wm*.9],[a[0]-nx*wa,a[1]-ny*wa]],
+          shade(a[0]-nx*wa,a[1]-ny*wa,a[0]+nx*wa,a[1]+ny*wa),undefined,true);
+        for(let k=0;k<3;k++){
+          const t0=.12+k*.3,t1=t0+.26,w0=(wa+(wb-wa)*t0)*.95,w1=(wa+(wb-wa)*t1)*.9;
+          const p0=[a[0]+dx*t0,a[1]+dy*t0],p1=[a[0]+dx*t1,a[1]+dy*t1];
+          shape([[p0[0]+nx*w0,p0[1]+ny*w0],[p1[0]+nx*w1,p1[1]+ny*w1],[p1[0]+nx*w1*.15,p1[1]+ny*w1*.15],[p0[0]+nx*w0*.25,p0[1]+ny*w0*.25]],k%2?stone[0]:stone[3],'#0c080b',true);
         }
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        ctx.globalAlpha=fade*.6;
+        ctx.strokeStyle='#ff6b55';
+        ctx.lineWidth=Math.max(1,scale*.035);
+        ctx.beginPath();
+        for(let k=0;k<=6;k++){
+          const t=k/6,w=(wa+(wb-wa)*t)*(k%2?-.35:.25);
+          const x=a[0]+dx*t+nx*w,y=a[1]+dy*t+ny*w;
+          k?ctx.lineTo(x,y):ctx.moveTo(x,y);
+        }
+        ctx.stroke();
+        ctx.restore();
       };
-      limb(shoulder,elbow,span*.42,span*.34);
-      limb(elbow,hand,span*.34,span*.26);
-      shape([[shoulder[0]-span*.55,shoulder[1]-span*.35],[shoulder[0]+side*span*.25,shoulder[1]-span*.62],[shoulder[0]+side*span*.75,shoulder[1]-span*.1],
-        [shoulder[0]+side*span*.6,shoulder[1]+span*.42],[shoulder[0]-side*span*.3,shoulder[1]+span*.35]],shade(shoulder[0],shoulder[1]-span*.6,shoulder[0],shoulder[1]+span*.4));
+      segment(shoulder,elbow,span*.44,span*.36);
+      segment(elbow,hand,span*.34,span*.27,1.05);
+      shape([[elbow[0]-span*.3,elbow[1]],[elbow[0],elbow[1]-span*.42],[elbow[0]+side*span*.38,elbow[1]-span*.05],[elbow[0],elbow[1]+span*.3]],stone[0],'#0c080b',true);
+      for(let k=0;k<3;k++){
+        const lift=k*span*.22;
+        shape([[shoulder[0]-side*span*.45,shoulder[1]-span*.2+lift],[shoulder[0]+side*span*.15,shoulder[1]-span*.68+lift],[shoulder[0]+side*span*.85,shoulder[1]-span*.25+lift],
+          [shoulder[0]+side*span*.7,shoulder[1]+span*.15+lift],[shoulder[0]-side*span*.3,shoulder[1]+span*.1+lift]],k===0?shade(shoulder[0],shoulder[1]-span*.6,shoulder[0],shoulder[1]+span*.4):stone[k],'#0c080b',true);
+      }
+      for(let k=0;k<2;k++){
+        const base=[shoulder[0]+side*span*(.1+k*.4),shoulder[1]-span*(.6-k*.15)];
+        shape([[base[0]-span*.12,base[1]],[base[0]+side*span*(.18+k*.1),base[1]-span*(.75-k*.2)],[base[0]+span*.12,base[1]]],stone[3],'#0c080b',true);
+      }
       const [fx,fy]=hand;
       hands.push(()=>{
-      shape([[fx-span*.42,fy-span*.32],[fx+span*.42,fy-span*.32],[fx+span*.5,fy+span*.06],[fx-span*.5,fy+span*.06]],shade(fx,fy-span*.3,fx,fy+span*.1));
-      for(let f=0;f<4;f++){
-        const ox=fx+(f-1.5)*span*.24;
-        shape([[ox-span*.09,fy],[ox+span*.09,fy],[ox+span*.08+side*span*.04,fy+span*.28],[ox-span*.08+side*span*.04,fy+span*.28]],stone[1]);
-      }
+        shape([[fx-span*.5,fy-span*.38],[fx-span*.18,fy-span*.52],[fx+span*.22,fy-span*.5],[fx+span*.52,fy-span*.34],[fx+span*.56,fy+span*.02],[fx-span*.56,fy+span*.04]],
+          shade(fx,fy-span*.5,fx,fy+span*.05),'#0c080b',true);
+        for(let f=0;f<4;f++){
+          const ox=fx+(f-1.5)*span*.27,len=span*(.3+(f===1||f===2?.06:0));
+          shape([[ox-span*.1,fy-span*.06],[ox+span*.1,fy-span*.06],[ox+span*.09,fy+len*.5],[ox-span*.09,fy+len*.5]],stone[1],'#0c080b',true);
+          shape([[ox-span*.085,fy+len*.5],[ox+span*.085,fy+len*.5],[ox+side*span*.03,fy+len*1.15]],stone[2],'#0c080b',true);
+          ctx.strokeStyle='#0c080b';ctx.lineWidth=Math.max(1,scale*.025);
+          ctx.beginPath();ctx.moveTo(ox-span*.09,fy+len*.5);ctx.lineTo(ox+span*.09,fy+len*.5);ctx.stroke();
+        }
+        shape([[fx-side*span*.5,fy-span*.2],[fx-side*span*.78,fy-span*.02],[fx-side*span*.62,fy+span*.22],[fx-side*span*.42,fy+span*.02]],stone[1],'#0c080b',true);
       });
       vein([[shoulder[0],shoulder[1]],[elbow[0],elbow[1]],[hand[0],hand[1]-span*.2]],.35);
     }
@@ -4606,8 +4634,40 @@ class EyeFinale {
       ctx.strokeStyle='#130d11';ctx.lineWidth=Math.max(1,scale*.05);
       ctx.beginPath();ctx.moveTo(hx-w,y);ctx.quadraticCurveTo(hx,y+span*.2,hx+w,y);ctx.stroke();
     }
+    for(const side of [-1,1]){
+      shape([[hx+side*span*.15,shoulderY+span*.1],[hx+side*shoulderW*.42,shoulderY+span*.05],[hx+side*shoulderW*.36,shoulderY+span*.95],[hx+side*span*.35,shoulderY+span*1.25]],
+        shade(hx,shoulderY,hx,shoulderY+span*1.2),'#0c080b',true);
+      shape([[hx+side*span*.2,shoulderY-span*.05],[hx+side*shoulderW*.3,shoulderY-span*.18],[hx+side*shoulderW*.32,shoulderY+span*.05],[hx+side*span*.25,shoulderY+span*.15]],stone[0],'#0c080b',true);
+      for(let k=0;k<4;k++){
+        const y=shoulderY+span*(1.45+k*.38),w=shoulderW*(.36-k*.035);
+        shape([[hx+side*span*.18,y],[hx+side*w,y-span*.12],[hx+side*w*.96,y+span*.1],[hx+side*span*.2,y+span*.2]],stone[k%2?1:2],'#0c080b',true);
+      }
+    }
+    for(let k=0;k<6;k++){
+      const y=shoulderY+span*(.3+k*.42);
+      shape([[hx-span*.16,y],[hx+span*.16,y],[hx+span*.12,y+span*.34],[hx-span*.12,y+span*.34]],stone[3],'#0c080b',true);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=fade*(.4+.2*Math.sin(game.time*1.8));
+    ctx.strokeStyle='#ff6b55';
+    ctx.lineWidth=Math.max(1,scale*.04);
+    for(const side of [-1,1]){
+      ctx.beginPath();
+      ctx.moveTo(hx+side*span*.25,shoulderY+span*.4);
+      ctx.lineTo(hx+side*span*.9,shoulderY+span*.7);
+      ctx.lineTo(hx+side*span*.7,shoulderY+span*1.1);
+      ctx.lineTo(hx+side*shoulderW*.33,shoulderY+span*1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
     const plate=span*.62;
-    shape([[chest.x,chest.y-plate],[chest.x+plate,chest.y],[chest.x,chest.y+plate],[chest.x-plate,chest.y]],'#1d151a','#3b2a32');
+    shape([[chest.x,chest.y-plate],[chest.x+plate,chest.y],[chest.x,chest.y+plate],[chest.x-plate,chest.y]],'#1d151a','#3b2a32',true);
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI/2+Math.PI/4;
+      shape([[chest.x+Math.cos(a)*plate*.95,chest.y+Math.sin(a)*plate*.95],[chest.x+Math.cos(a-.25)*plate*1.45,chest.y+Math.sin(a-.25)*plate*1.45],
+        [chest.x+Math.cos(a)*plate*1.75,chest.y+Math.sin(a)*plate*1.75],[chest.x+Math.cos(a+.25)*plate*1.45,chest.y+Math.sin(a+.25)*plate*1.45]],stone[0],'#0c080b',true);
+    }
     vein([[chest.x,chest.y-plate*1.6],[chest.x,shoulderY-span*.1]],.4);
     shape([[hx-span*.38,hy+headH*.38],[hx+span*.38,hy+headH*.38],[hx+span*.46,shoulderY+span*.2],[hx-span*.46,shoulderY+span*.2]],stone[1]);
     shape([[hx-headW*.5,hy-headH*.12],[hx-headW*.36,hy-headH*.52],[hx,hy-headH*.64],[hx+headW*.36,hy-headH*.52],[hx+headW*.5,hy-headH*.12],
@@ -4629,9 +4689,9 @@ class EyeFinale {
         [socket.x+side*scale*.8,socket.y+scale*1.65+breath]],stone[1]);
       for(const [mx,my,mr] of [[hx+side*headW*.3,hy-headH*.4,.5],[hx+side*headW*.42,hy+headH*.1,.35],[hx+side*shoulderW*.38,shoulderY-span*.1,.6]]){
         ctx.save();
-        ctx.globalAlpha=fade*.85;
+        ctx.globalAlpha=fade*.55;
         const moss=ctx.createRadialGradient(mx,my,0,mx,my,scale*mr);
-        moss.addColorStop(0,'#4a5a30');moss.addColorStop(.7,'#2f3b1e');moss.addColorStop(1,'#2f3b1e00');
+        moss.addColorStop(0,'#3a4626');moss.addColorStop(.7,'#262e18');moss.addColorStop(1,'#262e1800');
         ctx.fillStyle=moss;
         ctx.beginPath();ctx.ellipse(mx,my+breath,scale*mr*1.3,scale*mr*.7,0,0,Math.PI*2);ctx.fill();
         ctx.strokeStyle='#4b6a2c';ctx.lineWidth=Math.max(1,scale*.03);
@@ -4644,6 +4704,29 @@ class EyeFinale {
         ctx.restore();
       }
     }
+    shape([[hx-headW*.36,hy-headH*.36+breath],[hx-headW*.12,hy-headH*.5+breath],[hx+headW*.12,hy-headH*.5+breath],[hx+headW*.36,hy-headH*.36+breath],
+      [hx+headW*.3,hy-headH*.26+breath],[hx,hy-headH*.36+breath],[hx-headW*.3,hy-headH*.26+breath]],stone[2],'#0c080b',true);
+    for(const side of [-1,1]){
+      shape([[hx+side*headW*.44,hy-headH*.15+breath],[hx+side*headW*.5,hy+headH*.05+breath],[hx+side*headW*.44,hy+headH*.28+breath],[hx+side*headW*.36,hy+headH*.1+breath]],stone[3],'#0c080b',true);
+      for(let k=0;k<3;k++){
+        ctx.strokeStyle='#0c080b';ctx.lineWidth=Math.max(1,scale*.04);
+        ctx.beginPath();ctx.moveTo(hx+side*headW*(.4+k*.02),hy-headH*.02+k*span*.12+breath);ctx.lineTo(hx+side*headW*(.47),hy+k*span*.12+breath);ctx.stroke();
+      }
+    }
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=fade*(.6+.3*Math.sin(game.time*2.2));
+    ctx.strokeStyle='#ff6b55';ctx.lineWidth=Math.max(1,scale*.05);
+    const rune=hy-headH*.43+breath;
+    ctx.beginPath();ctx.moveTo(hx,rune-span*.12);ctx.lineTo(hx+span*.1,rune);ctx.lineTo(hx,rune+span*.12);ctx.lineTo(hx-span*.1,rune);ctx.closePath();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(hx,rune-span*.2);ctx.lineTo(hx,rune+span*.2);ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle='#0c080b';ctx.lineWidth=Math.max(1,scale*.035);ctx.globalAlpha=fade*.8;
+    for(const [x0,y0,x1,y1,x2,y2] of [[-.28,-.1,-.2,.05,-.24,.2],[.3,-.18,.22,-.02,.27,.12],[-.1,.28,-.02,.36,-.08,.44],[.12,-.32,.18,-.24,.15,-.14]]){
+      ctx.beginPath();ctx.moveTo(hx+headW*x0,hy+headH*y0+breath);ctx.lineTo(hx+headW*x1,hy+headH*y1+breath);ctx.lineTo(hx+headW*x2,hy+headH*y2+breath);ctx.stroke();
+    }
+    ctx.restore();
     const jawY=hy+headH*.36+breath;
     shape([[hx-headW*.28,jawY-span*.05],[hx+headW*.28,jawY-span*.05],[hx+headW*.22,jawY+span*.32],[hx,jawY+span*.42],[hx-headW*.22,jawY+span*.32]],stone[1]);
     ctx.save();
@@ -6546,42 +6629,59 @@ class PropArt {
     kit.draw();
   }
 
-  bridge(spot,{turn=0,length=4,width=1.4}={}){
-    const {game}=this,r=game.sceneRenderer,{ctx}=r,time=quietProps?.matches?0:game.time;
+  bridge(spot,{turn=0,length=4.6,width=1.3,water=2.6}={}){
+    const {game}=this,r=game.sceneRenderer,{ctx,scale}=r,time=quietProps?.matches?0:game.time;
     const z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
     const c=Math.cos(turn),s=Math.sin(turn);
+    const at=(u,v,h=0)=>r.project(spot.x+c*u-s*v,spot.y+s*u+c*v,z+h);
     ctx.save();
     ctx.beginPath();
-    for(const [u,v] of [[-length/2-.8,-width],[length/2+.8,-width],[length/2+.8,width],[-length/2-.8,width]])
-      ctx.lineTo(...r.project(spot.x+c*u-s*v,spot.y+s*u+c*v,z-.25));
+    for(let i=0;i<=32;i++){
+      const a=i/32*Math.PI*2,wob=1+Math.sin(a*3+1)*.12+Math.sin(a*5)*.06;
+      ctx.lineTo(...at(Math.cos(a)*water*.5*wob,Math.sin(a)*water*1.15*wob,-.02));
+    }
     ctx.closePath();
-    ctx.fillStyle='#2f6f8f';ctx.fill();
+    ctx.fillStyle='#6b5a44';ctx.fill();
+    ctx.beginPath();
+    for(let i=0;i<=32;i++){
+      const a=i/32*Math.PI*2,wob=1+Math.sin(a*3+1)*.12+Math.sin(a*5)*.06;
+      ctx.lineTo(...at(Math.cos(a)*water*.45*wob,Math.sin(a)*water*1.05*wob,-.2));
+    }
+    ctx.closePath();
+    const pond=ctx.createLinearGradient(...at(0,-water,-.2),...at(0,water,-.2));
+    pond.addColorStop(0,'#2f6f8f');pond.addColorStop(1,'#1c4a63');
+    ctx.fillStyle=pond;ctx.fill();
     ctx.strokeStyle='#bfe7f5';ctx.lineWidth=1;
-    for(let i=0;i<6;i++){
-      const u=-length/2+((time*.4+i/6)%1)*length;
-      ctx.globalAlpha=.4;
-      ctx.beginPath();
-      ctx.moveTo(...r.project(spot.x+c*u-s*(-width*.8),spot.y+s*u+c*(-width*.8),z-.24));
-      ctx.lineTo(...r.project(spot.x+c*(u+.3)-s*(-width*.4),spot.y+s*(u+.3)+c*(-width*.4),z-.24));
-      ctx.stroke();
+    for(let i=0;i<7;i++){
+      const v=-water*.8+((time*.25+i/7)%1)*water*1.6;
+      ctx.globalAlpha=.45;
+      ctx.beginPath();ctx.moveTo(...at(-water*.25,v,-.19));ctx.lineTo(...at(water*.15,v+.2,-.19));ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    for(let i=0;i<10;i++){
+      const a=i/10*Math.PI*2;
+      const [x,y]=at(Math.cos(a)*water*.5,Math.sin(a)*water*1.15,0);
+      ctx.strokeStyle='#6f8f3e';ctx.lineWidth=Math.max(1,scale*.03);
+      for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(x+(k-1)*scale*.06,y);ctx.lineTo(x+(k-1)*scale*.1,y-scale*(.25+k*.06));ctx.stroke();}
     }
     ctx.restore();
-    const kit=this.kit(spot,turn,70);
-    const planks=Math.round(length/.25);
+    const kit=this.kit(spot,turn+Math.PI/2,70);
+    const planks=Math.round(length/.22);
     for(let i=0;i<planks;i++){
-      const u=-length/2+i*length/planks,arch=Math.sin((i+.5)/planks*Math.PI)*.35;
-      this.block(kit,[u+.1,0,arch],[.21,width,.06],i%3?wood:['#b88a5e','#8a623f','#5e4128','#332214']);
+      const t=(i+.5)/planks,u=-length/2+t*length,arch=Math.sin(t*Math.PI)*.42;
+      this.block(kit,[u,0,arch],[.19,width,.06],i%3?wood:['#b88a5e','#8a623f','#5e4128','#332214']);
     }
     for(const side of [-1,1]){
-      for(let i=0;i<=4;i++){
-        const u=-length/2+i*length/4,arch=Math.sin(i/4*Math.PI)*.35;
-        kit.limb([u,side*width/2,arch-.3],[u,side*width/2,arch+.65],.05,.045,wood,{seg:6});
+      for(let i=0;i<=5;i++){
+        const t=i/5,u=-length/2+t*length,arch=Math.sin(t*Math.PI)*.42;
+        kit.limb([u,side*width/2,arch-(i===0||i===5?0:.5)],[u,side*width/2,arch+.62],.05,.045,wood,{seg:6});
       }
-      for(let i=0;i<4;i++){
-        const u0=-length/2+i*length/4,u1=u0+length/4;
-        kit.limb([u0,side*width/2,Math.sin(i/4*Math.PI)*.35+.6],[u1,side*width/2,Math.sin((i+1)/4*Math.PI)*.35+.6],.03,.03,wood,{seg:5});
+      for(let i=0;i<5;i++){
+        const t0=i/5,t1=(i+1)/5;
+        kit.limb([-length/2+t0*length,side*width/2,Math.sin(t0*Math.PI)*.42+.58],[-length/2+t1*length,side*width/2,Math.sin(t1*Math.PI)*.42+.58],.03,.03,wood,{seg:5});
       }
     }
+    for(const end of [-1,1]) this.block(kit,[end*(length/2+.15),0,-.05],[.4,width+.2,.08],ruinStone);
     kit.draw();
   }
 }
