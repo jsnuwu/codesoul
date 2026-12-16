@@ -87,14 +87,14 @@ export class PropArt {
     ctx.beginPath();
     for(let i=0;i<=32;i++){
       const a=i/32*Math.PI*2,wob=1+Math.sin(a*3+1)*.12+Math.sin(a*5)*.06;
-      ctx.lineTo(...at(Math.cos(a)*water*.5*wob,Math.sin(a)*water*1.15*wob,-.02));
+      ctx.lineTo(...at(Math.cos(a)*water*.62*wob,Math.sin(a)*length*.34*wob,-.02));
     }
     ctx.closePath();
     ctx.fillStyle='#6b5a44';ctx.fill();
     ctx.beginPath();
     for(let i=0;i<=32;i++){
       const a=i/32*Math.PI*2,wob=1+Math.sin(a*3+1)*.12+Math.sin(a*5)*.06;
-      ctx.lineTo(...at(Math.cos(a)*water*.45*wob,Math.sin(a)*water*1.05*wob,-.2));
+      ctx.lineTo(...at(Math.cos(a)*water*.56*wob,Math.sin(a)*length*.3*wob,-.2));
     }
     ctx.closePath();
     const pond=ctx.createLinearGradient(...at(0,-water,-.2),...at(0,water,-.2));
@@ -102,14 +102,14 @@ export class PropArt {
     ctx.fillStyle=pond;ctx.fill();
     ctx.strokeStyle='#bfe7f5';ctx.lineWidth=1;
     for(let i=0;i<7;i++){
-      const v=-water*.8+((time*.25+i/7)%1)*water*1.6;
+      const v=-length*.25+((time*.25+i/7)%1)*length*.5;
       ctx.globalAlpha=.45;
-      ctx.beginPath();ctx.moveTo(...at(-water*.25,v,-.19));ctx.lineTo(...at(water*.15,v+.2,-.19));ctx.stroke();
+      ctx.beginPath();ctx.moveTo(...at(-water*.3,v,-.19));ctx.lineTo(...at(water*.2,v+.15,-.19));ctx.stroke();
     }
     ctx.globalAlpha=1;
     for(let i=0;i<10;i++){
       const a=i/10*Math.PI*2;
-      const [x,y]=at(Math.cos(a)*water*.5,Math.sin(a)*water*1.15,0);
+      const [x,y]=at(Math.cos(a)*water*.62,Math.sin(a)*length*.34,0);
       ctx.strokeStyle='#6f8f3e';ctx.lineWidth=Math.max(1,scale*.03);
       for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(x+(k-1)*scale*.06,y);ctx.lineTo(x+(k-1)*scale*.1,y-scale*(.25+k*.06));ctx.stroke();}
     }
