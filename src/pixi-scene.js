@@ -1,7 +1,7 @@
 import { Application, Container, Matrix, Sprite, Texture } from 'pixi.js';
 
 export class PixiScene {
-  constructor(canvas, onLoss) {
+  constructor(canvas, raster, onLoss) {
     const view = document.createElement('canvas');
     const context = view.getContext('webgl2', { alpha: true, antialias: false }) ??
       view.getContext('webgl', { alpha: true, antialias: false });
@@ -28,7 +28,11 @@ export class PixiScene {
     this.sky.setAttribute('aria-hidden', 'true');
     this.sky.hidden = true;
     this.skyContext = this.sky.getContext('2d', { alpha: false });
-    canvas.before(this.sky, view);
+    this.raster = raster;
+    raster.className = 'pixi-foreground';
+    raster.setAttribute('aria-hidden', 'true');
+    raster.hidden = true;
+    canvas.before(this.sky, view, raster);
   }
 
   update(name, canvas, x, y, width, height, refresh = true) {
@@ -71,6 +75,7 @@ export class PixiScene {
   hide() {
     this.view.hidden = true;
     this.sky.hidden = true;
+    this.raster.hidden = true;
   }
 
   draw(scene, glyph, ratio, ground) {
@@ -82,7 +87,10 @@ export class PixiScene {
       this.layers[name].visible = Boolean(tile);
       if (tile) this.drawGround(name, ...tile, ratio, ground[name + 'Revision']);
     }
-    this.update('world', scene, 0, 0, width, height);
+    // The browser composites the existing foreground canvas over the ground
+    // pass. This avoids uploading the entire viewport just to display it.
+    this.layers.world.visible = !ground;
+    if (!ground) this.update('world', scene, 0, 0, width, height);
     this.layers.glyphs.visible = Boolean(glyph);
     if (glyph) {
       const { canvas, x, y, width, height, revision } = glyph;
@@ -92,6 +100,7 @@ export class PixiScene {
     }
     this.app.render();
     this.sky.hidden = !ground;
+    this.raster.hidden = !ground;
     this.view.hidden = false;
     return true;
   }
@@ -103,6 +112,7 @@ export class PixiScene {
   destroy() {
     this.hide();
     this.sky.remove();
+    this.raster.remove();
     for (const source of this.sources.values()) this.release(source);
     this.sources.clear();
     this.app.destroy(true, { children: true });

@@ -63,7 +63,7 @@ export class SceneRenderer {
     if (this.pixi) return;
     try {
       const { PixiScene } = await import('./pixi-scene.js');
-      this.pixi ??= new PixiScene(this.canvas, () => {
+      this.pixi ??= new PixiScene(this.canvas, this.scene, () => {
         this.pixi?.hide();
         this.draw(0);
         // Release Pixi after its own context-loss handler has finished.
@@ -806,7 +806,7 @@ export class SceneRenderer {
     this.lighting.finish(game.area().id,game.time);
     // Full conversion samples the CPU scene. Its glyphs stay in that scene so all
     // foreground code highlights and relic effects keep their original ordering.
-    const glyph=typography.renderGlyphs(usePixi && typography.grid?.blend===0);
+    const glyph=typography.renderGlyphs(usePixi && !ground && typography.grid?.blend===0);
     typography.finishSurfaceInk();
     if (!glyph) drawRelicEffects(game);
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
