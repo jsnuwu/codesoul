@@ -463,7 +463,7 @@ export class VenueArt {
     }
     ctx.restore();
     this.glow(spot.x,spot.y,z+.6,radius*1.3,'#ffe2a3',.18);
-    this.sportsCar({...spot,elevation:z-.01},{turn:time*.35,size:radius/2});
+    this.sportsCar({...spot,elevation:z-.01},{turn:time*.35,size:radius/2.6});
   }
 
   sportsCar(spot,{turn=0,size=1,paint=['#ff4a3a','#d42a22','#8e1712','#4a0906']}={}){
