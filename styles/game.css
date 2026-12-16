@@ -167,8 +167,9 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #findPreview figcaption,.found-print figcaption{font-size:12px;margin:6px 0 0}
 .found-print{width:min(270px,100%);box-sizing:border-box}
 .coin-balance{font-weight:650;color:#eed1a1;margin:.4rem 0 0;font-size:12px}
-.run-timer{margin-top:5px}
+.run-timer{margin-top:6px;padding:4px 6px;border:1px solid #6d6551;border-radius:4px;background:#111b20ee}
 .run-timer strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.run-timer[data-untimed] strong{font-size:11px;color:#d4c3a5;white-space:normal;text-align:right}
 #companionStatus{margin-top:7px}
 #companionLife{accent-color:#e3a168}
 #companionLife::-webkit-progress-value{background:#d79565}

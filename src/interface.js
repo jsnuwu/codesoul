@@ -1202,7 +1202,7 @@ export class GameInterface {
 
   drawSaves(){
     const {game}=this,{saveStore}=game;
-    this.menuDetail.textContent='Drei getrennte Spielstände';
+    this.menuDetail.textContent='Ein freier Spielstand startet einen neuen Lauf mit Timer.';
     for(const slot of slotNumbers){
       const profile=slot===saveStore.slot && game.active?game.profile:saveStore.read(slot);
       const section=document.createElement('section');
@@ -1210,9 +1210,12 @@ export class GameInterface {
       const title=document.createElement('h3');
       title.textContent='Spielstand '+slot+(slot===saveStore.slot?' · Aktiv':'');
       section.append(title);
+      const timing=profile?.runTiming;
+      const timeStatus=timing?.finish!=null?'Zielzeit '+formatRunTime(timing.finish-timing.start,true):
+        timing?'Timer läuft':'Ohne Laufzeit';
       const load=this.menuButton(profile?'Spielen':'Neues Spiel',profile?
-        [profile.playerName,areas[profile.area].name,'Stufe '+profile.level].filter(Boolean).join(' · '):
-        'Mooswiese · Stufe 1',()=>game.switchSlot(slot));
+        [profile.playerName,areas[profile.area].name,'Stufe '+profile.level,timeStatus].filter(Boolean).join(' · '):
+        'Mooswiese · Stufe 1 · Mit Timer',()=>game.switchSlot(slot));
       load.dataset.loadSlot=String(slot);
       section.append(load);
       this.menuContent.append(section);
@@ -1357,11 +1360,11 @@ export class GameInterface {
 
   updateRunTimer(){
     const timing=this.game.profile.runTiming;
-    this.runTimer.hidden=!timing;
-    if(!timing) return;
-    const finished=timing.finish!==null;
+    this.runTimer.hidden=false;
+    this.runTimer.toggleAttribute('data-untimed',!timing);
+    const finished=timing?.finish!=null;
     const label=finished?'Zielzeit':'Laufzeit';
-    const text=formatRunTime((timing.finish??Date.now())-timing.start,finished);
+    const text=timing?formatRunTime((timing.finish??Date.now())-timing.start,finished):'Ab neuem Lauf';
     if(this.runTimerLabel.textContent!==label) this.runTimerLabel.textContent=label;
     if(this.runTimerValue.textContent!==text) this.runTimerValue.textContent=text;
   }
