@@ -194,7 +194,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     sites:game.area().sites.filter(site=>world.siteVisible(site) && (site.casino || visible(site))).map(siteTarget),
     storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
       (site.delivery || site.companion || site.npc || site.finale || site.signal || site.reflection ||
-       ['root-entrance','cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
+       ['cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),

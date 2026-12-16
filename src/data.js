@@ -324,7 +324,7 @@ export const areas = [
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
       {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
-        text:'Das Gitter öffnet sich vom Wurzelgewölbe aus.'},
+        text:'Das Südtor führt zum Wurzelgewölbe.'},
       {id:'archive-tapping',name:'Klopfzeichen im Putz',x:-4.55,y:-6.11,
         text:'Setz Runenstoß vor den drei Bögen ein.'},
       {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
@@ -397,7 +397,7 @@ export const areas = [
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
     shrine:{x:-6.10,y:-6.85},sites:[
       {id:'roots-column',name:'Halle der Wurzeln',x:-1.15,y:1.05,
-        text:'Am Südauslass liegt der Riegel zum Schilfarchiv.'},
+        text:'Am Nordausgang geht es ins Schilfarchiv.'},
       {id:'roots-cache',name:'Verlassene Werkbank',x:2.55,y:7.85,
         text:'Bei der Werkbank liegt eine Rüstung.'}
     ],treasure:[

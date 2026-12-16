@@ -377,7 +377,6 @@ function playtestStorySite(state,site,destination){
   if(site.finale) return !site.known;
   if(site.known || destination!==state.area) return false;
   if(state.area==='ford') return site.id==='ford-waterline';
-  if(state.area==='meadow') return site.id==='root-entrance';
   if(state.area==='cistern') return ['cistern-ledger','cistern-drain'].includes(site.id);
   return state.area==='gorge' && ['gorge-low','gorge-high'].includes(site.id);
 }
