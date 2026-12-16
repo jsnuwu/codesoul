@@ -8,9 +8,9 @@ Kampfzeit ab Betreten der Nebelwand bis zum Sieg. Die Zeitfenster sind Zielwerte
 | Versunkene Furt | Bronze, Schilfsäbel, Wellenklinge als geheimer Fund | Furtplünderer | 18–40 s |
 | Kesselstadt und Schlackenkamm | Silber, Kesselrapier | Glockengießer | 35–75 s |
 | Zisterne und Alter Schleusengang | Silber, Echodorn | Schleusenwächter | 32–72 s |
-| Schilfarchiv | Silber bis Gold, Nebelgleve | Pegelmeister | 22–55 s |
-| Wurzelgewölbe | Gold | Wurzelhüter | 23–58 s |
-| Polarlichtbecken | Gold bis Violett | Reifschwinge | 35–80 s |
+| Schilfarchiv | Silber bis Violett, Nebelgleve | Pegelmeister | 22–55 s |
+| Wurzelgewölbe | Violett | Wurzelhüter | 23–58 s |
+| Polarlichtbecken | Violett bis Rot | Reifschwinge | 35–80 s |
 | Nebelklamm (Nebenboss) | Violett bis Rot, Exkalibur | Der Tod | 75–145 s |
 | Schrein des Auges | Rot, Schwarz, Exkalibur oder Sense des Todes | Hüter und Koloss | 55–140 s |
 
