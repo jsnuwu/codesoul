@@ -14,4 +14,4 @@ Kampfzeit ab Betreten der Nebelwand bis zum Sieg. Die Zeitfenster sind Zielwerte
 | Nebelklamm (Nebenboss) | Violett bis Rot, Exkalibur | Der Tod | 75–145 s |
 | Schrein des Auges | Rot, Schwarz, Exkalibur oder Sense des Todes | Hüter und Koloss | 55–140 s |
 
-Gold und höhere Stufen gehören überwiegend in die Bossbeute. Der Furtplünderer vergibt Silber. Arenen enthalten keine Truhen. Die stärksten regulären Gegner sollen auch bei geplanter Gebietsausrüstung mehrere Treffer aushalten. Die Zielzeiten hängen von Ausrüstung, Kontern und Unterbrechungen ab.
+Violett und höhere Stufen gehören in die Bossbeute. Schwarz gibt es nur von Bossen oder selten am Spielautomaten. Der Furtplünderer vergibt Silber. Arenen enthalten keine Truhen. Die stärksten regulären Gegner sollen auch bei geplanter Gebietsausrüstung mehrere Treffer aushalten. Die Zielzeiten hängen von Ausrüstung, Kontern und Unterbrechungen ab.
