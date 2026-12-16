@@ -1,3 +1,5 @@
+import { radialLight } from './light-sprites.js';
+
 const sceneGrades={
   meadow:['#ffe2a93e','#142a315a'],ford:['#d8dfb136','#1121337d'],
   sanctum:['#fab68e29','#28132996'],archive:['#c1dfab29','#0c26338b'],
@@ -21,12 +23,8 @@ export class SceneLighting {
     ctx.save();
     ctx.translate(px + r*.23*length, py + r*.075);
     ctx.scale(length, .4);
-    const shadow = ctx.createRadialGradient(-r*.25,0,r*.06,0,0,r);
-    shadow.addColorStop(0,'#060b11c9');
-    shadow.addColorStop(.48,'#080c1184');
-    shadow.addColorStop(1,'#080c1100');
-    ctx.fillStyle = shadow;
-    ctx.fillRect(-r,-r,r*2,r*2);
+    this.shadow ??= radialLight([[0,'#060b11c9'],[.48,'#080c1184'],[1,'#080c1100']],-.25,.06);
+    ctx.drawImage(this.shadow,-r,-r,r*2,r*2);
     ctx.restore();
   }
 
@@ -39,17 +37,13 @@ export class SceneLighting {
     ctx.translate(px,py);
     ctx.rotate(angle);
     ctx.scale(1,flatten);
-    const light=ctx.createRadialGradient(0,0,0,0,0,size);
-    light.addColorStop(0,color);
-    light.addColorStop(.38,color+'72');
-    light.addColorStop(1,color+'00');
-    ctx.fillStyle=light;
-    ctx.fillRect(-size,-size,size*2,size*2);
+    this.glows ??= new Map();
+    if(!this.glows.has(color)) this.glows.set(color,radialLight([[0,color],[.38,color+'72'],[1,color+'00']]));
+    ctx.drawImage(this.glows.get(color),-size,-size,size*2,size*2);
     ctx.restore();
   }
 
-  finish(area,time) {
-    const {ctx,width,height}=this.renderer;
+  grade(ctx,area,width,height) {
     const radius=Math.max(width,height)*.78;
     const [lightColor,shadowColor]=sceneGrades[area];
     const light=ctx.createRadialGradient(width*.35,height*.30,0,width*.37,height*.37,radius*.7);
@@ -64,6 +58,24 @@ export class SceneLighting {
     air.addColorStop(1,shadowColor);
     ctx.fillStyle=air;
     ctx.fillRect(0,0,width,height);
+
+  }
+
+  finish(area,time) {
+    const {ctx,width,height}=this.renderer;
+    const ratio=this.renderer.pixelRatio??1;
+    const key=[area,width,height,ratio].join('|');
+    if(this.gradeKey!==key){
+      this.gradeSprite ??= document.createElement('canvas');
+      const sprite=this.gradeSprite;
+      sprite.width=Math.max(1,Math.round(width*ratio));
+      sprite.height=Math.max(1,Math.round(height*ratio));
+      const grade=sprite.getContext('2d');
+      grade.setTransform(ratio,0,0,ratio,0,0);
+      this.grade(grade,area,width,height);
+      this.gradeKey=key;
+    }
+    ctx.drawImage(this.gradeSprite,0,0,width,height);
 
     const sparks=area==='meadow'||area==='ford'||area==='archive';
     ctx.save();

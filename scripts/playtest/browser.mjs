@@ -93,7 +93,7 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
     });
   }
   return {
-    async page({ search = '' } = {}) {
+    async page({ search = '', disableWebGL = false } = {}) {
       const { browserContextId } = await send('Target.createBrowserContext');
       try {
         const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -112,6 +112,13 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
         await call('Runtime.enable');
         await call('Page.enable');
         await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        if (disableWebGL) await call('Page.addScriptToEvaluateOnNewDocument', { source: `
+          const getContext = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function(type, ...options) {
+            return type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl'
+              ? null : getContext.call(this, type, ...options);
+          };
+        ` });
         await call('Page.navigate', { url: url + search });
         let ready = false;
         for (let attempt = 0; attempt < 75 && !ready; attempt++) {

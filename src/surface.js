@@ -135,8 +135,8 @@ export class TerrainSurface {
     this.current=atlas;
     const reveal=r.worldReveal;
     const last=this.lastMask;
-    if(!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
-      Math.hypot(reveal.dx-last.dx,reveal.dy-last.dy)>.04){
+    if(!reveal.full && (!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
+      Math.hypot(reveal.dx-last.dx,reveal.dy-last.dy)>.04)){
       const size=this.mask.width;
       const {data}=this.coverage;
       for(let y=0;y<size;y++){
@@ -156,8 +156,8 @@ export class TerrainSurface {
     const [ox,oy]=r.project(0,0);
     const [xx,xy]=r.project(1,0),[yx,yy]=r.project(0,1);
     const matrix=[xx-ox,xy-oy,yx-ox,yy-oy,ox,oy];
+    const texture=reveal.full?atlas:this.composite;
     if(r.nativeGround){
-      const texture=reveal.full?atlas:this.composite;
       r.nativeGround.terrain=[texture,matrix,-mapRadius,-mapRadius,diameter,diameter];
       r.nativeGround.terrainRevision=reveal.full?atlas:this.lastMask;
       return;
@@ -165,7 +165,7 @@ export class TerrainSurface {
     const {ctx}=r;
     ctx.save();
     ctx.transform(...matrix);
-    ctx.drawImage(this.composite,-mapRadius,-mapRadius,diameter,diameter);
+    ctx.drawImage(texture,-mapRadius,-mapRadius,diameter,diameter);
     ctx.restore();
   }
 }

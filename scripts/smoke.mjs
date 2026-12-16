@@ -12,7 +12,7 @@ const browser = await openBrowser({ width: Number(values.width), height: Number(
 const problems = [];
 try {
   for (const slot of [1, 2]) {
-    const page = await browser.page({ search: slot === 1 ? '?renderer=webgl' : '' });
+    const page = await browser.page({ search: '?renderer=webgl', disableWebGL: slot === 2 });
     try {
       if (slot === 2) await page.click('.start-saves');
       await page.click(slot === 1 ? '#result .primary' : '[data-load-slot="2"]');
