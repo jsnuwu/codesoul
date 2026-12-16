@@ -13,11 +13,11 @@ export class VenueArt {
     this.game=game;
   }
 
-  kit(spot,turn=0,ink=36){
+  kit(spot,turn=0,ink=36,size=1){
     const {game}=this,r=game.sceneRenderer;
     const z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
     const c=Math.cos(turn),s=Math.sin(turn);
-    return figureKit(r,(u,v,h)=>[spot.x+c*u-s*v,spot.y+s*u+c*v,z+h],{ink});
+    return figureKit(r,(u,v,h)=>[spot.x+(c*u-s*v)*size,spot.y+(s*u+c*v)*size,z+h*size],{ink});
   }
 
   box(kit,[u,v,h],[w,d,t],ramp){
@@ -463,12 +463,12 @@ export class VenueArt {
     }
     ctx.restore();
     this.glow(spot.x,spot.y,z+.6,radius*1.3,'#ffe2a3',.18);
-    this.sportsCar({...spot,elevation:z-.01},{turn:time*.35});
+    this.sportsCar({...spot,elevation:z-.01},{turn:time*.35,size:radius/1.45});
   }
 
-  sportsCar(spot,{turn=0,paint=['#ff4a3a','#d42a22','#8e1712','#4a0906']}={}){
+  sportsCar(spot,{turn=0,size=1,paint=['#ff4a3a','#d42a22','#8e1712','#4a0906']}={}){
     const {game}=this;
-    const kit=this.kit(spot,turn,40);
+    const kit=this.kit(spot,turn,40,size);
     const black=['#3a3a40','#24242a','#16161a','#0a0a0c'];
     const glass=['#9fd6ff','#5c8fb8','#33506c','#17263a'];
     for(const u of [-.95,.95]) for(const v of [-.62,.62])
@@ -489,7 +489,7 @@ export class VenueArt {
     kit.line([[1.5,.6,.46],[-1.45,.68,.5]],'#ffd27a',.02,{halo:false});
     kit.draw();
     const c=Math.cos(turn),s=Math.sin(turn),z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
-    for(const v of [-.42,.42]) this.glow(spot.x+c*1.7-s*v,spot.y+s*1.7+c*v,z+.38,.5,'#fff3c4',.55);
+    for(const v of [-.42,.42]) this.glow(spot.x+(c*1.7-s*v)*size,spot.y+(s*1.7+c*v)*size,z+.38*size,.5*size,'#fff3c4',.55);
   }
 
   casinoDoor(spot,{turn=0}={}){
