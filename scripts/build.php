@@ -5,7 +5,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 $modules = [
     'data', 'math', 'controls', 'landscape', 'cartography', 'save-store', 'audio', 'world', 'debris-art', 'eye-encounter', 'companion', 'bestiary', 'combat', 'weapon-models', 'item-art', 'playtest-archive', 'interface',
-    'world-reveal', 'frontier', 'lighting', 'surface', 'ability-art', 'passage-art', 'rift-art', 'world-art', 'renderer', 'terrain', 'characters',
+    'world-reveal', 'frontier', 'lighting', 'surface', 'ability-art', 'passage-art', 'rift-art', 'world-art', 'relic-art', 'renderer', 'terrain', 'characters',
     'glyphs', 'eye', 'game', 'playtest-policy', 'playtest-navigation', 'playtest-state', 'playtest-runner', 'main',
 ];
 

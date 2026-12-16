@@ -1,4 +1,4 @@
-import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice } from "./data.js";
+import { areas, weapons, armorItems, keepsakes, potions, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -301,34 +301,29 @@ export class World {
   }
 
   siteText(site){
-    const {profile}=this.game;
-    const {ending}=profile;
-    if(ending && site.id==='kessel-nele'){
-      const light=ending.choice==='share'?'„Die Furt leuchtet wieder. Ich sehe die Reisenden schon vom Tor aus.“':
-        '„Heute ist der Himmel zum ersten Mal dunkel. Die Wachen tragen jetzt eigene Laternen.“';
-      const report=profile.homecoming.completed && ending.choice==='release'
-        ?' „Die Südwache hat den ganzen Weg abgelaufen. An deinen drei Laternen kann sie jetzt das Ufer erkennen.“'
-        :' „Die Südwache hält Ausschau nach den ersten Reisenden.“';
-      return light+report+
-        (ending.names?' „Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
-    }
-    if(ending && site.id==='kessel-mara'){
-      if(profile.homecoming.completed && ending.choice==='share')
-        return '„Seit du den Karren begleitet hast, fahren wir auch nach Sonnenuntergang. Schau am Tor vorbei. Der Wagen steht schon für die nächste Fahrt bereit.“';
-      if(ending.delivery==='returned') return ending.choice==='share'?
-        '„Der erste Wagen ist im Licht angekommen. Der nächste trägt deinen Namen.“':
-        '„Mit dem Karren, den du gerettet hast, fahre ich wieder los. Dieses Mal nehme ich eigene Lampen mit.“';
-      if(ending.delivery==='kept') return '„Vom Schrein spricht die ganze Stadt. Meine nächste Ladung hole ich selbst.“';
-      return ending.choice==='share'?'„Jetzt sehen wir die Wagen schon in der Furt ankommen.“':'„Für die nächste Fahrt packe ich mehr Dochte ein.“';
-    }
-    if(ending && site.id==='kessel-ivo' && ending.coolant)
-      return '„Das Wasser aus dem Kühlgang ist da. Die Rohre bleiben auch nach deiner Entscheidung offen.“';
-    return site.afterEye && profile.defeatedBosses.includes('eye-keeper')?site.afterEye+' '+site.text:site.text;
+    return site.afterEye && this.game.profile.defeatedBosses.includes('eye-keeper')?site.afterEye:site.text;
   }
 
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.weaponReward){
+      if(!profile.defeatedBosses.includes(site.weaponBoss)){
+        game.ui.notify('Das Schwert sitzt fest · Besiege Reifschwinge');
+        return;
+      }
+      if(profile.discoveries.includes(site.id)){
+        game.ui.notify('Der Stein ist leer');
+        return;
+      }
+      profile.discoveries.push(site.id);
+      this.grantItem(site.weaponReward,1);
+      game.saveProfile();
+      game.audio.play('loot');
+      game.ui.revealLoot([[site.weaponReward,1]]);
+      game.ui.notify(site.text);
+      return;
+    }
     if(site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch)){
       game.ui.notify('Das Rad klemmt · Löse zuerst den Sicherungshebel nördlich der Mühle');
       return;
@@ -359,10 +354,14 @@ export class World {
       game.saveProfile();
       game.audio.play(site.id===drainValve || site.id===fordMillSluice.wheel?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
+    if(site.id===reaperGrave){
+      if(profile.defeatedBosses.includes('reaper')){game.ui.notify('Das Grab ist leer');return;}
+      this.spawnReaper();
+    }
     if(site.workshop){game.ui.showMenu('workshop');return;}
     if(site.finale){
-      if(profile.ending) game.ui.openEpilogue();
-      else game.ui.openFinale();
+      game.world.completeRun();
+      game.ui.openEpilogue();
       return;
     }
     if(site.id==='kessel-nele' && profile.ending?.choice==='release'){
@@ -485,23 +484,25 @@ export class World {
     }
   }
 
-  chooseEnding(choice){
-    const {game}=this,{profile,ui}=game;
-    if(!game.active || this.memory || ui.menuType!=='finale' || !this.nearbySite()?.finale ||
-       !Object.hasOwn(endings,choice) || profile.ending || !profile.defeatedBosses.includes('eye-keeper')) return false;
-    profile.ending={choice,delivery:profile.delivery,names:profile.discoveries.includes(hollowWall.discovery),
+  completeRun(){
+    const {game}=this,{profile}=game;
+    if(this.memory || profile.ending || !profile.defeatedBosses.includes('eye-keeper')) return;
+    profile.ending={choice:'share',delivery:profile.delivery,names:profile.discoveries.includes(hollowWall.discovery),
       coolant:profile.discoveries.includes(hotPassage.discovery)};
     game.saveProfile();
-    game.attack=game.roll=0;
-    ui.showMenu('');
-    this.endingAge=0;
-    game.audio.play(choice==='share'?'lightShared':'lightFreed');
-    return true;
+  }
+
+  spawnReaper(){
+    const {game}=this;
+    const {foe,index}=bossIndex.reaper;
+    if(game.profile.area!==index || !game.profile.discoveries.includes(reaperGrave) ||
+       game.profile.defeatedBosses.includes(foe.bossId) || game.foes.some(actor=>actor.bossId===foe.bossId)) return;
+    game.foes.push(this.spawnFoe(foe,.85));
   }
 
   spawnCourier(){
     const {game}=this;
-    if(game.area().id!=='ford' || game.profile.delivery!=='trace' ||
+    if(game.area().id!=='ford' ||
        game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
        game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
     game.foes.push(this.spawnFoe(courierCaptain,.85));
@@ -624,6 +625,7 @@ export class World {
 
   resale(id){
     if(potions[id]) return id==='heal'?8:6;
+    if(weapons[id]?.relic) return 32+weapons[id].grade*6;
     if(weapons[id]?.grade) return Math.floor(weapons[id].price*.4);
     if(weapons[id] && id!=='fists') return [8,17,28][weapons[id].tier];
     if(armorItems[id]) return Math.max(5,Math.round(armorItems[id].guard*86));
@@ -685,9 +687,10 @@ export class World {
     const encounter=game.area().encounter;
     const cleared=game.profile.runCleared.includes(game.area().id);
     game.foes=world.visited.get(game.area().id)||
-      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared)
+      encounter.filter(foe=>!foe.requiresDiscovery && (foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared))
         .map((foe,i)=>this.spawnFoe(foe,.75+i*.2));
     this.spawnCourier();
+    this.spawnReaper();
     ui.updateEncounterBar();
   }
 
@@ -723,6 +726,7 @@ export class World {
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
+    combat.resetRelics();
     combat.emptyCans=[];
     combat.pulseWave=combat.riftCast=combat.riftWake=null;
     combat.wardImpact=null;
@@ -1047,7 +1051,8 @@ export class World {
       const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
-    return !this.memory && game.area().treasure.some(o=>(o.requiresDiscovery!==fordMillSluice.wheel || this.fordDrained()) && x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+    return !this.memory && game.area().treasure.some(chest=>this.chestVisible(chest) &&
+      x>chest.x-.24 && x<chest.x+1.29 && y>chest.y-.24 && y<chest.y+.98);
   }
 
   pocketWall(pocket,x,y){

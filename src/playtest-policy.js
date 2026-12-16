@@ -75,11 +75,6 @@ function playtestMenu(state,plan){
     if(skill) return playtestClick('Talent lernen','[data-skill="'+skill+'"]','talent',skill);
     plan.skillsBlocked=state.points;
   }
-  if(menu==='finale'){
-    if(options.confirm) return playtestClick('Entscheidung bestätigen','[data-ending-confirm]','ending',plan.ending);
-    if(options.choices.includes(plan.ending))
-      return playtestClick('Ende wählen · '+plan.ending,'[data-ending-choice="'+plan.ending+'"]','ending',plan.ending);
-  }
   return playtestPress('Menü schließen',['Escape'],100);
 }
 
@@ -251,7 +246,7 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  const enter=arena && !arena.inside && (arena.id!=='ford-raider' || state.delivery==='trace')
+  const enter=arena && !arena.inside
     ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
   if(plan.mode==='explore' && !arena && !state.secret?.inside){
@@ -323,16 +318,15 @@ function playtestSolveSecret(state,plan){
 }
 
 function playtestExpedition(state){
-  const {defeated,discoveries,delivery,eyeGate}=state;
-  if(delivery==='idle' || delivery==='found') return 'kessel';
-  if(delivery==='search' || delivery==='trace') return 'ford';
+  const {defeated,discoveries,eyeGate}=state;
+  if(!defeated.includes('ford-raider')) return 'ford';
   if(!defeated.includes('founder')) return 'slag';
   if(!defeated.includes('sluice-warden')){
     if(!discoveries.includes('ford-waterline')) return 'ford';
     return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
   }
   if(!defeated.includes('archive-keeper')) return 'archive';
-  if(!defeated.includes('root-watcher')) return discoveries.includes('root-entrance')?'roots':'meadow';
+  if(!defeated.includes('root-watcher')) return 'roots';
   if(!defeated.includes('frostwing')) return ['gorge-low','gorge-high'].every(id=>discoveries.includes(id))?'aurora':'gorge';
   return eyeGate.areas[0]??(defeated.includes('eye-keeper')?'heart':'sanctum');
 }

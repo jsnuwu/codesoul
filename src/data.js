@@ -49,6 +49,18 @@ export const weapons = {
       {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
       {impact:.24,damage:26,reach:3.15,arc:.32,sound:'mistThrust'}
     ]},
+  waterfallblade:{name:'Wellenklinge',tier:4,grade:2,model:'sword',damage:37,reach:2.20,cost:23,duration:.44,impact:.22,arc:1,
+    color:'#81dfef',metal:['#528996','#234651','#d2ffff'],aura:'#76d9ed',hiddenUntilFound:true,
+    relic:{kind:'wave',damage:15,description:'Jeder Hieb schickt eine kurze Welle mit 15 Schaden voraus.'}},
+  excalibur:{name:'Exkalibur',tier:7,grade:5,model:'sword',damage:70,reach:2.36,cost:26,duration:.46,impact:.22,arc:1.04,
+    color:'#ffe298',metal:['#c38f4b','#5b4143','#fff4ba'],aura:'#ffd36d',hiddenUntilFound:true,
+    relic:{kind:'storm',damage:18,description:'Ein Treffer ruft einen Blitz mit 18 Schaden. Er kann auf einen nahen Gegner überspringen.'}},
+  reaperscythe:{name:'Sense des Todes',tier:8,grade:6,model:'scythe',damage:80,reach:2.87,cost:31,duration:.64,impact:.31,arc:1.60,
+    color:'#c3a6f1',metal:['#2c2533','#12101a','#b197d5'],aura:'#a885ef',hiddenUntilFound:true,
+    relic:{kind:'drain',damage:4,healing:3,description:'Treffer verdunkeln Gegner und entziehen dreimal 4 LP. Jeder Entzug heilt dich um bis zu 3 LP.'}},
+  echothorn:{name:'Echodorn',tier:5,grade:3,model:'spear',damage:43,reach:3.10,cost:21,duration:.45,impact:.23,arc:.51,
+    color:'#8debbb',metal:['#4b8c75','#205043','#d7ffe9'],aura:'#75dea9',hiddenUntilFound:true,
+    relic:{kind:'echo',damage:24,description:'Weichst du im letzten Moment aus, trifft dein nächster Stich zusätzlich als Echo.'}},
   ...gradedWeapons
 };
 
@@ -136,6 +148,7 @@ export const shopCatalog={
 };
 
 export const bossWeaponLoot={
+  reaper:['reaperscythe'],
   'ford-raider':['sword-3','spear-3'],
   'archive-keeper':['greatsword-3','scythe-3'],
   'root-watcher':['greatsword-4','scythe-4','spear-5'],
@@ -147,6 +160,7 @@ export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 export const fordMillSluice={latch:'ford-mill-latch',wheel:'ford-mill-wheel',west:-2.75,east:7.3,y:5.46,halfWidth:.64};
+export const reaperGrave='gorge-reaper-grave';
 export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
   text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
 export const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
@@ -214,11 +228,11 @@ export const mistBridge = {
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
-      text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
+      text:'Im Westen geht es zur Nebelklamm.'},
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
-      text:'Die Wachleute schlugen hier Alarm, wenn die Furt stieg. Unter den Wurzeln am Südhang liegt noch ihr trockener Fluchtweg.'},
+      text:'Der Südhang führt zum Wurzelgewölbe.'},
     {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
-      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'}
+      text:'Treppe zum Wurzelgewölbe.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
     {x:-5.05,y:-5.14,loot:{focus:1}},
@@ -238,21 +252,23 @@ export const areas = [
     {x:4.7,y:8.1,hp:33,damage:8,speed:2.32,kind:'mite'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
+    {id:'ford-waterfall',name:'Spalt am Wasserfall',x:6.92,y:-5.05,relicSite:'water',
+      text:'Am rechten Ufer führt ein enger Pfad hinter den Wasserfall.'},
     {id:'fox-den',name:'Kohlenfuchs',x:-8.48,y:3.60,companion:true,
-      text:'Am Ufer zittert der Kohlenfuchs unter einem Steinbogen. Du wartest, bis er herauskommt. Dann folgt er dir.'},
+      text:'Der Kohlenfuchs begleitet dich.'},
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
-      text:'Das Rad dreht sich noch bei Hochwasser. Zum Entwässern ziehst du erst den Sicherungshebel nördlich der Mühle. Dann drehst du das Ablaufrad am Ostufer. Unter dem Wasser liegt ein alter Steinweg.'},
+      text:'Zieh den Hebel nördlich der Mühle. Dreh dann das Ablaufrad am Ostufer.'},
     {id:fordMillSluice.latch,name:'Sicherungshebel der Mühle',x:-1.55,y:4.70,sluiceValve:'⌁',
-      text:'Der Sicherungshebel ist gelöst. Jetzt lässt sich das Ablaufrad am Ostufer drehen.'},
+      text:'Hebel gelöst. Dreh das Rad am Ostufer.'},
     {id:fordMillSluice.wheel,name:'Ablaufrad der Mühle',x:6.18,y:5.72,sluiceValve:'↓',
-      text:'Der Südteich sinkt. Ein Steinweg quert jetzt das Becken. Bei der mittleren Trittplatte steckt eine alte Truhe im Ufer.'},
+      text:'Wasser abgelassen. Weg und Truhe liegen frei.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die alte Furt biegt zwischen den beiden Teichen nach Osten. Die Leitung aus der Glockengießerei endet am Nordteich. Sobald sie stillsteht, zeigt ein Spiegelbild die alte Treppe.'},
+      text:'Besiege den Glockengießer und prüfe danach den Nordteich.'},
     fordReflection,
     {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
-      text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
+      text:'Folge dem Ostufer zur roten Laterne.'},
     {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
-      text:'Das Siegel am Warenballen gehört Mara. Im Stoff stecken ein Heilmittel und die Erlöse der letzten Fahrt.'}
+      text:'Maras Warenballen.'}
   ],treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:1}},
     {x:-4.6,y:1.55,loot:{heal:1}},
@@ -260,7 +276,8 @@ export const areas = [
     {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
     {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
     {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}},
-    {id:'silver-pike',x:4.77,y:5.21,requiresDiscovery:fordMillSluice.wheel,loot:{'spear-2':1}}
+    {id:'silver-pike',x:3.40,y:5.38,requiresDiscovery:fordMillSluice.wheel,loot:{'spear-2':1}},
+    {id:'waterfall-blade',x:4.35,y:-7.95,requiresDiscovery:'ford-waterfall',loot:{waterfallblade:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
@@ -272,7 +289,7 @@ export const areas = [
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
-      text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
+      text:'Die Treppe öffnet sich nach dem Sieg über das Auge.'}
   ],treasure:[
     {x:-4.6,y:1.55,loot:{coins:9,heal:1}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
@@ -290,11 +307,11 @@ export const areas = [
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
       {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
-        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'},
+        text:'Das Gitter öffnet sich vom Wurzelgewölbe aus.'},
       {id:'archive-tapping',name:'Klopfzeichen im Putz',x:-4.55,y:-6.11,
-        text:'Hinter der kalten Steinwand hallt es. Ein Runenstoß vor den drei eingekerbten Bögen könnte die Fuge lösen.'},
+        text:'Setz Runenstoß vor den drei Bögen ein.'},
       {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
-        text:'Die ersten Träger des Lichts ließen ihre Namen hinter dem Kalk. Kein Name gehört dem Auge allein.'}
+        text:'Der Gang hinter der Wand ist offen.'}
     ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
@@ -311,16 +328,17 @@ export const areas = [
     ]},
   {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
+      {id:reaperGrave,name:'Grab des Todes',x:9.25,y:2.40,relicSite:'grave',text:'Der Tod erhebt sich.'},
       {id:'gorge-low',name:'Signalstein am Ufer',x:-5.5,y:5.7,signal:true,
-        text:'Der erste Signalstein leuchtet. Über dem Wasser antwortet ein ferner Ton.'},
+        text:'Signal aktiviert.'},
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
-        text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'},
+        text:'Signal aktiviert. Beide Steine öffnen das Osttor.'},
       {id:'gorge-bridge-hint',name:'Geritzter Wegstein',x:-4.8,y:6.4,
-        text:'Zwischen den zwei Pfosten verschwinden die Seile im Nebel. Drüben brennt noch die Laterne der Kartografin. Stell dich zwischen die Pfosten und löse einen Runenstoß aus.'},
+        text:'Setz Runenstoß zwischen den beiden Pfosten ein.'},
       {id:'gorge-mistbridge',name:'Insel der Kartografin',x:.57,y:5.86,
-        text:'Der Nebelsteg führt vom westlichen Ufer zu dieser Insel. Nach dem ersten Runenstoß trägt er auch im Nebel.'},
+        text:'Der Nebelsteg ist frei.'},
       {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,
-        text:'Bei Wind ziehen die Basaltsäulen einen tiefen Ton aus der Klamm. Auf der gegenüberliegenden Seite steigt ein schmaler Pfad zur Furt hinauf.'}
+        text:'Gegenüber führt ein Pfad zur Furt.'}
     ],treasure:[
       {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
       {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
@@ -329,6 +347,8 @@ export const areas = [
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
       {id:'silver-sword',x:-7.1,y:-8.0,loot:{'sword-2':1}}
     ],encounter:[
+      {x:9.55,y:4.14,hp:280,damage:31,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
+        name:'Der Tod',requiresDiscovery:reaperGrave},
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
       {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
@@ -338,12 +358,14 @@ export const areas = [
     ]},
   {id:'aurora',name:'Polarlichtbecken',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.8,y:-2},sites:[
+      {id:'aurora-excalibur',name:'Schwert im Stein',x:-5.7,y:-3.85,relicSite:'stone',
+        weaponReward:'excalibur',weaponBoss:'frostwing',text:'Reifschwinges Frostsiegel zerbricht. Du ziehst Exkalibur.'},
       {id:'mirror',name:'Spiegelobservatorium',x:2.3,y:-5.65,
-        text:'Die letzte Kartografin versteckte ihre Maske auf der kleinen Insel im Nordosten.'},
+        text:'Auf der Insel im Nordosten liegt eine Maske.'},
       {id:'aurora-trace',name:'Spur der Kartografin',x:4.5,y:8.6,
-        text:'Die Stufen am östlichen Hang führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'},
+        text:'Am Osthang geht es zum Schilfarchiv.'},
       {id:'aurora-cairn',name:'Steine über dem Eis',x:-.90,y:-8.35,
-        text:'Die Kartografin stapelte diese Steine auf der trockenen Kante. Von hier sieht man, wie der alte Damm und die helle Insel am See liegen.'}
+        text:'Ausblick auf den Damm und die Insel.'}
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
       {id:'observatory',x:1.8,y:4.1,loot:{coins:9,heal:1}},
@@ -359,9 +381,9 @@ export const areas = [
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
     shrine:{x:-6.10,y:-6.85},sites:[
       {id:'roots-column',name:'Halle der Wurzeln',x:-1.15,y:1.05,
-        text:'Die Stützbögen bogen sich um die lebenden Wurzeln. Am südlichen Auslass ist der Riegel des Schilfarchivs noch erreichbar.'},
+        text:'Am Südauslass liegt der Riegel zum Schilfarchiv.'},
       {id:'roots-cache',name:'Verlassene Werkbank',x:2.55,y:7.85,
-        text:'Das Holz ist verfault. Zwischen seinen Eisenbändern liegt der Harnisch eines Wachpostens, dessen Spuren am Wasser enden.'}
+        text:'Bei der Werkbank liegt eine Rüstung.'}
     ],treasure:[
       {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
       {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
@@ -383,29 +405,30 @@ export const areas = [
         text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.',
         afterEye:'„Die roten Zeichen sind fort. Heute lasse ich die Fenster offen.“'},
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
-        text:'„Bronze schmiede ich selbst. Silber findest du in verborgenen Truhen. Für Gold und alles darüber musst du die großen Gegner bezwingen.“',
+        text:'„Bronze gibt’s bei mir. Silber liegt in Truhen. Alles Stärkere haben die Bosse.“',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
-        text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
-        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Selbst am Nordteich ist das rote Flimmern verschwunden.“'}
+        text:'„Zum Schlackenkamm geht’s durchs Osttor. Beim Rastschrein führen Lampen nach Norden zum Schacht.“',
+        afterEye:'„Die Wege sind wieder sicher.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
     shrine:{x:-7.9,y:.38},sites:[
       {id:'slag-bell',name:'Verstummter Glockenguss',x:2.0,y:-4.7,
-        text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'},
+        text:'Hinter dem Hallenbogen wartet der Glockengießer.'},
       {id:'slag-shift',name:'Schichtbuch',x:-5.05,y:-5.16,
-        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'},
+        text:'Die Nordluke führt nach Kesselstadt.'},
       {id:'slag-hot-sign',name:'Warnschild am Kühlgang',x:-6.07,y:3.57,
-        text:'Vor dem Steg Steinhaut mit 2 aktivieren. Am anderen Ende öffnet das Kühlrad den Wasserzulauf.'},
+        text:'Mit Steinhaut über den Steg. Dann das Kühlrad drehen.'},
       {id:'slag-coolant',name:'Kühlrad',x:-5.49,y:8.42,fieldValve:true,
-        text:'Durch die offenen Rohre läuft wieder Wasser. Derselbe Kühlkreis reicht bis zum Schrein des Auges.'}
+        text:'Der Kühlgang ist frei.'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
       {id:'emberband',x:9.55,y:-2.85,requiresBoss:'founder',loot:{emberband:1}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
-      {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
+      {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}},
+      {id:'echo-thorn',x:-6.75,y:8.88,requiresDiscovery:'slag-coolant',loot:{echothorn:1}}
     ],encounter:[
       {x:6.25,y:-.83,hp:433,damage:38,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
@@ -414,28 +437,25 @@ export const areas = [
     ]},
   {id:'heart',name:'Herzkammer',optional:true,safe:true,underground:true,entry:{x:0,y:8.9},
     shrine:{x:-2.8,y:6.25},sites:[
-      {id:'heart-vow',name:'Eid der Lichthüter',x:2.3,y:3.6,
-        text:'„Das Licht war für die Wege bestimmt. Als wir es an einen Hüter banden, begann es uns zu beobachten.“'},
-      {id:'heart-focus',name:'Letztes Licht',x:.02,y:-2.56,finale:true,
-        text:'Zwei alte Leitungen führen aus dem Becken. Eine reicht bis Kesselstadt, die andere öffnet sich zum Nachthimmel.'}
+      {id:'heart-focus',name:'Ergebnis',x:.02,y:-2.56,finale:true,text:'Durchlauf abgeschlossen.'}
     ],treasure:[],encounter:[]},
   {id:'cistern',name:'Versunkene Zisterne',optional:true,safe:true,underground:true,entry:{x:0,y:8.68},
     shrine:{x:-2.85,y:4.9},sites:[
       {id:'cistern-ledger',name:'Tafel der Furtwache',x:-2.7,y:-2.66,
-        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Darunter steht: „Zum Wartungsgang den Ablauf öffnen. Folgt dem Wasser bis zum Zeichen ▼.“'},
+        text:'Dreh das Rad mit ▼, um den Wartungsgang zu öffnen.'},
       {id:'cistern-fill',name:'Schleusenrad ○',x:-4.25,y:-4.60,sluiceValve:'○',
-        text:'Hinter dem Rad rauscht der Zulauf. Das Wasser drückt gegen das Schott zum Wartungsgang.'},
+        text:'Zulauf. Das Schott bleibt zu.'},
       {id:'cistern-level',name:'Schleusenrad ≋',x:3.82,y:-2.88,sluiceValve:'≋',
-        text:'Das Ausgleichsrad hält die beiden Becken auf gleicher Höhe. Der Riegel am Schott bewegt sich nicht.'},
+        text:'Ausgleich. Das Schott bleibt zu.'},
       {id:drainValve,name:'Schleusenrad ▼',x:-3.18,y:-6.78,sluiceValve:'▼',
-        text:'Du öffnest den Ablauf. Das Wasser sinkt unter den Riegel und der Wartungsgang wird frei.'}
+        text:'Ablauf offen. Der Wartungsgang ist frei.'}
     ],treasure:[
       {id:'floodshield',x:2.46,y:-4.7,loot:{floodshield:1,coins:18}}
     ],encounter:[]},
   {id:'sluiceworks',name:'Alter Schleusengang',optional:true,underground:true,entry:{x:0,y:8.65},
     shrine:{x:-2.9,y:8.05},sites:[
       {id:'sluiceworks-warning',name:'Schild an der Rohrbrücke',x:-2.27,y:6.03,
-        text:'„Wenn ein Rohr zu hämmern beginnt, betritt die trockenen Stege zwischen den drei Rinnen.“'}
+        text:'Bei hämmernden Rohren auf die trockenen Stege wechseln.'}
     ],treasure:[
       {id:'watch-coat',x:-2.25,y:-7.85,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
     ],encounter:[
@@ -449,7 +469,7 @@ export const bossIndex=Object.fromEntries([
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
 export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart').map(area=>area.id);
-export const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper');
+export const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper' && !bossIndex[id].foe.sideBoss);
 
 export const bossRooms={
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
@@ -472,8 +492,7 @@ const east=mapLimit-.25;
 const west=-east;
 export const routes=[
   [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0},
-    {index:6,x:-4.25,y:east,dx:0,dy:1,gate:'Wurzeltür',requires:['root-entrance'],
-      requiredText:'Lies die Kerben am Wegstein vor der Wurzeltür.'}],
+    {index:6,x:-4.25,y:east,dx:0,dy:1,label:'Zum Wurzelgewölbe'}],
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0,gate:'Tor zum Schrein des Auges'},
     {index:3,x:1.55,y:east,dx:0,dy:1},
     {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},

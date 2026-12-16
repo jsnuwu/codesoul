@@ -34,6 +34,7 @@ export class Combat {
   clearTechniques(){
     this.weaponCharge=null;
     this.mistCounter=0;
+    this.echoCounter=0;
   }
 
   techniqueWeapon(id,weapon){
@@ -55,6 +56,12 @@ export class Combat {
     this.talismanCharge=0;
     this.guardBreak=0;
     this.shieldImpact=null;
+    this.resetRelics();
+  }
+
+  resetRelics(){
+    this.relicWaves=[];
+    this.relicBolts=[];
   }
 
   get swingSpec(){
@@ -468,6 +475,7 @@ export class Combat {
         game.profile.forgeCores+=cores;
         ui.revealLoot([['forgecore',cores],...game.world.claimBossWeapons(defeatedBosses)]);
       }
+      if(defeatedBosses.includes('eye-keeper')) game.world.completeRun();
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
       if(defeatedBoss) ui.showEncounter('victory',defeatedBoss,'Besiegt');
@@ -588,7 +596,13 @@ export class Combat {
       const knot=game.profile.talisman==='fogknot';
       const mist=this.workshop?.id==='mistblade' || !this.workshop &&
         (game.profile.weapon==='mistblade' || !game.equipped().block && game.profile.talents.includes('dual') && game.profile.offhand==='mistblade');
-      if(rapier || knot || mist) this.rollRiposte=true;
+      const echo=game.equipped().relic?.kind==='echo' || !this.workshop && !game.equipped().block &&
+        game.profile.talents.includes('dual') && weapons[game.profile.offhand]?.relic?.kind==='echo';
+      if(rapier || knot || mist || echo) this.rollRiposte=true;
+      if(echo){
+        this.echoCounter=1.35;
+        game.audio.play('charmWind');
+      }
       if(mist){
         this.mistCounter=1.30;
         game.audio.play('mistSweep',.5);
@@ -821,6 +835,72 @@ export class Combat {
     combat.projectiles=combat.projectiles.filter(shot=>shot.life>0);
   }
 
+  updateRelics(dt){
+    const {game}=this,{world}=game;
+    let hit=false;
+    this.relicBolts=this.relicBolts.filter(bolt=>(bolt.life-=dt)>0);
+    for(const wave of this.relicWaves){
+      wave.life-=dt;
+      if(wave.life<=0) continue;
+      wave.x+=Math.cos(wave.angle)*dt*8.6;
+      wave.y+=Math.sin(wave.angle)*dt*8.6;
+      if(world.blocked(wave.x,wave.y) || !world.sameCombatSpace(wave)){wave.life=0;continue;}
+      for(const foe of game.foes){
+        if(!foe.hp || foe.hop || wave.hit.has(foe) || !world.sameCombatSpace(foe) || distance(wave,foe)>.69) continue;
+        wave.hit.add(foe);
+        this.hurt(foe,wave.damage,'#a4f3ff',undefined,undefined,.60,false);
+        hit=true;
+      }
+    }
+    this.relicWaves=this.relicWaves.filter(wave=>wave.life>0);
+    for(const foe of game.foes){
+      const drain=foe.soulDrain;
+      if(!drain || !foe.hp || drain.visit!==world.areaVisit || !world.sameCombatSpace(foe)) continue;
+      drain.wait-=dt;
+      if(drain.wait>0) continue;
+      const damage=Math.min(foe.hp,drain.damage);
+      this.hurt(foe,damage,'#524260',undefined,undefined,.35,false);
+      if(game.player.hp>0) game.player.hp=Math.min(game.maxLife(),game.player.hp+Math.min(damage,drain.healing));
+      drain.wait+=.29;
+      if(--drain.ticks===0) foe.soulDrain=null;
+      hit=true;
+    }
+    if(hit) this.resolveDefeated();
+  }
+
+  strikeRelic(weapon,targets){
+    const {game}=this,{player,world}=game;
+    const {relic}=weapon;
+    if(relic.kind==='wave'){
+      const angle=game.aim;
+      this.relicWaves.push({x:player.x+Math.cos(angle)*.34,y:player.y+Math.sin(angle)*.34,
+        angle,life:.65,damage:relic.damage,hit:new Set()});
+      game.audio.play('mistSweep');
+    }else if(relic.kind==='storm' && targets.length){
+      const struck=new Set(targets);
+      for(const foe of targets){
+        this.relicBolts.push({to:foe,kind:'storm',life:.28});
+        if(foe.hp) this.hurt(foe,relic.damage,'#fff0ae',undefined,undefined,.8,false);
+        const next=game.foes.filter(other=>other.hp && !struck.has(other) && world.sameCombatSpace(other) && distance(foe,other)<3.15)
+          .sort((a,b)=>distance(foe,a)-distance(foe,b))[0];
+        if(!next) continue;
+        struck.add(next);
+        this.relicBolts.push({from:foe,to:next,kind:'storm',life:.28});
+        this.hurt(next,Math.round(relic.damage*.65),'#fff0ae',undefined,undefined,.75,false);
+      }
+      game.audio.play('wardCounter');
+    }else if(relic.kind==='drain'){
+      for(const foe of targets) if(foe.hp && foe.soulDrain?.visit!==world.areaVisit)
+        foe.soulDrain={wait:.24,ticks:3,damage:relic.damage,healing:relic.healing,visit:world.areaVisit};
+    }else if(relic.kind==='echo' && this.echoCounter>0 && targets.length){
+      this.echoCounter=0;
+      const foe=targets[0];
+      this.relicBolts.push({from:player,to:foe,kind:'echo',life:.28});
+      if(foe.hp) this.hurt(foe,relic.damage,'#aaffd7',undefined,undefined,.90,false);
+      game.audio.play('mistThrust');
+    }
+  }
+
   resolveSwing(strike,weapon) {
     const {game}=this;
     const workshop=this.workshop;
@@ -828,12 +908,13 @@ export class Combat {
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;
+    const relicTargets=[];
     const poised=weapon.style==='rapier' && this.riposteTime>0;
     const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
       const gap=distance(game.player,foe);
-      if(!foe.hop && game.world.sameCombatSpace(foe) && gap<strike.reach+(poised?.16:0) &&
+      if((workshop || foe.hp>0) && !foe.hop && game.world.sameCombatSpace(foe) && gap<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         const riposte=poised&&!hit;
         const fire=heated&&!hit;
@@ -847,11 +928,15 @@ export class Combat {
           workshop.damage+=total;
           workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
         }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        if(weapon.relic) relicTargets.push(foe);
         quickCounter ||= puncture;
         hit=true;
       }
     }
-    if(!workshop) this.resolveDefeated();
+    if(!workshop){
+      if(weapon.relic) this.strikeRelic(weapon,relicTargets);
+      this.resolveDefeated();
+    }
     if(hit){
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -934,6 +1019,7 @@ export class Combat {
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
     combat.mistCounter=Math.max(0,combat.mistCounter-dt);
+    combat.echoCounter=Math.max(0,combat.echoCounter-dt);
     combat.guardBreak=Math.max(0,combat.guardBreak-dt);
     if(combat.shieldImpact){
       combat.shieldImpact.age+=dt;
@@ -991,6 +1077,7 @@ export class Combat {
     else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
+      combat.updateRelics(dt);
       if(game.player.hp>0) combat.eyeEncounter.update(dt);
       if(game.player.hp>0) combat.companion.update(dt);
     }

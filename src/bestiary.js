@@ -1,8 +1,13 @@
 import { angleDelta, clamp, distance, facing } from "./math.js";
 import { sluiceLanes } from "./data.js";
 import { figureKit, figureLocal, figureMotion, figureTurn } from "./characters.js";
+import { drawReaper } from './relic-art.js';
 
 const huntPatterns={
+  reaper:{name:'Der Tod beschleunigt seine Hiebe',color:'#b48fd5',
+    attacks:[{kind:'fan',name:'Sensenhieb',length:3.85,arc:1.28,damage:31,time:1.03},
+      {kind:'ring',name:'Totenring',radius:4.25,inner:1.38,damage:33,time:1.24},
+      {kind:'lane',name:'Seelenschnitt',length:5.1,width:.65,damage:34,time:.88}]},
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
     attacks:[{kind:'fan',length:7.25,arc:.34,damage:34,time:1.12},
       {kind:'circles',radius:1.6,damage:28,time:.98}]},
@@ -125,7 +130,7 @@ export function updateHuntBoss(combat,foe,dt){
     dragonDive(game,foe,target);
     return;
   }
-  if(gap>6.8){
+  if(gap>(foe.kind==='reaper'?3.85:6.8)){
     world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.14:1));
     foe.step=1;
     return;
@@ -450,6 +455,7 @@ export function drawHuntTell(game,foe){
 }
 
 export function drawHuntBoss(game,foe){
+  if(foe.kind==='reaper'){drawReaper(game,foe);return;}
   const r=game.sceneRenderer;
   const {ctx}=r,alpha=ctx.globalAlpha;
   const dragon=foe.kind==='dragon';

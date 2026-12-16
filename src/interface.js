@@ -3,7 +3,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, shopCatalog, weaponTechniques } from "./data.js";
+import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 
@@ -67,7 +67,6 @@ export class GameInterface {
     this.shrineTab='travel';
     this.shrineBoss=null;
     this.journalTab='notes';
-    this.finaleChoice=null;
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -239,7 +238,7 @@ export class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m · '+technique.name+' · '+technique.hint;
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    const move=item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
+    const move=item.relic?' · '+item.relic.description:item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
       item.style==='maul'?' · 55 % mehr Haltungsschaden im Konterfenster.':
       item.tipBonus?' · +18 % Schaden mit der Speerspitze auf Distanz.':
       item.model==='greatsword'?' · Schwere Hiebe verursachen mehr Haltungsschaden.':
@@ -909,11 +908,6 @@ export class GameInterface {
     for(const id of this.game.profile.prints) this.appendPrint(this.menuContent,id);
   }
 
-  openFinale(){
-    this.finaleChoice=null;
-    this.showMenu('finale');
-  }
-
   openEpilogue(){
     this.showMenu('epilogue');
   }
@@ -933,8 +927,8 @@ export class GameInterface {
     this.emptyMessage(this.menuContent,world.siteText(contact));
     if(homecoming.completed) return;
     if(!homecoming.started) this.emptyMessage(this.menuContent,share?
-      '„Mein erster Wagen wartet am Ostufer der Furt. Geh neben ihm bis zum Stadttor. Wenn sich Gegner nähern, hält er an.“':
-      '„Auf dem südöstlichen Weg durch die Furt fehlen drei Lichter. Entzünde die Laternen am Ufer und meld dich dann bei mir.“');
+      '„Begleite den Karren am Ostufer zum Stadttor.“':
+      '„Entzünde drei Laternen am Ostufer und komm zurück.“');
     else if(!world.homecomingReady()) this.emptyMessage(this.menuContent,share?
       'Begleite den Karren am Ostufer bis zum südlichen Stadttor.':
       'Laternen entzündet · '+homecoming.lamps.length+' / 3');
@@ -946,51 +940,22 @@ export class GameInterface {
     }
   }
 
-  drawFinale(){
-    const {game}=this;
-    this.menuDetail.textContent='Herzkammer';
-    this.emptyMessage(this.menuContent,'Du stehst vor dem Licht, das einst die Furt erhellte. Der Hüter ist fort.');
-    for(const [id,{action,detail}] of Object.entries(endings)){
-      const option=this.menuButton(action,detail,()=>{
-        this.finaleChoice=id;
-        this.showMenu('finale');
-      },{selected:id===this.finaleChoice});
-      option.dataset.endingChoice=id;
-    }
-    if(this.finaleChoice){
-      const confirm=this.menuButton('Entscheidung bestätigen',endings[this.finaleChoice].action,
-        ()=>game.world.chooseEnding(this.finaleChoice));
-      confirm.dataset.endingConfirm='';
-    }
-  }
-
   drawEpilogue(){
-    const {ending,runTiming}=this.game.profile;
-    this.menuTitle.textContent=endings[ending.choice].name;
+    const {runTiming}=this.game.profile;
+    this.menuTitle.textContent='Hüter des Auges besiegt';
     this.menuDetail.textContent=runTiming?.finish!=null?
-      'Epilog · Zielzeit '+formatRunTime(runTiming.finish-runTiming.start,true):'Epilog';
-    const share=ending.choice==='share';
-    this.emptyMessage(this.menuContent,share?
-      'Eine Lampe nach der anderen zündet am Ufer. Im Schein sieht Kesselstadt zum ersten Mal den ganzen Weg hinab zur Furt.':
-      'Das Licht zieht wie aufsteigende Funken durch den Schacht. Als der letzte Funke vergeht, werden über dem Schrein die Sterne sichtbar.');
-    if(ending.delivery==='returned') this.emptyMessage(this.menuContent,
-      'Mara schickt ihren Karren wieder los. Auf der neuen Plane hat sie deinen Namen gestickt.');
-    else if(ending.delivery==='kept') this.emptyMessage(this.menuContent,
-      'Mara holt ihre nächste Ladung selbst. Den geöffneten Warenballen hat sie nicht vergessen.');
-    if(ending.names) this.emptyMessage(this.menuContent,'Nele hängt die Namen aus dem Archiv ans Stadttor. Ein Kind liest sie den Ankommenden laut vor.');
-    if(ending.coolant) this.emptyMessage(this.menuContent,'Unter Ivos Werkstatt fließt wieder Kühlwasser. Über der Esse dampft es, als die ersten Glocken erklingen.');
-    this.menuButton('Abschluss im Fundbuch','Entscheidungen, Funde und Bestzeiten ansehen',()=>{
+      'Zielzeit '+formatRunTime(runTiming.finish-runTiming.start,true):'Durchlauf abgeschlossen';
+    this.menuButton('Ergebnis im Fundbuch','Zielzeit, Bosse und Funde',()=>{
       this.journalTab='ending';
       this.showMenu('journal');
     });
     if(this.game.area().id==='heart')
-      this.menuButton('Zum Heimweg aufbrechen','Zur Versunkenen Furt und zu Fuß nach Kesselstadt',()=>this.game.world.returnToFord());
-    this.menuButton('Weiter erkunden',this.game.area().id==='heart'?'Zur Herzkammer zurückkehren':'Zum aktuellen Gebiet zurückkehren',()=>this.showMenu(''));
-    this.emptyMessage(this.menuContent,share?'In Kesselstadt wartet Mara am Proviantstand.':'In Kesselstadt wartet Nele am Osttor.');
+      this.menuButton('Zur Versunkenen Furt','Zurück zur Furt',()=>this.game.world.returnToFord());
+    this.menuButton('Weiter erkunden','',()=>this.showMenu(''));
   }
 
   drawRunSummary(){
-    const {profile}=this.game,{ending,runTiming}=profile;
+    const {profile}=this.game,{runTiming}=profile;
     const section=(title,rows)=>{
       const panel=document.createElement('section');
       panel.className='run-summary';
@@ -1005,17 +970,7 @@ export class GameInterface {
       panel.append(headline,list);
       this.menuContent.append(panel);
     };
-    const delivery={returned:'Zurückgebracht',kept:'Behalten',found:'Geborgen',idle:'Nicht begonnen',
-      search:'Suche begonnen',trace:'Spur gefunden'};
     if(runTiming?.finish!=null) section('Zielzeit',[formatRunTime(runTiming.finish-runTiming.start,true)]);
-    section('Dein Weg zum Finale',[
-      endings[ending.choice].action,
-      'Maras Lieferung · '+delivery[ending.delivery],
-      'Namen aus dem Archiv · '+(ending.names?'Entdeckt':'Offen'),
-      'Kühlgang · '+(ending.coolant?'Geöffnet':'Offen')
-    ]);
-    section('Rückkehr nach Kesselstadt',[profile.homecoming.completed?'Abgeschlossen':
-      profile.homecoming.started?'Begonnen':'Sprich mit '+(ending.choice==='share'?'Mara':'Nele')]);
     section('Besiegte Bosse',profile.defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)).map(id=>{
       const time=profile.memoryTimes[id];
       return bossIndex[id].foe.name+(time?' · Bestzeit '+time.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':'');
@@ -1028,7 +983,7 @@ export class GameInterface {
       for(const id of profile.prints) this.appendPrint(gallery,id);
       this.menuContent.append(gallery);
     }
-    this.menuButton('Epilog erneut lesen','Deine letzte Szene',()=>this.openEpilogue());
+    this.menuButton('Ergebnis ansehen','Zielzeit und Abschluss',()=>this.openEpilogue());
     this.menuButton('Weiter erkunden','Fundbuch schließen',()=>this.showMenu(''));
   }
 
@@ -1249,12 +1204,12 @@ export class GameInterface {
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
-      finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
+      epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
       playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
-      finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
+      epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(previousType!==type) ui.menuContent.scrollTop=0;
@@ -1274,8 +1229,6 @@ export class GameInterface {
       (ui.playtest??=new PlaytestPanel(ui)).draw();
     }else if(type==='homecoming'){
       ui.drawHomecoming();
-    }else if(type==='finale'){
-      ui.drawFinale();
     }else if(type==='epilogue'){
       ui.drawEpilogue();
     }else if(type==='shrine'){
@@ -1392,7 +1345,8 @@ export class GameInterface {
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
-        site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
+        site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' ansehen':
+        site.weaponReward?' ziehen':site.relicSite?' untersuchen':
         site.workshop?' öffnen':site.sluiceValve?' drehen':
         site.reflection?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
@@ -1413,8 +1367,6 @@ export class GameInterface {
       if(profile.echo?.area===region) goal='XP-Echo · Karte mit '+key('map')+' öffnen';
       else if(region==='meadow' && !profile.charted.ford?.length) goal='Zur Furt · Folge dem Weg nach Osten';
       else if(region==='ford' && !profile.charted.kessel?.length) goal='Kesselstadt · Dem Weg zum Südausgang folgen';
-      else if(region==='ford' && profile.ending && !profile.homecoming.started)
-        goal='Nach Kesselstadt · Sprich mit '+(profile.ending.choice==='share'?'Mara':'Nele');
       else if(region==='ford' && profile.homecoming.started && !profile.homecoming.completed)
         goal=world.homecomingReady()?'Zurück nach Kesselstadt':profile.ending.choice==='share'?
           'Maras Karren · Bleib in seiner Nähe und halte den Weg frei':'Neles Laternen · '+profile.homecoming.lamps.length+' / 3';
@@ -1503,7 +1455,7 @@ export class GameInterface {
 
   showWelcome(complete) {
     this.result.hidden = false;
-    this.result.querySelector("h2").textContent = complete ? 'Die Geschichte ist erzählt' : 'Betritt den Schrein';
+    this.result.querySelector("h2").textContent = complete ? 'Durchlauf abgeschlossen' : 'Betritt den Schrein';
     if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
     else this.resultNote.textContent='Die Mooswiese liegt vor dir. Im Osten führt der Weg zur Versunkenen Furt.';
     this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';

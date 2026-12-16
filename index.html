@@ -716,6 +716,18 @@ const weapons = {
       {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
       {impact:.24,damage:26,reach:3.15,arc:.32,sound:'mistThrust'}
     ]},
+  waterfallblade:{name:'Wellenklinge',tier:4,grade:2,model:'sword',damage:37,reach:2.20,cost:23,duration:.44,impact:.22,arc:1,
+    color:'#81dfef',metal:['#528996','#234651','#d2ffff'],aura:'#76d9ed',hiddenUntilFound:true,
+    relic:{kind:'wave',damage:15,description:'Jeder Hieb schickt eine kurze Welle mit 15 Schaden voraus.'}},
+  excalibur:{name:'Exkalibur',tier:7,grade:5,model:'sword',damage:70,reach:2.36,cost:26,duration:.46,impact:.22,arc:1.04,
+    color:'#ffe298',metal:['#c38f4b','#5b4143','#fff4ba'],aura:'#ffd36d',hiddenUntilFound:true,
+    relic:{kind:'storm',damage:18,description:'Ein Treffer ruft einen Blitz mit 18 Schaden. Er kann auf einen nahen Gegner überspringen.'}},
+  reaperscythe:{name:'Sense des Todes',tier:8,grade:6,model:'scythe',damage:80,reach:2.87,cost:31,duration:.64,impact:.31,arc:1.60,
+    color:'#c3a6f1',metal:['#2c2533','#12101a','#b197d5'],aura:'#a885ef',hiddenUntilFound:true,
+    relic:{kind:'drain',damage:4,healing:3,description:'Treffer verdunkeln Gegner und entziehen dreimal 4 LP. Jeder Entzug heilt dich um bis zu 3 LP.'}},
+  echothorn:{name:'Echodorn',tier:5,grade:3,model:'spear',damage:43,reach:3.10,cost:21,duration:.45,impact:.23,arc:.51,
+    color:'#8debbb',metal:['#4b8c75','#205043','#d7ffe9'],aura:'#75dea9',hiddenUntilFound:true,
+    relic:{kind:'echo',damage:24,description:'Weichst du im letzten Moment aus, trifft dein nächster Stich zusätzlich als Echo.'}},
   ...gradedWeapons
 };
 
@@ -803,6 +815,7 @@ const shopCatalog={
 };
 
 const bossWeaponLoot={
+  reaper:['reaperscythe'],
   'ford-raider':['sword-3','spear-3'],
   'archive-keeper':['greatsword-3','scythe-3'],
   'root-watcher':['greatsword-4','scythe-4','spear-5'],
@@ -814,6 +827,7 @@ const deliveryStages=['idle','search','trace','found','returned','kept'];
 const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
 const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 const fordMillSluice={latch:'ford-mill-latch',wheel:'ford-mill-wheel',west:-2.75,east:7.3,y:5.46,halfWidth:.64};
+const reaperGrave='gorge-reaper-grave';
 const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
   text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
 const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
@@ -881,11 +895,11 @@ const mistBridge = {
 const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
     {id:'trail-sign',name:'Verwitterter Wegstein',x:-8.4,y:-3.7,
-      text:'Westlich, hinter den dunklen Steinen, führt ein alter Brückenpfad in die Klamm.'},
+      text:'Im Westen geht es zur Nebelklamm.'},
     {id:'meadow-bell',name:'Die Birkenwacht',x:1.55,y:-7.8,
-      text:'Die Wachleute schlugen hier Alarm, wenn die Furt stieg. Unter den Wurzeln am Südhang liegt noch ihr trockener Fluchtweg.'},
+      text:'Der Südhang führt zum Wurzelgewölbe.'},
     {id:'root-entrance',name:'Wurzeltür',x:-4.25,y:10.15,
-      text:'Die eingeritzten Kerben zeigen nach unten. Hinter dem überwachsenen Bogen führt eine Treppe ins Gewölbe.'}
+      text:'Treppe zum Wurzelgewölbe.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
     {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
     {x:-5.05,y:-5.14,loot:{focus:1}},
@@ -905,21 +919,23 @@ const areas = [
     {x:4.7,y:8.1,hp:33,damage:8,speed:2.32,kind:'mite'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
+    {id:'ford-waterfall',name:'Spalt am Wasserfall',x:6.92,y:-5.05,relicSite:'water',
+      text:'Am rechten Ufer führt ein enger Pfad hinter den Wasserfall.'},
     {id:'fox-den',name:'Kohlenfuchs',x:-8.48,y:3.60,companion:true,
-      text:'Am Ufer zittert der Kohlenfuchs unter einem Steinbogen. Du wartest, bis er herauskommt. Dann folgt er dir.'},
+      text:'Der Kohlenfuchs begleitet dich.'},
     {id:'ford-mill',name:'Die versunkene Mühle',x:-1.08,y:6.67,
-      text:'Das Rad dreht sich noch bei Hochwasser. Zum Entwässern ziehst du erst den Sicherungshebel nördlich der Mühle. Dann drehst du das Ablaufrad am Ostufer. Unter dem Wasser liegt ein alter Steinweg.'},
+      text:'Zieh den Hebel nördlich der Mühle. Dreh dann das Ablaufrad am Ostufer.'},
     {id:fordMillSluice.latch,name:'Sicherungshebel der Mühle',x:-1.55,y:4.70,sluiceValve:'⌁',
-      text:'Der Sicherungshebel ist gelöst. Jetzt lässt sich das Ablaufrad am Ostufer drehen.'},
+      text:'Hebel gelöst. Dreh das Rad am Ostufer.'},
     {id:fordMillSluice.wheel,name:'Ablaufrad der Mühle',x:6.18,y:5.72,sluiceValve:'↓',
-      text:'Der Südteich sinkt. Ein Steinweg quert jetzt das Becken. Bei der mittleren Trittplatte steckt eine alte Truhe im Ufer.'},
+      text:'Wasser abgelassen. Weg und Truhe liegen frei.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Die alte Furt biegt zwischen den beiden Teichen nach Osten. Die Leitung aus der Glockengießerei endet am Nordteich. Sobald sie stillsteht, zeigt ein Spiegelbild die alte Treppe.'},
+      text:'Besiege den Glockengießer und prüfe danach den Nordteich.'},
     fordReflection,
     {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
-      text:'Ein eingerissenes Karrenrad und Schleifspuren. Die Ware wurde am östlichen Ufer nach Norden in Richtung der roten Lagerlaterne gezogen.'},
+      text:'Folge dem Ostufer zur roten Laterne.'},
     {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
-      text:'Das Siegel am Warenballen gehört Mara. Im Stoff stecken ein Heilmittel und die Erlöse der letzten Fahrt.'}
+      text:'Maras Warenballen.'}
   ],treasure:[
     {x:4.7,y:3.85,loot:{spear:1,focus:1}},
     {x:-4.6,y:1.55,loot:{heal:1}},
@@ -927,7 +943,8 @@ const areas = [
     {id:'bank',x:7.7,y:6.25,loot:{coins:9,heal:1}},
     {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
     {id:'mill-cache',x:2.86,y:4.04,requiresDiscovery:fordMillSluice.wheel,loot:{coins:22,sigil:1}},
-    {id:'silver-pike',x:4.77,y:5.21,requiresDiscovery:fordMillSluice.wheel,loot:{'spear-2':1}}
+    {id:'silver-pike',x:3.40,y:5.38,requiresDiscovery:fordMillSluice.wheel,loot:{'spear-2':1}},
+    {id:'waterfall-blade',x:4.35,y:-7.95,requiresDiscovery:'ford-waterfall',loot:{waterfallblade:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
     {x:-.65,y:4,hp:68,damage:15,speed:2.18,small:true,variant:0},
@@ -939,7 +956,7 @@ const areas = [
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
-      text:'Der verstellte Meridian speiste das Auge. Seine Treppe führt unter den Schrein und bleibt versiegelt, solange der Hüter lebt.'}
+      text:'Die Treppe öffnet sich nach dem Sieg über das Auge.'}
   ],treasure:[
     {x:-4.6,y:1.55,loot:{coins:9,heal:1}},
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
@@ -957,11 +974,11 @@ const areas = [
   {id:'archive',name:'Schilfarchiv',optional:true,entry:{x:1.55,y:-mapLimit+1.35},
     shrine:{x:1.62,y:-8.5},sites:[
       {id:'archive-cloister',name:'Kreuzgang der Pegelmeister',x:-6.35,y:3.85,
-        text:'Die Pegelmeister ritzten das Datum in jeden Pfeiler. Der unterste Gang führt zu den Wurzeln der Mooswiese. Sein Gitter öffnet sich von drüben.'},
+        text:'Das Gitter öffnet sich vom Wurzelgewölbe aus.'},
       {id:'archive-tapping',name:'Klopfzeichen im Putz',x:-4.55,y:-6.11,
-        text:'Hinter der kalten Steinwand hallt es. Ein Runenstoß vor den drei eingekerbten Bögen könnte die Fuge lösen.'},
+        text:'Setz Runenstoß vor den drei Bögen ein.'},
       {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
-        text:'Die ersten Träger des Lichts ließen ihre Namen hinter dem Kalk. Kein Name gehört dem Auge allein.'}
+        text:'Der Gang hinter der Wand ist offen.'}
     ],treasure:[
       {id:'reed',x:7.75,y:5.4,requiresBoss:'archive-keeper',loot:{reed:1,sigil:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
@@ -978,16 +995,17 @@ const areas = [
     ]},
   {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
+      {id:reaperGrave,name:'Grab des Todes',x:9.25,y:2.40,relicSite:'grave',text:'Der Tod erhebt sich.'},
       {id:'gorge-low',name:'Signalstein am Ufer',x:-5.5,y:5.7,signal:true,
-        text:'Der erste Signalstein leuchtet. Über dem Wasser antwortet ein ferner Ton.'},
+        text:'Signal aktiviert.'},
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
-        text:'Das Signal zieht zum Osttor. Zwei leuchtende Steine öffnen den Durchgang.'},
+        text:'Signal aktiviert. Beide Steine öffnen das Osttor.'},
       {id:'gorge-bridge-hint',name:'Geritzter Wegstein',x:-4.8,y:6.4,
-        text:'Zwischen den zwei Pfosten verschwinden die Seile im Nebel. Drüben brennt noch die Laterne der Kartografin. Stell dich zwischen die Pfosten und löse einen Runenstoß aus.'},
+        text:'Setz Runenstoß zwischen den beiden Pfosten ein.'},
       {id:'gorge-mistbridge',name:'Insel der Kartografin',x:.57,y:5.86,
-        text:'Der Nebelsteg führt vom westlichen Ufer zu dieser Insel. Nach dem ersten Runenstoß trägt er auch im Nebel.'},
+        text:'Der Nebelsteg ist frei.'},
       {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,
-        text:'Bei Wind ziehen die Basaltsäulen einen tiefen Ton aus der Klamm. Auf der gegenüberliegenden Seite steigt ein schmaler Pfad zur Furt hinauf.'}
+        text:'Gegenüber führt ein Pfad zur Furt.'}
     ],treasure:[
       {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
       {id:'basalt',x:8.65,y:6.9,loot:{coins:10,focus:1}},
@@ -996,6 +1014,8 @@ const areas = [
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
       {id:'silver-sword',x:-7.1,y:-8.0,loot:{'sword-2':1}}
     ],encounter:[
+      {x:9.55,y:4.14,hp:280,damage:31,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
+        name:'Der Tod',requiresDiscovery:reaperGrave},
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
       {x:4.7,y:-5.7,hp:76,damage:14,speed:1.95,small:true,variant:2},
@@ -1005,12 +1025,14 @@ const areas = [
     ]},
   {id:'aurora',name:'Polarlichtbecken',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.8,y:-2},sites:[
+      {id:'aurora-excalibur',name:'Schwert im Stein',x:-5.7,y:-3.85,relicSite:'stone',
+        weaponReward:'excalibur',weaponBoss:'frostwing',text:'Reifschwinges Frostsiegel zerbricht. Du ziehst Exkalibur.'},
       {id:'mirror',name:'Spiegelobservatorium',x:2.3,y:-5.65,
-        text:'Die letzte Kartografin versteckte ihre Maske auf der kleinen Insel im Nordosten.'},
+        text:'Auf der Insel im Nordosten liegt eine Maske.'},
       {id:'aurora-trace',name:'Spur der Kartografin',x:4.5,y:8.6,
-        text:'Die Stufen am östlichen Hang führen hinunter ins Schilfarchiv. Das alte Gitter öffnet sich vom Becken aus.'},
+        text:'Am Osthang geht es zum Schilfarchiv.'},
       {id:'aurora-cairn',name:'Steine über dem Eis',x:-.90,y:-8.35,
-        text:'Die Kartografin stapelte diese Steine auf der trockenen Kante. Von hier sieht man, wie der alte Damm und die helle Insel am See liegen.'}
+        text:'Ausblick auf den Damm und die Insel.'}
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
       {id:'observatory',x:1.8,y:4.1,loot:{coins:9,heal:1}},
@@ -1026,9 +1048,9 @@ const areas = [
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
     shrine:{x:-6.10,y:-6.85},sites:[
       {id:'roots-column',name:'Halle der Wurzeln',x:-1.15,y:1.05,
-        text:'Die Stützbögen bogen sich um die lebenden Wurzeln. Am südlichen Auslass ist der Riegel des Schilfarchivs noch erreichbar.'},
+        text:'Am Südauslass liegt der Riegel zum Schilfarchiv.'},
       {id:'roots-cache',name:'Verlassene Werkbank',x:2.55,y:7.85,
-        text:'Das Holz ist verfault. Zwischen seinen Eisenbändern liegt der Harnisch eines Wachpostens, dessen Spuren am Wasser enden.'}
+        text:'Bei der Werkbank liegt eine Rüstung.'}
     ],treasure:[
       {id:'watch',x:2.78,y:6.42,loot:{rootcoat:1,sigil:1}},
       {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
@@ -1050,29 +1072,30 @@ const areas = [
         text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.',
         afterEye:'„Die roten Zeichen sind fort. Heute lasse ich die Fenster offen.“'},
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
-        text:'„Bronze schmiede ich selbst. Silber findest du in verborgenen Truhen. Für Gold und alles darüber musst du die großen Gegner bezwingen.“',
+        text:'„Bronze gibt’s bei mir. Silber liegt in Truhen. Alles Stärkere haben die Bosse.“',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
-        text:'„Hinter dem Osttor kommst du zum Schlackenkamm. Folge bei dessen Rastschrein den verglimmenden Lampen nach Norden. Dort liegt der alte Wartungsschacht.“',
-        afterEye:'„Das Auge ist fort. Heute Nacht trauen sich die Leute wieder vor die Tür. Selbst am Nordteich ist das rote Flimmern verschwunden.“'}
+        text:'„Zum Schlackenkamm geht’s durchs Osttor. Beim Rastschrein führen Lampen nach Norden zum Schacht.“',
+        afterEye:'„Die Wege sind wieder sicher.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
     shrine:{x:-7.9,y:.38},sites:[
       {id:'slag-bell',name:'Verstummter Glockenguss',x:2.0,y:-4.7,
-        text:'Das Gussbett ist noch warm. Hinter dem Hallenbogen hat etwas den Hammer wieder aufgehoben.'},
+        text:'Hinter dem Hallenbogen wartet der Glockengießer.'},
       {id:'slag-shift',name:'Schichtbuch',x:-5.05,y:-5.16,
-        text:'„Letzte Schicht. Unter der nördlichen Luke führt eine Leiter unter dem Hang durch, bis hinter den Brunnen von Kesselstadt.“'},
+        text:'Die Nordluke führt nach Kesselstadt.'},
       {id:'slag-hot-sign',name:'Warnschild am Kühlgang',x:-6.07,y:3.57,
-        text:'Vor dem Steg Steinhaut mit 2 aktivieren. Am anderen Ende öffnet das Kühlrad den Wasserzulauf.'},
+        text:'Mit Steinhaut über den Steg. Dann das Kühlrad drehen.'},
       {id:'slag-coolant',name:'Kühlrad',x:-5.49,y:8.42,fieldValve:true,
-        text:'Durch die offenen Rohre läuft wieder Wasser. Derselbe Kühlkreis reicht bis zum Schrein des Auges.'}
+        text:'Der Kühlgang ist frei.'}
     ],treasure:[
       {id:'foundry',x:7.35,y:-.74,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
       {id:'emberband',x:9.55,y:-2.85,requiresBoss:'founder',loot:{emberband:1}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
-      {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}}
+      {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}},
+      {id:'echo-thorn',x:-6.75,y:8.88,requiresDiscovery:'slag-coolant',loot:{echothorn:1}}
     ],encounter:[
       {x:6.25,y:-.83,hp:433,damage:38,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
@@ -1081,28 +1104,25 @@ const areas = [
     ]},
   {id:'heart',name:'Herzkammer',optional:true,safe:true,underground:true,entry:{x:0,y:8.9},
     shrine:{x:-2.8,y:6.25},sites:[
-      {id:'heart-vow',name:'Eid der Lichthüter',x:2.3,y:3.6,
-        text:'„Das Licht war für die Wege bestimmt. Als wir es an einen Hüter banden, begann es uns zu beobachten.“'},
-      {id:'heart-focus',name:'Letztes Licht',x:.02,y:-2.56,finale:true,
-        text:'Zwei alte Leitungen führen aus dem Becken. Eine reicht bis Kesselstadt, die andere öffnet sich zum Nachthimmel.'}
+      {id:'heart-focus',name:'Ergebnis',x:.02,y:-2.56,finale:true,text:'Durchlauf abgeschlossen.'}
     ],treasure:[],encounter:[]},
   {id:'cistern',name:'Versunkene Zisterne',optional:true,safe:true,underground:true,entry:{x:0,y:8.68},
     shrine:{x:-2.85,y:4.9},sites:[
       {id:'cistern-ledger',name:'Tafel der Furtwache',x:-2.7,y:-2.66,
-        text:'„Hängt die Laterne tief. Wenn der Pegel steigt, zeigt ihr Spiegelbild den Heimweg.“ Darunter steht: „Zum Wartungsgang den Ablauf öffnen. Folgt dem Wasser bis zum Zeichen ▼.“'},
+        text:'Dreh das Rad mit ▼, um den Wartungsgang zu öffnen.'},
       {id:'cistern-fill',name:'Schleusenrad ○',x:-4.25,y:-4.60,sluiceValve:'○',
-        text:'Hinter dem Rad rauscht der Zulauf. Das Wasser drückt gegen das Schott zum Wartungsgang.'},
+        text:'Zulauf. Das Schott bleibt zu.'},
       {id:'cistern-level',name:'Schleusenrad ≋',x:3.82,y:-2.88,sluiceValve:'≋',
-        text:'Das Ausgleichsrad hält die beiden Becken auf gleicher Höhe. Der Riegel am Schott bewegt sich nicht.'},
+        text:'Ausgleich. Das Schott bleibt zu.'},
       {id:drainValve,name:'Schleusenrad ▼',x:-3.18,y:-6.78,sluiceValve:'▼',
-        text:'Du öffnest den Ablauf. Das Wasser sinkt unter den Riegel und der Wartungsgang wird frei.'}
+        text:'Ablauf offen. Der Wartungsgang ist frei.'}
     ],treasure:[
       {id:'floodshield',x:2.46,y:-4.7,loot:{floodshield:1,coins:18}}
     ],encounter:[]},
   {id:'sluiceworks',name:'Alter Schleusengang',optional:true,underground:true,entry:{x:0,y:8.65},
     shrine:{x:-2.9,y:8.05},sites:[
       {id:'sluiceworks-warning',name:'Schild an der Rohrbrücke',x:-2.27,y:6.03,
-        text:'„Wenn ein Rohr zu hämmern beginnt, betritt die trockenen Stege zwischen den drei Rinnen.“'}
+        text:'Bei hämmernden Rohren auf die trockenen Stege wechseln.'}
     ],treasure:[
       {id:'watch-coat',x:-2.25,y:-7.85,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
     ],encounter:[
@@ -1116,7 +1136,7 @@ const bossIndex=Object.fromEntries([
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
 const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart').map(area=>area.id);
-const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper');
+const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper' && !bossIndex[id].foe.sideBoss);
 
 const bossRooms={
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
@@ -1139,8 +1159,7 @@ const east=mapLimit-.25;
 const west=-east;
 const routes=[
   [{index:1,x:east,y:.55,dx:1,dy:0},{index:4,x:west,y:-3.4,dx:-1,dy:0},
-    {index:6,x:-4.25,y:east,dx:0,dy:1,gate:'Wurzeltür',requires:['root-entrance'],
-      requiredText:'Lies die Kerben am Wegstein vor der Wurzeltür.'}],
+    {index:6,x:-4.25,y:east,dx:0,dy:1,label:'Zum Wurzelgewölbe'}],
   [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0,gate:'Tor zum Schrein des Auges'},
     {index:3,x:1.55,y:east,dx:0,dy:1},
     {index:4,x:-7.40,y:east,dx:0,dy:1,shortcut:'cliff-stair',gate:'Klammtreppe',opensFrom:'Nebelklamm'},
@@ -2805,34 +2824,29 @@ class World {
   }
 
   siteText(site){
-    const {profile}=this.game;
-    const {ending}=profile;
-    if(ending && site.id==='kessel-nele'){
-      const light=ending.choice==='share'?'„Die Furt leuchtet wieder. Ich sehe die Reisenden schon vom Tor aus.“':
-        '„Heute ist der Himmel zum ersten Mal dunkel. Die Wachen tragen jetzt eigene Laternen.“';
-      const report=profile.homecoming.completed && ending.choice==='release'
-        ?' „Die Südwache hat den ganzen Weg abgelaufen. An deinen drei Laternen kann sie jetzt das Ufer erkennen.“'
-        :' „Die Südwache hält Ausschau nach den ersten Reisenden.“';
-      return light+report+
-        (ending.names?' „Die Namen aus dem Archiv hänge ich am Tor auf.“':'');
-    }
-    if(ending && site.id==='kessel-mara'){
-      if(profile.homecoming.completed && ending.choice==='share')
-        return '„Seit du den Karren begleitet hast, fahren wir auch nach Sonnenuntergang. Schau am Tor vorbei. Der Wagen steht schon für die nächste Fahrt bereit.“';
-      if(ending.delivery==='returned') return ending.choice==='share'?
-        '„Der erste Wagen ist im Licht angekommen. Der nächste trägt deinen Namen.“':
-        '„Mit dem Karren, den du gerettet hast, fahre ich wieder los. Dieses Mal nehme ich eigene Lampen mit.“';
-      if(ending.delivery==='kept') return '„Vom Schrein spricht die ganze Stadt. Meine nächste Ladung hole ich selbst.“';
-      return ending.choice==='share'?'„Jetzt sehen wir die Wagen schon in der Furt ankommen.“':'„Für die nächste Fahrt packe ich mehr Dochte ein.“';
-    }
-    if(ending && site.id==='kessel-ivo' && ending.coolant)
-      return '„Das Wasser aus dem Kühlgang ist da. Die Rohre bleiben auch nach deiner Entscheidung offen.“';
-    return site.afterEye && profile.defeatedBosses.includes('eye-keeper')?site.afterEye+' '+site.text:site.text;
+    return site.afterEye && this.game.profile.defeatedBosses.includes('eye-keeper')?site.afterEye:site.text;
   }
 
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.weaponReward){
+      if(!profile.defeatedBosses.includes(site.weaponBoss)){
+        game.ui.notify('Das Schwert sitzt fest · Besiege Reifschwinge');
+        return;
+      }
+      if(profile.discoveries.includes(site.id)){
+        game.ui.notify('Der Stein ist leer');
+        return;
+      }
+      profile.discoveries.push(site.id);
+      this.grantItem(site.weaponReward,1);
+      game.saveProfile();
+      game.audio.play('loot');
+      game.ui.revealLoot([[site.weaponReward,1]]);
+      game.ui.notify(site.text);
+      return;
+    }
     if(site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch)){
       game.ui.notify('Das Rad klemmt · Löse zuerst den Sicherungshebel nördlich der Mühle');
       return;
@@ -2863,10 +2877,14 @@ class World {
       game.saveProfile();
       game.audio.play(site.id===drainValve || site.id===fordMillSluice.wheel?'sluiceDrain':site.sluiceValve?'sluiceRattle':site.reflection?'wallResonance':site.signal?'shrine':'loot');
     }
+    if(site.id===reaperGrave){
+      if(profile.defeatedBosses.includes('reaper')){game.ui.notify('Das Grab ist leer');return;}
+      this.spawnReaper();
+    }
     if(site.workshop){game.ui.showMenu('workshop');return;}
     if(site.finale){
-      if(profile.ending) game.ui.openEpilogue();
-      else game.ui.openFinale();
+      game.world.completeRun();
+      game.ui.openEpilogue();
       return;
     }
     if(site.id==='kessel-nele' && profile.ending?.choice==='release'){
@@ -2989,23 +3007,25 @@ class World {
     }
   }
 
-  chooseEnding(choice){
-    const {game}=this,{profile,ui}=game;
-    if(!game.active || this.memory || ui.menuType!=='finale' || !this.nearbySite()?.finale ||
-       !Object.hasOwn(endings,choice) || profile.ending || !profile.defeatedBosses.includes('eye-keeper')) return false;
-    profile.ending={choice,delivery:profile.delivery,names:profile.discoveries.includes(hollowWall.discovery),
+  completeRun(){
+    const {game}=this,{profile}=game;
+    if(this.memory || profile.ending || !profile.defeatedBosses.includes('eye-keeper')) return;
+    profile.ending={choice:'share',delivery:profile.delivery,names:profile.discoveries.includes(hollowWall.discovery),
       coolant:profile.discoveries.includes(hotPassage.discovery)};
     game.saveProfile();
-    game.attack=game.roll=0;
-    ui.showMenu('');
-    this.endingAge=0;
-    game.audio.play(choice==='share'?'lightShared':'lightFreed');
-    return true;
+  }
+
+  spawnReaper(){
+    const {game}=this;
+    const {foe,index}=bossIndex.reaper;
+    if(game.profile.area!==index || !game.profile.discoveries.includes(reaperGrave) ||
+       game.profile.defeatedBosses.includes(foe.bossId) || game.foes.some(actor=>actor.bossId===foe.bossId)) return;
+    game.foes.push(this.spawnFoe(foe,.85));
   }
 
   spawnCourier(){
     const {game}=this;
-    if(game.area().id!=='ford' || game.profile.delivery!=='trace' ||
+    if(game.area().id!=='ford' ||
        game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
        game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
     game.foes.push(this.spawnFoe(courierCaptain,.85));
@@ -3128,6 +3148,7 @@ class World {
 
   resale(id){
     if(potions[id]) return id==='heal'?8:6;
+    if(weapons[id]?.relic) return 32+weapons[id].grade*6;
     if(weapons[id]?.grade) return Math.floor(weapons[id].price*.4);
     if(weapons[id] && id!=='fists') return [8,17,28][weapons[id].tier];
     if(armorItems[id]) return Math.max(5,Math.round(armorItems[id].guard*86));
@@ -3189,9 +3210,10 @@ class World {
     const encounter=game.area().encounter;
     const cleared=game.profile.runCleared.includes(game.area().id);
     game.foes=world.visited.get(game.area().id)||
-      encounter.filter(foe=>foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared)
+      encounter.filter(foe=>!foe.requiresDiscovery && (foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared))
         .map((foe,i)=>this.spawnFoe(foe,.75+i*.2));
     this.spawnCourier();
+    this.spawnReaper();
     ui.updateEncounterBar();
   }
 
@@ -3227,6 +3249,7 @@ class World {
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
+    combat.resetRelics();
     combat.emptyCans=[];
     combat.pulseWave=combat.riftCast=combat.riftWake=null;
     combat.wardImpact=null;
@@ -3551,7 +3574,8 @@ class World {
       const plank=x>=mistBridge.start && x<=mistBridge.end && Math.abs(y-mistBridge.y)<mistBridge.halfWidth;
       if(!plank || !game.profile.discoveries.includes(mistBridge.discovery)) return true;
     }
-    return !this.memory && game.area().treasure.some(o=>(o.requiresDiscovery!==fordMillSluice.wheel || this.fordDrained()) && x>o.x-.24 && x<o.x+1.29 && y>o.y-.24 && y<o.y+.98);
+    return !this.memory && game.area().treasure.some(chest=>this.chestVisible(chest) &&
+      x>chest.x-.24 && x<chest.x+1.29 && y>chest.y-.24 && y<chest.y+.98);
   }
 
   pocketWall(pocket,x,y){
@@ -4467,6 +4491,10 @@ class CombatCompanion {
 
 // src/bestiary.js
 const huntPatterns={
+  reaper:{name:'Der Tod beschleunigt seine Hiebe',color:'#b48fd5',
+    attacks:[{kind:'fan',name:'Sensenhieb',length:3.85,arc:1.28,damage:31,time:1.03},
+      {kind:'ring',name:'Totenring',radius:4.25,inner:1.38,damage:33,time:1.24},
+      {kind:'lane',name:'Seelenschnitt',length:5.1,width:.65,damage:34,time:.88}]},
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
     attacks:[{kind:'fan',length:7.25,arc:.34,damage:34,time:1.12},
       {kind:'circles',radius:1.6,damage:28,time:.98}]},
@@ -4589,7 +4617,7 @@ function updateHuntBoss(combat,foe,dt){
     dragonDive(game,foe,target);
     return;
   }
-  if(gap>6.8){
+  if(gap>(foe.kind==='reaper'?3.85:6.8)){
     world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.14:1));
     foe.step=1;
     return;
@@ -4914,6 +4942,7 @@ function drawHuntTell(game,foe){
 }
 
 function drawHuntBoss(game,foe){
+  if(foe.kind==='reaper'){drawReaper(game,foe);return;}
   const r=game.sceneRenderer;
   const {ctx}=r,alpha=ctx.globalAlpha;
   const dragon=foe.kind==='dragon';
@@ -5202,6 +5231,7 @@ class Combat {
   clearTechniques(){
     this.weaponCharge=null;
     this.mistCounter=0;
+    this.echoCounter=0;
   }
 
   techniqueWeapon(id,weapon){
@@ -5223,6 +5253,12 @@ class Combat {
     this.talismanCharge=0;
     this.guardBreak=0;
     this.shieldImpact=null;
+    this.resetRelics();
+  }
+
+  resetRelics(){
+    this.relicWaves=[];
+    this.relicBolts=[];
   }
 
   get swingSpec(){
@@ -5636,6 +5672,7 @@ class Combat {
         game.profile.forgeCores+=cores;
         ui.revealLoot([['forgecore',cores],...game.world.claimBossWeapons(defeatedBosses)]);
       }
+      if(defeatedBosses.includes('eye-keeper')) game.world.completeRun();
       const advanced=game.gainExperience(xp);
       const defeatedBoss=defeated.find(foe=>foe.bossId);
       if(defeatedBoss) ui.showEncounter('victory',defeatedBoss,'Besiegt');
@@ -5756,7 +5793,13 @@ class Combat {
       const knot=game.profile.talisman==='fogknot';
       const mist=this.workshop?.id==='mistblade' || !this.workshop &&
         (game.profile.weapon==='mistblade' || !game.equipped().block && game.profile.talents.includes('dual') && game.profile.offhand==='mistblade');
-      if(rapier || knot || mist) this.rollRiposte=true;
+      const echo=game.equipped().relic?.kind==='echo' || !this.workshop && !game.equipped().block &&
+        game.profile.talents.includes('dual') && weapons[game.profile.offhand]?.relic?.kind==='echo';
+      if(rapier || knot || mist || echo) this.rollRiposte=true;
+      if(echo){
+        this.echoCounter=1.35;
+        game.audio.play('charmWind');
+      }
       if(mist){
         this.mistCounter=1.30;
         game.audio.play('mistSweep',.5);
@@ -5989,6 +6032,72 @@ class Combat {
     combat.projectiles=combat.projectiles.filter(shot=>shot.life>0);
   }
 
+  updateRelics(dt){
+    const {game}=this,{world}=game;
+    let hit=false;
+    this.relicBolts=this.relicBolts.filter(bolt=>(bolt.life-=dt)>0);
+    for(const wave of this.relicWaves){
+      wave.life-=dt;
+      if(wave.life<=0) continue;
+      wave.x+=Math.cos(wave.angle)*dt*8.6;
+      wave.y+=Math.sin(wave.angle)*dt*8.6;
+      if(world.blocked(wave.x,wave.y) || !world.sameCombatSpace(wave)){wave.life=0;continue;}
+      for(const foe of game.foes){
+        if(!foe.hp || foe.hop || wave.hit.has(foe) || !world.sameCombatSpace(foe) || distance(wave,foe)>.69) continue;
+        wave.hit.add(foe);
+        this.hurt(foe,wave.damage,'#a4f3ff',undefined,undefined,.60,false);
+        hit=true;
+      }
+    }
+    this.relicWaves=this.relicWaves.filter(wave=>wave.life>0);
+    for(const foe of game.foes){
+      const drain=foe.soulDrain;
+      if(!drain || !foe.hp || drain.visit!==world.areaVisit || !world.sameCombatSpace(foe)) continue;
+      drain.wait-=dt;
+      if(drain.wait>0) continue;
+      const damage=Math.min(foe.hp,drain.damage);
+      this.hurt(foe,damage,'#524260',undefined,undefined,.35,false);
+      if(game.player.hp>0) game.player.hp=Math.min(game.maxLife(),game.player.hp+Math.min(damage,drain.healing));
+      drain.wait+=.29;
+      if(--drain.ticks===0) foe.soulDrain=null;
+      hit=true;
+    }
+    if(hit) this.resolveDefeated();
+  }
+
+  strikeRelic(weapon,targets){
+    const {game}=this,{player,world}=game;
+    const {relic}=weapon;
+    if(relic.kind==='wave'){
+      const angle=game.aim;
+      this.relicWaves.push({x:player.x+Math.cos(angle)*.34,y:player.y+Math.sin(angle)*.34,
+        angle,life:.65,damage:relic.damage,hit:new Set()});
+      game.audio.play('mistSweep');
+    }else if(relic.kind==='storm' && targets.length){
+      const struck=new Set(targets);
+      for(const foe of targets){
+        this.relicBolts.push({to:foe,kind:'storm',life:.28});
+        if(foe.hp) this.hurt(foe,relic.damage,'#fff0ae',undefined,undefined,.8,false);
+        const next=game.foes.filter(other=>other.hp && !struck.has(other) && world.sameCombatSpace(other) && distance(foe,other)<3.15)
+          .sort((a,b)=>distance(foe,a)-distance(foe,b))[0];
+        if(!next) continue;
+        struck.add(next);
+        this.relicBolts.push({from:foe,to:next,kind:'storm',life:.28});
+        this.hurt(next,Math.round(relic.damage*.65),'#fff0ae',undefined,undefined,.75,false);
+      }
+      game.audio.play('wardCounter');
+    }else if(relic.kind==='drain'){
+      for(const foe of targets) if(foe.hp && foe.soulDrain?.visit!==world.areaVisit)
+        foe.soulDrain={wait:.24,ticks:3,damage:relic.damage,healing:relic.healing,visit:world.areaVisit};
+    }else if(relic.kind==='echo' && this.echoCounter>0 && targets.length){
+      this.echoCounter=0;
+      const foe=targets[0];
+      this.relicBolts.push({from:player,to:foe,kind:'echo',life:.28});
+      if(foe.hp) this.hurt(foe,relic.damage,'#aaffd7',undefined,undefined,.90,false);
+      game.audio.play('mistThrust');
+    }
+  }
+
   resolveSwing(strike,weapon) {
     const {game}=this;
     const workshop=this.workshop;
@@ -5996,12 +6105,13 @@ class Combat {
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;
+    const relicTargets=[];
     const poised=weapon.style==='rapier' && this.riposteTime>0;
     const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
       const gap=distance(game.player,foe);
-      if(!foe.hop && game.world.sameCombatSpace(foe) && gap<strike.reach+(poised?.16:0) &&
+      if((workshop || foe.hp>0) && !foe.hop && game.world.sameCombatSpace(foe) && gap<strike.reach+(poised?.16:0) &&
          Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)){
         const riposte=poised&&!hit;
         const fire=heated&&!hit;
@@ -6015,11 +6125,15 @@ class Combat {
           workshop.damage+=total;
           workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
         }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        if(weapon.relic) relicTargets.push(foe);
         quickCounter ||= puncture;
         hit=true;
       }
     }
-    if(!workshop) this.resolveDefeated();
+    if(!workshop){
+      if(weapon.relic) this.strikeRelic(weapon,relicTargets);
+      this.resolveDefeated();
+    }
     if(hit){
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -6102,6 +6216,7 @@ class Combat {
     combat.wardTime=Math.max(0,combat.wardTime-dt);
     combat.riposteTime=Math.max(0,combat.riposteTime-dt);
     combat.mistCounter=Math.max(0,combat.mistCounter-dt);
+    combat.echoCounter=Math.max(0,combat.echoCounter-dt);
     combat.guardBreak=Math.max(0,combat.guardBreak-dt);
     if(combat.shieldImpact){
       combat.shieldImpact.age+=dt;
@@ -6159,6 +6274,7 @@ class Combat {
     else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
+      combat.updateRelics(dt);
       if(game.player.hp>0) combat.eyeEncounter.update(dt);
       if(game.player.hp>0) combat.companion.update(dt);
     }
@@ -7170,7 +7286,6 @@ class GameInterface {
     this.shrineTab='travel';
     this.shrineBoss=null;
     this.journalTab='notes';
-    this.finaleChoice=null;
     this.notice = document.querySelector('#notice');
     this.interact = document.querySelector('#interact');
     this.menu = document.querySelector('#menu');
@@ -7342,7 +7457,7 @@ class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m · '+technique.name+' · '+technique.hint;
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    const move=item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
+    const move=item.relic?' · '+item.relic.description:item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
       item.style==='maul'?' · 55 % mehr Haltungsschaden im Konterfenster.':
       item.tipBonus?' · +18 % Schaden mit der Speerspitze auf Distanz.':
       item.model==='greatsword'?' · Schwere Hiebe verursachen mehr Haltungsschaden.':
@@ -8012,11 +8127,6 @@ class GameInterface {
     for(const id of this.game.profile.prints) this.appendPrint(this.menuContent,id);
   }
 
-  openFinale(){
-    this.finaleChoice=null;
-    this.showMenu('finale');
-  }
-
   openEpilogue(){
     this.showMenu('epilogue');
   }
@@ -8036,8 +8146,8 @@ class GameInterface {
     this.emptyMessage(this.menuContent,world.siteText(contact));
     if(homecoming.completed) return;
     if(!homecoming.started) this.emptyMessage(this.menuContent,share?
-      '„Mein erster Wagen wartet am Ostufer der Furt. Geh neben ihm bis zum Stadttor. Wenn sich Gegner nähern, hält er an.“':
-      '„Auf dem südöstlichen Weg durch die Furt fehlen drei Lichter. Entzünde die Laternen am Ufer und meld dich dann bei mir.“');
+      '„Begleite den Karren am Ostufer zum Stadttor.“':
+      '„Entzünde drei Laternen am Ostufer und komm zurück.“');
     else if(!world.homecomingReady()) this.emptyMessage(this.menuContent,share?
       'Begleite den Karren am Ostufer bis zum südlichen Stadttor.':
       'Laternen entzündet · '+homecoming.lamps.length+' / 3');
@@ -8049,51 +8159,22 @@ class GameInterface {
     }
   }
 
-  drawFinale(){
-    const {game}=this;
-    this.menuDetail.textContent='Herzkammer';
-    this.emptyMessage(this.menuContent,'Du stehst vor dem Licht, das einst die Furt erhellte. Der Hüter ist fort.');
-    for(const [id,{action,detail}] of Object.entries(endings)){
-      const option=this.menuButton(action,detail,()=>{
-        this.finaleChoice=id;
-        this.showMenu('finale');
-      },{selected:id===this.finaleChoice});
-      option.dataset.endingChoice=id;
-    }
-    if(this.finaleChoice){
-      const confirm=this.menuButton('Entscheidung bestätigen',endings[this.finaleChoice].action,
-        ()=>game.world.chooseEnding(this.finaleChoice));
-      confirm.dataset.endingConfirm='';
-    }
-  }
-
   drawEpilogue(){
-    const {ending,runTiming}=this.game.profile;
-    this.menuTitle.textContent=endings[ending.choice].name;
+    const {runTiming}=this.game.profile;
+    this.menuTitle.textContent='Hüter des Auges besiegt';
     this.menuDetail.textContent=runTiming?.finish!=null?
-      'Epilog · Zielzeit '+formatRunTime(runTiming.finish-runTiming.start,true):'Epilog';
-    const share=ending.choice==='share';
-    this.emptyMessage(this.menuContent,share?
-      'Eine Lampe nach der anderen zündet am Ufer. Im Schein sieht Kesselstadt zum ersten Mal den ganzen Weg hinab zur Furt.':
-      'Das Licht zieht wie aufsteigende Funken durch den Schacht. Als der letzte Funke vergeht, werden über dem Schrein die Sterne sichtbar.');
-    if(ending.delivery==='returned') this.emptyMessage(this.menuContent,
-      'Mara schickt ihren Karren wieder los. Auf der neuen Plane hat sie deinen Namen gestickt.');
-    else if(ending.delivery==='kept') this.emptyMessage(this.menuContent,
-      'Mara holt ihre nächste Ladung selbst. Den geöffneten Warenballen hat sie nicht vergessen.');
-    if(ending.names) this.emptyMessage(this.menuContent,'Nele hängt die Namen aus dem Archiv ans Stadttor. Ein Kind liest sie den Ankommenden laut vor.');
-    if(ending.coolant) this.emptyMessage(this.menuContent,'Unter Ivos Werkstatt fließt wieder Kühlwasser. Über der Esse dampft es, als die ersten Glocken erklingen.');
-    this.menuButton('Abschluss im Fundbuch','Entscheidungen, Funde und Bestzeiten ansehen',()=>{
+      'Zielzeit '+formatRunTime(runTiming.finish-runTiming.start,true):'Durchlauf abgeschlossen';
+    this.menuButton('Ergebnis im Fundbuch','Zielzeit, Bosse und Funde',()=>{
       this.journalTab='ending';
       this.showMenu('journal');
     });
     if(this.game.area().id==='heart')
-      this.menuButton('Zum Heimweg aufbrechen','Zur Versunkenen Furt und zu Fuß nach Kesselstadt',()=>this.game.world.returnToFord());
-    this.menuButton('Weiter erkunden',this.game.area().id==='heart'?'Zur Herzkammer zurückkehren':'Zum aktuellen Gebiet zurückkehren',()=>this.showMenu(''));
-    this.emptyMessage(this.menuContent,share?'In Kesselstadt wartet Mara am Proviantstand.':'In Kesselstadt wartet Nele am Osttor.');
+      this.menuButton('Zur Versunkenen Furt','Zurück zur Furt',()=>this.game.world.returnToFord());
+    this.menuButton('Weiter erkunden','',()=>this.showMenu(''));
   }
 
   drawRunSummary(){
-    const {profile}=this.game,{ending,runTiming}=profile;
+    const {profile}=this.game,{runTiming}=profile;
     const section=(title,rows)=>{
       const panel=document.createElement('section');
       panel.className='run-summary';
@@ -8108,17 +8189,7 @@ class GameInterface {
       panel.append(headline,list);
       this.menuContent.append(panel);
     };
-    const delivery={returned:'Zurückgebracht',kept:'Behalten',found:'Geborgen',idle:'Nicht begonnen',
-      search:'Suche begonnen',trace:'Spur gefunden'};
     if(runTiming?.finish!=null) section('Zielzeit',[formatRunTime(runTiming.finish-runTiming.start,true)]);
-    section('Dein Weg zum Finale',[
-      endings[ending.choice].action,
-      'Maras Lieferung · '+delivery[ending.delivery],
-      'Namen aus dem Archiv · '+(ending.names?'Entdeckt':'Offen'),
-      'Kühlgang · '+(ending.coolant?'Geöffnet':'Offen')
-    ]);
-    section('Rückkehr nach Kesselstadt',[profile.homecoming.completed?'Abgeschlossen':
-      profile.homecoming.started?'Begonnen':'Sprich mit '+(ending.choice==='share'?'Mara':'Nele')]);
     section('Besiegte Bosse',profile.defeatedBosses.filter(id=>Object.hasOwn(bossIndex,id)).map(id=>{
       const time=profile.memoryTimes[id];
       return bossIndex[id].foe.name+(time?' · Bestzeit '+time.toLocaleString('de-DE',{maximumFractionDigits:2})+' s':'');
@@ -8131,7 +8202,7 @@ class GameInterface {
       for(const id of profile.prints) this.appendPrint(gallery,id);
       this.menuContent.append(gallery);
     }
-    this.menuButton('Epilog erneut lesen','Deine letzte Szene',()=>this.openEpilogue());
+    this.menuButton('Ergebnis ansehen','Zielzeit und Abschluss',()=>this.openEpilogue());
     this.menuButton('Weiter erkunden','Fundbuch schließen',()=>this.showMenu(''));
   }
 
@@ -8352,12 +8423,12 @@ class GameInterface {
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
-      finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
+      epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
       playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
-      finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
+      epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(previousType!==type) ui.menuContent.scrollTop=0;
@@ -8377,8 +8448,6 @@ class GameInterface {
       (ui.playtest??=new PlaytestPanel(ui)).draw();
     }else if(type==='homecoming'){
       ui.drawHomecoming();
-    }else if(type==='finale'){
-      ui.drawFinale();
     }else if(type==='epilogue'){
       ui.drawEpilogue();
     }else if(type==='shrine'){
@@ -8495,7 +8564,8 @@ class GameInterface {
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':
-        site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' berühren':
+        site.fieldValve?(game.profile.discoveries.includes(site.id)?' prüfen':' öffnen'):site.finale?' ansehen':
+        site.weaponReward?' ziehen':site.relicSite?' untersuchen':
         site.workshop?' öffnen':site.sluiceValve?' drehen':
         site.reflection?' untersuchen':
         site.signal && !game.profile.discoveries.includes(site.id)?' entzünden':' lesen'):
@@ -8516,8 +8586,6 @@ class GameInterface {
       if(profile.echo?.area===region) goal='XP-Echo · Karte mit '+key('map')+' öffnen';
       else if(region==='meadow' && !profile.charted.ford?.length) goal='Zur Furt · Folge dem Weg nach Osten';
       else if(region==='ford' && !profile.charted.kessel?.length) goal='Kesselstadt · Dem Weg zum Südausgang folgen';
-      else if(region==='ford' && profile.ending && !profile.homecoming.started)
-        goal='Nach Kesselstadt · Sprich mit '+(profile.ending.choice==='share'?'Mara':'Nele');
       else if(region==='ford' && profile.homecoming.started && !profile.homecoming.completed)
         goal=world.homecomingReady()?'Zurück nach Kesselstadt':profile.ending.choice==='share'?
           'Maras Karren · Bleib in seiner Nähe und halte den Weg frei':'Neles Laternen · '+profile.homecoming.lamps.length+' / 3';
@@ -8606,7 +8674,7 @@ class GameInterface {
 
   showWelcome(complete) {
     this.result.hidden = false;
-    this.result.querySelector("h2").textContent = complete ? 'Die Geschichte ist erzählt' : 'Betritt den Schrein';
+    this.result.querySelector("h2").textContent = complete ? 'Durchlauf abgeschlossen' : 'Betritt den Schrein';
     if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
     else this.resultNote.textContent='Die Mooswiese liegt vor dir. Im Osten führt der Weg zur Versunkenen Furt.';
     this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';
@@ -11353,6 +11421,134 @@ class WorldScenery {
   }
 }
 
+// src/relic-art.js
+function drawRelicSite(game,site){
+  const r=game.sceneRenderer;
+  const height=game.world.groundHeight(site.x,site.y);
+  const at=(x,y,z)=>r.project(site.x+x,site.y+y,height+z);
+  if(site.relicSite==='water'){
+    const glow=.08*Math.sin(game.time*2.7);
+    r.polygon([at(-.31,-.26,.11),at(.16,-.20,.12),at(.26,.26,.45),at(-.23,.29,.43)],'#334a53');
+    r.glyph(site.x,site.y,height+.42+glow,6,'#89dceb',Math.max(9,r.scale*.29));
+    return;
+  }
+  const grave=site.relicSite==='grave';
+  r.polygon([at(-.72,-.47,.05),at(.68,-.46,.06),at(.82,.43,.09),at(-.57,.51,.08)],'#211e2c');
+  const top=grave?.29:.56;
+  r.polygon([at(-.63,-.50,.09),at(-.48,-.41,top),at(.51,-.39,top*.89),at(.70,.40,.08)],'#575663');
+  r.polygon([at(-.48,-.41,top),at(.51,-.39,top*.89),at(.58,.29,top*.72),at(-.46,.35,top*.84)],'#83808d');
+  if(grave){
+    if(game.profile.defeatedBosses.includes('reaper')) return;
+    r.polygon([at(-.28,-.04,.35),at(.36,-.01,.31),at(.34,.075,.32),at(-.21,.06,.36)],'#1d1827');
+    r.glyph(site.x,site.y,height+.42,12,'#b390d8',Math.max(8,r.scale*.22));
+  }else if(!game.profile.discoveries.includes(site.id)){
+    const bladeColor=game.profile.defeatedBosses.includes(site.weaponBoss)?'#ffe8aa':'#a7d6e5';
+    r.polygon([at(-.06,.02,.46),at(.04,.04,.47),at(-.05,.05,1.18),at(-.15,.04,1.18)],bladeColor);
+    r.polygon([at(-.29,.025,1.10),at(.16,.02,1.13),at(.17,.02,1.20),at(-.27,.025,1.18)],'#846140');
+    r.polygon([at(-.14,.02,1.14),at(-.05,.02,1.14),at(-.07,.02,1.43),at(-.16,.02,1.43)],'#3f2e36');
+  }
+}
+
+function drawReaper(game,foe){
+  const r=game.sceneRenderer;
+  const motion=figureMotion(foe,game.time);
+  const direction=figureTurn(motion,foe.intent?.angle??facing(foe,game.player),7,Boolean(foe.intent));
+  const windup=foe.intent?clamp(foe.intent.age/foe.intent.duration,0,1):0;
+  const release=foe.burst?clamp(1-foe.burst.age/.4,0,1):0;
+  const angle=direction-.56-windup*.97+release*2.2;
+  const x=Math.cos(direction),y=Math.sin(direction);
+  const drape=.095*Math.sin(game.time*4)+.16*release;
+  const cloak=['#55505f','#33303f','#211f2a','#110f19'];
+  const bones=['#e1d7bc','#b7ae9a','#847d73','#57515a'];
+  const at=(f,s,z)=>[foe.x+x*f-y*s,foe.y+y*f+x*s,foe.elevation+z];
+  const kit=figureKit(r,at,{flash:foe.flash>0?1:0,ink:32});
+  for(const side of [-1,1]){
+    kit.limb([.03,side*.13,.68],[.07,side*.17,.26],.052,.042,bones);
+    kit.blob([.18,side*.18,.13],.13,.065,.063,bones,{seg:7});
+    kit.shade([[-.17,side*.26,1.59],[-.16,side*.38,1.15],[-.46-drape,side*.57,.28],
+      [-.44,side*.37,.12],[-.60-drape,side*.19,.22],[-.13,0,1.47]],cloak);
+    kit.limb([.04,side*.27,1.38],[.22,side*.38,1.07],.063,.044,bones,{seg:8});
+    kit.limb([.22,side*.38,1.07],[.42,side*.27,1.02+windup*.15],.046,.044,bones,{seg:8});
+  }
+  kit.limb([-.03,0,.62],[.015,0,1.54],.108,.11,cloak);
+  for(let rib=0;rib<4;rib++){
+    const z=1.39-rib*.13;
+    kit.line([[.13,-.14,z],[.225,0,z-.045],[.13,.14,z]],bones[1],.031,{halo:false});
+  }
+  kit.blob([.045,0,1.64],.235,.227,.28,cloak,{seg:13});
+  kit.blob([.15,0,1.61],.146,.146,.154,bones,{seg:11});
+  kit.blob([.19,0,1.49],.105,.106,.065,bones,{seg:8});
+  for(const side of [-1,1]){
+    kit.blob([.273,side*.065,1.625],.031,.037,.026,cloak,{seg:7});
+    kit.line([[.301,side*.084,1.627],[.302,side*.050,1.628]],'#d4a2ff',.018,{halo:false});
+  }
+  const grip=at(.42,.27,1.02+windup*.15);
+  const {faces}=weaponGeometry(weapons.reaperscythe);
+  kit.worldPart(faces.map(({points,color})=>({color,points:points.map(([u,v,z])=>[
+    grip[0]+Math.cos(angle)*u*1.24-Math.sin(angle)*v,
+    grip[1]+Math.sin(angle)*u*1.24+Math.cos(angle)*v,
+    grip[2]+z+u*(.24+windup*.51-release*.39)
+  ])})));
+  kit.draw();
+}
+
+function drawRelicEffects(game){
+  const {sceneRenderer:r,combat,world,player}=game;
+  const {ctx,scale}=r;
+  const line=(points,color,width)=>{
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.strokeStyle=color;
+    ctx.lineWidth=Math.max(.85,scale*width);
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  for(const wave of combat.relicWaves){
+    const c=Math.cos(wave.angle),s=Math.sin(wave.angle);
+    const points=Array.from({length:11},(_,i)=>{
+      const offset=(i-5)/5;
+      const front=(1-offset*offset)*.22;
+      const x=wave.x+c*front-s*offset*.68,y=wave.y+s*front+c*offset*.68;
+      return r.project(x,y,world.groundHeight(x,y)+.41+front*.30);
+    });
+    ctx.globalAlpha=Math.min(1,wave.life*4);
+    line(points,'#2fbacf55',.18);
+    line(points,'#baf7ff',.043);
+  }
+  for(const bolt of combat.relicBolts){
+    const to=r.project(bolt.to.x,bolt.to.y,(bolt.to.elevation??0)+.78);
+    const from=bolt.from?r.project(bolt.from.x,bolt.from.y,(bolt.from.elevation??0)+.84):[to[0]-scale*.71,to[1]-scale*3.1];
+    const points=Array.from({length:8},(_,i)=>{
+      const t=i/7,zig=i%2?1:-1;
+      return [from[0]+(to[0]-from[0])*t+zig*Math.sin(t*Math.PI)*scale*.18,
+        from[1]+(to[1]-from[1])*t+zig*Math.sin(t*Math.PI)*scale*.072];
+    });
+    ctx.globalAlpha=Math.min(1,bolt.life*6);
+    line(points,bolt.kind==='storm'?'#ffbf645d':'#7be6aa65',.15);
+    line(points,bolt.kind==='storm'?'#fff5bf':'#baffdc',.038);
+  }
+  for(const foe of game.foes){
+    if(foe.soulDrain?.visit!==world.areaVisit || !foe.hp || !world.sameCombatSpace(foe)) continue;
+    const target=r.project(player.x,player.y,player.elevation+.76);
+    const source=r.project(foe.x,foe.y,foe.elevation+.65);
+    const points=Array.from({length:9},(_,i)=>{
+      const t=i/8;
+      return [source[0]+(target[0]-source[0])*t,
+        source[1]+(target[1]-source[1])*t-Math.sin(Math.PI*t)*scale*.36];
+    });
+    ctx.globalAlpha=.72;
+    line(points,'#20152e',.13);
+    line(points,'#ab83d1',.028);
+    const phase=1-foe.soulDrain.wait/.29;
+    const [x,y]=points[Math.floor(clamp(phase,0,1)*8)];
+    ctx.fillStyle='#efe2ff';
+    ctx.fillRect(x-1,y-1,Math.max(2,scale*.06),Math.max(2,scale*.06));
+  }
+  ctx.restore();
+}
+
 // src/renderer.js
 const bossDebris={
   'ford-raider':['#e6bb8f','#8c6850','#4c4540'],
@@ -11770,7 +11966,7 @@ class SceneRenderer {
     const scenery=[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
-          site.sluiceValve?this.landscapes.sluiceValve(site):terrain.frontier.site(site)})),
+          site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
       ...(game.area().id==='kessel'?[this.landscapes.workshopProp()]:[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)}]:[]),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
@@ -11826,6 +12022,8 @@ class SceneRenderer {
         const height=enemyMoves[item.kind]?.height??(item.boss?2.16:item.small?.98:1.55);
         typography.markActor(item,height,item.boss?1.22:.73);
       }
+      const drained=item.soulDrain?.visit===world.areaVisit;
+      if(drained){this.ctx.save();this.ctx.filter='brightness(.26) saturate(.38)';}
       if(item===game.player){
         drawWard(game,false);
         bladeHighlights=models.actor(item);
@@ -11837,6 +12035,7 @@ class SceneRenderer {
       else if(item.kind==='wisp') models.drawWisp(item);
       else if(item.kind) models.drawCrawler(item);
       else models.golem(item);
+      if(drained) this.ctx.restore();
     }
     this.ctx.globalAlpha=1;
     drawPulse(game,true);
@@ -11880,6 +12079,7 @@ class SceneRenderer {
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     typography.finishSurfaceInk();
+    drawRelicEffects(game);
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
       if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);
@@ -14641,11 +14841,6 @@ function playtestMenu(state,plan){
     if(skill) return playtestClick('Talent lernen','[data-skill="'+skill+'"]','talent',skill);
     plan.skillsBlocked=state.points;
   }
-  if(menu==='finale'){
-    if(options.confirm) return playtestClick('Entscheidung bestätigen','[data-ending-confirm]','ending',plan.ending);
-    if(options.choices.includes(plan.ending))
-      return playtestClick('Ende wählen · '+plan.ending,'[data-ending-choice="'+plan.ending+'"]','ending',plan.ending);
-  }
   return playtestPress('Menü schließen',['Escape'],100);
 }
 
@@ -14817,7 +15012,7 @@ function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  const enter=arena && !arena.inside && (arena.id!=='ford-raider' || state.delivery==='trace')
+  const enter=arena && !arena.inside
     ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
   if(enter) return enter;
   if(plan.mode==='explore' && !arena && !state.secret?.inside){
@@ -14889,16 +15084,15 @@ function playtestSolveSecret(state,plan){
 }
 
 function playtestExpedition(state){
-  const {defeated,discoveries,delivery,eyeGate}=state;
-  if(delivery==='idle' || delivery==='found') return 'kessel';
-  if(delivery==='search' || delivery==='trace') return 'ford';
+  const {defeated,discoveries,eyeGate}=state;
+  if(!defeated.includes('ford-raider')) return 'ford';
   if(!defeated.includes('founder')) return 'slag';
   if(!defeated.includes('sluice-warden')){
     if(!discoveries.includes('ford-waterline')) return 'ford';
     return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
   }
   if(!defeated.includes('archive-keeper')) return 'archive';
-  if(!defeated.includes('root-watcher')) return discoveries.includes('root-entrance')?'roots':'meadow';
+  if(!defeated.includes('root-watcher')) return 'roots';
   if(!defeated.includes('frostwing')) return ['gorge-low','gorge-high'].every(id=>discoveries.includes(id))?'aurora':'gorge';
   return eyeGate.areas[0]??(defeated.includes('eye-keeper')?'heart':'sanctum');
 }
@@ -15151,10 +15345,9 @@ function readPlaytestState(game,ms=Math.round(game.time*1000)){
       merchant:foyer?.id,tabs:options('data-tab'),trades:options('data-trade-item'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
-      choices:options('data-ending-choice'),confirm:Boolean(enabled('#menuContent [data-ending-confirm]').length),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),
       selected:document.querySelector('#menuContent [data-inventory-item][data-equipped]')?.dataset.inventoryItem,
-      dialogue:foyer || game.ui.menuType==='finale'
+      dialogue:foyer
         ?[...document.querySelectorAll('#menuContent > p')].map(p=>p.textContent.trim()).filter(Boolean):[]
     },
     delivery:profile.delivery,ending:profile.ending?.choice,discoveries:[...profile.discoveries],

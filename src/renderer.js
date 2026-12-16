@@ -1,5 +1,6 @@
 import { drawMistbladeSwing, drawPulse, drawWard } from "./ability-art.js";
 import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
+import { drawRelicEffects, drawRelicSite } from './relic-art.js';
 import { drawRiftArt, drawRiftPath, RiftSplitRenderer } from "./rift-art.js";
 import { TerrainSurface } from "./surface.js";
 import { WorldScenery } from "./world-art.js";
@@ -426,7 +427,7 @@ export class SceneRenderer {
     const scenery=[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
-          site.sluiceValve?this.landscapes.sluiceValve(site):terrain.frontier.site(site)})),
+          site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
       ...(game.area().id==='kessel'?[this.landscapes.workshopProp()]:[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)}]:[]),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
@@ -482,6 +483,8 @@ export class SceneRenderer {
         const height=enemyMoves[item.kind]?.height??(item.boss?2.16:item.small?.98:1.55);
         typography.markActor(item,height,item.boss?1.22:.73);
       }
+      const drained=item.soulDrain?.visit===world.areaVisit;
+      if(drained){this.ctx.save();this.ctx.filter='brightness(.26) saturate(.38)';}
       if(item===game.player){
         drawWard(game,false);
         bladeHighlights=models.actor(item);
@@ -493,6 +496,7 @@ export class SceneRenderer {
       else if(item.kind==='wisp') models.drawWisp(item);
       else if(item.kind) models.drawCrawler(item);
       else models.golem(item);
+      if(drained) this.ctx.restore();
     }
     this.ctx.globalAlpha=1;
     drawPulse(game,true);
@@ -536,6 +540,7 @@ export class SceneRenderer {
     this.lighting.finish(game.area().id,game.time);
     typography.renderGlyphs();
     typography.finishSurfaceInk();
+    drawRelicEffects(game);
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
       if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);

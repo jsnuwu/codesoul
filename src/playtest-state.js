@@ -167,10 +167,9 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       merchant:foyer?.id,tabs:options('data-tab'),trades:options('data-trade-item'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
-      choices:options('data-ending-choice'),confirm:Boolean(enabled('#menuContent [data-ending-confirm]').length),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),
       selected:document.querySelector('#menuContent [data-inventory-item][data-equipped]')?.dataset.inventoryItem,
-      dialogue:foyer || game.ui.menuType==='finale'
+      dialogue:foyer
         ?[...document.querySelectorAll('#menuContent > p')].map(p=>p.textContent.trim()).filter(Boolean):[]
     },
     delivery:profile.delivery,ending:profile.ending?.choice,discoveries:[...profile.discoveries],
