@@ -14,16 +14,17 @@ const codeFragments=[
 ];
 const maskWidth=6,maskHeight=9;
 const codeBackground='#070d12';
+const codeFont='"JetBrains Mono Variable", monospace';
 
 const characters=[...new Set(tones+textCode+glyphsBelow+glyphsMid+glyphsAbove+
   codeFragments.join('')+Object.values(terrainMarks).join('')+'|/\\Yv~_()-*')];
 const characterIndex=new Map(characters.map((char,i)=>[char,i]));
-const glyphMasks=(()=>{
+function buildGlyphMasks(font){
   const canvas=document.createElement('canvas');
   canvas.width=characters.length*maskWidth;
   canvas.height=maskHeight;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  ctx.font='9px monospace';
+  ctx.font='600 9px '+font;
   ctx.textAlign='center';
   ctx.textBaseline='middle';
   characters.forEach((char,column)=>ctx.fillText(char,(column+.5)*maskWidth,maskHeight*.53));
@@ -38,7 +39,13 @@ const glyphMasks=(()=>{
     }
     return ink;
   });
-})();
+}
+let glyphMasks=buildGlyphMasks('monospace');
+
+export async function loadGlyphFont(){
+  const loaded=await document.fonts?.load('600 9px "JetBrains Mono Variable"');
+  if(loaded?.length) glyphMasks=buildGlyphMasks(codeFont);
+}
 
 export class GlyphRenderer {
   constructor(game){
@@ -221,7 +228,7 @@ export class GlyphRenderer {
     ctx.clip();
     ctx.globalAlpha=r.ctx.globalAlpha*this.surfaceStrength*(material==='stone'?.67:.88);
     ctx.fillStyle=material==='stone'?'#d8d1b3':'#fff0c8';
-    ctx.font='600 '+size+'px monospace';
+    ctx.font='600 '+size+'px '+codeFont;
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     for(let row=0;row<rows;row++){

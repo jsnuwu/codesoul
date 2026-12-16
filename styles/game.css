@@ -5,7 +5,7 @@ body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-s
 [hidden]{display:none!important}
 button{color:inherit;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-kbd{display:inline-grid;place-items:center;min-width:1.55em;padding:.1em .32em;border:1px solid #53615b;border-radius:3px;background:#1a2426;color:#e8e4da;font:11px/1.25 monospace}
+kbd{display:inline-grid;place-items:center;min-width:1.55em;padding:.1em .32em;border:1px solid #53615b;border-radius:3px;background:#1a2426;color:#e8e4da;font:11px/1.25 "JetBrains Mono Variable",monospace}
 .hud,.boss,.loadout,.controls,#notice,#interact{position:absolute}
 .hud,.boss,.loadout,#notice,#interact{pointer-events:none}
 .hud{top:24px;left:26px;width:min(224px,46vw);padding:3px 14px 12px 0;background:linear-gradient(90deg,#090e12ab,transparent)}
@@ -110,7 +110,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #menuContent button[style*="--weapon-color"]{color:var(--weapon-color);box-shadow:inset 3px 0 var(--weapon-color)}
 #menuContent.wheel button{width:26%}
 .machine-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;background:#0a1012;border:1px solid #78694d}
-.machine-reels span{text-align:center;background:#182820;border:1px solid #667059;color:#f6d79a;font:600 clamp(25px,7vw,46px)/1.6 monospace}
+.machine-reels span{text-align:center;background:#182820;border:1px solid #667059;color:#f6d79a;font:600 clamp(25px,7vw,46px)/1.6 "JetBrains Mono Variable",monospace}
 #menuContent.armor-machine p{color:#f3d9a3;min-height:1.4em}
 @media(max-width:680px){#menuContent.wheel button{width:27%;padding:5px}}
 

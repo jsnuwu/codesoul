@@ -1,4 +1,5 @@
 import '@fontsource-variable/jetbrains-mono';
+import { loadGlyphFont } from "./glyphs.js";
 import { useFigureRig } from "./characters.js";
 import { Game } from "./game.js";
 import { runPlaytestFrame } from './playtest-runner.js';
@@ -10,6 +11,7 @@ const storage=frameStorage?{getItem:key=>frameStorage.get(key)??null,setItem:(ke
 if(frameToken) document.body.dataset.playtestFrame='';
 const game=new Game(document.querySelector('canvas'),{storage});
 game.start({schedule:!frameToken});
+loadGlyphFont().catch(()=>{});
 if(frameToken) runPlaytestFrame(game,frameToken,query.get('playtest-mode')==='explore'?'explore':'campaign');
 
 if(!frameToken) window.addEventListener('pointerdown',()=>{
