@@ -106,9 +106,9 @@ export class CombatCompanion {
       pet.angle=facing(pet,foe);
       pet.pounce=.30;
       const bonded=game.profile.talents.includes('bond');
-      pet.cooldown=bonded?1.77:2.15;
+      pet.cooldown=bonded?1.55:1.9;
       game.audio.play('foxBite');
-      game.combat.hurt(foe,(foe.boss?8:13)+(bonded?4:0),'#f1bc8a');
+      game.combat.hurt(foe,(foe.boss?10:17)+(bonded?4:0),'#f1bc8a',undefined,undefined,.40);
       game.combat.resolveDefeated();
     }
     const ground=game.world.groundHeight(pet.x,pet.y);

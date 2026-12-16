@@ -28,6 +28,8 @@ export class GameInterface {
     this.game = game;
     this.life = document.querySelector('#life');
     this.energy = document.querySelector('#energy');
+    this.mana = document.querySelector('#mana');
+    this.manaText = document.querySelector('#manaText');
     this.coinText=document.querySelector('#coinText');
     this.companionStatus=document.querySelector('#companionStatus');
     this.companionLife=document.querySelector('#companionLife');
@@ -91,6 +93,7 @@ export class GameInterface {
     ui.updateRunTimer();
     ui.life.max=game.maxLife();
     ui.energy.max=game.maxEnergy();
+    ui.mana.max=game.maxMana();
     ui.coinText.textContent=game.profile.coins+' Taler';
     ui.areaName.textContent=game.area().name;
     ui.playerLevelLabel.textContent='Lvl '+game.profile.level;
@@ -100,7 +103,7 @@ export class GameInterface {
     const cleared=game.profile.runCleared.includes(game.area().id)&&!game.foes.some(foe=>foe.boss&&foe.hp>0);
     ui.areaProgress.textContent=cleared?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
-    ui.weaponText.textContent=game.equipped().name+(!game.combat.workshop && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    ui.weaponText.textContent=game.equipped().name+(!game.combat.workshop && !game.equipped().ranged && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
     paintItemImage(ui.weaponImage,game.combat.workshop?.id??game.profile.weapon);
     paintItemImage(ui.potionImage,game.profile.potion);
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
@@ -226,7 +229,7 @@ export class GameInterface {
     const ui = this;
     game.profile[type]=id;
     if(type==='weapon' || type==='offhand') game.combat.clearTechniques();
-    if(type==='weapon' && game.profile.offhand===id) game.profile.offhand=null;
+    if(type==='weapon' && (game.profile.offhand===id || weapons[id]?.ranged)) game.profile.offhand=null;
     game.saveProfile();
     ui.showMenu(ui.menuType);
   }
@@ -238,7 +241,7 @@ export class GameInterface {
         ' Schaden · '+item.cost+' AP · '+item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m · '+technique.name+' · '+technique.hint;
     }
     const damage=Math.round(item.damage*(this.game.profile.talents.includes('edge')?1.2:1));
-    const move=item.relic?' · '+item.relic.description:item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
+    const move=item.ranged?' · Zweihandbogen. Pfeile treffen den ersten Gegner und bleiben an Hindernissen stecken.':item.relic?' · '+item.relic.description:item.style==='rapier'?' · Stiche im Konterfenster verursachen 5 Extraschaden und erholen sich schneller. Nach einem Stich mit einer Rolle zurückweichen.':
       item.style==='maul'?' · 55 % mehr Haltungsschaden im Konterfenster.':
       item.tipBonus?' · +18 % Schaden mit der Speerspitze auf Distanz.':
       item.model==='greatsword'?' · Schwere Hiebe verursachen mehr Haltungsschaden.':
@@ -537,7 +540,7 @@ export class GameInterface {
     if(weapons[current]){
 
       action('equip','In die Haupthand',()=>this.equip('weapon',current),current===profile.weapon);
-      if(profile.talents.includes('dual') && current!=='fists' && !weapons[current].block && !game.equipped().block){
+      if(profile.talents.includes('dual') && current!=='fists' && !weapons[current].block && !weapons[current].ranged && !game.equipped().block && !game.equipped().ranged){
         const off=profile.offhand===current;
         action('offhand',off?'Nebenhand ablegen':'In die Nebenhand',()=>{
           profile.offhand=off?null:current;
@@ -1432,7 +1435,7 @@ export class GameInterface {
     const powers=Object.keys(abilitySpecs)
       .filter(id=>game.profile.talents.includes(id))
       .filter(id=>!touch || combat.cooldowns[id]>0 || id==='pulse' && counterReady).map(id=>
-      (touch?'':'['+key(id)+(id==='rift'?' halten':'')+'] ')+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name)+
+      (touch?'':'['+key(id)+(id==='rift'?' halten':'')+'] ')+(id==='pulse'&&counterReady?'Steinkonter bereit':abilitySpecs[id].name+' · '+abilitySpecs[id].cost+' Mana')+
       (combat.cooldowns[id]>0?' · '+Math.ceil(combat.cooldowns[id])+' s':''));
     if(combat.mistCounter>0) powers.unshift('['+key('strike')+'] Nebelsichel bereit');
     if(combat.riposteTime>0) powers.unshift('['+key('strike')+'] Riposte bereit');

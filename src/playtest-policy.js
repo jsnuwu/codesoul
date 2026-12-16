@@ -102,7 +102,7 @@ function playtestCombat(state,plan,nearest,threat){
   const gap=playtestDistance(nearest,player);
   const planned=nearest.boss?'Boss':'Gegner';
   const face=Math.atan2(nearest.y-player.y,nearest.x-player.x);
-  const faced=playtestAngleDelta(face,player.aim)<.70;
+  const faced=playtestAngleDelta(face,player.aim)<(weapon.ranged?.405:.70);
   const rollCost=talents.includes('tumble')?20:27;
   if(threat){
     const toward=Math.atan2(threat.y-player.y,threat.x-player.x);
@@ -117,11 +117,11 @@ function playtestCombat(state,plan,nearest,threat){
     return playtestMove(state,{x:2*player.x-threat.x,y:2*player.y-threat.y},plan,'Abstand gewinnen und Ausdauer erholen');
   }
   if(talents.includes('ward') && !state.ward && abilities.ward===0 && player.hp<player.hpMax*.57 &&
-     player.stamina>=42 && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
-  if(talents.includes('rift') && abilities.rift===0 && player.stamina>=56 && (gap>3.1 || nearest.opening>.73) &&
+     player.mana>=22 && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
+  if(talents.includes('rift') && abilities.rift===0 && player.mana>=54 && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
      (nearest.boss || state.foes.filter(foe=>foe.ready).length>=2))
     return playtestPress('Glutriss bis zum Auslösen halten',['3'],610);
-  if(talents.includes('pulse') && abilities.pulse===0 && player.stamina>=50 && gap<2.6 &&
+  if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=30 && gap<2.6 &&
      state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
     return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
   const reserve=nearest.opening>0?0:nearest.windup||nearest.boss?rollCost:12;
@@ -132,6 +132,8 @@ function playtestCombat(state,plan,nearest,threat){
       return playtestWaitAction('Ausdauer im sicheren Abstand erholen',160);
     return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Ausdauer mit Abstand erholen');
   }
+  if(weapon.ranged && gap<2.1)
+    return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Abstand für den nächsten Pfeil gewinnen',{ms:180,precise:true});
   return playtestMove(state,nearest,plan,planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
 }
 
@@ -361,7 +363,7 @@ function playtestSolveSecret(state,plan){
     if(secret.navigation?.reachable===false) return null;
     return playtestTarget(state,plan,{...secret,id:secret.id+'-ansatz'},'Hinweis prüfen · '+secret.name,false,'explore');
   }
-  if(secret.cooldown>0 || player.stamina<35) return playtestWaitAction('Zur Kraft sammeln · '+secret.name,200);
+  if(secret.cooldown>0 || player.mana<(secret.ability==='ward'?22:30)) return playtestWaitAction('Mana sammeln · '+secret.name,200);
   plan.survey.attempted.add(secret.id);
   const attempts=(plan.attempts.get(id)??0)+1;
   plan.attempts.set(id,attempts);

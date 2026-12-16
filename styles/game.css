@@ -21,7 +21,7 @@ progress::-webkit-progress-value{background:var(--bar,var(--gold))}
 progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #playerXp{height:3px;margin:4px 0 8px}
 #energy[data-sprint]{--bar:#d2c68d}
-#life{--bar:var(--life)}#energy{--bar:var(--energy)}
+#mana{--bar:#9eb8ff}#life{--bar:var(--life)}#energy{--bar:var(--energy)}
 .boss{left:50%;bottom:122px;transform:translateX(-50%);width:min(410px,58vw);text-align:center}
 .boss-label{font:15px Georgia,serif;letter-spacing:.12em;color:#e9dfcb;text-shadow:0 2px 6px #000;margin-bottom:8px}
 .boss progress{height:5px;--bar:#d87964;box-shadow:0 2px 12px #080c10}

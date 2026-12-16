@@ -1,4 +1,4 @@
-import { areas, armorItems, activeArmorSet, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
@@ -131,9 +131,9 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const ranking=playtestWeaponRanking(profile);
   const current=playtestWeaponValue(profile,profile.weapon);
   const bestWeapon=ranking[0] && ranking[0].value>current?ranking[0].id:profile.weapon;
-  const merchantStock=game.ui.menuType==='merchant'?Object.keys(shopCatalog[game.ui.merchant?.shop]??{}):[];
-  const weaponOffers=merchantStock.filter(id=>weapons[id] && !profile.unlocked.includes(id))
-    .map(id=>({id,price:shopCatalog[game.ui.merchant.shop][id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
+  const goods=game.ui.menuType==='merchant' && game.ui.merchant?world.shopGoods(game.ui.merchant)??{}:{};
+  const weaponOffers=Object.keys(goods).filter(id=>weapons[id] && !profile.unlocked.includes(id))
+    .map(id=>({id,price:goods[id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
     .filter(offer=>offer.price<=profile.coins && offer.value>Math.max(current,ranking[0]?.value??0)*1.08)
     .sort((a,b)=>b.value-a.value);
   const room=world.arena();
@@ -189,9 +189,9 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
-      staminaMax:game.maxEnergy(),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
+      staminaMax:game.maxEnergy(),mana:playtestRound(game.mana),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
-    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,
+    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,ranged:Boolean(game.equipped().ranged),
       shield:Boolean(game.equipped().block)},
     armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id)},
     coins:profile.coins,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
@@ -229,7 +229,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,
-        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge),shielded:Boolean(foe.eyeFinale && foe.hop)})),
+        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge),hand:foe.eyeFinale?.startsWith('hand')??false,shielded:Boolean(foe.eyeFinale && foe.hop)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),

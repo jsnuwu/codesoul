@@ -70,7 +70,7 @@ export class EyeFinale {
     game.combat.projectiles=[];
     for(const id of ['handL','handR']) game.foes.push(this.part(id,armLife,id==='handL'?'Linke Klammerhand':'Rechte Klammerhand'));
     game.audio.play('eyeLock');
-    game.ui.notify('Ein zweites Auge öffnet sich');
+    game.ui.notify('Der Koloss erwacht');
     game.ui.updateEncounterBar();
   }
 
@@ -102,7 +102,7 @@ export class EyeFinale {
       if(this.age<riseTime) return;
       this.stage='fight';
       this.delay=.6;
-      game.ui.notify('Zerstöre beide Hände · Rolle durch den Armschlag');
+      game.ui.notify('Schlage auf die markierten Hände · Nach dem Armschlag ist die Hand offen');
     }
     const parts=this.parts();
     for(const part of parts){
@@ -179,6 +179,30 @@ export class EyeFinale {
     game.audio.play('eyeLock');
   }
 
+  drawHandTargets(){
+    if(!this.covers() || this.stage!=='fight' || this.phase!=='hands') return;
+    const {game}=this,{display:ctx}=game.sceneRenderer;
+    ctx.save();
+    ctx.textAlign='center';
+    ctx.font='600 11px system-ui';
+    for(const hand of this.parts()){
+      if(!handIds[hand.eyeFinale]) continue;
+      const [x,y]=game.sceneRenderer.project(hand.x,hand.y,this.floor+.12);
+      const color=hand.opened>0?'#ffe6a4':'#e6a184';
+      ctx.strokeStyle=color;
+      ctx.lineWidth=1.5;
+      ctx.beginPath();
+      ctx.ellipse(x,y+3,19,10,0,0,Math.PI*2);
+      ctx.stroke();
+      ctx.fillStyle='#160f17ee';
+      ctx.fillRect(x-48,y-37,96,23);
+      ctx.fillStyle=color;
+      ctx.fillText(hand.opened>0?'Hand offen':hand.eyeFinale==='handL'?'Linke Hand':'Rechte Hand',x,y-24);
+      ctx.fillRect(x-43,y-20,86*hand.hp/hand.maxHp,2);
+    }
+    ctx.restore();
+  }
+
   sweepRisk(player){
     const sweep=this.armSweep;
     if(!sweep || !sweep.source.hp) return null;
@@ -211,7 +235,7 @@ export class EyeFinale {
       game.combat.enemyHit(actor,59,'#ffb867',undefined,'Koloss · Armschlag');
     }
     if(sweep.age>=sweepWarning+sweepMotion+.18){
-      sweep.source.opened=1.5;
+      sweep.source.opened=2.1;
       this.armSweep=null;
     }
   }
@@ -296,8 +320,8 @@ export class EyeFinale {
     const headW=span*2.55,headH=span*1.95;
     const shoulderY=hy+headH*.55,shoulderW=span*3.6;
     const waistY=Math.max(chest.y+span*1.1,height+scale*2);
-    const [lx,ly]=r.project(west,south,this.floor+.15);
-    const [rx,ry]=r.project(east,north,this.floor+.15);
+    const [lx,ly]=r.project(this.hands.handL.x,this.hands.handL.y,this.floor+.12);
+    const [rx,ry]=r.project(this.hands.handR.x,this.hands.handR.y,this.floor+.12);
     const hands=[];
     const stone=['#3a2f37','#231b21','#120d11','#5b4852'];
     const shade=(x0,y0,x1,y1)=>{

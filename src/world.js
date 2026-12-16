@@ -575,6 +575,10 @@ export class World {
 
   shopGoods(site){
     const goods=shopCatalog[site.shop];
+    if(site.shop==='smith'){
+      const {glasssabre,ironbow,...stock}=goods;
+      return this.game.profile.defeatedBosses.includes('founder')?{...stock,glasssabre,ironbow}:stock;
+    }
     if(site.shop!=='outfitter') return goods;
     if(this.game.profile.delivery==='returned') return {...goods,heal:20,focus:15,reed:74};
     if(this.game.profile.delivery==='kept'){
@@ -819,8 +823,6 @@ export class World {
       Object.keys(weapons).filter(id=>id!=='fists' && !weapons[id].hiddenUntilFound && !unlocked.includes(id)),
       Object.keys(armorItems).filter(id=>id!=='starter' && !armorItems[id].hiddenUntilFound && !armorOwned.includes(id))
     ].filter(pool=>pool.length);
-    const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !unlocked.includes(id));
-    if(black.length && Math.random()<.08) return {id:black[Math.floor(Math.random()*black.length)],count:1,keepStake:true};
     const pool=pools[Math.floor(Math.random()*pools.length)];
     const id=pool[Math.floor(Math.random()*pool.length)];
     return {id,count:1,keepStake:true};
@@ -931,7 +933,7 @@ export class World {
     const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
       eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,
       guardBreak:combat.guardBreak,talismanCharge:combat.talismanCharge};
-    this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
+    this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,mana:game.mana,manaDelay:game.combat.manaDelay,state,elapsed:0};
     this.visited.set(game.area().id,game.foes);
     const duel=structuredClone(profile);
     if(firstGear){
@@ -958,6 +960,8 @@ export class World {
     combat.nextSide=1;
     game.player={...spawn,hp:game.maxLife(),flash:0};
     game.stamina=game.maxEnergy();
+    game.mana=game.maxMana();
+    game.combat.manaDelay=0;
     ui.showMenu('');
     this.enterArea(index,spawn,facing(spawn,foe));
     combat.companion.rest();
@@ -996,6 +1000,8 @@ export class World {
     this.memory=null;
     game.player=memory.origin;
     game.stamina=memory.stamina;
+    game.mana=memory.mana;
+    game.combat.manaDelay=memory.manaDelay;
     game.combat.playerDeath=null;
     game.combat.fatalAttack=null;
     game.combat.resetAbilities();
@@ -1023,6 +1029,8 @@ export class World {
     limitPotionStock(game.profile,true);
     game.player.hp=game.maxLife();
     game.stamina=game.maxEnergy();
+    game.mana=game.maxMana();
+    game.combat.manaDelay=0;
     game.combat.companion.rest();
     game.combat.resetAbilities();
     game.combat.projectiles=[];

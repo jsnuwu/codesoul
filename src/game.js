@@ -47,6 +47,10 @@ export class Game {
     return 115+(this.profile.talents.includes('breath')?20:0)+(this.profile.talents.includes('endurance')?30:0)+(activeArmorSet(this.profile.armor)==='stamina'?30:0);
   }
 
+  maxMana() {
+    return 80;
+  }
+
   equipped() {
     return weapons[this.combat?.workshop?.id??this.profile.weapon];
   }
@@ -107,6 +111,8 @@ export class Game {
     combat.eyeEncounter.reset();
     combat.eyeFinale.reset();
     this.stamina=this.maxEnergy();
+    this.mana=this.maxMana();
+    combat.manaDelay=0;
     ui.refreshStatus();
     this.particles=[];
     combat.projectiles=[];

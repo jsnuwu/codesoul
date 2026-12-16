@@ -9,6 +9,7 @@ const attackPoses={
   sword:{draw:.56,sweep:1.02,pull:.13,reach:.19,lift:.15,drop:.02,twist:.22},
   greatsword:{draw:1.22,sweep:1.26,pull:.16,reach:.26,lift:.46,drop:.05,twist:.39},
   spear:{draw:.10,sweep:.24,pull:.26,reach:.46,lift:.11,drop:.01,twist:.14},
+  bow:{draw:0,sweep:.03,pull:.18,reach:.17,lift:.30,drop:.03,twist:.10},
   scythe:{draw:1.45,sweep:1.57,pull:.19,reach:.22,lift:.28,drop:.14,twist:.44}
 };
 
@@ -87,7 +88,17 @@ export function weaponGeometry(weapon,model=weapon.model,finish=[...weapon.metal
     }
   }
 
-  if(model==='greatsword'){
+  if(model==='bow'){
+    const limb=[[-.34,-.67],[-.20,-.56],[.05,-.36],[.14,0],[.05,.36],[-.20,.56],[-.34,.67]];
+    cuttingEdge=limb.map(([x,z])=>[x,0,z]);
+    for(let i=1;i<limb.length;i++){
+      const [a,z]=limb[i-1],[b,h]=limb[i];
+      face([[a,-.034,z],[b,-.028,h],[b+.045,.03,h],[a+.045,.033,z]],i%2?light:dark);
+      face([[a+.03,.031,z],[b+.03,.029,h],[b+.043,.032,h],[a+.043,.034,z]],edge);
+    }
+    face([[-.345,0,-.67],[-.336,0,-.67],[-.336,0,.67],[-.345,0,.67]],'#e4dbcb');
+    face([[.131,-.036,-.09],[.131,-.036,.09],[.181,.037,.09],[.181,.037,-.09]],'#4d3e35');
+  }else if(model==='greatsword'){
     const tip=Math.max(length,1.08);
     grip(-.3,.17,.033);
     face([[-.33,-.04,.02],[-.28,0,.04],[-.33,.04,.02],[-.38,0,.015]],dark);

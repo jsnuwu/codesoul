@@ -644,7 +644,7 @@ export class SceneRenderer {
     }
     const swing=combat.swingSpec;
     if(swing.model) this.drawWeaponTrail(swing);
-    else if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
+    else if(!swing.ranged && game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const thrust=swing.style==='rapier';
         const a=game.aim+(i-6)*(thrust?.023:swing.technique?(swing.arc??.9)/6:.15);
@@ -736,8 +736,6 @@ export class SceneRenderer {
         const height=enemyMoves[item.kind]?.height??(item.boss?2.16:item.small?.98:1.55);
         typography.markActor(item,height,item.boss?1.22:.73);
       }
-      const drained=item.soulDrain?.visit===world.areaVisit;
-      if(drained){this.ctx.save();this.ctx.filter='brightness(.26) saturate(.38)';}
       if(item===game.player){
         drawWard(game,false);
         bladeHighlights=models.actor(item);
@@ -754,7 +752,6 @@ export class SceneRenderer {
       else if(item.kind==='wisp') models.drawWisp(item);
       else if(item.kind) models.drawCrawler(item);
       else models.golem(item);
-      if(drained) this.ctx.restore();
     }
     this.ctx.globalAlpha=1;
     drawPulse(game,true);
@@ -775,9 +772,10 @@ export class SceneRenderer {
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
-      const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*.48,shot.y-Math.sin(shot.direction)*.48,z);
+      const trail=shot.arrow?.76:.48;
+      const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*trail,shot.y-Math.sin(shot.direction)*trail,z);
       sceneRenderer.ctx.strokeStyle=shot.color||'#e99cc3';
-      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*.045);
+      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*(shot.arrow?.03:.045));
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(tailX,tailY);sceneRenderer.ctx.lineTo(x,y);sceneRenderer.ctx.stroke();
       sceneRenderer.ctx.fillStyle='#ffefea';
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1.5,sceneRenderer.scale*.057),0,Math.PI*2);sceneRenderer.ctx.fill();
@@ -902,6 +900,7 @@ export class SceneRenderer {
       sceneRenderer.display.fillStyle='#e7c994';
       sceneRenderer.display.fillText(label,x,y+1);
     }
+    combat.eyeFinale.drawHandTargets();
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
     sceneRenderer.drawArenaName();
@@ -911,6 +910,7 @@ export class SceneRenderer {
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);
+    ui.updateMeter(ui.mana,ui.manaText,game.mana);
     ui.updateCompanionMeter();
     ui.energy.toggleAttribute('data-sprint',combat.sprinting);
     ui.updateEncounterBar();
