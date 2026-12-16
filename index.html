@@ -7555,6 +7555,118 @@ class FoeArt {
     ctx.restore();
     if(phase2) this.halo(spot,1*size,1.5*size,'#ff6a3a',.2+.08*Math.sin(time*6));
   }
+  seaSerpent(spot,{turn=0,pose='idle',phase2=false,size=1.6,rise=1}={}){
+    const time=this.time(),p=this.poseOf(pose);
+    const scales=phase2?['#7a9a8a','#3e5e56','#22362f','#0c1814']:['#8ab89a','#4e7e6a','#2e5244','#132820'];
+    const belly=['#d9e0c4','#a8b394','#717a60','#3a3f30'];
+    const fin=phase2?['#ff9a8a','#c8483a','#7a1e16','#3a0a06']:['#9ae0d0','#4aa898','#2a6a60','#123430'];
+    const glow=phase2?'#ff5a46':'#6af0e0';
+    const r=this.game.sceneRenderer,{ctx,scale}=r;
+    const z=spot.elevation??this.game.world.groundHeight(spot.x,spot.y);
+    const c=Math.cos(turn),s=Math.sin(turn);
+    const world=(u,v,h)=>r.project(spot.x+(c*u-s*v)*size,spot.y+(s*u+c*v)*size,z+h*size);
+    const wave=time*1.6;
+    ctx.save();
+    const [cx,cy]=world(-.6,0,0);
+    ctx.globalAlpha=.55;
+    ctx.fillStyle=phase2?'#2a1418':'#0e3a4a';
+    ctx.beginPath();ctx.ellipse(cx,cy,scale*2.4*size,scale*1.1*size,0,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+    const humps=[[-2.2,.6,.55],[-1.2,-.4,.7]];
+    for(const [u,v,hgt] of humps){
+      const kit=this.kit(spot,turn,40,size);
+      const h=hgt*rise+Math.sin(wave+u)*.06;
+      let prev=[u-.5,v,-.1];
+      for(let k=1;k<=6;k++){
+        const a=k/6*Math.PI;
+        const next=[u-.5*Math.cos(a),v+.05*k/6,-.1+Math.sin(a)*h];
+        kit.limb(prev,next,.2,.2,scales,{seg:10});
+        if(k<6) kit.lathe([next[0],next[1],next[2]+.15],[next[0]-.08,next[1],next[2]+.38],[[0,.05],[1,0]],fin,{seg:4});
+        prev=next;
+      }
+      kit.draw();
+      for(const side of [-1,1]){
+        const [x,y]=world(u+side*.48,v+side*.05,.01);
+        ctx.save();ctx.strokeStyle='#d9f6ff';ctx.globalAlpha=.7;ctx.lineWidth=Math.max(1,scale*.03);
+        const t=(time*.9+u)%1;
+        ctx.beginPath();ctx.ellipse(x,y,scale*(.15+t*.35)*size,scale*(.07+t*.16)*size,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+      }
+    }
+    const kit=this.kit(spot,turn,120,size);
+    const lean=p.raise>0?-.35:p.raise<0?.5:0;
+    const pts=[];
+    for(let i=0;i<=9;i++){
+      const t=i/9;
+      const sway=Math.sin(wave+t*3)*.15*t;
+      const arc=t*Math.PI*(.62+(p.raise<0?.25:p.raise>0?-.08:0));
+      const radius=1.7*rise;
+      const u=-.3+radius*(1-Math.cos(arc))*.9+lean*t*t+p.lunge*t*1.2;
+      const h=-.15+radius*Math.sin(arc)*1.25+(p.raise>0?t*t*.35:0);
+      pts.push([u,sway,h]);
+    }
+    for(let i=1;i<pts.length;i++){
+      const w0=.38-i*.018,w1=.38-(i+1)*.018;
+      kit.limb(pts[i-1],pts[i],w0+.04,w1+.04,scales,{seg:12});
+      const mid=pts[i-1].map((v,k)=>(v+pts[i][k])/2);
+      kit.blob([mid[0]+w0*.8,mid[1],mid[2]],.05,w0*.75,.12,belly,{seg:6});
+      kit.lathe([mid[0]-w0*.7,mid[1],mid[2]+.02],[mid[0]-w0*.7-.28,mid[1],mid[2]+.12],[[0,.07],[1,0]],fin,{seg:4});
+      if(i%2) for(const side of [-1,1]) kit.blob([mid[0]+.05,mid[1]+side*w0*.9,mid[2]],.025,.025,.025,[glow,glow,glow,glow],{seg:4});
+    }
+    const neck=pts[pts.length-1];
+    const head=[neck[0]+.45,neck[1],neck[2]-.02];
+    const jaw=p.raise>0?.35:p.raise<0?.15:.08+Math.max(0,Math.sin(time*1.5))*.06;
+    kit.lathe([neck[0]-.15,neck[1],neck[2]+.05],[head[0]+.6,head[1],head[2]+.02],[[0,.3],[.35,.34],[.75,.22],[1,.1]],scales,{seg:12,roll:Math.PI/2,ratio:.8});
+    kit.lathe([neck[0],neck[1],neck[2]-.1-jaw*.2],[head[0]+.55,head[1],head[2]-.22-jaw],[[0,.22],[.7,.15],[1,.06]],belly,{seg:10,roll:Math.PI/2,ratio:.6});
+    for(let k=0;k<6;k++){
+      const u=neck[0]+.15+k*.08;
+      for(const side of [-1,1]){
+        kit.lathe([u,neck[1]+side*.1,head[2]-.06],[u+.01,neck[1]+side*.1,head[2]-.16],[[0,.018],[1,0]],['#ffffff','#e8e4d8','#a8a290','#5e584a'],{seg:4});
+        kit.lathe([u,neck[1]+side*.08,head[2]-.16-jaw*.9],[u+.01,neck[1]+side*.08,head[2]-.06-jaw*.9],[[0,.016],[1,0]],['#ffffff','#e8e4d8','#a8a290','#5e584a'],{seg:4});
+      }
+    }
+    for(const side of [-1,1]){
+      kit.blob([head[0]+.05,side*.17,head[2]+.12],.06,.04,.04,['#ffffff',glow,glow,'#000000'],{seg:6});
+      for(let k=0;k<4;k++){
+        const a=k*.35;
+        kit.lathe([neck[0]-.05+k*.06,side*.16,head[2]+.1],[neck[0]-.35-k*.05,side*(.4+k*.08),head[2]+.35+a*.3],[[0,.04],[1,0]],fin,{seg:4});
+      }
+      kit.shade([[neck[0]-.05,side*.17,head[2]+.12],[neck[0]-.4,side*.48,head[2]+.5],[neck[0]-.5,side*.55,head[2]+.1],[neck[0]-.2,side*.2,head[2]-.05]],fin);
+    }
+    for(let k=0;k<3;k++) kit.lathe([neck[0]-.05-k*.12,0,head[2]+.2],[neck[0]-.25-k*.15,0,head[2]+.55-k*.08],[[0,.05],[1,0]],['#e9e4d6','#c4bda8','#8c8570','#4e4a3c'],{seg:5});
+    kit.draw();
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(const side of [-1,1]){
+      const [x,y]=world(head[0]+.07,side*.17,head[2]+.12);
+      const g=ctx.createRadialGradient(x,y,0,x,y,scale*.25*size);
+      g.addColorStop(0,glow+'e0');g.addColorStop(1,glow+'00');
+      ctx.fillStyle=g;ctx.fillRect(x-scale*.25*size,y-scale*.25*size,scale*.5*size,scale*.5*size);
+    }
+    if(p.raise>0){
+      const [mx,my]=world(head[0]+.45,0,head[2]-.1-jaw*.5);
+      const g=ctx.createRadialGradient(mx,my,0,mx,my,scale*.5*size);
+      g.addColorStop(0,(phase2?'#ffd0c0':'#e0fbff')+'f0');g.addColorStop(1,(phase2?'#ff5a46':'#3ac8e8')+'00');
+      ctx.fillStyle=g;ctx.fillRect(mx-scale*.5*size,my-scale*.5*size,scale*size,scale*size);
+    }
+    ctx.restore();
+    ctx.save();
+    const [bx,by]=world(pts[0][0],0,0);
+    ctx.strokeStyle='#e9fbff';ctx.lineWidth=Math.max(1,scale*.035);
+    for(let k=0;k<3;k++){
+      const t=(time*.7+k/3)%1;
+      ctx.globalAlpha=(1-t)*.8;
+      ctx.beginPath();ctx.ellipse(bx,by,scale*(.45+t*1.1)*size,scale*(.2+t*.5)*size,0,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.fillStyle='#e9fbff';
+    for(let k=0;k<14;k++){
+      const t=(time*1.4+k/14)%1,a=k*2.4;
+      const [x,y]=world(pts[1][0]+Math.cos(a)*.35,Math.sin(a)*.35,pts[1][2]*(1-t));
+      ctx.globalAlpha=(1-t)*.8;
+      ctx.beginPath();ctx.ellipse(x,y,scale*.02*size,scale*.04*size,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+    if(phase2) this.halo(spot,2*size,1.8*size,'#ff5a46',.18+.06*Math.sin(time*5));
+  }
 }
 
 // src/biome-art.js
