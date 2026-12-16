@@ -8,8 +8,8 @@ const root = new URL('../', import.meta.url);
 const read = file => readFile(new URL(file, root), 'utf8');
 const check = process.argv.includes('--check');
 const modules = [
-  'data', 'math', 'controls', 'landscape', 'cartography', 'save-store', 'audio', 'world', 'debris-art', 'eye-encounter', 'companion', 'bestiary', 'combat', 'weapon-models', 'item-art', 'interface',
-  'world-reveal', 'frontier', 'lighting', 'surface', 'ability-art', 'passage-art', 'rift-art', 'world-art', 'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'main'
+  'data', 'math', 'controls', 'landscape', 'cartography', 'save-store', 'audio', 'world', 'debris-art', 'eye-encounter', 'companion', 'bestiary', 'combat', 'weapon-models', 'item-art', 'playtest-archive', 'interface',
+  'world-reveal', 'frontier', 'lighting', 'surface', 'ability-art', 'passage-art', 'rift-art', 'world-art', 'renderer', 'terrain', 'characters', 'glyphs', 'eye', 'game', 'playtest-policy', 'playtest-navigation', 'playtest-state', 'playtest-runner', 'main'
 ];
 
 const [template, css, ...sources] = await Promise.all([

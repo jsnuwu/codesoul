@@ -443,3 +443,22 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
   .encounter-title{top:clamp(98px,27dvh,218px);width:min(88vw,370px)}
 }
 @media(prefers-reduced-motion:reduce){.encounter-title[data-kind],.encounter-title::after{animation:none}}
+.start-playtest{display:block;margin:10px auto 0;min-height:44px;padding:8px 17px;border:1px solid #79988b;background:#223834;color:#e5f5e5}
+.start-playtest:hover{background:#344f48}
+#menuContent.playtest-panel{grid-template-columns:minmax(0,1fr)}
+.playtest-frame{display:block;width:100%;max-width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
+.playtest-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.playtest-report h3{margin:12px 0 4px;color:#edcf9f;font-size:15px}
+.playtest-report ul{margin:0 0 11px;padding-left:22px;color:#e0e7dd;overflow-wrap:anywhere}
+.playtest-report details{margin-bottom:10px}
+.playtest-selectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:8px}
+.playtest-selectors label{display:grid;gap:4px;min-width:0;color:#d5c6aa;font-size:13px}
+.playtest-comparison{width:100%;margin-bottom:16px;border-collapse:collapse;table-layout:fixed;font-size:clamp(11px,2.4vw,14px)}
+.playtest-comparison caption{text-align:left;padding:6px 0;color:#edcf9f;font-weight:600}
+.playtest-comparison td,.playtest-comparison th{padding:7px 6px;border-bottom:1px solid #485b53;text-align:left;overflow-wrap:anywhere}
+.playtest-comparison thead th{background:#21332f;color:#f1e4ce}
+.playtest-comparison th:first-child{width:43%}
+.playtest-panel select{width:100%;padding:8px;color:#f1e4ce;background:#18282c;border:1px solid #65786d}
+body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchControls,body[data-playtest-frame] .controls{display:none!important}
+#result[data-death] .start-playtest{display:none}
+.playtest-log{max-height:19rem;overflow:auto;padding:8px 10px 8px 48px;background:#0e171c;color:#c6ddd1;font-size:12px;overflow-wrap:anywhere}

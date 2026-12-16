@@ -2,6 +2,7 @@ import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
+import { PlaytestPanel } from './playtest-archive.js';
 import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, endings, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
@@ -1208,6 +1209,7 @@ export class GameInterface {
     const ui = this;
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
+    if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
     if(type!=='bag') ui.discardPending=null;
     if(type!=='bindings') game.input.capture=null;
     game.input.closePadText();
@@ -1229,12 +1231,12 @@ export class GameInterface {
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       finale:'Das letzte Licht',epilogue:'Epilog',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
-      homecoming:'Rückkehr'}[type];
+      playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       finale:'finale-panel',epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
-      homecoming:'homecoming-panel'}[type];
+      playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
     ui.menuContent.replaceChildren();
     if(type==='restart'){
       ui.menuDetail.textContent='Beginne wieder auf Stufe 1 mit der Startausrüstung.';
@@ -1248,6 +1250,8 @@ export class GameInterface {
       ui.drawBindings();
     }else if(type==='saves'){
       ui.drawSaves();
+    }else if(type==='playtest'){
+      (ui.playtest??=new PlaytestPanel(ui)).draw();
     }else if(type==='homecoming'){
       ui.drawHomecoming();
     }else if(type==='finale'){
@@ -1461,6 +1465,7 @@ export class GameInterface {
     };
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
     document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
+    document.querySelector('.start-playtest').onclick=()=>this.showMenu('playtest');
   }
 
   showWelcome(complete) {
