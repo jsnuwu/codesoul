@@ -216,6 +216,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
+    finaleFading:game.combat.eyeFinale.stage==='fade',
     danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),

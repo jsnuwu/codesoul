@@ -194,6 +194,17 @@ export function chooseAction(state,plan,strategy='weiter'){
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
+  if(plan.mode==='campaign' && state.area==='sanctum' && state.defeated.includes('eye-keeper')){
+    if(state.finaleFading) return playtestWaitAction('Auf die Treppe zur Herzkammer warten',160);
+    const stair=[...exits,...state.bearings].find(exit=>exit.destination==='heart' && !exit.locked);
+    if(stair?.navigation?.reachable){
+      const label='Übergang nach '+stair.label;
+      if(playtestDistance(player,stair)<.88)
+        return playtestPress(label,['e'],340,'travel',stair.destination);
+      const distance=playtestDistance(player,stair.navigation.step??stair);
+      return playtestMove(state,stair,plan,label,{ms:Math.min(135,Math.max(45,distance/.0041)),precise:true});
+    }
+  }
   if(state.danger?.kind==='armSweep' && state.danger.remaining<=.26 && player.stamina>=27){
     const angle=state.danger.angle+Math.PI*.5;
     return playtestMove(state,{x:player.x+Math.cos(angle)*2,y:player.y+Math.sin(angle)*2},plan,
