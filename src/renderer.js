@@ -111,7 +111,7 @@ export class SceneRenderer {
       })})),
       {x:0,y:-10.8,draw:()=>venue.bar({x:0,y:-10.8},{turn:Math.PI/2,length:7})},
       ...[-2.4,0,2.4].map((x,i)=>({x,y:-11.6,draw:()=>this.cachedProp('barkeeper',{x,y:-11.6},()=>venue.barkeeper({x,y:-11.6},{turn:Math.PI/2}))})),
-      ...[-2.4,-.8,.8,2.4].map((x,i)=>person(x,-9.9,-Math.PI/2,i+2)),
+      ...[-2.6,-1.3,1.3,2.6].map((x,i)=>person(x,-9.9,-Math.PI/2,i+2)),
       ...[[-10,'b'],[-3.4,'b'],[3.4,'r'],[10,'r']].flatMap(([x,kind],k)=>[
         {x,y:-7.6,draw:()=>this.cachedProp('croupier',{x,y:-7.6},()=>venue.croupier({x,y:-7.6},{turn:Math.PI/2}))},
         ...[-.7,.7].map((o,i)=>person(x+o,-5.4,-Math.PI/2,k*3+i))
@@ -800,7 +800,21 @@ export class SceneRenderer {
       combat.eyeFinale.drawLasers();
       this.ctx.globalAlpha=1;
     }
-    if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
+    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
+    if(!this.riftSplit.draw(combat.riftWake,ratio)){
+      const display=sceneRenderer.display;
+      if(tipsy>0){
+        const {width:cw,height:ch}=sceneRenderer.scene,t=game.time;
+        display.save();
+        display.translate(cw/2,ch/2);
+        display.rotate(Math.sin(t*1.3)*.025*tipsy);
+        display.translate(-cw/2,-ch/2);
+        display.drawImage(sceneRenderer.scene,0,0);
+        display.globalAlpha=.32*tipsy;
+        display.drawImage(sceneRenderer.scene,Math.sin(t*2.1)*16*tipsy,Math.cos(t*1.7)*7*tipsy);
+        display.restore();
+      }else display.drawImage(sceneRenderer.scene,0,0);
+    }
     if(this.gpuEffects && game.profile.effectStrength>0 && !quietBossFall?.matches){
       try{this.gpuEffects.draw(this,dt,ratio);}catch{this.gpuEffects.destroy();this.gpuEffects=null;}
     }

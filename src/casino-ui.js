@@ -1,7 +1,7 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
-import { drawRouletteWheel, drawRouletteBoard, rouletteOrder } from './hud-art.js';
+import { drawRouletteWheel, rouletteOrder } from './hud-art.js';
 import { createRoot } from 'react-dom/client';
-import { blackjackValue, casinoAction, casinoWager } from './casino.js';
+import { barDrinks, blackjackValue, casinoAction, casinoWager, rouletteColor } from './casino.js';
 
 const colorNames={red:'Rot',black:'Schwarz',green:'Null'};
 const card=({rank,suit})=>rank+suit;
@@ -47,19 +47,13 @@ function RouletteWheel({result,onDone}){
   return h('canvas',{ref:canvas,className:'roulette-wheel','aria-hidden':'true'});
 }
 
-function RouletteBoard({highlight}){
-  const canvas=useRef(null);
-  useEffect(()=>{
-    const node=canvas.current;
-    if(!node) return;
-    const ratio=Math.min(2,devicePixelRatio||1);
-    const width=node.clientWidth||300;
-    node.width=width*ratio;node.height=width*.36*ratio;
-    const ctx=node.getContext('2d');
-    ctx.setTransform(ratio,0,0,ratio,0,0);
-    drawRouletteBoard(ctx,width*.04,width*.03,width*.92,{highlight});
-  },[highlight]);
-  return h('canvas',{ref:canvas,className:'roulette-board','aria-hidden':'true'});
+function RouletteBoard({highlight,disabled,tableButton}){
+  const cell=(n,extra='')=>tableButton('n'+n,String(n),disabled,'roulette-cell '+rouletteColor(n)+(n===highlight?' hit':'')+extra);
+  return h('div',{className:'roulette-board'},
+    h('div',{className:'roulette-zero'},cell(0)),
+    h('div',{className:'roulette-grid'},[0,1,2].flatMap(row=>Array.from({length:12},(_,col)=>col*3+3-row)).map(n=>cell(n))),
+    h('div',{className:'roulette-outside'},[['d1','1–12'],['d2','13–24'],['d3','25–36'],['low','1–18'],['even','Gerade'],
+      ['red','Rot'],['black','Schwarz'],['odd','Ungerade'],['high','19–36']].map(([id,label])=>tableButton(id,label,disabled,'roulette-out '+id))));
 }
 
 function RouletteTable({world,coins,tableButton,colorNames,winText}){
@@ -69,22 +63,24 @@ function RouletteTable({world,coins,tableButton,colorNames,winText}){
   const spinning=roulette && roulette!==shown;
   return h('section',{className:'casino-table roulette-table','aria-label':'Roulettetisch'},
     h(RouletteWheel,{result:roulette!==first.current?roulette:null,onDone:()=>setShown(roulette)}),
-    h(RouletteBoard,{highlight:spinning?null:shown?.number??null}),
-    h('output',{'aria-live':'polite'},spinning?'Die Kugel rollt …':shown?
-      shown.number+' · '+colorNames[shown.color]+' · '+winText(shown.payout):'Setze auf eine Farbe oder die Null.'),
+    h('output',{'aria-live':'polite'},spinning?'Die Kugel rollt … Einsatz auf '+roulette.bet:shown?
+      shown.number+' · '+colorNames[shown.color]+' · Einsatz auf '+shown.bet+' · '+winText(shown.payout):'Tippe auf eine Zahl oder ein Feld. Zahl zahlt 36-fach.'),
     !spinning && shown?h('p',null,'Gast setzte auf '+colorNames[shown.guest]+(shown.guestWon?' und gewinnt.':'.')):null,
-    h('div',{className:'casino-actions'},Object.entries(colorNames).map(([id,name])=>
-      tableButton(id,name,coins<casinoWager||spinning))));
+    h(RouletteBoard,{highlight:spinning?null:shown?.number??null,disabled:coins<casinoWager||spinning,tableButton}));
 }
 
 function CasinoTable({site,world,coins,play}){
   const round=world.blackjack;
   const roulette=world.roulette;
-  const tableButton=(id,label,disabled=false)=>h('button',{
-    type:'button',key:id,disabled,'data-casino-action':id,onClick:()=>play(id)
+  const tableButton=(id,label,disabled=false,className)=>h('button',{
+    type:'button',key:id,disabled,className,'data-casino-action':id,onClick:()=>play(id)
   },label);
   const winText=payout=>payout?('Auszahlung: '+payout+' Taler'):'Einsatz verloren';
   if(site.casino==='roulette') return h(RouletteTable,{world,coins,tableButton,colorNames,winText});
+  if(site.casino==='bar') return h('section',{className:'casino-table bar-menu','aria-label':'Bar'},
+    h('p',null,'Ein Drink füllt Ausdauer auf. Danach dreht sich die Welt ein bisschen.'),
+    h('div',{className:'casino-actions'},Object.entries(barDrinks).map(([id,drink])=>
+      tableButton(id,drink.name+' · '+drink.price+' Taler · +'+drink.stamina+' AP',coins<drink.price))));
   const hand=(name,cards,hidden=false)=>h('div',{className:'casino-hand'},
     h('strong',null,name+(hidden?'':' · '+blackjackValue(cards))),
     h('div',{className:'casino-cards'},cards.map((entry,i)=>h('span',{
@@ -103,11 +99,12 @@ function CasinoTable({site,world,coins,play}){
 export function mountCasinoTable(node,game,site){
   const root=createRoot(node);
   const render=()=>{
-    game.ui.menuDetail.textContent=game.profile.coins+' Taler · Einsatz '+casinoWager;
+    game.ui.menuDetail.textContent=game.profile.coins+' Taler'+(site.casino==='bar'?'':' · Einsatz '+casinoWager);
     root.render(h(CasinoTable,{
       site,world:game.world,coins:game.profile.coins,
       play:action=>{
         if(casinoAction(game.world,site,action)){
+          if(site.casino==='bar') return;
           game.audio.play('reel');
           render();
         }

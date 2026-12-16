@@ -490,7 +490,8 @@ export const areas = [
     {id:'casino-roulette',name:'Roulette',x:6.5,y:-6.6,casino:'roulette'},
     {id:'casino-roulette-west',name:'Roulette',x:3.4,y:-6.6,casino:'roulette'},
     {id:'casino-roulette-east',name:'Roulette',x:10,y:-6.6,casino:'roulette'},
-    {id:'casino-slots-east',name:'Spielautomat',x:3.6,y:6.4,casino:'slots'}
+    {id:'casino-slots-east',name:'Spielautomat',x:3.6,y:6.4,casino:'slots'},
+    {id:'casino-bar',name:'Bar',x:0,y:-9.95,casino:'bar'}
   ],treasure:[],encounter:[]},
   {id:'webwood',name:'Spinnenhain',optional:true,underground:true,side:true,entry:{x:0,y:-12.9},
     shrine:{x:1.6,y:-11.2},sites:[

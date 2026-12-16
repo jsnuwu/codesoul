@@ -593,7 +593,19 @@ export class CharacterRenderer {
       kit.line([[elbow[0]+(hand[0]-elbow[0])*.55,elbow[1]+(hand[1]-elbow[1])*.55,elbow[2]+(hand[2]-elbow[2])*.55+.06],
         [elbow[0]+(hand[0]-elbow[0])*.55,elbow[1]+(hand[1]-elbow[1])*.55,elbow[2]+(hand[2]-elbow[2])*.55-.06]],leather[1],.012,{halo:false});
       kit.blob(hand,heavy?.075:.062,heavy?.068:.056,heavy?.066:.054,light?leather:plate,{seg:8});
-      if(lift && (side===1 || use.id==='heal') && use.id==='focus'){
+      if(lift && side===1 && use.drink==='beer'){
+        const rise=.16*(1-.67*lift),tilt=.14*lift;
+        kit.limb([hand[0]-tilt*.2,hand[1],hand[2]+.02],[hand[0]-tilt,hand[1],hand[2]+rise+.08],.075,.07,['#ffd36a','#e6a93a','#a8711c','#5c3a0a']);
+        kit.blob([hand[0]-tilt,hand[1],hand[2]+rise+.1],.07,.07,.035,['#ffffff','#f4efe2','#d9d2bf','#9a927e']);
+        kit.limb([hand[0]-tilt*.2,hand[1]+.07,hand[2]+.04],[hand[0]-tilt*.6,hand[1]+.1,hand[2]+rise],.018,.018,['#f6f1e4','#d9d2bf','#a8a08a','#6a6452']);
+      }else if(lift && side===1 && use.drink==='cocktail'){
+        const rise=.16*(1-.67*lift),tilt=.14*lift;
+        const top=[hand[0]-tilt,hand[1],hand[2]+rise+.1];
+        kit.limb([hand[0]-tilt*.2,hand[1],hand[2]],[hand[0]-tilt*.5,hand[1],hand[2]+rise*.5],.012,.012,['#ffffff','#dff6ff','#9fd0e8','#5a8aa3']);
+        kit.lathe([hand[0]-tilt*.5,hand[1],hand[2]+rise*.5],top,[[0,.01],[1,.07]],['#ff9ac8','#ff5fa8','#c8327a','#6a1240'],{seg:10});
+        kit.limb(top,[top[0]+.02,top[1]+.05,top[2]+.09],.006,.006,['#9a7a4a','#7a5a30','#5a3e1a','#2e1e0a']);
+        kit.lathe([top[0]+.02,top[1]+.05,top[2]+.09],[top[0]+.02,top[1]+.05,top[2]+.11],[[0,.06],[1,0]],['#7dff6a','#4ac83a','#2a8a22','#124a10'],{seg:8});
+      }else if(lift && (side===1 || use.id==='heal') && use.id==='focus' && !use.drink){
         const rise=.16*(1-.67*lift),tilt=.14*lift;
         kit.limb([hand[0]-tilt*.2,hand[1],hand[2]+.04],[hand[0]-tilt,hand[1],hand[2]+rise+.06],.06,.05,['#a9e8c4','#7cc59b','#52836a','#2f5a45']);
         kit.blob([hand[0]-tilt,hand[1],hand[2]+rise+.08],.03,.03,.03,['#e9fff0','#c4e7d2','#94d6ac','#52836a']);

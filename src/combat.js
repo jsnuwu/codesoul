@@ -1,3 +1,4 @@
+import { barDrinks } from "./casino.js";
 import { enemyMoves, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
@@ -234,6 +235,14 @@ export class Combat {
           game.ui.notify('Der Kohlenfuchs ist außer Reichweite');
           return;
         }
+      }else if(use.drink){
+        const drink=barDrinks[use.drink];
+        game.stamina=Math.min(game.maxEnergy(),game.stamina+drink.stamina);
+        const left=Math.max(0,(game.drunk?.until??0)-game.time);
+        game.drunk={until:game.time+Math.min(60,left+drink.drunk),start:game.time};
+        game.audio.play('drink');
+        game.ui.notify(drink.name+' · Prost!');
+        return;
       }else if(use.id==='heal'){
         game.player.hp=Math.min(game.maxLife(),game.player.hp+amount);
         this.smokeTime=3.5;
@@ -250,7 +259,7 @@ export class Combat {
   finishItem() {
     const use=this.usingItem;
     this.usingItem=null;
-    if(use?.id!=='focus' || !use.committed) return;
+    if(use?.id!=='focus' || !use.committed || use.drink) return;
     const {aim,player,time}=this.game;
     const forwardX=Math.cos(aim), forwardY=Math.sin(aim);
     this.emptyCans.push({
@@ -1083,7 +1092,8 @@ export class Combat {
     const ice=game.foes.find(foe=>foe.frostField)?.frostField;
     const frozen=ice && frostFieldAt(ice,game.player.x,game.player.y);
     if((dx || dy) && !game.attack && !game.roll && !combat.riftCast){
-      game.aim=Math.atan2(dy,dx)-Math.PI/4;
+      const tipsy=game.drunk && game.drunk.until>game.time?Math.min(1,(game.drunk.until-game.time)/10):0;
+      game.aim=Math.atan2(dy,dx)-Math.PI/4+tipsy*.45*Math.sin(game.time*1.7)*Math.sin(game.time*.63+1);
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
