@@ -124,11 +124,14 @@ function playtestCombat(state,plan,nearest,threat){
   if(talents.includes('pulse') && abilities.pulse===0 && player.stamina>=50 && gap<2.6 &&
      state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
     return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
-  const reserve=nearest.windup||nearest.boss?rollCost:12;
-  if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+(nearest.opening>0?0:reserve))
+  const reserve=nearest.opening>0?0:nearest.windup||nearest.boss?rollCost:12;
+  if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+reserve)
     return playtestPress(nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],150);
-  if(player.stamina<weapon.cost+reserve && gap<3.1)
+  if(player.stamina<weapon.cost+reserve && gap<3.1){
+    if(plan.tuning.rush && (nearest.opening>.24 || gap>weapon.reach+.45))
+      return playtestWaitAction('Ausdauer im sicheren Abstand erholen',160);
     return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Ausdauer mit Abstand erholen');
+  }
   return playtestMove(state,nearest,plan,planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
 }
 
@@ -195,7 +198,12 @@ export function chooseAction(state,plan,strategy='weiter'){
   }
   if(state.danger?.kind==='armSweep' && state.danger.remaining<.60)
     return playtestWaitAction('Auf den Armschlag warten',85);
-  if(state.danger && state.danger.kind!=='armSweep'){
+  if(state.danger?.kind==='foundry'){
+    const bank=state.danger.safe.filter(point=>point.navigation.reachable)
+      .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
+    if(bank) return playtestMove(state,bank,plan,'Von der glühenden Gussrinne wegtreten',{ms:150,precise:true});
+  }
+  if(state.danger && !['armSweep','foundry'].includes(state.danger.kind)){
     if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
@@ -265,8 +273,10 @@ export function chooseAction(state,plan,strategy='weiter'){
     essential.unshift(...tables);
   }
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
-  const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
-    !essential.some(goal=>goal.id===site.id) && !site.casino && !site.finale && !site.quest && !site.blocked)]
+  const nearbySupplies=chests.filter(chest=>chest.id===state.nearby.chest ||
+    (state.stock.heal<2 && playtestDistance(player,chest)<3.2));
+  const optional=(tuning.rush?nearbySupplies:[...chests,...sites.filter(site=>!site.known &&
+    !essential.some(goal=>goal.id===site.id) && !site.casino && !site.finale && !site.quest && !site.blocked)])
     .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const candidates=plan.mode==='explore'

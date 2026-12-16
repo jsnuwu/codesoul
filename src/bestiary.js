@@ -320,6 +320,18 @@ function drawSluiceSurge(game,move,active){
   ctx.restore();
 }
 
+function foundryChannel(point){
+  return foundryChannels.find(({from,to,y})=>
+    point.x>=from && point.x<=to && Math.abs(point.y-y)<=channelWidth);
+}
+
+export function foundryFooting(point){
+  const channel=foundryChannel(point);
+  if(!channel) return [];
+  return [-1,1].map(side=>({x:point.x,y:channel.y+side*(channelWidth+.45)}))
+    .filter(at=>!foundryChannel(at));
+}
+
 export function updateFoundryFloor(combat,foe,dt){
   if(foe.foundryAge===undefined) return;
   foe.foundryAge+=dt;
@@ -328,9 +340,7 @@ export function updateFoundryFloor(combat,foe,dt){
   if(foe.foundryTick>0) return;
   foe.foundryTick=.72;
   for(const victim of combat.defenders()){
-    const inChannel=foundryChannels.some(({from,to,y})=>
-      victim.x>=from && victim.x<=to && Math.abs(victim.y-y)<=channelWidth);
-    if(inChannel) combat.enemyHit(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
+    if(foundryChannel(victim)) combat.enemyHit(victim,14,'#ffc586',facing(victim,foe),'Glühende Gussrinne');
   }
 }
 

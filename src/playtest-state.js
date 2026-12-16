@@ -1,4 +1,5 @@
 import { areas, armorItems, activeArmorSet, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { foundryFooting } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -168,6 +169,9 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       return {x:dive.x+Math.cos(angle)*radius,y:dive.y+Math.sin(angle)*radius};
     }).filter(point=>world.insideArena(point,room,.36)).map(point=>target(point,.40))
   }:null;
+  const heated=game.foes.some(foe=>foe.kind==='founder' && foe.hp>0 && foe.foundryAge!==undefined);
+  const banks=heated?foundryFooting(player).filter(point=>world.insideArena(point,room,.25)):[];
+  const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:null;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
@@ -199,7 +203,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
-    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger,
+    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
       ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
