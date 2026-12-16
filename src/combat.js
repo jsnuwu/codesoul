@@ -392,6 +392,7 @@ export class Combat {
     if(actor!==game.player && !game.world.sameCombatSpace(actor)) return;
     const flight=actor.kind==='dragon' && actor.intent?.kind==='frostDive' && actor.intent.age/actor.intent.duration;
     if(flight>.06 && flight<.94) return;
+    if(actor.kind==='sluicewarden' && (actor.rise??1)<.55) return;
     if(actor===this.companion.actor){
       this.companion.hurt(damage);
       return;

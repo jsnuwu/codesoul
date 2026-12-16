@@ -56,6 +56,48 @@ export class SceneRenderer {
     this.lastDraw = -Infinity;
   }
 
+  casinoScenery(){
+    const terrain=this.game.terrain,venue=this.venue,time=this.game.time;
+    const wall=['#3a2140','#2a1730','#1c0f22','#0e0712'];
+    const gold=['#f3d38a','#c99a4a','#8a6424','#4a3410'];
+    const items=[
+      {x:0,y:-7.35,draw:()=>terrain.block(-8.1,-7.38,0,16.2,.22,2.6,wall)},
+      {x:-8.05,y:0,draw:()=>terrain.block(-8.12,-7.25,0,.24,15,1.4,wall)},
+      {x:8.05,y:0,draw:()=>terrain.block(7.98,-7.25,0,.24,15,.6,wall)},
+      ...[-1,1].map(side=>({x:side*4.8,y:7.8,draw:()=>terrain.block(side>0?1.38:-8.02,7.66,0,6.64,.25,.45,wall)})),
+      {x:0,y:8.43,draw:()=>venue.casinoDoor({x:0,y:8.43})},
+      {x:-2.1,y:7.3,draw:()=>venue.bouncer({x:-2.1,y:7.3},{turn:-Math.PI/2})},
+      {x:2.1,y:7.3,draw:()=>venue.bouncer({x:2.1,y:7.3},{turn:-Math.PI/2})},
+      {x:-4.2,y:-7.1,draw:()=>venue.neonWall({x:-4.2,y:-7.1},{label:'JACKPOT',length:3.4,color:'#ffd84a'})},
+      {x:0,y:-7.1,draw:()=>venue.neonWall({x:0,y:-7.1},{label:'CASINO',length:4})},
+      {x:4.2,y:-7.1,draw:()=>venue.neonWall({x:4.2,y:-7.1},{label:'ROULETTE',length:3.4,color:'#ff4fd8'})},
+      {x:-2.3,y:-5.9,draw:()=>venue.bar({x:-2.3,y:-5.9},{turn:Math.PI/2,length:3.6})},
+      {x:-2.3,y:-6.6,draw:()=>venue.barkeeper({x:-2.3,y:-6.6},{turn:Math.PI/2})},
+      ...[-3.6,-1.2].map((x,i)=>({x,y:-5.2,draw:()=>venue.gambler({x,y:-5.2},{turn:-Math.PI/2,hat:i===0,cheer:Math.max(0,Math.sin(time*1.3+i*2))})})),
+      ...[-1,1].flatMap(side=>[-2.8,1.2,4.6].map(y=>({x:side*5.4,y,draw:()=>{
+        const kit=this.venue.kit({x:side*5.4,y},0,30);
+        kit.lathe([0,0,0],[0,0,2.8],[[0,.24],[.08,.2],[.9,.18],[1,.26]],wall,{seg:10});
+        kit.lathe([0,0,2.6],[0,0,2.9],[[0,.22],[1,.3]],gold,{seg:10});
+        kit.lathe([0,0,.25],[0,0,.32],[[0,.23],[1,.23]],gold,{seg:10});
+        kit.draw();
+      }}))),
+      ...[-5.8,-4.4,-3,3,4.4,5.8].map((y,i)=>({x:-7.45,y,draw:()=>venue.slotMachine({x:-7.45,y},{turn:0,spinning:(time*.7+i*.37)%3<.6})})),
+      ...[-5.8,-4.4,-3,3,4.4,5.8].map((y,i)=>({x:7.45,y,draw:()=>venue.slotMachine({x:7.45,y},{turn:Math.PI,spinning:(time*.6+i*.53)%3<.6})})),
+      ...[[-6.6,-4.4,0],[7,3,Math.PI],[-6.6,4.4,0]].map(([x,y,turn],i)=>({x,y,draw:()=>venue.gambler({x,y},{turn,hat:false,shades:i===1,cheer:(time*.7+i*.37)%3<.6?1:0})})),
+      {x:-5.4,y:1.55,draw:()=>venue.gambler({x:-5.4,y:1.55},{turn:-Math.PI/2})},
+      {x:-1.05,y:-2.4,draw:()=>venue.gambler({x:-1.05,y:-2.4},{bowtie:true,cheer:this.game.world.blackjack?.finished?1:0})},
+      {x:1.7,y:-2.6,draw:()=>venue.gambler({x:1.7,y:-2.6},{turn:Math.PI,vest:['#2f5c4a','#22443a','#16302a','#0b1a16']})},
+      {x:.7,y:-3.15,draw:()=>venue.croupier({x:.7,y:-3.15},{turn:Math.PI/2})},
+      {x:.2,y:-1.7,draw:()=>venue.chipStack({x:.2,y:-1.7},{stacks:4})},
+      {x:6.45,y:1.15,draw:()=>venue.gambler({x:6.45,y:1.15},{turn:Math.PI,shades:true})},
+      {x:4.3,y:1.25,draw:()=>venue.gambler({x:4.3,y:1.25},{turn:0,coat:['#c9a24a','#9c7a30','#6c5220','#3a2a0e']})},
+      {x:5.3,y:-.54,draw:()=>venue.croupier({x:5.3,y:-.54},{turn:Math.PI/2})},
+      {x:5.9,y:.9,draw:()=>venue.chipStack({x:5.9,y:.9},{stacks:5})},
+      ...[[-3.2,1],[0,1],[3.2,1],[0,-4.2]].map(([x,y])=>({x,y,draw:()=>venue.chandelier({x,y},{height:2.6})}))
+    ];
+    return items;
+  }
+
   drawCasinoProp(site){
     if(site.casino==='slots') this.venue.slotMachine(site,{spinning:this.game.world.machineUntil>this.game.time});
     if(site.casino==='blackjack') this.venue.blackjackTable(site,{cards:this.game.world.blackjack?.player.length??4});
@@ -462,26 +504,11 @@ export class SceneRenderer {
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
-      ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:6.4,y:9.55,draw:()=>{
-        this.venue.casinoDoor({x:6.4,y:9.72},{turn:0});
-        this.venue.casinoSign({x:4.7,y:8.2},{turn:0});
+      ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:9.55,draw:()=>{
+        this.venue.casinoDoor({x:-8.6,y:9.72},{turn:0});
+        this.venue.casinoSign({x:-6.7,y:8.2},{turn:.9});
       }}]:[]),
-      ...(game.area().venue?[
-        {x:0,y:-7.35,draw:()=>terrain.block(-8.1,-7.38,0,16.2,.22,1.12,['#77596f','#573c55','#312537'])},
-        {x:-8.05,y:0,draw:()=>terrain.block(-8.12,-7.25,0,.24,15,.74,['#694f65','#4f3650','#2b2535'])},
-        {x:8.05,y:0,draw:()=>terrain.block(7.98,-7.25,0,.24,15,.34,['#694f65','#4f3650','#2b2535'])},
-        ...[-1,1].map(side=>({x:side*4.8,y:7.8,draw:()=>terrain.block(side>0?1.38:-8.02,7.66,0,6.64,.25,.35,
-          ['#694f65','#4f3650','#2b2535'])})),
-        {x:0,y:8.43,draw:()=>this.venue.casinoDoor({x:0,y:8.43})},
-        {x:0,y:1,draw:()=>this.venue.chandelier({x:0,y:1})},
-        {x:-1.6,y:-6.4,draw:()=>this.venue.bar({x:-1.6,y:-6.4},{length:4.5})},
-        {x:0,y:-7.1,draw:()=>this.venue.neonWall({x:0,y:-7.1},{label:'CASINO',length:4})},
-        {x:-5.4,y:1.55,draw:()=>this.venue.gambler({x:-5.4,y:1.55},{turn:-Math.PI/2})},
-        {x:-1.05,y:-2.4,draw:()=>this.venue.gambler({x:-1.05,y:-2.4},{bowtie:true})},
-        {x:.7,y:-3.15,draw:()=>this.venue.croupier({x:.7,y:-3.15},{turn:Math.PI/2})},
-        {x:6.45,y:1.15,draw:()=>this.venue.gambler({x:6.45,y:1.15},{turn:Math.PI,shades:true})},
-        {x:5.3,y:-.54,draw:()=>this.venue.croupier({x:5.3,y:-.54},{turn:Math.PI/2})}
-      ]:[]),
+      ...(game.area().venue?this.casinoScenery():[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},
         ...[{x:-3.5,y:-3.25},{x:7.7,y:-7.9},{x:8.9,y:5.7}].map(spot=>({...spot,draw:()=>{
           if(!this.basaltSprite.naturalWidth) return;

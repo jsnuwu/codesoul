@@ -11,10 +11,19 @@ const huntPatterns={
   dragon:{name:'Der Frost bricht auf',color:'#b8eeff',
     attacks:[{kind:'fan',name:'Drachenfeuer',length:8.2,arc:.40,damage:44,time:1.38},
       {kind:'circles',name:'Flügelschlag',radius:2,damage:34,time:1.15}]},
-  rootwarden:{name:'Die Wurzeln erwachen',color:'#efd48d',
-    attacks:[{kind:'lane',length:5.7,width:.65,damage:25,time:.90},
-      {kind:'circles',radius:1.37,damage:31,time:1.02}]},
-  sluicewarden:{name:'Der Pegel steigt · Zwei Rinnen laufen gleichzeitig voll',color:'#9de4d8'},
+  rootwarden:{name:'Die Wurzeln erwachen · Der Boden bricht überall auf',color:'#efd48d',
+    attacks:[{kind:'lane',name:'Wurzelpeitsche',length:6.4,width:.7,damage:34,time:1.0},
+      {kind:'circles',name:'Dornenstoß',radius:1.4,damage:36,time:1.05},
+      {kind:'ring',name:'Wurzelring',radius:4.4,inner:1.7,damage:40,time:1.25},
+      {kind:'fan',name:'Rankenhieb',length:4.2,arc:.8,damage:32,time:.85},
+      {kind:'circles',name:'Wurzelfeld',radius:1.25,damage:38,time:1.3,field:true}]},
+  reedwarden:{name:'Die Schilfwache hebt die Flut · Das Schilf wird scharf',color:'#a8e6c8',
+    attacks:[{kind:'lane',name:'Schilfspeere',length:7,width:.7,damage:36,time:1.05},
+      {kind:'fan',name:'Sensenwind',length:4.6,arc:.75,damage:34,time:.9},
+      {kind:'circles',name:'Flutsäulen',radius:1.35,damage:38,time:1.1},
+      {kind:'ring',name:'Schilfwirbel',radius:4.2,inner:1.5,damage:40,time:1.3},
+      {kind:'core',name:'Sturzflut',radius:2.6,damage:44,time:1.2}]},
+  sluicewarden:{name:'Die Seeschlange färbt sich rot · Sie taucht schneller',color:'#9de4d8'},
   founder:{name:'Die Glocke glüht · Achte auf den freien Innenkreis',color:'#ffc58b',
     attacks:[{kind:'lane',name:'Hammerbahn',length:6.4,width:.84,damage:33,time:1.03},
       {kind:'ring',name:'Glockenring',radius:4.15,inner:1.45,damage:38,time:1.19},
@@ -109,6 +118,11 @@ export function updateHuntBoss(combat,foe,dt){
       return;
     }
     foe.recovery=foe.phaseThree?.49:foe.phaseTwo?.59:.92;
+    if(foe.followUp && intent.kind==='lane'){
+      foe.followUp=false;
+      foe.recovery=.18;
+      foe.patternCount=(foe.patternCount??0)+(huntPatterns[foe.kind].attacks.length-((foe.patternCount??0)%huntPatterns[foe.kind].attacks.length))+(foe.kind==='reedwarden'?1:3);
+    }
     if(intent.timing==='held') foe.recovery=.96;
     foe.opening=foe.recovery+.22;
     const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
@@ -120,6 +134,7 @@ export function updateHuntBoss(combat,foe,dt){
         intent.kind==='core'?range<=intent.radius:
         intent.kind==='ring'?range>=intent.inner&&range<=intent.radius:
         intent.kind==='fan'?range<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
+        intent.twin?along>=0 && along<=intent.length && Math.abs(Math.abs(across)-1.1)<=intent.width:
         along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
       if(hit)
         combat.enemyHit(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
@@ -149,8 +164,17 @@ export function updateHuntBoss(combat,foe,dt){
     if((molten && cycle%6===5) || (foe.phaseTwo && !molten && next.kind==='lane' && cycle%2===1)) next=heldHammer;
     else if(next.kind==='lane') next={...next,name:'Schneller Hammerschwung',timing:'quick'};
   }
+  if(foe.kind==='reedwarden' && foe.phaseTwo && cycle%4===3)
+    next={kind:'lane',name:'Doppelte Schilfspeere',length:8,width:.8,damage:42,time:.95,twin:true};
   const angle=facing(foe,target);
   const centers=[{x:target.x,y:target.y}];
+  if(next.field){
+    const count=foe.phaseTwo?6:4;
+    for(let i=0;i<count;i++){
+      const a=i/count*Math.PI*2+cycle;
+      centers.push({x:target.x+Math.cos(a)*2.4,y:target.y+Math.sin(a)*2.4});
+    }
+  }
   if(foe.phaseTwo && next.kind==='circles'){
     const bump=1.69*(cycle%4===1?1:-1);
     centers.push({x:target.x-Math.sin(angle)*bump,y:target.y+Math.cos(angle)*bump});
@@ -160,70 +184,101 @@ export function updateHuntBoss(combat,foe,dt){
   foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration};
   if(molten) foe.hotPattern++;
   else foe.patternCount=cycle+1;
-  game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='rootwarden'?'rootCharge':
+  if((foe.kind==='reedwarden'||foe.kind==='rootwarden') && foe.phaseTwo && next.kind==='lane') foe.followUp=true;
+  game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='rootwarden'||foe.kind==='reedwarden'?'rootCharge':
     next.timing==='held'?'hammerHeld':next.timing==='quick'?'hammerQuick':
       next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
+}
+
+function serpentSpot(game,foe,target){
+  const room=game.world.arena();
+  const [west,north,east,south]=room?.bounds??[foe.x-4,foe.y-4,foe.x+4,foe.y+4];
+  const a=Math.random()*Math.PI*2,d=2.6+Math.random()*1.6;
+  const spot={x:clamp(target.x+Math.cos(a)*d,west+1,east-1),y:clamp(target.y+Math.sin(a)*d,north+1,south-1)};
+  return game.world.blocked(spot.x,spot.y)?{x:foe.x,y:foe.y}:spot;
 }
 
 function updateSluiceBoss(combat,foe,dt){
   const {game}=combat;
   const target=game.player;
   const gap=distance(target,foe);
-  if(gap<7.7) foe.alert=true;
+  if(gap<8.5) foe.alert=true;
   if(!foe.alert) return;
+  foe.rise??=1;
   if(foe.burst){
     foe.burst.age+=dt;
-    if(foe.burst.age>burstTime(foe.burst)) foe.burst=null;
+    if(foe.burst.age>(foe.burst.kind==='wave'?.9:.55)) foe.burst=null;
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
     game.ui.notify(huntPatterns.sluicewarden.name);
   }
+  if(foe.dive){
+    const dive=foe.dive;
+    dive.age+=dt;
+    const t=dive.age/dive.duration;
+    foe.rise=t<.35?1-t/.35:t>.65?(t-.65)/.35:0;
+    if(t>=.5 && !dive.moved){foe.x=dive.x;foe.y=dive.y;dive.moved=true;}
+    if(t>=1){
+      foe.dive=null;
+      foe.rise=1;
+      if(dive.wave) startSerpentMove(game,foe,target,'wave');
+    }
+    return;
+  }
   if(foe.intent){
     const move=foe.intent;
     move.age+=dt;
     if(move.age<move.duration) return;
-    const heavy=move.kind==='sluice';
-    const {from,to,half}=sluiceLanes;
+    const c=Math.cos(move.angle),s=Math.sin(move.angle);
     for(const victim of combat.defenders()){
-      const gap=distance(move,victim);
-      const channel=heavy && victim.y>=from && victim.y<=to && move.lanes.some(x=>Math.abs(victim.x-x)<=half);
-      const swing=gap<move.length && (heavy || gap<.7 || Math.abs(angleDelta(move.angle,facing(move,victim)))<=move.arc);
-      if(channel || swing){
-        const damage=swing?move.damage:foe.phaseTwo?49:37;
-        combat.enemyHit(victim,damage,'#9bdfdc',swing?facing(victim,foe):-Math.PI/2,
-          swing?move.name:'Wasserstoß aus der Schleuse');
-      }
+      const dx=victim.x-move.x,dy=victim.y-move.y;
+      const along=dx*c+dy*s,across=dy*c-dx*s;
+      const hit=move.kind==='core'?Math.hypot(dx,dy)<=move.radius:
+        along>=-.3 && along<=move.length && Math.abs(across)<=move.width;
+      if(hit) combat.enemyHit(victim,move.damage,'#9bdfdc',facing(victim,foe),move.name);
     }
     foe.intent=null;
     foe.burst={...move,age:0};
-    foe.recovery=heavy?1.12:.45;
-    foe.opening=heavy?1.25:.56;
-    game.audio.play(heavy?'sluiceFlood':'sluiceSweep');
+    foe.recovery=move.kind==='wave'?.7:foe.phaseTwo?.45:.7;
+    foe.opening=foe.recovery+.4;
+    foe.moves=(foe.moves??0)+1;
+    game.audio.play(move.kind==='wave'||move.kind==='jet'?'sluiceFlood':'sluiceSweep');
+    if(move.chain){startSerpentMove(game,foe,target,move.chain);foe.recovery=0;}
     return;
   }
   if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
-  if(gap>7.5){
-    game.world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.12:1));
-    foe.step=1;
+  const index=foe.patternCount??0;
+  foe.patternCount=index+1;
+  if(index%3===2 || gap>6.5){
+    const spot=serpentSpot(game,foe,target);
+    const wave=index%6===5 || foe.phaseTwo && index%3===2 && index%2===1;
+    foe.dive={age:0,duration:foe.phaseTwo?1.0:1.5,x:spot.x,y:spot.y,wave};
+    game.audio.play('sluiceRattle',.6);
     return;
   }
-  const index=foe.patternCount??0;
-  const heavy=index%2===0 || gap>4.5;
+  const order=foe.phaseTwo?['bite','jet','coil','bite','jet']:['bite','jet','bite','coil'];
+  startSerpentMove(game,foe,target,order[index%order.length]);
+}
+
+function startSerpentMove(game,foe,target,kind){
   const angle=facing(foe,target);
-  if(heavy){
-    const channel=sluiceLanes.x.reduce((nearest,x,i)=>Math.abs(x-target.x)<Math.abs(sluiceLanes.x[nearest]-target.x)?i:nearest,0);
-    const adjacent=(channel+1)%sluiceLanes.x.length;
-    const lanes=(foe.phaseTwo?[channel,adjacent]:[channel]).map(i=>sluiceLanes.x[i]);
-    foe.intent={kind:'sluice',name:'Schotthieb',x:foe.x,y:foe.y,angle,lanes,length:2.55,
-      damage:53,duration:foe.phaseTwo?1.33:1.24,age:0};
-    for(const x of lanes) game.audio.playAt('sluiceRattle',{x,y:Math.max(sluiceLanes.from,target.y-1.6)},11);
-  }else{
-    foe.intent={kind:'fan',name:'Querhieb der Schleusenwache',x:foe.x,y:foe.y,angle,length:4.7,arc:1.09,
-      damage:38,duration:foe.phaseTwo?.76:.91,age:0};
-    game.audio.play('sluiceSweep',.52);
+  const quick=foe.phaseTwo?.82:1;
+  const base={x:foe.x,y:foe.y,angle,age:0};
+  if(kind==='bite')
+    foe.intent={...base,kind:'lane',move:'bite',name:'Biss der Seeschlange',length:4.4,width:.85,damage:46,duration:1.0*quick};
+  else if(kind==='jet')
+    foe.intent={...base,kind:'lane',move:'jet',name:'Wasserstrahl',length:10,width:.6,damage:52,duration:1.25*quick,
+      chain:foe.phaseTwo && (foe.patternCount??0)%2===0?'wave':null};
+  else if(kind==='coil')
+    foe.intent={...base,x:target.x,y:target.y,kind:'core',move:'coil',name:'Umschlingen',radius:1.75,damage:58,duration:1.35*quick};
+  else{
+    const back=4;
+    foe.intent={...base,x:foe.x-Math.cos(angle)*back,y:foe.y-Math.sin(angle)*back,kind:'lane',move:'wave',
+      name:'Flutwelle',length:16,width:2.4,damage:48,duration:1.5*quick};
+    game.ui.notify('Flutwelle · Roll durch die Welle');
   }
-  foe.patternCount=index+1;
+  game.audio.play(kind==='wave'?'sluiceFlood':'sluiceSweep',.55);
 }
 
 function drawSluiceSurge(game,move,active){
@@ -371,16 +426,25 @@ export function drawHuntTell(game,foe){
   const {encounters}=game.sceneRenderer;
   if(foe.kind==='dragon' && move.kind==='fan' && foe.intent && move.age>move.duration*.62)
     encounters.fireBreath(move,{turn:move.angle,height:1.45,power:(move.age/move.duration-.62)*.9,reach:move.length*.35,spread:.2});
+  if(foe.intent?.move==='wave') encounters.floodWave(move,{angle:move.angle,length:move.length,width:move.width*2,progress:clamp(move.age/move.duration,0,1)*.5});
   if(!foe.intent){
     const progress=clamp(move.age/burstTime(move),0,1);
     if(foe.kind==='dragon' && move.kind==='fan') encounters.fireBreath(move,{turn:move.angle,height:1.45,power:1-progress*progress,reach:move.length,spread:.5});
     if(foe.kind==='dragon' && move.kind==='circles') encounters.wingGust(move,{strength:1-progress,radius:3.8});
     if(foe.kind==='rootwarden' && move.kind==='lane') encounters.rootBurst(move,{angle:move.angle,length:move.length,progress});
+    if(foe.kind==='rootwarden' && move.kind==='circles') for(const center of move.centers) encounters.rootBurst(center,{angle:move.angle,length:1.2,progress});
+    if(foe.kind==='rootwarden' && move.kind==='ring') for(let i=0;i<8;i++){const a=i/8*Math.PI*2;encounters.rootBurst(move,{angle:a,length:move.radius,progress});}
+    if(foe.kind==='reedwarden' && move.kind==='lane') for(const side of move.twin?[-1.1,1.1]:[0])
+      encounters.reedSpikes({x:move.x-Math.sin(move.angle)*side,y:move.y+Math.cos(move.angle)*side},{angle:move.angle,progress,count:9,spacing:move.length/9});
+    if(foe.kind==='reedwarden' && (move.kind==='core'||move.kind==='circles')) for(const center of move.kind==='core'?[move]:move.centers)
+      encounters.floodWave(center,{angle:move.angle,length:move.radius*2,width:move.radius*2,progress:.5+progress*.5});
+    if(foe.kind==='reedwarden' && move.kind==='ring') for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
+      encounters.reedSpikes({x:move.x+Math.cos(a)*move.inner,y:move.y+Math.sin(a)*move.inner},{angle:a,progress,count:4,spacing:(move.radius-move.inner)/4});}
     if(foe.kind==='founder' && ['ring','core'].includes(move.kind)) encounters.bellShockwave(move,{progress,radius:move.radius});
     if(foe.kind==='founder' && move.kind==='circles') for(const center of move.centers) encounters.moltenPool(center,{radius:move.radius,progress:1-progress});
     if(foe.kind==='reaper' && move.kind==='circles') for(const center of move.centers) encounters.fallingPillar(center,{progress,height:3});
-    if(move.kind==='sluice') for(const x of move.lanes)
-      encounters.sluiceJet({x,y:sluiceLanes.from},{angle:Math.PI/2,length:sluiceLanes.to-sluiceLanes.from,power:1-progress});
+    if(move.move==='jet') encounters.sluiceJet(move,{angle:move.angle,length:move.length,power:1-progress});
+    if(move.move==='wave') encounters.floodWave(move,{angle:move.angle,length:move.length,width:move.width*2,progress:.5+progress*.5});
   }
   if(move.kind==='sluice'){
     drawSluiceSurge(game,move,Boolean(foe.intent));
@@ -484,10 +548,28 @@ export function drawHuntBoss(game,foe){
   }
   const r=game.sceneRenderer;
   if(foe.kind==='sluicewarden'){
-    const pose=foe.intent?'windup':foe.burst?'strike':'idle';
-    r.foeArt.sluiceWarden(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:foe.phaseTwo});
+    const move=foe.intent;
+    const pose=move?(move.move==='bite' && move.age>move.duration*.8?'strike':'windup'):foe.burst?'strike':'idle';
+    const turn=move?.move==='coil'?facing(foe,move):move?.angle??facing(foe,game.player);
+    r.foeArt.seaSerpent(foe,{turn,pose,phase2:foe.phaseTwo,rise:foe.rise??1,size:1.7});
+    if(move?.move==='coil'){
+      const t=clamp(move.age/move.duration,0,1);
+      for(let i=0;i<5;i++){
+        const a=i/5*Math.PI*2+t*1.4;
+        const d=move.radius*(1.3-t*.35);
+        r.foeArt.seaSerpent({x:move.x+Math.cos(a)*d,y:move.y+Math.sin(a)*d,elevation:foe.elevation},
+          {turn:a+Math.PI/2,phase2:foe.phaseTwo,rise:Math.min(1,t*2.2)*.32,size:.9});
+      }
+    }
     return;
   }
+  if(foe.kind==='reedwarden'){
+    const pose=foe.intent?'windup':foe.burst?'strike':'idle';
+    if(foe.phaseTwo) r.encounters.phaseAura(foe,{kind:'water',height:2.4,radius:1.5});
+    r.foeArt.reedWarden(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:Boolean(foe.phaseTwo),size:1.55});
+    return;
+  }
+  if(foe.kind==='rootwarden' && foe.phaseTwo) r.encounters.phaseAura(foe,{kind:'overgrown',height:2.2,radius:1.5});
   if(foe.kind==='founder'){
     const pose=foe.intent?'windup':foe.burst?'strike':'idle';
     r.foeArt.bellFounder(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:Boolean(foe.phaseTwo||foe.phaseThree),size:1.45});

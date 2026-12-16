@@ -338,7 +338,7 @@ export const areas = [
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
-      {x:8.4,y:5.05,hp:215,damage:30,speed:2.18,boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
+      {x:8.4,y:5.05,hp:340,damage:34,speed:2.18,kind:'reedwarden',boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
       {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'},
       {x:-2.6,y:1.85,hp:42,damage:10,speed:2.45,kind:'newt'},
       {x:7.3,y:-5.15,hp:46,damage:11,speed:2.38,kind:'newt'}
@@ -410,7 +410,7 @@ export const areas = [
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
       {x:3.65,y:4.55,hp:106,damage:20,speed:1.61,kind:'beetle'},
       {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'},
-      {x:6.5,y:8.65,hp:296,damage:32,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
+      {x:6.5,y:8.65,hp:360,damage:34,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
       {x:-2.55,y:.10,hp:35,damage:8,speed:2.58,kind:'mite'},
       {x:4.25,y:6.8,hp:44,damage:10,speed:2.45,kind:'newt'}
     ]},
@@ -475,7 +475,7 @@ export const areas = [
       {id:'watch-coat',x:3.0,y:8.0,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
     ],encounter:[
       {x:1.75,y:-2.85,hp:398,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
-        bossId:'sluice-warden',name:'Der Schleusenwächter'}
+        bossId:'sluice-warden',name:'Die Seeschlange'}
     ]},
   {id:'casino',name:'Casino',safe:true,venue:true,entry:{x:0,y:8.45},shrine:{x:-7.9,y:6.8},sites:[
     {id:'casino-slots',name:'Spielautomat',x:-5.2,y:.4,casino:'slots'},
@@ -534,7 +534,7 @@ export const routes=[
   [{index:4,x:west,y:-3.4,dx:-1,dy:0},
     {index:3,x:east,y:7.85,dx:1,dy:0,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
   [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
-  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:6.4,y:9.55,dx:0,dy:1,door:true,label:'Casino'},
+  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:-8.6,y:9.55,dx:0,dy:1,door:true,label:'Casino'},
     {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
       gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
