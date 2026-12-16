@@ -98,8 +98,9 @@ export class World {
         .sort((a,b)=>distance(a,foe)-distance(b,foe));
       if(spots.length) ({x,y}=spots[0]);
     }
-    const hp=Math.round(foe.hp*(foe.boss?1.22:1.13));
-    return {...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.09:1.06),
+    const hp=Math.round(foe.hp*(foe.boss?1.95:1.13));
+    return {...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.15:1.06),
+      damage:foe.boss?Math.round(foe.damage*1.35):foe.damage,
       elevation:this.groundHeight(x,y),flash:0,windup:0,recovery};
   }
 
@@ -589,11 +590,11 @@ export class World {
       const key='boss-weapons:'+boss;
       if(!Object.hasOwn(bossWeaponLoot,boss) || !profile.defeatedBosses.includes(boss) || profile.claimedLoot.includes(key)) continue;
       profile.claimedLoot.push(key);
-      for(const id of bossWeaponLoot[boss]){
-        if(this.ownedCount(id)) continue;
-        this.grantItem(id,1);
-        rewards.push([id,1]);
-      }
+      const choices=bossWeaponLoot[boss].filter(id=>!this.ownedCount(id));
+      if(!choices.length) continue;
+      const id=choices[Math.floor(Math.random()*choices.length)];
+      this.grantItem(id,1);
+      rewards.push([id,1]);
     }
     return rewards;
   }

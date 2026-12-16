@@ -86,7 +86,7 @@ export function playtestWeaponValue(profile,id){
   const perStamina=swing/weapon.cost;
   const posture=(weapon.postureBonus??1)*(weapon.style==='maul'?1.12:1);
   const guard=weapon.block?1+(1-weapon.block.damage)*.18:1;
-  return Math.round(perSecond**.6*(perStamina*10)**.4*(.72+.28*Math.min(reach/2.4,1.25))*(.92+.08*Math.min(arc,1.6))*posture**.25*guard*10)/10;
+  return Math.round((relic?1.35:1)*perSecond**.6*(perStamina*10)**.4*(.72+.28*Math.min(reach/2.4,1.25))*(.92+.08*Math.min(arc,1.6))*posture**.25*guard*10)/10;
 }
 
 export function playtestWeaponRanking(profile){
