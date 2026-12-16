@@ -43,7 +43,8 @@ export function casinoAction(world,site,action){
     profile.coins-=casinoWager;
     const number=Math.floor(Math.random()*37),color=rouletteColor(number);
     const payout=color===action?casinoWager*(color==='green'?36:2):0;
-    world.roulette={number,color,payout};
+    const guest=['red','black'][Math.random()<.5?0:1];
+    world.roulette={number,color,payout,guest,guestWon:guest===color};
     world.rouletteSpin=(world.rouletteSpin??0)+1.4+number*.17;
     finish(payout);
     return true;
@@ -54,7 +55,8 @@ export function casinoAction(world,site,action){
     if(profile.coins<casinoWager || round && !round.finished) return false;
     profile.coins-=casinoWager;
     const deck=casinoDeck();
-    round=world.blackjack={deck,player:[deck.pop(),deck.pop()],dealer:[deck.pop(),deck.pop()],finished:false};
+    round=world.blackjack={deck,player:[deck.pop(),deck.pop()],dealer:[deck.pop(),deck.pop()],
+      guest:[deck.pop(),deck.pop()],finished:false};
     if(blackjackValue(round.player)!==21 && blackjackValue(round.dealer)!==21){finish(0);return true;}
   }else if(!round || round.finished || !['hit','stand'].includes(action)) return false;
   if(action==='hit'){
@@ -63,8 +65,11 @@ export function casinoAction(world,site,action){
   }
   if(action==='stand' || blackjackValue(round.player)===21 && round.player.length>2)
     while(blackjackValue(round.dealer)<17) round.dealer.push(round.deck.pop());
+  while(blackjackValue(round.guest)<17) round.guest.push(round.deck.pop());
+  while(blackjackValue(round.dealer)<17 && blackjackValue(round.guest)<=21) round.dealer.push(round.deck.pop());
   round.finished=true;
   round.payout=blackjackResult(round);
+  round.guestWon=blackjackResult({player:round.guest,dealer:round.dealer})>casinoWager;
   finish(round.payout);
   return true;
 }
