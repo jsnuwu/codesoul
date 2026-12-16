@@ -178,9 +178,9 @@ export const bossWeaponLoot={
   'ford-raider':['sword-2','spear-2'],
   'archive-keeper':['greatsword-4','scythe-4'],
   'root-watcher':['greatsword-4','scythe-4','spear-4'],
-  'sluice-warden':['sword-4','spear-4','greatsword-4'],
+  'sluice-warden':['spear-6'],
   founder:['sword-4','greatsword-4','spear-4'],
-  frostwing:['scythe-5','spear-5','scythe-6']
+  frostwing:['sword-6']
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
