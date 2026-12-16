@@ -32,6 +32,7 @@ export const founderReleaseCue=.30;
 const lesserKinds=new Set(['mite','newt']);
 const huntReduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+const burstTime=move=>move.kind==='fan'?1.15:.48;
 export function isHuntBoss(foe){return Object.hasOwn(huntPatterns,foe.kind);}
 export function isLesser(foe){return lesserKinds.has(foe.kind);}
 
@@ -66,7 +67,7 @@ export function updateHuntBoss(combat,foe,dt){
   if(!foe.alert) return;
   if(foe.burst){
     foe.burst.age+=dt;
-    if(foe.burst.age>.48) foe.burst=null;
+    if(foe.burst.age>burstTime(foe.burst)) foe.burst=null;
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
@@ -172,7 +173,7 @@ function updateSluiceBoss(combat,foe,dt){
   if(!foe.alert) return;
   if(foe.burst){
     foe.burst.age+=dt;
-    if(foe.burst.age>.48) foe.burst=null;
+    if(foe.burst.age>burstTime(foe.burst)) foe.burst=null;
   }
   if(!foe.phaseTwo && foe.hp<=foe.maxHp*.5){
     foe.phaseTwo=true;
@@ -368,12 +369,15 @@ export function drawHuntTell(game,foe){
     return;
   }
   const {encounters}=game.sceneRenderer;
+  if(foe.kind==='dragon' && move.kind==='fan' && foe.intent && move.age>move.duration*.62)
+    encounters.fireBreath(move,{turn:move.angle,height:1.45,power:(move.age/move.duration-.62)*.9,reach:move.length*.35,spread:.2});
   if(!foe.intent){
-    const progress=clamp(move.age/.48,0,1);
-    if(foe.kind==='dragon' && move.kind==='fan') encounters.fireBreath(move,{turn:move.angle,height:.78,power:1-progress,reach:move.length});
+    const progress=clamp(move.age/burstTime(move),0,1);
+    if(foe.kind==='dragon' && move.kind==='fan') encounters.fireBreath(move,{turn:move.angle,height:1.45,power:1-progress*progress,reach:move.length,spread:.5});
     if(foe.kind==='dragon' && move.kind==='circles') encounters.wingGust(move,{strength:1-progress,radius:3.8});
     if(foe.kind==='rootwarden' && move.kind==='lane') encounters.rootBurst(move,{angle:move.angle,length:move.length,progress});
     if(foe.kind==='founder' && ['ring','core'].includes(move.kind)) encounters.bellShockwave(move,{progress,radius:move.radius});
+    if(foe.kind==='founder' && move.kind==='circles') for(const center of move.centers) encounters.moltenPool(center,{radius:move.radius,progress:1-progress});
     if(foe.kind==='reaper' && move.kind==='circles') for(const center of move.centers) encounters.fallingPillar(center,{progress,height:3});
     if(move.kind==='sluice') for(const x of move.lanes)
       encounters.sluiceJet({x,y:sluiceLanes.from},{angle:Math.PI/2,length:sluiceLanes.to-sluiceLanes.from,power:1-progress});
@@ -385,7 +389,7 @@ export function drawHuntTell(game,foe){
   const r=game.sceneRenderer,{ctx,scale}=r;
   const opacity=ctx.globalAlpha;
   const active=!!foe.intent;
-  const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/.48,0,1);
+  const stage=active?clamp(move.age/move.duration,0,1):1-clamp(move.age/burstTime(move),0,1);
   const releasing=active && foe.kind==='founder' && move.duration-move.age<=founderReleaseCue;
   const color=releasing?'#ffd293':huntPatterns[foe.kind].color;
   const at=(x,y,z=0)=>r.project(x,y,game.world.groundHeight(x,y)+.035+z);
@@ -484,6 +488,11 @@ export function drawHuntBoss(game,foe){
     r.foeArt.sluiceWarden(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:foe.phaseTwo});
     return;
   }
+  if(foe.kind==='founder'){
+    const pose=foe.intent?'windup':foe.burst?'strike':'idle';
+    r.foeArt.bellFounder(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:Boolean(foe.phaseTwo||foe.phaseThree),size:1.45});
+    return;
+  }
   const {ctx}=r,alpha=ctx.globalAlpha;
   const dragon=foe.kind==='dragon';
   const founder=foe.kind==='founder';
@@ -500,7 +509,7 @@ export function drawHuntBoss(game,foe){
   const glide=flight*flight*(3-2*flight);
   const originX=diving?foe.x+(intent.x-foe.x)*glide:foe.x;
   const originY=diving?foe.y+(intent.y-foe.y)*glide:foe.y;
-  const leap=diving?(still?.48:2.32*Math.sin(Math.PI*action)**.83):
+  const leap=diving?(still?.9:4.6*Math.sin(Math.PI*action)**.6):
     dragon && intent?.kind==='circles' && !still?Math.sin(action*Math.PI)*.74:0;
   if(diving){
     r.encounters.dragonFlight({x:originX,y:originY,elevation:foe.elevation},{turn:aim,height:leap,
