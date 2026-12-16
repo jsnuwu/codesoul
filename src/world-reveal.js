@@ -33,6 +33,7 @@ export class WorldReveal {
   }
 
   visibility(x, y) {
+    if (this.full) return 1;
     const vx = x - this.x;
     const vy = y - this.y;
     const distance = Math.hypot(vx, vy);

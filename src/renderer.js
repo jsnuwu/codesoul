@@ -12,7 +12,7 @@ import { WorldScenery } from "./world-art.js";
 import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser, drawDragonIce } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
-import { enemyMoves, mapRadius, areas, glyphs, fordReflection } from "./data.js";
+import { enemyMoves, mapRadius, areas, glyphs, fordReflection, casinoHall } from "./data.js";
 import { clamp, facing } from "./math.js";
 const quietScare=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 import { drawStoneShard, shardHeight } from "./debris-art.js";
@@ -80,44 +80,68 @@ export class SceneRenderer {
   }
 
   casinoScenery(){
-    const terrain=this.game.terrain,venue=this.venue,time=this.game.time;
+    const terrain=this.game.terrain,venue=this.venue,time=this.game.time,quiet=quietScare?.matches;
     const wall=['#3a2140','#2a1730','#1c0f22','#0e0712'];
     const gold=['#f3d38a','#c99a4a','#8a6424','#4a3410'];
+    const coats=[['#7b3a8f','#5d2a6e','#401b4c','#260f2e'],['#2f5c4a','#22443a','#16302a','#0b1a16'],['#c9a24a','#9c7a30','#6c5220','#3a2a0e'],
+      ['#8a2a30','#6a1e24','#4a1418','#2a0a0c'],['#2a3e6a','#1e2e52','#14203a','#0a1020'],['#d8d4cc','#aaa69e','#7a766e','#46423c']];
+    const person=(x,y,turn,i,extra={})=>({x,y,draw:()=>venue.gambler({x,y},{turn,coat:coats[i%coats.length],hat:i%3===0,bowtie:i%4===1,shades:i%5===2,
+      cheer:quiet?0:Math.max(0,Math.sin(time*1.1+i*1.7))>.85?1:0,...extra})});
     const items=[
-      {x:0,y:-7.35,draw:()=>terrain.block(-8.1,-7.38,0,16.2,.22,2.6,wall)},
-      {x:-8.05,y:0,draw:()=>terrain.block(-8.12,-7.25,0,.24,15,1.4,wall)},
-      {x:8.05,y:0,draw:()=>terrain.block(7.98,-7.25,0,.24,15,.6,wall)},
-      ...[-1,1].map(side=>({x:side*4.8,y:7.8,draw:()=>terrain.block(side>0?1.38:-8.02,7.66,0,6.64,.25,.45,wall)})),
-      {x:0,y:8.43,draw:()=>venue.casinoDoor({x:0,y:8.43})},
-      {x:-2.1,y:7.3,draw:()=>venue.bouncer({x:-2.1,y:7.3},{turn:-Math.PI/2})},
-      {x:2.1,y:7.3,draw:()=>venue.bouncer({x:2.1,y:7.3},{turn:-Math.PI/2})},
-      {x:-4.2,y:-7.1,draw:()=>venue.neonWall({x:-4.2,y:-7.1},{label:'JACKPOT',length:3.4,color:'#ffd84a'})},
-      {x:0,y:-7.1,draw:()=>venue.neonWall({x:0,y:-7.1},{label:'CASINO',length:4})},
-      {x:4.2,y:-7.1,draw:()=>venue.neonWall({x:4.2,y:-7.1},{label:'ROULETTE',length:3.4,color:'#ff4fd8'})},
-      {x:-2.3,y:-5.9,draw:()=>venue.bar({x:-2.3,y:-5.9},{turn:Math.PI/2,length:3.6})},
-      {x:-2.3,y:-6.6,draw:()=>venue.barkeeper({x:-2.3,y:-6.6},{turn:Math.PI/2})},
-      ...[-3.6,-1.2].map((x,i)=>({x,y:-5.2,draw:()=>venue.gambler({x,y:-5.2},{turn:-Math.PI/2,hat:i===0,cheer:Math.max(0,Math.sin(time*1.3+i*2))})})),
-      ...[-1,1].flatMap(side=>[-2.8,1.2,4.6].map(y=>({x:side*5.4,y,draw:()=>{
-        const kit=this.venue.kit({x:side*5.4,y},0,30);
-        kit.lathe([0,0,0],[0,0,2.8],[[0,.24],[.08,.2],[.9,.18],[1,.26]],wall,{seg:10});
-        kit.lathe([0,0,2.6],[0,0,2.9],[[0,.22],[1,.3]],gold,{seg:10});
-        kit.lathe([0,0,.25],[0,0,.32],[[0,.23],[1,.23]],gold,{seg:10});
+      {x:0,y:-13.1,draw:()=>terrain.block(-13.1,-13.18,0,26.2,.22,2.9,wall)},
+      {x:-13.05,y:0,draw:()=>terrain.block(-13.12,-13,0,.24,25,1.7,wall)},
+      {x:13.05,y:0,draw:()=>terrain.block(12.98,-13,0,.24,25,.6,wall)},
+      {x:-7,y:12.1,draw:()=>terrain.block(-13,12,0,11.6,.25,.5,wall)},
+      {x:7,y:12.1,draw:()=>terrain.block(1.4,12,0,11.6,.25,.5,wall)},
+      {x:0,y:12.2,draw:()=>venue.casinoDoor({x:0,y:12.2})},
+      ...[[-8.2,'JACKPOT','#ffd84a'],[0,'CASINO','#2fe0ff'],[8.2,'ROULETTE','#ff4fd8']].map(([x,label,color])=>
+        ({x,y:-12.95,draw:()=>venue.neonWall({x,y:-12.95},{turn:Math.PI/2,label,length:4.4,color})})),
+      {x:-12.9,y:-2,draw:()=>venue.neonWall({x:-12.9,y:-2},{label:'SLOTS',length:4.4,color:'#7dff6a'})},
+      {x:0,y:0,draw:()=>venue.turntable({x:0,y:0},{radius:2.3})},
+      ...casinoHall.pillars.map(({x,y})=>({x,y,draw:()=>{
+        const kit=venue.kit({x,y},0,30);
+        kit.lathe([0,0,0],[0,0,3.2],[[0,.3],[.06,.24],[.92,.22],[1,.32]],wall,{seg:10});
+        kit.lathe([0,0,3],[0,0,3.3],[[0,.26],[1,.36]],gold,{seg:10});
+        kit.lathe([0,0,.28],[0,0,.36],[[0,.27],[1,.27]],gold,{seg:10});
+        kit.lathe([0,0,1.6],[0,0,1.68],[[0,.24],[1,.24]],gold,{seg:10});
         kit.draw();
-      }}))),
-      ...[-5.8,-4.4,-3,3,4.4,5.8].map((y,i)=>({x:-7.45,y,draw:()=>venue.slotMachine({x:-7.45,y},{turn:0,spinning:(time*.7+i*.37)%3<.6})})),
-      ...[-5.8,-4.4,-3,3,4.4,5.8].map((y,i)=>({x:7.45,y,draw:()=>venue.slotMachine({x:7.45,y},{turn:Math.PI,spinning:(time*.6+i*.53)%3<.6})})),
-      ...[[-6.6,-4.4,0],[7,3,Math.PI],[-6.6,4.4,0]].map(([x,y,turn],i)=>({x,y,draw:()=>venue.gambler({x,y},{turn,hat:false,shades:i===1,cheer:(time*.7+i*.37)%3<.6?1:0})})),
-      {x:-5.4,y:1.55,draw:()=>venue.gambler({x:-5.4,y:1.55},{turn:-Math.PI/2})},
-      {x:-1.05,y:-2.4,draw:()=>venue.gambler({x:-1.05,y:-2.4},{bowtie:true,cheer:this.game.world.blackjack?.finished?1:0})},
-      {x:1.7,y:-2.6,draw:()=>venue.gambler({x:1.7,y:-2.6},{turn:Math.PI,vest:['#2f5c4a','#22443a','#16302a','#0b1a16']})},
-      {x:.7,y:-3.15,draw:()=>venue.croupier({x:.7,y:-3.15},{turn:Math.PI/2})},
-      {x:.2,y:-1.7,draw:()=>venue.chipStack({x:.2,y:-1.7},{stacks:4})},
-      {x:6.45,y:1.15,draw:()=>venue.gambler({x:6.45,y:1.15},{turn:Math.PI,shades:true})},
-      {x:4.3,y:1.25,draw:()=>venue.gambler({x:4.3,y:1.25},{turn:0,coat:['#c9a24a','#9c7a30','#6c5220','#3a2a0e']})},
-      {x:5.3,y:-.54,draw:()=>venue.croupier({x:5.3,y:-.54},{turn:Math.PI/2})},
-      {x:5.9,y:.9,draw:()=>venue.chipStack({x:5.9,y:.9},{stacks:5})},
-      ...[[-3.2,1],[0,1],[3.2,1],[0,-4.2]].map(([x,y])=>({x,y,draw:()=>venue.chandelier({x,y},{height:2.6})}))
+      }})),
+      {x:0,y:-10.8,draw:()=>venue.bar({x:0,y:-10.8},{turn:Math.PI/2,length:7})},
+      ...[-2.4,0,2.4].map((x,i)=>({x,y:-11.6,draw:()=>venue.barkeeper({x,y:-11.6},{turn:Math.PI/2})})),
+      ...[-3,-1.8,-.6,.6,1.8,3].map((x,i)=>person(x,-9.9,-Math.PI/2,i+2)),
+      ...[[-10,'b'],[-3,'b'],[3,'r'],[10,'r']].flatMap(([x,kind],k)=>[
+        {x,y:-6.6,draw:()=>kind==='b'?venue.blackjackTable({x,y:-6.6},{turn:-Math.PI/2,cards:3+k%3}):venue.rouletteTable({x,y:-6.6},{turn:-Math.PI/2,spin:1.2+k*.3})},
+        {x,y:-7.6,draw:()=>venue.croupier({x,y:-7.6},{turn:Math.PI/2})},
+        {x:x+.4,y:-6.3,draw:()=>venue.chipStack({x:x+.4,y:-6.3},{stacks:3+k%3})},
+        ...[-1.1,0,1.1].map((o,i)=>person(x+o,-5.4,-Math.PI/2,k*3+i))
+      ]),
+      {x:-6.5,y:-7.6,draw:()=>venue.croupier({x:-6.5,y:-7.6},{turn:Math.PI/2})},
+      {x:6.5,y:-7.6,draw:()=>venue.croupier({x:6.5,y:-7.6},{turn:Math.PI/2})},
+      ...[-7.6,-5.4].map((x,i)=>person(x,-5.4,-Math.PI/2,i+11)),
+      ...[5.4,7.6].map((x,i)=>person(x,-5.4,-Math.PI/2,i+14))
     ];
+    const slotRow=(x0,y,turn,count,seed)=>{
+      for(let i=0;i<count;i++){
+        const x=x0+i*1.05;
+        items.push({x,y,draw:()=>venue.slotMachine({x,y},{turn,spinning:!quiet && (time*.6+i*.41+seed)%3<.5})});
+        if((i*7+seed*3)%4===0) items.push(person(x,y+(turn>0?.85:-.85),turn+Math.PI,i+seed));
+      }
+    };
+    for(const [x0,seed] of [[-12.2,1],[5.9,2]]){
+      slotRow(x0,3.6,-Math.PI/2,6,seed);
+      slotRow(x0,4.3,Math.PI/2,6,seed+2);
+      slotRow(x0,7.6,-Math.PI/2,6,seed+4);
+      slotRow(x0,8.3,Math.PI/2,6,seed+6);
+    }
+    for(let i=0;i<6;i++){
+      const a=(quiet?0:time*.12)+i*Math.PI/3;
+      const x=Math.cos(a)*3.5,y=Math.sin(a)*3.5;
+      items.push(person(x,y,a+Math.PI/2,i+20));
+    }
+    for(const [x,y,turn,i] of [[-1.2,7.8,0,30],[1.4,6.2,Math.PI,31],[-9,0,.4,32],[9.4,-.6,2.6,33],[-4.4,-2.6,1,34],[4.6,2.4,-2,35],[-.4,9.6,-1.4,36]])
+      items.push(person(x,y,turn,i));
+    for(const [x,y] of [[-8,-3],[8,-3],[0,-7.2],[-8.6,6],[8.6,6],[0,7.6]])
+      items.push({x,y,draw:()=>venue.chandelier({x,y},{height:3.2})});
     return items;
   }
 
@@ -441,6 +465,7 @@ export class SceneRenderer {
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
     sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom*(combat.eyeFinale.covers()?1-.3*combat.eyeFinale.bodyFade():1);
+    this.worldReveal.full=Boolean(game.area().venue);
     this.worldReveal.update(game.player,dt);
     this.landscapes.drawSky();
     backgroundEye.drawHorizonLight();
@@ -452,7 +477,7 @@ export class SceneRenderer {
     const maxY=Math.min(mapRadius,Math.ceil(game.player.y+revealRadius));
     this.surface.draw();
     this.landscapes.drawRelief();
-    if(game.area().venue) this.venue.casinoCarpet([-8,-7,8,7.7]);
+    if(game.area().venue) this.venue.casinoCarpet([-13,-13,13,12]);
     for(let x=minX;x<maxX;x++){
       for(let y=minY;y<maxY;y++){
         const alpha=this.worldReveal.visibility(x+.5,y+.5);

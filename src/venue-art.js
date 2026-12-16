@@ -445,6 +445,53 @@ export class VenueArt {
     ctx.restore();
   }
 
+  turntable(spot,{radius=2.3}={}){
+    const {game}=this,r=game.sceneRenderer,{ctx}=r,time=quietVenue?.matches?0:game.time;
+    const kit=this.kit(spot,0,30);
+    kit.lathe([0,0,0],[0,0,.18],[[0,radius+.15],[1,radius+.1]],['#2a2430','#1c1820','#121015','#08070a'],{seg:32});
+    kit.lathe([0,0,.18],[0,0,.24],[[0,radius],[1,radius]],['#d9d4e0','#a9a3b4','#77707f','#46414c'],{seg:32});
+    kit.draw();
+    const z=(spot.elevation??game.world.groundHeight(spot.x,spot.y))+.25;
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(let i=0;i<24;i++){
+      const a=i/24*Math.PI*2+time*.6;
+      const [x,y]=r.project(spot.x+Math.cos(a)*(radius+.12),spot.y+Math.sin(a)*(radius+.12),z-.04);
+      ctx.fillStyle=i%2?'#ff4fd8':'#2fe0ff';
+      ctx.globalAlpha=.55+.45*Math.sin(time*6+i);
+      ctx.beginPath();ctx.arc(x,y,Math.max(1.5,r.scale*.05),0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+    this.glow(spot.x,spot.y,z+.6,radius*1.3,'#ffe2a3',.18);
+    this.sportsCar({...spot,elevation:z-.01},{turn:time*.35});
+  }
+
+  sportsCar(spot,{turn=0,paint=['#ff4a3a','#d42a22','#8e1712','#4a0906']}={}){
+    const {game}=this;
+    const kit=this.kit(spot,turn,40);
+    const black=['#3a3a40','#24242a','#16161a','#0a0a0c'];
+    const glass=['#9fd6ff','#5c8fb8','#33506c','#17263a'];
+    for(const u of [-.95,.95]) for(const v of [-.62,.62])
+      kit.lathe([u,v-.1*Math.sign(v),.24],[u,v+.06*Math.sign(v),.24],[[0,.24],[1,.24]],black,{seg:12});
+    kit.shade([[-1.45,-.68,.22],[1.5,-.6,.2],[1.5,.6,.2],[-1.45,.68,.22]],paint);
+    this.box(kit,[0,0,.2],[2.9,1.3,.28],paint);
+    kit.shade([[1.45,-.62,.48],[.4,-.62,.56],[.4,.62,.56],[1.45,.62,.48]],paint);
+    kit.shade([[-1.45,-.66,.5],[-.6,-.66,.56],[-.6,.66,.56],[-1.45,.66,.5]],paint);
+    kit.shade([[.4,-.56,.56],[-.1,-.5,.84],[-.1,.5,.84],[.4,.56,.56]],glass);
+    kit.shade([[-.1,-.5,.84],[-.7,-.52,.82],[-.7,.52,.82],[-.1,.5,.84]],paint);
+    kit.shade([[-.7,-.56,.82],[-.95,-.62,.56],[-.95,.62,.56],[-.7,.56,.82]],glass);
+    for(const v of [-.6,.6]) kit.shade([[.35,v,.56],[-.1,v*.85,.82],[-.68,v*.85,.8],[-.92,v,.56]],glass);
+    this.box(kit,[-1.45,0,.68],[.2,1.3,.05],black);
+    for(const v of [-.5,.5]) kit.lathe([-1.4,v,.5],[-1.4,v,.68],[[0,.03],[1,.03]],black,{seg:5});
+    for(const v of [-.42,.42]) kit.panel([[1.51,v-.14,.34],[1.51,v+.14,.34],[1.51,v+.14,.42],[1.51,v-.14,.42]],'#fff8d8');
+    for(const v of [-.42,.42]) kit.panel([[-1.46,v-.16,.36],[-1.46,v+.16,.36],[-1.46,v+.16,.42],[-1.46,v-.16,.42]],'#ff2a2a');
+    kit.line([[1.5,-.6,.46],[-1.45,-.68,.5]],'#ffd27a',.02,{halo:false});
+    kit.line([[1.5,.6,.46],[-1.45,.68,.5]],'#ffd27a',.02,{halo:false});
+    kit.draw();
+    const c=Math.cos(turn),s=Math.sin(turn),z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
+    for(const v of [-.42,.42]) this.glow(spot.x+c*1.7-s*v,spot.y+s*1.7+c*v,z+.38,.5,'#fff3c4',.55);
+  }
+
   casinoDoor(spot,{turn=0}={}){
     const {game}=this,time=game.time;
     const kit=this.kit(spot,turn,40);

@@ -127,8 +127,8 @@ export const landscapes={
   },
   casino:{
     sky:['#28213b','#21172b','#11121d'],haze:'#d078a8',ink:'#dfb3d8',weather:'mist',
-    relief:[],landmark:{x:0,y:-11.5,kind:'well',solid:0},rock:['#251927','#44344d','#795e79','#b891a1'],
-    trails:[[[0,9.3],[0,2.1],[-5.2,.4]],[[0,2.1],[.4,-2.3]],[[0,2.1],[5.25,.45]]]
+    relief:[],landmark:{x:0,y:-17,kind:'well',solid:0},rock:['#251927','#44344d','#795e79','#b891a1'],
+    trails:[]
   },
   slag:{
     sky:['#815a4c','#473940','#1d2634'],haze:'#ce9474',ink:'#d2a891',weather:'ash',

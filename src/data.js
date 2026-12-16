@@ -194,6 +194,9 @@ export const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,
 export const drainValve='cistern-drain';
 export const serpentIslands=[{x:0,y:4.4,rx:2.2,ry:1.4},{x:-3.9,y:-1.5,rx:1.7,ry:1.5},{x:3.9,y:-1.5,rx:1.7,ry:1.5},
   {x:0,y:-1.5,rx:1.3,ry:1.1},{x:0,y:-6.8,rx:2.4,ry:1.4},{x:-4.6,y:3.9,rx:1.1,ry:.9},{x:4.6,y:3.9,rx:1.1,ry:.9}];
+export const casinoHall={west:-13,east:13,north:-13,south:12,door:1.4,car:{x:0,y:0,radius:2.3},
+  pillars:Array.from({length:8},(_,i)=>({x:Math.cos(Math.PI/8+i*Math.PI/4)*5.2,y:Math.sin(Math.PI/8+i*Math.PI/4)*5.2})),
+  bar:{x:0,y:-10.8,length:7}};
 export const sluiceLanes={x:[-4.35,0,4.35],from:-9.24,to:6.25,half:.78};
 export const hollowWall={x:-4.55,y:-7.65,width:1.86,depth:4.45,dir:-1,discovery:'archive-names'};
 export const hotPassage={x:-6.10,y:4.9,width:1.75,depth:4.55,dir:1,heatStart:.22,heatEnd:2.40,discovery:'slag-coolant'};
@@ -479,10 +482,10 @@ export const areas = [
       {x:1.75,y:-2.85,hp:398,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
         bossId:'sluice-warden',name:'Die Seeschlange'}
     ]},
-  {id:'casino',name:'Casino',safe:true,venue:true,entry:{x:0,y:8.45},shrine:{x:-7.9,y:6.8},sites:[
-    {id:'casino-slots',name:'Spielautomat',x:-5.2,y:.4,casino:'slots'},
-    {id:'casino-blackjack',name:'Blackjack',x:.4,y:-2.3,casino:'blackjack'},
-    {id:'casino-roulette',name:'Roulette',x:5.25,y:.45,casino:'roulette'}
+  {id:'casino',name:'Casino',safe:true,venue:true,entry:{x:0,y:10.9},shrine:{x:3.3,y:10.3},sites:[
+    {id:'casino-slots',name:'Spielautomat',x:-3.6,y:6.4,casino:'slots'},
+    {id:'casino-blackjack',name:'Blackjack',x:-6.5,y:-6.6,casino:'blackjack'},
+    {id:'casino-roulette',name:'Roulette',x:6.5,y:-6.6,casino:'roulette'}
   ],treasure:[],encounter:[]},
   {id:'webwood',name:'Spinnenhain',optional:true,underground:true,side:true,entry:{x:0,y:-12.9},
     shrine:{x:1.6,y:-11.2},sites:[
@@ -566,7 +569,7 @@ export const routes=[
       requires:[drainValve],requiredText:'Wasserdruck hält das Schott zu. Auf der Tafel der Furtwache steht, welche Schleuse du öffnen musst.',
       label:'In den Alten Schleusengang'}],
   [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}],
-  [{index:7,x:0,y:9.30,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}],
+  [{index:7,x:0,y:12.3,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}],
   [{index:6,x:0,y:west,dx:0,dy:-1,label:'Zurück ins Wurzelgewölbe'}]
 ];
 

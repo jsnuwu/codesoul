@@ -1,4 +1,4 @@
-import { serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
+import { casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -1088,8 +1088,14 @@ export class World {
     const area=game.area();
     if(game.combat?.eyeFinale?.covers()) return this.arenaWall(x,y);
     if(this.arenaWall(x,y)) return true;
-    if(area.venue && (Math.abs(x)>8 || y<-7.2 || y>7.7) && !(Math.abs(x)<1.42 && y>=7.7 && y<10))
-      return true;
+    if(area.venue){
+      const hall=casinoHall;
+      if((x<hall.west+.15 || x>hall.east-.15 || y<hall.north+.2 || y>hall.south-.1) && !(Math.abs(x)<hall.door && y>=hall.south-.1 && y<hall.south+1.6))
+        return true;
+      if(Math.hypot(x-hall.car.x,y-hall.car.y)<hall.car.radius+.3) return true;
+      if(hall.pillars.some(p=>Math.hypot(x-p.x,y-p.y)<.38)) return true;
+      if(Math.abs(x-hall.bar.x)<hall.bar.length/2+.1 && Math.abs(y-hall.bar.y)<.45) return true;
+    }
     const treePresent=!area.frontier && !area.underground && !area.safe && area.id!=='slag' && game.profile.area!==2;
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
