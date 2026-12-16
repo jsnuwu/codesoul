@@ -331,6 +331,9 @@ export class SceneRenderer {
   draw(dt) {
     const game = this.game;
     const sceneRenderer = this;
+    const {clientWidth:width,clientHeight:height}=sceneRenderer.canvas;
+    // An embedded or hidden viewport can temporarily have no drawable area.
+    if(!width || !height) return;
     const backgroundEye = game.backgroundEye;
     const terrain = game.terrain;
     const models = game.models;
@@ -338,12 +341,15 @@ export class SceneRenderer {
     const world = game.world;
     const typography = game.typography;
     const ui = game.ui;
-    const ratio=Math.min(devicePixelRatio||1,1.35,1440/Math.max(1,sceneRenderer.canvas.clientWidth),980/Math.max(1,sceneRenderer.canvas.clientHeight));
-    sceneRenderer.width=sceneRenderer.canvas.clientWidth; sceneRenderer.height=sceneRenderer.canvas.clientHeight;
-    if(sceneRenderer.canvas.width!==Math.round(sceneRenderer.width*ratio)||sceneRenderer.canvas.height!==Math.round(sceneRenderer.height*ratio)){
-      sceneRenderer.canvas.width=Math.round(sceneRenderer.width*ratio);sceneRenderer.canvas.height=Math.round(sceneRenderer.height*ratio);
-      sceneRenderer.scene.width=sceneRenderer.canvas.width;
-      sceneRenderer.scene.height=sceneRenderer.canvas.height;
+    const ratio=Math.min(devicePixelRatio||1,1.35,1440/width,980/height);
+    const pixelWidth=Math.max(1,Math.round(width*ratio)),pixelHeight=Math.max(1,Math.round(height*ratio));
+    sceneRenderer.width=width;
+    sceneRenderer.height=height;
+    if(sceneRenderer.canvas.width!==pixelWidth || sceneRenderer.canvas.height!==pixelHeight){
+      sceneRenderer.canvas.width=pixelWidth;
+      sceneRenderer.canvas.height=pixelHeight;
+      sceneRenderer.scene.width=pixelWidth;
+      sceneRenderer.scene.height=pixelHeight;
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
