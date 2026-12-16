@@ -38,7 +38,7 @@ export class SceneRenderer {
   constructor(game, canvas) {
     this.game = game;
     this.canvas = canvas;
-    this.display = canvas.getContext("2d", {alpha: false});
+    this.display = canvas.getContext("2d");
     this.scene = document.createElement("canvas");
     this.ctx = this.scene.getContext("2d", {alpha: false});
     this.zoom = 1;
@@ -57,6 +57,28 @@ export class SceneRenderer {
     this.basaltSprite.src=basaltSpriteUrl;
     this.encounters=new EncounterArt(game);
     this.lastDraw = -Infinity;
+  }
+
+  async enablePixi() {
+    if (this.pixi) return;
+    try {
+      const { PixiScene } = await import('./pixi-scene.js');
+      this.pixi ??= new PixiScene(this.canvas, () => {
+        this.pixi?.view.setAttribute('hidden', '');
+        this.draw(0);
+        // Release Pixi after its own context-loss handler has finished.
+        queueMicrotask(() => this.disablePixi());
+      });
+    } catch {
+      this.disablePixi();
+    }
+  }
+
+  disablePixi() {
+    const pixi = this.pixi;
+    this.pixi = null;
+    pixi?.destroy();
+    delete this.canvas.dataset.renderer;
   }
 
   webScenery(){
@@ -764,9 +786,14 @@ export class SceneRenderer {
     this.captureSurface=false;
     this.drawBossDeaths();
     this.lighting.finish(game.area().id,game.time);
-    typography.renderGlyphs();
+    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
+    const split=combat.riftWake;
+    let usePixi=Boolean(this.pixi && !tipsy && !split);
+    // Full conversion samples the CPU scene. Its glyphs stay in that scene so all
+    // foreground code highlights and relic effects keep their original ordering.
+    const glyph=typography.renderGlyphs(usePixi && typography.grid?.blend===0);
     typography.finishSurfaceInk();
-    drawRelicEffects(game);
+    if (!glyph) drawRelicEffects(game);
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
       if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);
@@ -800,8 +827,29 @@ export class SceneRenderer {
       combat.eyeFinale.drawLasers();
       this.ctx.globalAlpha=1;
     }
-    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
-    if(!this.riftSplit.draw(combat.riftWake,ratio)){
+    if (usePixi) {
+      try { usePixi=this.pixi.draw(this.scene,glyph,ratio); }
+      catch { this.disablePixi(); usePixi=false; }
+    }
+    if (usePixi) {
+      this.canvas.dataset.renderer='webgl';
+      this.display.clearRect(0,0,pixelWidth,pixelHeight);
+      if (glyph) {
+        const raster=this.ctx;
+        this.ctx=this.display;
+        this.ctx.setTransform(ratio,0,0,ratio,0,0);
+        try { drawRelicEffects(game); }
+        finally { this.ctx=raster; this.display.setTransform(1,0,0,1,0,0); }
+      }
+    } else {
+      delete this.canvas.dataset.renderer;
+      if (this.pixi) this.pixi.view.hidden=true;
+      if (glyph) {
+        this.ctx.drawImage(glyph.canvas,glyph.x,glyph.y,glyph.width,glyph.height);
+        drawRelicEffects(game);
+      }
+    }
+    if(!usePixi && !this.riftSplit.draw(split,ratio)){
       const display=sceneRenderer.display;
       if(tipsy>0){
         const {width:cw,height:ch}=sceneRenderer.scene,t=game.time;

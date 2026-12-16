@@ -39,12 +39,13 @@ async function serveGame(build) {
   return { server, url: 'http://127.0.0.1:' + server.address().port + '/game.html' };
 }
 
-export async function openBrowser({ width, height, binary, noSandbox, build = false }) {
+export async function openBrowser({ width, height, binary, noSandbox, build = false, forceSoftwareWebGL = false, commandTimeout = 12000 }) {
   const { server, url } = await serveGame(build);
   const profile = await mkdtemp(join(tmpdir(), 'codesoul-playtest-'));
   const flags = ['--headless', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
     '--disable-background-timer-throttling', '--remote-debugging-pipe', '--user-data-dir=' + profile];
   if (noSandbox) flags.push('--no-sandbox');
+  if (forceSoftwareWebGL) flags.push('--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl');
   const browser = spawn(binary, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   const pending = new Map(), pages = new Map();
   let nextId = 0, buffer = '', stderr = '', failure;
@@ -86,13 +87,13 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error('Chromium antwortet nicht auf ' + method));
-      }, 12000);
+      }, commandTimeout);
       pending.set(id, { resolve, reject, timer });
       browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
     });
   }
   return {
-    async page() {
+    async page({ search = '' } = {}) {
       const { browserContextId } = await send('Target.createBrowserContext');
       try {
         const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -111,7 +112,7 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
         await call('Runtime.enable');
         await call('Page.enable');
         await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-        await call('Page.navigate', { url });
+        await call('Page.navigate', { url: url + search });
         let ready = false;
         for (let attempt = 0; attempt < 75 && !ready; attempt++) {
           ready = await evaluate(build ? () => Boolean(document.querySelector('#result:not([hidden]) .primary[data-wake]')) :
