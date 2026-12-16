@@ -180,7 +180,7 @@ export class EyeFinale {
     const {game}=this,r=game.sceneRenderer;
     const sky=game.backgroundEye.eyeGeometry();
     const [ex,ey]=r.project(...this.visual(id));
-    const size=r.scale*(id==='core'?1.25:1.75);
+    const size=r.scale*(id==='core'?1.15:1.45);
     if(this.stage!=='rise') return {x:ex,y:ey,r:size,open:1};
     const start=id==='left'?{x:sky.x,y:sky.y,r:sky.r}:{x:sky.x+sky.r*2.25,y:sky.y+sky.r*.08,r:sky.r*.92};
     const open=id==='left'?1:clamp(this.age/1.1,0,1);
@@ -209,8 +209,8 @@ export class EyeFinale {
     const breath=quietFinale?.matches?0:Math.sin(game.time*1.1)*scale*.08;
     const hx=(left.x+right.x)/2,hy=(left.y+right.y)/2-scale*.25+breath;
     const span=Math.max(scale*3,Math.hypot(right.x-left.x,right.y-left.y));
-    const headW=span*1.55,headH=span*1.25;
-    const shoulderY=hy+headH*.62,shoulderW=span*2.5;
+    const headW=span*2.55,headH=span*1.95;
+    const shoulderY=hy+headH*.55,shoulderW=span*3.6;
     const waistY=Math.max(chest.y+span*1.1,height+scale*2);
     const [lx,ly]=r.project(west,south,this.floor+.15);
     const [rx,ry]=r.project(east,north,this.floor+.15);
@@ -221,11 +221,38 @@ export class EyeFinale {
       g.addColorStop(0,stone[3]);g.addColorStop(.45,stone[0]);g.addColorStop(1,stone[2]);
       return g;
     };
-    const shape=(points,fill,line='#0c080b')=>{
+    const shape=(points,fill,line='#0c080b',sharp=false)=>{
       ctx.beginPath();
-      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      if(sharp) points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      else{
+      const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      const last=points.length-1;
+      ctx.moveTo(...mid(points[last],points[0]));
+      points.forEach((point,i)=>{
+        const next=points[(i+1)%points.length];
+        ctx.quadraticCurveTo(point[0],point[1],...mid(point,next));
+      });
+      }
       ctx.closePath();
       ctx.fillStyle=fill;ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.globalAlpha=.35;
+      ctx.strokeStyle='#0d090c';
+      ctx.lineWidth=Math.max(1,scale*.02);
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+      const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+      for(let k=0;k<6;k++){
+        const seed=Math.sin((left+top)*.013+k*7.1)*43758.5453,u=seed-Math.floor(seed);
+        let cx=left+(right-left)*u,cy=top+(bottom-top)*((u*7)%1);
+        ctx.beginPath();ctx.moveTo(cx,cy);
+        for(let j=0;j<4;j++){cx+=Math.sin(u*40+j*2.3)*scale*.35;cy+=Math.cos(u*31+j*1.7)*scale*.3;ctx.lineTo(cx,cy);}
+        ctx.stroke();
+      }
+      const shine=ctx.createLinearGradient(left,top,left,bottom);
+      shine.addColorStop(0,'#ffffff22');shine.addColorStop(.3,'#ffffff00');
+      ctx.globalAlpha=1;ctx.fillStyle=shine;ctx.fillRect(left,top,right-left,bottom-top);
+      ctx.restore();
       ctx.strokeStyle=line;ctx.lineWidth=Math.max(1,scale*.04);ctx.stroke();
     };
     const vein=(points,alpha=.55)=>{
@@ -295,16 +322,65 @@ export class EyeFinale {
     shape([[hx-headW*.5,hy-headH*.12],[hx-headW*.36,hy-headH*.52],[hx,hy-headH*.64],[hx+headW*.36,hy-headH*.52],[hx+headW*.5,hy-headH*.12],
       [hx+headW*.4,hy+headH*.36],[hx,hy+headH*.5],[hx-headW*.4,hy+headH*.36]],shade(hx,hy-headH*.6,hx,hy+headH*.5));
     for(const side of [-1,1]){
-      shape([[hx+side*headW*.36,hy-headH*.46],[hx+side*headW*.78,hy-headH*.66],[hx+side*headW*.5,hy-headH*.28]],stone[0]);
-      shape([[hx+side*headW*.14,hy-headH*.6],[hx+side*headW*.22,hy-headH*.86],[hx+side*headW*.28,hy-headH*.55]],stone[1]);
+      shape([[hx+side*headW*.36,hy-headH*.46],[hx+side*headW*.78,hy-headH*.66],[hx+side*headW*.5,hy-headH*.28]],stone[0],undefined,true);
+      shape([[hx+side*headW*.14,hy-headH*.6],[hx+side*headW*.22,hy-headH*.86],[hx+side*headW*.28,hy-headH*.55]],stone[1],undefined,true);
       const socket=side<0?left:right;
       ctx.beginPath();
-      ctx.ellipse(socket.x,socket.y+breath,span*.56,span*.36,side*.12,0,Math.PI*2);
+      ctx.ellipse(socket.x,socket.y+breath,scale*1.62,scale*.98,side*.12,0,Math.PI*2);
       ctx.fillStyle='#0b070a';ctx.fill();
       ctx.strokeStyle='#3a2730';ctx.lineWidth=Math.max(1,scale*.05);ctx.stroke();
     }
-    vein([[hx,hy-headH*.62],[hx,hy-span*.35]],.5);
-    vein([[hx-headW*.3,hy+headH*.3],[hx,hy+headH*.42],[hx+headW*.3,hy+headH*.3]],.45);
+    for(const side of [-1,1]){
+      const socket=side<0?left:right;
+      shape([[socket.x-scale*1.9,socket.y-scale*.55+breath],[socket.x-scale*.6,socket.y-scale*1.35+breath],[socket.x+scale*.9,socket.y-scale*1.3+breath],
+        [socket.x+scale*1.95,socket.y-scale*.6+breath],[socket.x+scale*1.4,socket.y-scale*.85+breath],[socket.x-scale*1.3,socket.y-scale*.95+breath]],stone[0]);
+      shape([[socket.x+side*scale*.6,socket.y+scale*1.0+breath],[socket.x+side*scale*1.9,socket.y+scale*.5+breath],[socket.x+side*scale*1.7,socket.y+scale*1.5+breath],
+        [socket.x+side*scale*.8,socket.y+scale*1.65+breath]],stone[1]);
+      for(const [mx,my,mr] of [[hx+side*headW*.3,hy-headH*.4,.5],[hx+side*headW*.42,hy+headH*.1,.35],[hx+side*shoulderW*.38,shoulderY-span*.1,.6]]){
+        ctx.save();
+        ctx.globalAlpha=fade*.85;
+        const moss=ctx.createRadialGradient(mx,my,0,mx,my,scale*mr);
+        moss.addColorStop(0,'#4a5a30');moss.addColorStop(.7,'#2f3b1e');moss.addColorStop(1,'#2f3b1e00');
+        ctx.fillStyle=moss;
+        ctx.beginPath();ctx.ellipse(mx,my+breath,scale*mr*1.3,scale*mr*.7,0,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#4b6a2c';ctx.lineWidth=Math.max(1,scale*.03);
+        for(let k=0;k<3;k++){
+          const sway=quietFinale?.matches?0:Math.sin(game.time*1.3+k+mx)*scale*.08;
+          ctx.beginPath();ctx.moveTo(mx+(k-1)*scale*mr*.6,my+breath);
+          ctx.quadraticCurveTo(mx+(k-1)*scale*mr*.6+sway,my+scale*mr*1.2,mx+(k-1)*scale*mr*.5+sway*2,my+scale*mr*(1.8+k*.3));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    const jawY=hy+headH*.36+breath;
+    shape([[hx-headW*.28,jawY-span*.05],[hx+headW*.28,jawY-span*.05],[hx+headW*.22,jawY+span*.32],[hx,jawY+span*.42],[hx-headW*.22,jawY+span*.32]],stone[1]);
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=fade*(.55+.25*Math.sin(game.time*2.6));
+    ctx.strokeStyle='#ff6b55';
+    ctx.lineWidth=Math.max(1,scale*.08);
+    ctx.beginPath();
+    for(let k=0;k<=8;k++){
+      const x=hx-headW*.22+headW*.44*k/8,y=jawY+span*.08+(k%2?span*.05:-span*.02);
+      k?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    vein([[hx,hy-headH*.62],[hx,hy-headH*.32]],.5);
+    vein([[hx-headW*.42,hy-headH*.05],[hx-headW*.3,hy+headH*.2],[hx-headW*.36,hy+headH*.36]],.35);
+    vein([[hx+headW*.4,hy-headH*.15],[hx+headW*.33,hy+headH*.12]],.35);
+    ctx.save();
+    ctx.globalAlpha=fade*.5;
+    ctx.strokeStyle='#ff8a6e';
+    ctx.lineWidth=Math.max(1,scale*.03);
+    ctx.beginPath();ctx.arc(chest.x,chest.y,span*.9,0,Math.PI*2);ctx.stroke();
+    ctx.font=Math.max(8,scale*.3)+'px monospace';ctx.fillStyle='#ff8a6e';ctx.textAlign='center';ctx.textBaseline='middle';
+    for(let k=0;k<12;k++){
+      const a=k/12*Math.PI*2+(quietFinale?.matches?0:game.time*.2);
+      ctx.fillText('01<>/+=#%*~^'[k],chest.x+Math.cos(a)*span*1.05,chest.y+Math.sin(a)*span*1.05);
+    }
+    ctx.restore();
     ctx.font=Math.max(8,scale*.24)+'px monospace';
     ctx.fillStyle='#ff8c6e';
     for(let i=0;i<26;i++){
