@@ -407,7 +407,7 @@ export class CharacterRenderer {
         height-=(attackPose?attackPose.load*.105+attackPose.drive*.035:gleveThrust*.066)*upper;
       }
       front+=lean*Math.max(0,height-.3);
-      side*=(1+squash*.6)*(height>.7?1.04:.9);
+      side*=(1+squash*.6)*(height>.7?1.04:.9)*(light?.8:heavy?1.16:1);
       height*=(1-squash)*1.1;
       const vertical=height+breathe*Math.max(0,height-.41)-.61;
       const shift=front*Math.cos(turn)+vertical*Math.sin(turn)*(1-tuck);
@@ -510,7 +510,7 @@ export class CharacterRenderer {
         kit.lathe([0,side*(out-.06),z-.05],[0,side*(out+.02),z+.04-lame*.01],[[0,.125-lame*.01],[.55,.12-lame*.012],[1,.05]],plate,
           {seg:9,ratio:1.08,arc:side<0?[-Math.PI*1.2,.2]:[-Math.PI-.2,Math.PI*.2]});
       }
-      if(!light && !medic){
+      if(!light && !medic && !heavy){
         kit.lathe([-.01,side*.29,.98],[-.07,side*.39,1.13],[[0,.034],[1,0]],plate,{seg:5});
         kit.lathe([.05,side*.3,.94],[.08,side*.42,1.02],[[0,.024],[1,0]],plate,{seg:5});
       }
@@ -576,8 +576,15 @@ export class CharacterRenderer {
     kit.lathe([-.07,0,1.19],[-.15-peak,0,1.27+peak],[[0,.09],[.6,.05],[1,0]],hood,{seg:6});
     kit.blob([.045,0,1.08],.075,.086,.088,['#141218','#0d0c10','#08070a','#040305'],{seg:10});
     const eyes=foundryVisor?['#fff4d2','#ffc873','#d78f4f','#6b3a22']:glow;
+    if(heavy){
+      kit.lathe([.0,0,.97],[.0,0,1.27],[[0,.16],[.55,.165],[.85,.15],[1,.09]],plate,{seg:14,ratio:1.05});
+      kit.lathe([.0,0,1.26],[.0,0,1.33],[[0,.06],[1,0]],plate,{seg:8});
+      kit.panel([[.165,-.075,1.07],[.165,.075,1.07],[.165,.075,1.095],[.165,-.075,1.095]],'#07060a');
+      kit.line([[.168,0,.99],[.168,0,1.06]],edgeLine,.012,{halo:false});
+      kit.line([[.16,-.1,1.2],[.17,0,1.24],[.16,.1,1.2]],edgeLine,.01,{halo:false});
+    }
     for(const eye of [-1,1]){
-      kit.blob([.115,eye*.034,1.08],.01,.022,.009,eyes,{seg:6});
+      kit.blob([heavy?.17:.115,eye*.034,1.08],.01,.022,.009,eyes,{seg:6});
       if(facingViewer && !game.roll) glowSpots.push([point(eye*.034,.12,1.08),eyes[1],.07]);
     }
     if(foundryVisor || head==='helm' || head==='auroraMask' || head==='rootvisor'){
