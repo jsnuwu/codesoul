@@ -125,18 +125,8 @@ export function updateHuntBoss(combat,foe,dt){
     }
     if(intent.timing==='held') foe.recovery=.96;
     foe.opening=foe.recovery+.22;
-    const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
     for(const victim of combat.defenders()){
-      const dx=victim.x-intent.x,dy=victim.y-intent.y;
-      const along=dx*c+dy*s,across=dy*c-dx*s;
-      const range=Math.hypot(dx,dy);
-      const hit=intent.kind==='circles'?intent.centers.some(center=>distance(victim,center)<=intent.radius):
-        intent.kind==='core'?range<=intent.radius:
-        intent.kind==='ring'?range>=intent.inner&&range<=intent.radius:
-        intent.kind==='fan'?range<=intent.length && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc:
-        intent.twin?along>=0 && along<=intent.length && Math.abs(Math.abs(across)-1.1)<=intent.width:
-        along>=0 && along<=intent.length && Math.abs(across)<=intent.width;
-      if(hit)
+      if(huntAttackHits(intent,victim))
         combat.enemyHit(victim,intent.damage,spec.color,facing(victim,foe),intent.name??(foe.name+' · '+(
           intent.kind==='fan'?'Frostatem':intent.kind==='circles'?'Bodensiegel':'Schlagbahn')));
     }
@@ -188,6 +178,19 @@ export function updateHuntBoss(combat,foe,dt){
   game.audio.play(foe.kind==='dragon'?'iceCharge':foe.kind==='rootwarden'||foe.kind==='reedwarden'?'rootCharge':
     next.timing==='held'?'hammerHeld':next.timing==='quick'?'hammerQuick':
       next.kind==='core'?'bellAway':next.kind==='ring'?'bellIn':'bellCharge');
+}
+
+export function huntAttackHits(intent,point,margin=0){
+  const c=Math.cos(intent.angle),s=Math.sin(intent.angle);
+  const dx=point.x-intent.x,dy=point.y-intent.y;
+  const along=dx*c+dy*s,across=dy*c-dx*s;
+  const range=Math.hypot(dx,dy);
+  if(intent.kind==='circles') return intent.centers.some(center=>distance(point,center)<=intent.radius+margin);
+  if(intent.kind==='core') return range<=intent.radius+margin;
+  if(intent.kind==='ring') return range>=intent.inner-margin && range<=intent.radius+margin;
+  if(intent.kind==='fan') return range<=intent.length+margin && Math.abs(angleDelta(intent.angle,Math.atan2(dy,dx)))<=intent.arc;
+  if(along < -margin || along>intent.length+margin) return false;
+  return (intent.twin?Math.abs(Math.abs(across)-1.1):Math.abs(across))<=intent.width+margin;
 }
 
 function serpentSpot(game,foe,target){

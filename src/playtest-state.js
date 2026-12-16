@@ -1,5 +1,5 @@
 import { areas, armorItems, activeArmorSet, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
-import { foundryFooting } from './bestiary.js';
+import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -169,9 +169,22 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       return {x:dive.x+Math.cos(angle)*radius,y:dive.y+Math.sin(angle)*radius};
     }).filter(point=>world.insideArena(point,room,.36)).map(point=>target(point,.40))
   }:null;
-  const heated=game.foes.some(foe=>foe.kind==='founder' && foe.hp>0 && foe.foundryAge!==undefined);
+  const founder=game.foes.find(foe=>foe.kind==='founder' && foe.hp>0 && world.sameCombatSpace(foe));
+  const heated=founder?.foundryAge!==undefined;
   const banks=heated?foundryFooting(player).filter(point=>world.insideArena(point,room,.25)):[];
-  const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:null;
+  const intent=founder?.intent;
+  const remaining=intent?intent.duration-intent.age:0;
+  let founderDanger=null;
+  if(intent && remaining<.70 && !banks.length){
+    const hits=huntAttackHits(intent,player,.18);
+    const safe=hits?[1,1.65,2.35,3.05].flatMap(radius=>Array.from({length:12},(_,i)=>{
+      const angle=Math.PI*i/6;
+      return {x:player.x+Math.cos(angle)*radius,y:player.y+Math.sin(angle)*radius};
+    })).filter(point=>world.insideArena(point,room,.3) && !huntAttackHits(intent,point,.23) &&
+      (!heated || !foundryFooting(point).length)).slice(0,8):[player];
+    if(safe.length) founderDanger={kind:'founderSwing',remaining,safe:safe.map(point=>target(point,.25))};
+  }
+  const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:founderDanger;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,

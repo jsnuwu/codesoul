@@ -198,12 +198,17 @@ export function chooseAction(state,plan,strategy='weiter'){
   }
   if(state.danger?.kind==='armSweep' && state.danger.remaining<.60)
     return playtestWaitAction('Auf den Armschlag warten',85);
-  if(state.danger?.kind==='foundry'){
+  if(['foundry','founderSwing'].includes(state.danger?.kind)){
     const bank=state.danger.safe.filter(point=>point.navigation.reachable)
       .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
-    if(bank) return playtestMove(state,bank,plan,'Von der glühenden Gussrinne wegtreten',{ms:150,precise:true});
+    if(bank){
+      const swing=state.danger.kind==='founderSwing';
+      if(swing && playtestDistance(player,bank)<.22) return playtestWaitAction('Glockenschlag außerhalb der Trefferzone abwarten',100);
+      return playtestMove(state,bank,plan,swing?'Aus der markierten Trefferzone treten':'Von der glühenden Gussrinne wegtreten',
+        {ms:140,keys:swing?['Shift']:[],precise:true});
+    }
   }
-  if(state.danger && !['armSweep','foundry'].includes(state.danger.kind)){
+  if(state.danger && !['armSweep','foundry','founderSwing'].includes(state.danger.kind)){
     if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
