@@ -13,12 +13,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: index.html bauen und vergleichen
-        run: node scripts/build.mjs --check
+      - run: npm ci
+      - name: Vite-Build
+        run: npm run build
       - name: Syntax prüfen
         run: for file in src/*.js scripts/*.mjs scripts/playtest/*.mjs; do node --check "$file"; done
+      - run: npm test
       - name: Gebautes Spiel starten
         run: node scripts/smoke.mjs --chromium "$(command -v google-chrome)" --no-sandbox
+      - name: Gebautes Spiel in schmaler Ansicht starten
+        run: node scripts/smoke.mjs --chromium "$(command -v google-chrome)" --no-sandbox --width 390 --height 844
       - name: Kurzer Playtest
         run: node scripts/playtest/run.mjs --chromium "$(command -v google-chrome)" --no-sandbox --steps 600 --fail-on-bug --output playtest-results/kurz
       - uses: actions/upload-artifact@v4

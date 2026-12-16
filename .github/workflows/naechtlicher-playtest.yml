@@ -23,9 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - name: Komplettlauf
         run: >
-          node scripts/playtest/run.mjs --chromium "$(command -v google-chrome)" --no-sandbox --fail-on-bug
+          node scripts/playtest/run.mjs --chromium "$(command -v google-chrome)" --no-sandbox --fail-on-bug --require-completion
           --style ${{ matrix.style }} --ending ${{ matrix.ending }} --max-deaths ${{ matrix.deaths }}
           --output playtest-results/${{ matrix.style }}-${{ matrix.ending }}
       - uses: actions/upload-artifact@v4

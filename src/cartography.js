@@ -27,10 +27,13 @@ export function surveyTerrain(player,known,lastCell){
   return cell;
 }
 
-export function loadChart(charted){
+export function loadChart(charted,version=2){
   if(!charted || typeof charted!=='object') return {};
   return Object.fromEntries(areas.filter(area=>Array.isArray(charted[area.id])).map(area=>{
-    const cells=charted[area.id].filter(i=>Number.isInteger(i) && i>=0 && i<chartSize**2);
+    const previous=version===2?chartSize:13;
+    const inset=(chartSize-previous)/2;
+    const cells=charted[area.id].filter(i=>Number.isInteger(i) && i>=0 && i<previous**2)
+      .map(i=>(Math.floor(i/previous)+inset)*chartSize+i%previous+inset);
     return [area.id,[...new Set(cells)]];
   }));
 }
@@ -138,14 +141,16 @@ export function drawAreaMap(game,container,area=game.area()){
   const arena=game.world.arena(area.id);
   if(arena){
     const [west,north,east,south]=arena.bounds;
-    const gate=arena.side==='west'?{x:west,y:arena.gate}:{x:arena.gate,y:south};
+    const gate=game.world.arenaGate(arena);
+    const rest=game.world.restStone(area.id);
+    if(known.has(chartIndex(rest.x,rest.y))) marker(rest,'+',profile.bossRest===rest.boss?'Aktiver Raststein':'Raststein','#f2ca8b');
     if(known.has(chartIndex(gate.x,gate.y))){
       const [x,y]=pixel(west,north),[right,bottom]=pixel(east,south);
       const defeated=profile.defeatedBosses.includes(arena.boss);
       ctx.strokeStyle=defeated?'#86988b':arena.ink;
       ctx.lineWidth=1.5;
       ctx.strokeRect(x,y,right-x,bottom-y);
-      marker(gate,defeated?'✓':'◇',arena.name+(defeated?' · Boss besiegt':''),ctx.strokeStyle);
+      marker(gate,defeated?'✓':'◇',defeated?arena.name+' · Boss besiegt':'Nebelwand',ctx.strokeStyle);
     }
   }
   if(area.id==='ford' && game.world.fordDrained()){

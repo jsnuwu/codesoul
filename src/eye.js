@@ -4,7 +4,9 @@ import { sanctumEyeAnchor } from "./eye-encounter.js";
 const eyeAnchor = {x:-12.55,y:-.85,z:1.18,radius:4.35};
 const quietEye=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
-const eyeArt = (()=>{
+let eyeArt;
+
+function makeEyeArt(){
   const columns=106,rows=48,cellWidth=6,cellHeight=9;
   const symbols=' .,:;-+=*0123456789ABCDEF%#';
   function raster(w,h,paint){
@@ -69,7 +71,7 @@ const eyeArt = (()=>{
       green:Math.round(17+intensity*56),blue:Math.round(28+intensity*65),opacity:1};
   });
   return {socket,iris};
-})();
+}
 
 export class BackgroundEye {
   constructor(game) {
@@ -172,6 +174,7 @@ export function paintEye(ctx,x,y,r,gazeX,gazeY,{focus=0,shutter=0,alpha=1,flash=
   ctx.translate(x,y);
   ctx.globalAlpha*=alpha;
   if(shutter>0) ctx.scale(1,Math.max(.038,1-shutter**1.53));
+  eyeArt??=makeEyeArt();
   ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
   ctx.beginPath();
   const rimWidth=r*.91;

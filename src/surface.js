@@ -10,13 +10,14 @@ const surfacePalettes={
   gorge:[[40,45,53],[77,78,78],[118,103,87],[24,56,71]],
   aurora:[[40,63,79],[99,127,129],[139,155,147],[22,76,88]],
   roots:[[32,42,37],[69,89,61],[105,100,72],[18,57,51]],
+  casino:[[35,29,44],[62,50,73],[114,86,111],[36,54,60]],
   kessel:[[63,55,52],[108,97,82],[147,127,104],[36,54,60]],
   slag:[[54,38,43],[98,60,55],[135,93,69],[44,52,61]],
   heart:[[39,33,51],[76,54,80],[104,76,87],[36,54,60]],
   cistern:[[28,48,57],[65,96,93],[99,114,103],[13,66,82]],
   sluiceworks:[[25,43,59],[52,77,85],[98,108,99],[13,59,80]]
 };
-const pixelsPerUnit=34;
+const coarseSurface=globalThis.matchMedia?.('(pointer: coarse)');
 const fieldResolution=5;
 const diameter=mapRadius*2;
 
@@ -40,12 +41,13 @@ export class TerrainSurface {
   constructor(game){
     this.game=game;
     this.atlases=new Map();
+    this.pixelsPerUnit=coarseSurface?.matches?24:34;
     this.mask=document.createElement('canvas');
     this.mask.width=this.mask.height=diameter*3;
     this.maskContext=this.mask.getContext('2d');
     this.coverage=this.maskContext.createImageData(this.mask.width,this.mask.height);
     this.composite=document.createElement('canvas');
-    this.composite.width=this.composite.height=diameter*pixelsPerUnit;
+    this.composite.width=this.composite.height=diameter*this.pixelsPerUnit;
     this.compositeContext=this.composite.getContext('2d');
   }
 
@@ -67,6 +69,7 @@ export class TerrainSurface {
   build(key){
     const area=this.game.area().id;
     const palette=surfacePalettes[area];
+    const {pixelsPerUnit}=this;
     const resolution=diameter*pixelsPerUnit;
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=resolution;
@@ -102,7 +105,7 @@ export class TerrainSurface {
         const vein=grainLine*(1.9+grains*2.7);
         const grit=(speck-.5)*(moist>.6?5:13)+(grains-.5)*18+vein;
         const shore=Math.sin(moist*Math.PI)*(6+grains*9);
-        const paving=area==='kessel' && trail>.37;
+        const paving=(area==='kessel' || area==='casino') && trail>.37;
         const mortar=paving && (Math.abs((y+.17)% .36)<.026 ||
           Math.abs((x+Math.floor(y/.36)*.19)% .53)<.022)?trail*14:0;
         const shimmer=moist*(Math.sin(y*13+x*4+grains*4)*3+patches*13);
@@ -116,6 +119,7 @@ export class TerrainSurface {
       }
     }
     ctx.putImageData(data,0,0);
+    if(this.atlases.size>=5) this.atlases.delete(this.atlases.keys().next().value);
     this.atlases.set(key,canvas);
     return canvas;
   }

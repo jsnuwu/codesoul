@@ -1,3 +1,7 @@
+import basaltSpriteUrl from '../assets/furt-basalt.png?url';
+import { FoeArt } from './foe-art.js';
+import { VenueArt } from './venue-art.js';
+import { EncounterArt } from './encounter-art.js';
 import { drawMistbladeSwing, drawPulse, drawWard } from "./ability-art.js";
 import { drawEyeGate, drawMistBridge, drawPassageVeil } from "./passage-art.js";
 import { drawRelicEffects, drawRelicSite } from './relic-art.js';
@@ -7,7 +11,7 @@ import { WorldScenery } from "./world-art.js";
 import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser, drawDragonIce } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
-import { enemyMoves, mapRadius, areas, glyphs, armorMachine, fordReflection } from "./data.js";
+import { enemyMoves, mapRadius, areas, glyphs, fordReflection } from "./data.js";
 import { clamp } from "./math.js";
 import { drawStoneShard, shardHeight } from "./debris-art.js";
 
@@ -44,7 +48,18 @@ export class SceneRenderer {
     this.riftSplit = new RiftSplitRenderer(this);
     this.surface = new TerrainSurface(game);
     this.landscapes=new WorldScenery(game);
+    this.venue=new VenueArt(game);
+    this.foeArt=new FoeArt(game);
+    this.basaltSprite=new Image();
+    this.basaltSprite.src=basaltSpriteUrl;
+    this.encounters=new EncounterArt(game);
     this.lastDraw = -Infinity;
+  }
+
+  drawCasinoProp(site){
+    if(site.casino==='slots') this.venue.slotMachine(site,{spinning:this.game.world.machineUntil>this.game.time});
+    if(site.casino==='blackjack') this.venue.blackjackTable(site,{cards:this.game.world.blackjack?.player.length??4});
+    if(site.casino==='roulette') this.venue.rouletteTable(site,{spin:this.game.world.rouletteSpin??0});
   }
 
   reveal() {
@@ -155,8 +170,11 @@ export class SceneRenderer {
       follow.lead[axis]+=(lead-follow.lead[axis])*lean;
       const finale=this.game.combat.eyeFinale;
       const pull=finale.covers()?finale.bodyFade()*.38:0;
-      const focus=pull?finale.anchors.core[axis?'y':'x']:0;
-      const target=((axis?player.y:player.x)*(1-pull)+focus*pull)*framed+follow.lead[axis]*framed;
+      const key=axis?'y':'x';
+      const locked=this.game.lockedTarget;
+      const focus=locked?.[key]??(pull?finale.anchors.core[key]:0);
+      const weight=locked?(quietBossFall?.matches?.18:.32):pull;
+      const target=(player[key]*(1-weight)+focus*weight)*framed+follow.lead[axis]*framed;
       const [offset,speed]=settle(this.camera[axis]-target,follow.speed[axis],8.5,step);
       this.camera[axis]=target+offset;
       follow.speed[axis]=speed;
@@ -369,6 +387,7 @@ export class SceneRenderer {
     const maxY=Math.min(mapRadius,Math.ceil(game.player.y+revealRadius));
     this.surface.draw();
     this.landscapes.drawRelief();
+    if(game.area().venue) this.venue.casinoCarpet([-8,-7,8,7.7]);
     for(let x=minX;x<maxX;x++){
       for(let y=minY;y<maxY;y++){
         const alpha=this.worldReveal.visibility(x+.5,y+.5);
@@ -390,7 +409,15 @@ export class SceneRenderer {
     combat.eyeFinale.drawVoid();
     combat.eyeFinale.drawBody();
     const voided=combat.eyeFinale.covers();
-    const shownFoes=voided?game.foes.filter(foe=>world.sameCombatSpace(foe)):game.foes;
+    const room=world.arena(),fog=world.arenaFog(),stone=world.restStone();
+    const concealed=!world.memory && room && !world.insideArena(game.player,room) && fog>0;
+    const shownFoes=voided||concealed?game.foes.filter(foe=>world.sameCombatSpace(foe)):game.foes;
+    if(fog>0){
+      const [west,north,east,south]=room.bounds;
+      const {x,y}=game.player;
+      if(x>west-revealRadius && x<east+revealRadius && y>north-revealRadius && y<south+revealRadius)
+        this.venue.fogVeil(room.bounds,{amount:fog,seed:game.profile.area});
+    }
     const ford=game.area().id==='ford' && !world.memory;
     if(ford && world.fordWaterlineRevealed()) terrain.hiddenReflection(fordReflection);
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
@@ -403,7 +430,7 @@ export class SceneRenderer {
     for(const guard of patrol) if(this.worldReveal.visibility(guard.x,guard.y)>.16)
       terrain.lampPool(guard.x,guard.y,1.26);
     if(!voided) terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
-    for(const foe of game.foes){
+    for(const foe of shownFoes){
       if(foe.frostField) drawDragonIce(game,foe.frostField);
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
       const visibility=this.worldReveal.visibility(foe.x,foe.y);
@@ -434,11 +461,34 @@ export class SceneRenderer {
     const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
-          site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
-      ...(game.area().id==='kessel'?[this.landscapes.workshopProp()]:[]),
-      ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)}]:[]),
+          site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
+      ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:6.4,y:9.55,draw:()=>{
+        this.venue.casinoDoor({x:6.4,y:9.72},{turn:0});
+        this.venue.casinoSign({x:4.7,y:8.2},{turn:0});
+      }}]:[]),
+      ...(game.area().venue?[
+        {x:0,y:1,draw:()=>this.venue.chandelier({x:0,y:1})},
+        {x:-1.6,y:-6.4,draw:()=>this.venue.bar({x:-1.6,y:-6.4},{length:4.5})},
+        {x:0,y:-7.1,draw:()=>this.venue.neonWall({x:0,y:-7.1},{label:'CASINO',length:4})},
+        {x:-5.4,y:1.55,draw:()=>this.venue.gambler({x:-5.4,y:1.55},{turn:-Math.PI/2})},
+        {x:-1.05,y:-2.4,draw:()=>this.venue.gambler({x:-1.05,y:-2.4},{bowtie:true})},
+        {x:.7,y:-3.15,draw:()=>this.venue.croupier({x:.7,y:-3.15},{turn:Math.PI/2})},
+        {x:6.45,y:1.15,draw:()=>this.venue.gambler({x:6.45,y:1.15},{turn:Math.PI,shades:true})},
+        {x:5.3,y:-.54,draw:()=>this.venue.croupier({x:5.3,y:-.54},{turn:Math.PI/2})}
+      ]:[]),
+      ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},
+        ...[{x:-3.5,y:-3.25},{x:7.7,y:-7.9},{x:8.9,y:5.7}].map(spot=>({...spot,draw:()=>{
+          if(!this.basaltSprite.naturalWidth) return;
+          const [x,y]=this.project(spot.x,spot.y,world.groundHeight(spot.x,spot.y));
+          const size=this.scale*2.15;
+          this.ctx.drawImage(this.basaltSprite,x-size*.5,y-size*.77,size,size);
+        }}))]:[]),
       ...combat.emptyCans.map(can=>terrain.emptyCan(can)),
-      ...(game.profile.area===0&&!world.memory?[{...armorMachine,draw:()=>terrain.armorMachine(armorMachine)}]:[]),
+      ...(stone&&!world.memory?[{...stone,draw:()=>{
+        this.venue.restStone(stone,game.profile.bossRest===stone.boss);
+        if(world.restKindled!==null) this.encounters.restKindle(stone,{age:game.time-world.restKindled});
+      }}]:[]),
+      ...(game.profile.area===0?[5,9,13].map(x=>({x,y:.55,draw:()=>this.encounters.guideTorch({x,y:.55})})):[]),
       ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
       ...world.exits().filter(exit=>exit.shortcut||exit.gate||exit.finalGate).map(exit=>({...exit,
         draw:()=>exit.shaft||exit.finalGate?this.landscapes.shaftHatch(exit):
@@ -462,7 +512,8 @@ export class SceneRenderer {
       ...(game.profile.area===1 || game.profile.area===2?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
       ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[])
     ];
-    for(const item of [...scenery,game.player,...shownFoes]){
+    const props=concealed?scenery.filter(item=>!world.insideArena(item,room,.25)):scenery;
+    for(const item of [...props,game.player,...shownFoes]){
       const alpha=this.worldReveal.visibility(item.x,item.y);
       if(alpha<.025) continue;
       this.ctx.globalAlpha=alpha;
@@ -478,7 +529,7 @@ export class SceneRenderer {
     typography.startSurfaceInk();
     this.captureSurface=typography.surfaceStrength>0;
     let bladeHighlights=[];
-    for(const item of [...scenery,game.player,...shownFoes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+    for(const item of [...props,game.player,...shownFoes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
       const hiddenInFog=item.role==='ambusher' && !item.alert;
@@ -515,6 +566,7 @@ export class SceneRenderer {
     combat.eyeEncounter.drawDeath();
     combat.eyeFinale.drawLasers();
     combat.eyeFinale.drawEyes();
+    if(game.lockedTarget) this.encounters.lockOn(game.lockedTarget,{height:game.lockedTarget.boss?1.8:1.1});
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
@@ -585,6 +637,9 @@ export class SceneRenderer {
       this.ctx.globalAlpha=1;
     }
     if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
+    if(this.gpuEffects && game.profile.effectStrength>0 && !quietBossFall?.matches){
+      try{this.gpuEffects.draw(this,dt,ratio);}catch{this.gpuEffects.destroy();this.gpuEffects=null;}
+    }
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.display.font='600 12px system-ui';
     sceneRenderer.display.textAlign='center';

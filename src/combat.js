@@ -1,4 +1,4 @@
-import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
+import { enemyMoves, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { EyeFinale } from "./eye-finale.js";
@@ -286,6 +286,7 @@ export class Combat {
   beginSwing(id,side,weapon){
     const {game}=this;
     if(game.stamina<weapon.cost) return false;
+    if(game.lockedTarget && !this.workshop) game.aim=facing(game.player,game.lockedTarget);
     game.stamina-=weapon.cost;
     if(this.workshop) Object.assign(this.workshop,{cost:weapon.cost,damage:0,broken:false});
     this.swingWeapon=id;
@@ -418,10 +419,13 @@ export class Combat {
     if(actor!==game.player && actor.hp>0){
       actor.alert=true;
       actor.postureDelay=1.4;
-      if(this.addPosture(actor,damage*.8*postureBonus,actor.boss?76:actor.small?33:actor.kind?38:54)){
+      const limit=actor.bossId==='reaper'?275:actor.boss?actor.bossId==='eye-keeper'?76:188:actor.small?33:actor.kind?38:54;
+      const braced=actor.boss && !actor.eyeFinale && actor.bossId!=='eye-keeper' && (actor.braced??0)>0;
+      if(!braced && this.addPosture(actor,damage*.8*postureBonus,limit)){
+        if(actor.boss && actor.bossId!=='eye-keeper') actor.braced=4.8;
         actor.stagger=actor.boss?1.06:.68;
         actor.windup=actor.lunge=0;
-        if(actor.intent?.kind==='frostDive') actor.frostDivePending=true;
+        if(actor.intent?.kind==='frostDive'){actor.frostDivePending=true;actor.hop=0;}
         if(actor.intent) actor.intent=null;
         actor.recovery=.28;
         if(actor.boss) game.ui.notify('Haltung gebrochen · '+actor.name);
@@ -694,6 +698,7 @@ export class Combat {
     foe.flash=Math.max(0,foe.flash-dt);
     foe.impact=Math.max(0,(foe.impact||0)-dt);
     foe.opening=Math.max(0,(foe.opening||0)-dt);
+    foe.braced=Math.max(0,(foe.braced??0)-dt);
     foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
     if(foe.kind==='founder') updateFoundryFloor(combat,foe,dt);
     if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
@@ -750,7 +755,7 @@ export class Combat {
     if(foe.windup>0){
       foe.windup-=dt;
       if(foe.windup>0) return;
-      if(move?.lunge){
+      if(move?.lunge && foe.pattern!=='wave'){
         foe.lunge=move.lunge;
         foe.connected=false;
         combat.scatterFoeDust(foe);
@@ -777,7 +782,7 @@ export class Combat {
             const direction=foe.attackDirection+(i-2)*.24;
             combat.projectiles.push({x:foe.x+Math.cos(direction)*.64,
               y:foe.y+Math.sin(direction)*.64,direction,damage:17,life:.95,color:'#89ccb4',
-              attackName:'Flutwelle der Schilfwache'});
+              attackName:foe.bossId==='ford-raider'?'Splitterwelle des Furtplünderers':'Flutwelle der Schilfwache'});
           }
         } else {
           const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
@@ -790,7 +795,7 @@ export class Combat {
     } else if(foe.recovery>0){
       foe.recovery-=dt;
     } else {
-      if(foe.bossId==='archive-keeper' && foe.phaseTwo && gap<5.4 && (foe.nextWave??true)){
+      if(['archive-keeper','ford-raider'].includes(foe.bossId) && foe.phaseTwo && gap<5.4 && (foe.nextWave??true)){
         foe.pattern='wave';
         foe.nextWave=false;
         foe.windupLength=.98;
@@ -818,7 +823,7 @@ export class Combat {
         foe.gait=(foe.gait||0)+dt*foe.speed*5;
       } else {
         foe.pattern='slam';
-        if(foe.bossId==='archive-keeper' && foe.phaseTwo) foe.nextWave=true;
+        if(['archive-keeper','ford-raider'].includes(foe.bossId) && foe.phaseTwo) foe.nextWave=true;
         foe.windupLength=move?.windup??(foe.small?.43:foe.phaseThree?.53:foe.phaseTwo?.72:foe.hp<80?.62:.87);
         foe.windup=foe.windupLength;
         foe.attackDirection=facing(foe,target);
@@ -917,7 +922,8 @@ export class Combat {
   resolveSwing(strike,weapon) {
     const {game}=this;
     const workshop=this.workshop;
-    const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1));
+    const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1)*
+      (activeArmorSet(game.profile.armor)==='damage'?1.15:1));
     if(strike.sound) game.audio.play(strike.sound);
     let hit=false;
     let quickCounter=false;

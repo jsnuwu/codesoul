@@ -278,7 +278,7 @@ export class WorldScenery {
   habitat(){
     const area=this.game.area().id;
     if(!this.plants.has(area)){
-      const props=habitats[area].map(([x,y,kind],seed)=>({
+      const props=(habitats[area]??[]).map(([x,y,kind],seed)=>({
         x,y,shadowRadius:kind==='birch'?.45:.24,draw:()=>this.plant(x,y,kind,seed)
       }));
       if(area==='kessel') cityBuildings.forEach((house,seed)=>props.push({...house,shadowRadius:1.04,
@@ -332,7 +332,7 @@ export class WorldScenery {
   }
 
   arenaGate(room,x,y,vertical,colors){
-    const {game}=this,{world,terrain,sceneRenderer:r}=game,{ctx,scale}=r;
+    const {game}=this,{world,terrain,sceneRenderer:r}=game;
     const closed=world.arenaFight===room.boss || world.memory?.id===room.boss;
     const z=world.groundHeight(x,y);
     const at=(u,h)=>r.project(x+(vertical?0:u),y+(vertical?u:0),z+h);
@@ -348,18 +348,11 @@ export class WorldScenery {
       r.polygon([arch(a,1.03),arch(b,1.03),arch(b,1.33),arch(a,1.33)],colors[i%4===0?1:0]);
     }
     r.polygon([at(-.14,2.025),at(.14,2.025),at(.10,2.21),at(-.10,2.21)],room.ink);
-    ctx.save();
-    ctx.strokeStyle=closed?room.ink:colors[1];
-    ctx.lineWidth=Math.max(.9,scale*.057);
-    for(let i=-5;i<=5;i++){
-      const u=i*.196;
-      ctx.beginPath();
-      ctx.moveTo(...at(u,closed?.09:1.55));ctx.lineTo(...at(u,Math.abs(u)<.61?1.82:1.53));ctx.stroke();
-    }
-    ctx.strokeStyle=room.ink;
-    ctx.lineWidth=Math.max(.65,scale*.027);
-    ctx.beginPath();ctx.moveTo(...at(-1.20,.055));ctx.lineTo(...at(1.20,.055));ctx.stroke();
-    ctx.restore();
+    const gate={x,y,elevation:z};
+    if(closed || world.arenaFog()>0) r.venue.fogWall(gate,{
+      width:arenaGateHalf*2,height:2.12,angle:vertical?Math.PI/2:0,
+      clearing:closed?.24:1-world.arenaFog()
+    });
   }
 
   homecomingLights(){

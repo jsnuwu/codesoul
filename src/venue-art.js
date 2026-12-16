@@ -128,7 +128,8 @@ export class VenueArt {
     ctx.globalAlpha=strength*.88;
     ctx.fillStyle='#4d5862';
     ctx.fill();
-    for(let i=0;i<48;i++){
+    const count=Math.ceil((r.width<600 || quietVenue?.matches?18:48)*Math.max(.4,game.profile.effectStrength/100));
+    for(let i=0;i<count;i++){
       const hash=Math.sin(i*12.9898+seed*78.233)*43758.5453,u=hash-Math.floor(hash);
       const hash2=Math.sin(i*39.346+seed*11.135)*24634.6345,v=hash2-Math.floor(hash2);
       const x=west-.4+(east-west+.8)*((u+time*.01*(i%3+1))%1),y=north-.4+(south-north+.8)*v;

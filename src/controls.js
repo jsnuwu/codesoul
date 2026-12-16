@@ -1,7 +1,7 @@
 export const keyActions={
   up:['w','Nach oben'],left:['a','Nach links'],down:['s','Nach unten'],right:['d','Nach rechts'],
   sprint:['shift','Sprinten'],strike:['j','Angreifen'],dodge:[' ','Ausweichen'],guard:['c','Schild halten'],
-  interact:['e','Interagieren'],item:['x','Item benutzen'],cycle:['f','Item wechseln'],
+  interact:['e','Interagieren'],lockOn:['v','Ziel erfassen'],item:['x','Item benutzen'],cycle:['f','Item wechseln'],
   pulse:['1','Runenstoß'],ward:['2','Steinhaut'],rift:['3','Glutriss'],
   healFox:['g','Fuchs versorgen'],recallFox:['h','Fuchs zurückrufen'],
   wheel:['q','Ausrüstung'],bag:['i','Inventar'],skills:['k','Talente'],map:['m','Karte'],journal:['l','Fundbuch'],
@@ -10,13 +10,13 @@ export const keyActions={
 };
 
 const bindingsKey='codesoul-controls-v1';
-const padActions={0:'dodge',1:'item',2:'strike',3:'interact',4:'ward',5:'pulse',7:'rift',8:'padMenu',9:'pause',10:'zoomOut',11:'zoomIn'};
+const padActions={0:'dodge',1:'item',2:'strike',3:'interact',4:'ward',5:'pulse',7:'rift',8:'padMenu',9:'pause',10:'lockOn',11:'zoomIn'};
 const padNames={0:'A',1:'B',2:'X',3:'Y',4:'LB',5:'RB',6:'LT',7:'RT',8:'View',9:'Menu',10:'L3',11:'R3'};
 const keyNames={' ':'Leertaste',escape:'Esc',shift:'Shift',arrowup:'↑',arrowdown:'↓',arrowleft:'←',arrowright:'→'};
 const padBack='B';
 const textFields='input:not([type=button]), select, textarea, [contenteditable=true]';
 const coarseControls=globalThis.matchMedia?.('(pointer: coarse)');
-const touchNames={move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
+const touchNames={lockOn:'Ziel',move:'Stick',strike:'Angriff',dodge:'Rolle',sprint:'Stick am Rand',interact:'Benutzen',
   item:'Item',pulse:'Runenstoß',ward:'Steinhaut',rift:'Glutriss',guard:'Schild',map:'Karte',zoom:'Zwei Finger oder + / −'};
 
 function validBinding(key){

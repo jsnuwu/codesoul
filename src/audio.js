@@ -189,7 +189,9 @@ export class GameAudio {
     const gap=distance(player,location);
     if(gap>=radius) return;
     const pan=clamp(((location.x-player.x)-(location.y-player.y))/(radius*.91),-.94,.94);
-    this.playVoices(name,0,.18+.82*(1-gap/radius)**1.17,pan);
+    const level=.18+.82*(1-gap/radius)**1.17;
+    if(this.context?.state==='running') this.spatial?.effect(name,level,pan);
+    this.playVoices(name,0,level,pan);
   }
 
   playVoices(name,offset,level,pan){
@@ -197,7 +199,7 @@ export class GameAudio {
     const {master,effects}=this.game.profile.audio;
     if(!master || !effects) return;
     const now=this.context.currentTime+offset;
-    for(const [type,from,to,length,volume,delay=0] of soundVoices[name]){
+    for(const [type,from,to,length,volume,delay=0] of (soundVoices[name]??[])){
       this.voice(this.effects,type,from,to,length,volume*level,now+delay,.012,pan);
     }
   }
@@ -232,6 +234,7 @@ export class GameAudio {
   }
 
   update(){
+    this.spatial?.update();
     if(this.context?.state!=='running' || document.hidden) return;
     const {master,music}=this.game.profile.audio;
     const now=this.context.currentTime;

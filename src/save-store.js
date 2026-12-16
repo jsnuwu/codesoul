@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, talismans, talents, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -8,7 +8,7 @@ export const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade','axe'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
-  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,
+  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
   delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
@@ -73,7 +73,7 @@ function decodeProfile(stored){
       const goodRoll=roll && ['lost','kept','won'].includes(roll.outcome) && knownItem(roll.stake) &&
         (roll.outcome!=='won' || knownItem(roll.prize?.id));
 
-      return normalizeWeaponLoadout({
+      const profile=normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
         audio:Object.fromEntries(Object.entries(defaultAudio).map(([id,fallback])=>{
@@ -81,7 +81,10 @@ function decodeProfile(stored){
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
         unlocked,
-        stock,armor,talents:validList(saved.talents,talents),talismanOwned,
+        stock,armor,reserve:Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.reserve?.[id],0)])),
+        bossRest:Object.hasOwn(bossIndex,saved.bossRest) &&
+          areas[bossIndex[saved.bossRest].index].id===saved.checkpoint?saved.bossRest:null,
+        talents:validList(saved.talents,talents),talismanOwned,
         talisman:talismanOwned.includes(saved.talisman)?saved.talisman:null,
         potion:Object.hasOwn(potions,saved.potion)?saved.potion:'heal',
         xp:safeInt(saved.xp,0),level:Math.max(1,safeInt(saved.level,1,100000)),points:safeInt(saved.points,0),
@@ -91,7 +94,7 @@ function decodeProfile(stored){
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
         discoveries,
-        charted:loadChart(saved.charted),
+        charted:loadChart(saved.charted,saved.chartVersion??1),chartVersion:2,
         shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
         companion:saved.companion===true,
         companionHp:Number.isFinite(saved.companionHp)?Math.max(0,Math.min(companionMaxLife,saved.companionHp)):companionMaxLife,
@@ -126,6 +129,8 @@ function decodeProfile(stored){
           saved.collected.filter(id=>typeof id==='string'),
         collected:saved.collected.filter(id=>typeof id==='string')
       });
+      limitPotionStock(profile);
+      return profile;
     }catch{
       return null;
     }

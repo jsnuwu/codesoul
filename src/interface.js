@@ -3,7 +3,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
 
@@ -139,7 +139,7 @@ export class GameInterface {
     this.resultNote.textContent=lost>0
       ?'Dein Echo mit '+lost+' XP wartet am Todesort. Der Fundort ist auf der Karte markiert. Birg es mit '+game.input.label('interact')+'.'
       :'Du hast kein ungesichertes Echo zurückgelassen.';
-    this.resultButton.textContent=checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
+    this.resultButton.textContent=game.profile.bossRest?'Am Raststein erwachen':checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
     this.resultButton.dataset.wake='yes';
     this.result.hidden=false;
     this.resultButton.focus({preventScroll:true});
@@ -248,6 +248,24 @@ export class GameInterface {
       item.reach.toLocaleString('de-DE')+' m'+move;
   }
 
+  openCasino(site){
+    this.casinoSite=site;
+    this.showMenu(site.casino==='slots'?'machine':'casino');
+  }
+
+  drawCasino(){
+    const site=this.casinoSite;
+    this.menuTitle.textContent=site.name;
+    this.menuDetail.textContent='';
+    const table=document.createElement('div');
+    this.menuContent.append(table);
+    import('./casino-ui.js').then(({mountCasinoTable})=>{
+      if(this.menuType==='casino' && table.isConnected) this.closeCasino=mountCasinoTable(table,this.game,site);
+    }).catch(()=>{
+      if(table.isConnected) table.textContent='Der Tisch konnte nicht geladen werden.';
+    });
+  }
+
   drawMachine() {
     const loss=Math.round(armorMachine.loss*100);
     const keep=Math.round(armorMachine.keep*100);
@@ -301,6 +319,7 @@ export class GameInterface {
         world.spinArmorMachine(id);
         this.updateMachine();
       },{itemId:id});
+      button.dataset.casinoStake=id;
       this.machineItems.append(button);
     }
   }
@@ -478,7 +497,8 @@ export class GameInterface {
         item.block?'Mit '+game.input.label('guard')+' Treffer von vorne abfangen.':'';
     }else{
       stats.textContent=armorItems[current]?armorSlots[armorItems[current].slot]+' · '+Math.round(armorItems[current].guard*100)+' % Schutz':
-        talismans[current]?.effect??potions[current].restore+' · '+profile.stock[current]+' im Vorrat';
+        talismans[current]?.effect??potions[current].restore+' · '+profile.stock[current]+' / '+potionLimit(profile.armor)+' dabei'+
+        (profile.reserve[current]?' · '+profile.reserve[current]+' am Rastschrein':'');
     }
     const header=document.createElement('header');
     header.className='inventory-item-header';
@@ -562,9 +582,15 @@ export class GameInterface {
       }
       action('equip',equipped?'Ablegen':armorSlots[slot]+' · Anlegen',()=>{
         profile.armor[slot]=equipped?null:current;
+        limitPotionStock(profile,true);
+        game.player.hp=Math.min(game.player.hp,game.maxLife());
+        game.stamina=Math.min(game.stamina,game.maxEnergy());
         game.saveProfile();
         this.showMenu('bag');
       });
+      const set=armorItems[current].set;
+      if(set) this.emptyMessage(detail,armorSets[set].name+' · '+armorSets[set].bonus+
+        (activeArmorSet(profile.armor)===set?' · Aktiv':' · Zwei Teile'));
       const preview=document.createElement('details');
       const summary=document.createElement('summary');
       summary.textContent='Rüstung am Charakter ansehen';
@@ -677,7 +703,7 @@ export class GameInterface {
       const description=weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status;
       const button=this.menuButton(lootItemName(id),description,()=>{
         if(world.trade(merchant,id,selling)) this.showMenu('merchant');
-      },{disabled:!selling&&((!potions[id]&&owned>0)||profile.coins<cost),itemId:id});
+      },{disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost),itemId:id});
       button.dataset.tradeItem=id;
     }
   }
@@ -1183,6 +1209,7 @@ export class GameInterface {
     const previousType=ui.menuType;
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
+    if(ui.closeCasino){ui.closeCasino();ui.closeCasino=null;}
     if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
     if(type!=='bag') ui.discardPending=null;
     if(type!=='bindings') game.input.capture=null;
@@ -1201,12 +1228,12 @@ export class GameInterface {
     }
     ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':
       type==='memory-result'?'Zum Rastschrein':'Schließen';
-    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',
+    ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',casino:'Casino',
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
       playtest:'Spielagent',homecoming:'Rückkehr'}[type];
-    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',
+    ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',casino:'casino-menu',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
@@ -1251,6 +1278,8 @@ export class GameInterface {
     } else if(type==='pause'){
       ui.menuDetail.textContent=game.active?'Spiel pausiert':'';
       ui.drawPause();
+    } else if(type==='casino'){
+      ui.drawCasino();
     } else if(type==='machine'){
       ui.drawMachine();
     } else if(type==='bag'){
@@ -1339,9 +1368,11 @@ export class GameInterface {
     const exit=nearby.exit;
     const shrine=roaming && world.nearbyShrine();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
+    const stone=roaming?world.nearbyRestStone():null;
     const prompt=combat.workshop?'':echo?'[E] '+echo.xp+' XP bergen':
       returning?(returning.type==='wagon'?'[E] Karren anfahren':'[E] Laterne entzünden'):
-      machine?'[E] Spielautomat':
+      stone?'[E] Am Raststein rasten':
+      machine?'[E] Spielautomaten':
       chest?(sealed?'[E] Versiegelte Truhe':chest.state==='closed'?'[E] Kiste öffnen':'[E] Beute einsammeln'):
       site?'[E] '+site.name+(site.shop?' · Handeln':site.companion?' ansprechen':
         site.npc?' sprechen':site.delivery==='crate'?' prüfen':site.delivery==='tracks'?' untersuchen':

@@ -51,7 +51,7 @@ progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 .area-map canvas{display:block;width:100%;height:auto;border:1px solid #3e4c47}
 .map-key{display:grid;gap:8px;list-style:none;padding:0;margin:0;font-size:12px;color:#d4d7c6}
 .map-key li{display:flex;align-items:baseline;gap:8px}
-.map-key span{width:1.15em;flex:none;text-align:center;font-family:monospace}
+.map-key span{width:1.15em;flex:none;text-align:center;font-family:"JetBrains Mono Variable",monospace}
 @media(max-width:480px){.area-map{grid-template-columns:1fr}.area-map h3{grid-column:auto}.map-key{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #menuContent button{width:100%;display:grid;align-content:center;gap:4px;text-align:left;background:#1b292e;color:var(--ink);border:1px solid #475b57;padding:10px 12px;min-height:54px}
 #menuContent button:hover:not(:disabled){background:#2c3c3e;border-color:var(--gold)}
@@ -570,3 +570,15 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
   #menuContent.playtest-panel .playtest-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
   .playtest-frame{max-height:none;min-height:175px}
 }
+
+.casino-table{background:radial-gradient(ellipse at 50% 30%,#245248,#122e2b 82%);border:1px solid #a48b56;border-radius:20px;padding:clamp(12px,4vw,25px);text-align:center;display:grid;gap:14px}
+.casino-table output{color:#ffe8b1;font-weight:650}
+.casino-hands,.casino-actions,.casino-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.casino-hands{gap:20px}
+.casino-hand{display:grid;gap:8px}
+.casino-cards span{padding:9px 5px;min-width:34px;background:#f1e4c5;color:#2c2525;border-radius:4px;box-shadow:0 4px 8px #081c17}
+.casino-cards .red-card{color:#922f38}
+.casino-cards .card-back{background:#654779;color:#f6cbf7}
+.casino-actions button{min-height:44px}
+#result[data-death] h2{color:#e29686;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 0 30px #a03837a8}
+.loot-motion{position:fixed;z-index:5;pointer-events:none;right:24px;bottom:95px;width:62px;height:62px}

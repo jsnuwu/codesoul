@@ -4,29 +4,36 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer as createVite } from 'vite';
 
 const repo = new URL('../../', import.meta.url);
 
 async function serveGame(build) {
-  const page = build ? await readFile(new URL('index.html', repo), 'utf8') : (await readFile(new URL('game.html', repo), 'utf8'))
-    .replace('./src/main.js', '/scripts/playtest/observer.mjs');
-  const server = createServer(async (request, response) => {
-    const path = request.url?.split('?')[0];
-    try {
-      if (path === '/game.html') {
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
-      } else if (path === '/scripts/playtest/observer.mjs' || /^\/src\/[a-z-]+\.js$/.test(path) ||
-                 path === '/styles/game.css') {
-        const contentType = path.endsWith('.css') ? 'text/css' : 'text/javascript';
-        const content = await readFile(new URL(path.slice(1), repo));
-        response.writeHead(200, { 'Content-Type': contentType + '; charset=utf-8' }).end(content);
-      } else {
-        response.writeHead(404).end();
-      }
-    } catch {
-      response.writeHead(500).end();
-    }
+  const directory=new URL(build?'dist/':'./',repo);
+  const vite=build?null:await createVite({
+    root:fileURLToPath(repo),server:{middlewareMode:true,ws:false,hmr:false},appType:'custom'
   });
+  const page=await readFile(new URL('index.html',directory),'utf8');
+  const prepared=build?page:await vite.transformIndexHtml('/game.html',
+    page.replace('./src/main.js','/scripts/playtest/observer.mjs'))
+    .then(html=>html.replace(/<script type="module" src="\/@vite\/client"><\/script>/,''));
+  const server=createServer(async (request,response)=>{
+    const path=new URL(request.url,'http://127.0.0.1').pathname;
+    if(path==='/game.html' || path==='/index.html'){
+      response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(prepared);
+      return;
+    }
+    if(vite){vite.middlewares(request,response,()=>response.writeHead(404).end());return;}
+    if(!/^\/assets\/[\w.-]+$/.test(path)){response.writeHead(404).end();return;}
+    const extension=path.split('.').at(-1);
+    const types={js:'text/javascript',css:'text/css',woff2:'font/woff2',wav:'audio/wav',png:'image/png'};
+    try{
+      const data=await readFile(new URL(path.slice(1),directory));
+      response.writeHead(200,{'Content-Type':types[extension]??'application/octet-stream'}).end(data);
+    }catch{response.writeHead(404).end();}
+  });
+  server.once('close',()=>vite?.close());
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   return { server, url: 'http://127.0.0.1:' + server.address().port + '/game.html' };

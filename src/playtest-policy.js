@@ -44,6 +44,26 @@ function playtestMenu(state,plan){
   const {menu,menuOptions:options,upgrades,weapon}=state;
   const tab=id=>playtestClick('Register '+id+' öffnen','[data-tab="'+id+'"]');
   const select=id=>playtestClick('Gegenstand ansehen','[data-inventory-item="'+id+'"]');
+  if(menu==='casino'){
+    const table=state.nearby.site;
+    if(!plan.casinoPlayed?.has(table)){
+      const action=['stand','deal','red'].find(choice=>options.casino?.includes(choice));
+      if(action){
+        if(action!=='deal' || state.coins<20) (plan.casinoPlayed??=new Set()).add(table);
+        return playtestClick(action==='red'?'Beim Roulette auf Rot setzen':'Blackjack spielen',
+          '[data-casino-action="'+action+'"]','casino',action);
+      }
+      if(!options.casino?.length && (plan.casinoWaiting??0)<3){
+        plan.casinoWaiting=(plan.casinoWaiting??0)+1;
+        return playtestWaitAction('Auf den Tisch warten',180);
+      }
+    }
+  }
+  if(menu==='machine' && !plan.casinoPlayed?.has('casino-slots')){
+    (plan.casinoPlayed??=new Set()).add('casino-slots');
+    if(options.casinoStakes?.includes('focus')) return playtestClick('Mit einem Ausdauertrank slotten',
+      '[data-casino-stake="focus"]','casino','slots');
+  }
   if(menu==='merchant'){
     if(options.confirm) return playtestWaitAction();
     if(options.quests.includes('start'))
@@ -131,10 +151,11 @@ function playtestTarget(state,plan,target,name,near,interaction){
   const moved=Math.hypot(plan.goal.x-state.player.x,plan.goal.y-state.player.y)>.15;
   if(moved) Object.assign(plan.goal,{x:state.player.x,y:state.player.y,stalls:0});
   else if(++plan.goal.stalls>12) return playtestGiveUp(state,plan,id,name,'Kein Vorankommen');
-  const other=state.sites.find(site=>site.id===state.nearby.site);
-  if((near || playtestDistance(state.player,target)<1.1) && other && other.id!==target.id && ['talk','travel'].includes(interaction)){
+  const other=state.nearby.bossRest && interaction==='travel'?state.bossRest:
+    state.sites.find(site=>site.id===state.nearby.site);
+  if((near || playtestDistance(state.player,target)<1.1) && other && other.id!==target.id && ['talk','travel','shrine'].includes(interaction)){
     const dx=target.x-other.x,dy=target.y-other.y,length=Math.hypot(dx,dy)||1;
-    return playtestMove(state,{x:target.x+dx/length*.7,y:target.y+dy/length*.7},plan,name,{ms:120,precise:true});
+    return playtestMove(state,{x:target.x+dx/length*.66,y:target.y+dy/length*.66},plan,name,{ms:120,precise:true});
   }
   if(near){
     if((plan.attempts.get(id)??0)>=7 && interaction!=='travel') return playtestGiveUp(state,plan,id,name,'Interaktion ohne Wirkung');
@@ -167,7 +188,14 @@ export function chooseAction(state,plan,strategy='weiter'){
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
-  if(state.danger){
+  if(state.danger?.kind==='armSweep' && state.danger.remaining<=.26 && player.stamina>=27){
+    const angle=state.danger.angle+Math.PI*.5;
+    return playtestMove(state,{x:player.x+Math.cos(angle)*2,y:player.y+Math.sin(angle)*2},plan,
+      'Durch den Armschlag rollen',{keys:[' '],ms:390,precise:true});
+  }
+  if(state.danger?.kind==='armSweep' && state.danger.remaining<.60)
+    return playtestWaitAction('Auf den Armschlag warten',85);
+  if(state.danger && state.danger.kind!=='armSweep'){
     if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
@@ -225,13 +253,20 @@ export function chooseAction(state,plan,strategy='weiter'){
     plan.progress=progress;
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
-  const destination=playtestExpedition(state);
+  const destination=plan.mode==='explore' && !plan.casinoVisited &&
+    state.area==='kessel' && state.coins>=10?'casino':playtestExpedition(state);
+  if(state.area==='casino') plan.casinoVisited=true;
   const solving=plan.mode==='explore'?playtestSolveSecret(state,plan):null;
   if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
+  if(state.area==='casino'){
+    const tables=state.sites.filter(site=>site.casino && !plan.casinoPlayed?.has(site.id) &&
+      (state.coins>=10 || site.casino==='slots'));
+    essential.unshift(...tables);
+  }
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
-    !essential.some(goal=>goal.id===site.id) && !site.finale && !site.quest && !site.blocked)]
+    !essential.some(goal=>goal.id===site.id) && !site.casino && !site.finale && !site.quest && !site.blocked)]
     .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const candidates=plan.mode==='explore'
@@ -245,8 +280,12 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
+  if(arena && !arena.inside && state.bossRest && !state.bossRest.active){
+    const rest=playtestTarget(state,plan,state.bossRest,'Am Boss-Raststein rasten',state.nearby.bossRest,'boss-rest');
+    if(rest) return rest;
+  }
   const enter=arena && !arena.inside
-    ?playtestTarget(state,plan,arena,arena.name+' betreten',false,'arena'):null;
+    ?playtestTarget(state,plan,arena,'Durch die Nebelwand',false,'arena'):null;
   if(enter) return enter;
   if(plan.mode==='explore' && !arena && !state.secret?.inside){
     const budget=state.secret&&!state.secret.known?130:85;
