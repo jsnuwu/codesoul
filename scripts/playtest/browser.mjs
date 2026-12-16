@@ -42,10 +42,11 @@ async function serveGame(build) {
 export async function openBrowser({ width, height, binary, noSandbox, build = false, forceSoftwareWebGL = false, commandTimeout = 12000 }) {
   const { server, url } = await serveGame(build);
   const profile = await mkdtemp(join(tmpdir(), 'codesoul-playtest-'));
-  const flags = ['--headless', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
+  const flags = ['--headless', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
     '--disable-background-timer-throttling', '--remote-debugging-port=0', '--user-data-dir=' + profile];
   if (noSandbox) flags.push('--no-sandbox');
   if (forceSoftwareWebGL) flags.push('--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl');
+  else flags.push('--disable-gpu');
   const browser = spawn(binary, flags, { stdio: ['ignore', 'ignore', 'pipe'] });
   const pending = new Map(), pages = new Map();
   let nextId = 0, stderr = '', failure, socket;
@@ -75,7 +76,7 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
   }
   try {
     let endpoint;
-    const deadline = Date.now() + commandTimeout;
+    const deadline = Date.now() + Math.max(commandTimeout, 45000);
     while (!failure && !endpoint && Date.now() < deadline) {
       const activePort = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(error => {
         if (error.code !== 'ENOENT') throw error;
