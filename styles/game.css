@@ -582,3 +582,5 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 .casino-actions button{min-height:44px}
 #result[data-death] h2{color:#e29686;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 0 30px #a03837a8}
 .loot-motion{position:fixed;z-index:5;pointer-events:none;right:24px;bottom:95px;width:62px;height:62px}
+
+.merchant-catalog{display:contents}

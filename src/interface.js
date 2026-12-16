@@ -513,21 +513,15 @@ export class GameInterface {
     header.append(thumb,identity);
     detail.append(header);
     if(item){
-      const metrics=document.createElement('dl');
-      metrics.className='inventory-metrics';
+      const metrics=document.createElement('div');
+      detail.append(metrics);
       const edge=profile.talents.includes('edge')?1.2:1;
       const damage=(item.strikes??[item]).map(strike=>Math.round(strike.damage*edge)).join(' + ');
-      for(const [label,value] of [['Schaden',damage],['Ausdauer',item.cost+' AP'],['Reichweite',
-        item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m']]){
-        const cell=document.createElement('div');
-        const term=document.createElement('dt');
-        const amount=document.createElement('dd');
-        term.textContent=label;
-        amount.textContent=value;
-        cell.append(term,amount);
-        metrics.append(cell);
-      }
-      detail.append(metrics);
+      const values=[['Schaden',damage],['Ausdauer',item.cost+' AP'],['Reichweite',
+        item.reach.toLocaleString('de-DE',{maximumFractionDigits:2})+' m']];
+      import('./equipment-views.js').then(({mountInventoryMetrics})=>{
+        if(metrics.isConnected) this.closeEquipmentView=mountInventoryMetrics(metrics,values);
+      }).catch(()=>{if(metrics.isConnected) metrics.textContent=values.map(entry=>entry.join(' ')).join(' · ');});
     }
     if(stats.textContent) detail.append(stats);
     const action=(key,label,run,disabled=false)=>{
@@ -694,18 +688,35 @@ export class GameInterface {
       .filter(id=>world.ownedCount(id)>0&&world.resale(id)>0):Object.keys(goods))
       .sort((a,b)=>weapons[a]?.model && weapons[a].model===weapons[b]?.model?
         weapons[a].grade-weapons[b].grade:lootItemName(a).localeCompare(lootItemName(b),'de'));
-    if(!ids.length) this.emptyMessage(this.menuContent,'Du hast gerade nichts zum Verkaufen.');
-    for(const id of ids){
+    if(!ids.length){this.emptyMessage(this.menuContent,'Du hast gerade nichts zum Verkaufen.');return;}
+    const items=ids.map(id=>{
       const owned=world.ownedCount(id);
       const cost=selling?world.resale(id):goods[id];
       const status=selling?cost+' Taler erhalten':
         !potions[id]&&owned?'Bereits im Gepäck':cost+' Taler';
-      const description=weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status;
-      const button=this.menuButton(lootItemName(id),description,()=>{
-        if(world.trade(merchant,id,selling)) this.showMenu('merchant');
-      },{disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost),itemId:id});
-      button.dataset.tradeItem=id;
-    }
+      return {id,name:lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
+        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost)};
+    });
+    const trade=id=>{
+      if(world.trade(merchant,id,selling)) queueMicrotask(()=>this.showMenu('merchant'));
+    };
+    const catalog=document.createElement('div');
+    catalog.className='merchant-catalog';
+    catalog.dataset.loading='';
+    this.menuContent.append(catalog);
+    import('./equipment-views.js').then(({mountMerchantCatalog})=>{
+      if(!catalog.isConnected) return;
+      this.closeEquipmentView=mountMerchantCatalog(catalog,items,trade);
+      catalog.removeAttribute('data-loading');
+    }).catch(()=>{
+      if(!catalog.isConnected) return;
+      catalog.removeAttribute('data-loading');
+      for(const {id,name,detail,disabled} of items){
+        const button=this.menuButton(name,detail,()=>trade(id),{disabled,itemId:id});
+        button.dataset.tradeItem=id;
+        catalog.append(button);
+      }
+    });
   }
 
   drawWorkshop(){
@@ -1210,6 +1221,7 @@ export class GameInterface {
     if(game.world.memory && type && !['pause','memory-result','padMenu'].includes(type)) return;
     if(game.world.endingAge!==null && type) return;
     if(ui.closeCasino){ui.closeCasino();ui.closeCasino=null;}
+    if(ui.closeEquipmentView){ui.closeEquipmentView();ui.closeEquipmentView=null;}
     if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
     if(type!=='bag') ui.discardPending=null;
     if(type!=='bindings') game.input.capture=null;

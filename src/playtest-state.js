@@ -129,7 +129,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     .filter(([slot,id])=>id && profile.armor[slot]!==id).map(([,id])=>id);
   const ranking=playtestWeaponRanking(profile);
   const current=playtestWeaponValue(profile,profile.weapon);
-  const bestWeapon=ranking[0] && ranking[0].value>current*1.03?ranking[0].id:profile.weapon;
+  const bestWeapon=ranking[0] && ranking[0].value>current?ranking[0].id:profile.weapon;
   const merchantStock=game.ui.menuType==='merchant'?Object.keys(shopCatalog[game.ui.merchant?.shop]??{}):[];
   const weaponOffers=merchantStock.filter(id=>weapons[id] && !profile.unlocked.includes(id))
     .map(id=>({id,price:shopCatalog[game.ui.merchant.shop][id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
@@ -217,7 +217,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),
     menuOptions:{
-      merchant:foyer?.id,tabs:options('data-tab'),trades:options('data-trade-item'),
+      merchant:foyer?.id,loading:Boolean(document.querySelector('.merchant-catalog[data-loading]')),tabs:options('data-tab'),trades:options('data-trade-item'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       casino:options('data-casino-action'),casinoStakes:options('data-casino-stake'),quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),

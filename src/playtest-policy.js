@@ -53,7 +53,7 @@ function playtestMenu(state,plan){
         return playtestClick(action==='red'?'Beim Roulette auf Rot setzen':'Blackjack spielen',
           '[data-casino-action="'+action+'"]','casino',action);
       }
-      if(!options.casino?.length && (plan.casinoWaiting??0)<3){
+      if(!options.casino?.length && (plan.casinoWaiting??0)<15){
         plan.casinoWaiting=(plan.casinoWaiting??0)+1;
         return playtestWaitAction('Auf den Tisch warten',180);
       }
@@ -65,7 +65,7 @@ function playtestMenu(state,plan){
       '[data-casino-stake="focus"]','casino','slots');
   }
   if(menu==='merchant'){
-    if(options.confirm) return playtestWaitAction();
+    if(options.confirm || options.loading) return playtestWaitAction();
     if(options.quests.includes('start'))
       return playtestClick('Mara Hilfe anbieten','[data-delivery-action="start"]','quest','start');
     if(options.quests.includes('return'))
