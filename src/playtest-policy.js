@@ -124,7 +124,8 @@ function playtestCombat(state,plan,nearest,threat){
   if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=30 && gap<2.6 &&
      state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
     return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
-  const reserve=nearest.opening>0?0:nearest.windup||nearest.boss?rollCost:12;
+  const finishingHit=!weapon.ranged && nearest.hp<=weapon.damage && !nearest.shielded;
+  const reserve=nearest.opening>0 || finishingHit?0:nearest.windup||nearest.boss?rollCost:12;
   if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+reserve)
     return playtestPress(nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],150);
   if(player.stamina<weapon.cost+reserve && gap<3.1){

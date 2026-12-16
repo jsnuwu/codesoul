@@ -191,7 +191,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
       staminaMax:game.maxEnergy(),mana:playtestRound(game.mana),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
-    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,ranged:Boolean(game.equipped().ranged),
+    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,damage:game.equipped().damage,ranged:Boolean(game.equipped().ranged),
       shield:Boolean(game.equipped().block)},
     armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id)},
     coins:profile.coins,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
