@@ -47,9 +47,11 @@ export class EncounterArt {
     ctx.restore();
   }
 
-  dragonFlight(spot,{turn=0,height=2.6,flap=null,breath=0,size=1.75}={}){
+  dragonFlight(spot,{turn=0,height=2.6,flap=null,breath=0,size=1.75,gust=null}={}){
     const {game}=this,time=quietEncounter?.matches?0:game.time;
     const beat=flap??Math.sin(time*5.2);
+    const near=gust??clamp(1-(height-.4)/2.2,0,1);
+    if(near>0) this.wingGust(spot,{strength:near,radius:2.2*size});
     this.groundShadow(spot,(1.7-height*.12)*size,.32);
     const kit=this.kit(spot,turn,height+beat*.08,90,size);
     kit.lathe([-.9,0,0],[.75,0,.05],[[0,.12],[.25,.42],[.55,.48],[.85,.34],[1,.18]],ice,{seg:14,ratio:.9,roll:Math.PI/2});
@@ -90,41 +92,140 @@ export class EncounterArt {
     const {game}=this,r=game.sceneRenderer,{ctx,scale}=r,time=quietEncounter?.matches?0:game.time;
     const z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
     const c=Math.cos(turn),s=Math.sin(turn);
-    const mouth=[spot.x+c*(neck[0]+.48),spot.y+s*(neck[0]+.48),z+height+neck[2]-.1];
-    const land=(u,v)=>[spot.x+c*u-s*v,spot.y+s*u+c*v,z+.05];
-    const end=neck[0]+.48+reach;
-    const [mx,my]=r.project(...mouth);
     const strength=clamp(power,0,1);
+    const start=neck[0]+.48;
+    const mouth=[spot.x+c*start,spot.y+s*start,z+height+neck[2]-.1];
+    const land=start+reach*.55;
+    const ground=(u,v,h=0)=>[spot.x+c*u-s*v,spot.y+s*u+c*v,z+h];
+    const stream=t=>{
+      const fall=Math.min(1,t/.55);
+      const u=start+reach*t;
+      const h=(height+neck[2]-.1)*(1-fall*fall*(3-2*fall));
+      return [u,h];
+    };
     ctx.save();
-    const scorch=r.project(...land(end-reach*.35,0));
-    const burn=ctx.createRadialGradient(scorch[0],scorch[1],0,scorch[0],scorch[1],scale*reach*.55);
-    burn.addColorStop(0,'#1a0b06'+Math.round(strength*160).toString(16).padStart(2,'0'));
-    burn.addColorStop(1,'#1a0b0600');
+    const [sx,sy]=r.project(...ground(land+reach*.15,0,.02));
+    const burn=ctx.createRadialGradient(sx,sy,0,sx,sy,scale*reach*.5);
+    burn.addColorStop(0,'#140805'+Math.round(strength*190).toString(16).padStart(2,'0'));
+    burn.addColorStop(.7,'#2a0f0560');
+    burn.addColorStop(1,'#2a0f0500');
     ctx.fillStyle=burn;
-    ctx.beginPath();ctx.ellipse(scorch[0],scorch[1],scale*reach*.55,scale*reach*.28,0,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.ellipse(sx,sy,scale*reach*.5,scale*reach*.25,0,0,Math.PI*2);ctx.fill();
+    const puffs=[];
+    for(let i=0;i<130;i++){
+      const seed=Math.sin(i*91.7)*43758.5453,rand=seed-Math.floor(seed);
+      const t=(time*1.35+i/130+rand*.03)%1;
+      const [u,h]=stream(t*.95);
+      const widen=.1+t*reach*spread*.7;
+      const v=(rand-.5)*2*widen+Math.sin(time*9+i)*.05*t;
+      const lift=t>.5?(t-.5)*.9*rand:0;
+      puffs.push({t,point:ground(u,v,h+lift+.05),size:(.2+t*.75)*(.7+rand*.6),rand});
+    }
+    puffs.sort((a,b)=>a.point[0]+a.point[1]-b.point[0]-b.point[1]);
+    for(const puff of puffs){
+      if(puff.t<.55) continue;
+      const [x,y]=r.project(...puff.point);
+      const size=scale*puff.size*1.5;
+      const smoke=ctx.createRadialGradient(x,y-size*.3,0,x,y-size*.3,size);
+      smoke.addColorStop(0,'#2a2220'+Math.round(strength*(1-puff.t)*170).toString(16).padStart(2,'0'));
+      smoke.addColorStop(1,'#2a222000');
+      ctx.fillStyle=smoke;
+      ctx.fillRect(x-size,y-size*1.3,size*2,size*2);
+    }
     ctx.globalCompositeOperation='lighter';
-    for(const [width,color,alpha] of [[1,'#ff5a1f',.38],[.65,'#ff9a3c',.55],[.3,'#ffe6a0',.8]]){
-      const left=r.project(...land(end,-reach*spread*width)),right=r.project(...land(end,reach*spread*width));
-      const flicker=1+Math.sin(time*31+width*7)*.06;
-      const grad=ctx.createLinearGradient(mx,my,(left[0]+right[0])/2,(left[1]+right[1])/2);
-      grad.addColorStop(0,color+Math.round(alpha*strength*255).toString(16).padStart(2,'0'));
-      grad.addColorStop(1,color+'00');
-      ctx.fillStyle=grad;
+    for(const puff of puffs){
+      const [x,y]=r.project(...puff.point);
+      const heat=1-puff.t;
+      const size=scale*puff.size;
+      const core=heat>.7?'#fff4cf':heat>.45?'#ffc65a':heat>.2?'#ff7a26':'#c93a14';
+      const flame=ctx.createRadialGradient(x,y,0,x,y,size);
+      flame.addColorStop(0,core+Math.round(strength*Math.min(1,heat*1.6)*235).toString(16).padStart(2,'0'));
+      flame.addColorStop(.55,'#ff6a1c'+Math.round(strength*heat*120).toString(16).padStart(2,'0'));
+      flame.addColorStop(1,'#ff3a0a00');
+      ctx.fillStyle=flame;
       ctx.beginPath();
-      ctx.moveTo(mx,my);
-      ctx.quadraticCurveTo(mx+(left[0]-mx)*.55,my+(left[1]-my)*.45*flicker,left[0],left[1]);
-      ctx.lineTo(right[0],right[1]);
-      ctx.quadraticCurveTo(mx+(right[0]-mx)*.55,my+(right[1]-my)*.45*flicker,mx,my);
+      ctx.moveTo(x-size,y);
+      ctx.quadraticCurveTo(x-size*.7,y-size*(1.2+puff.rand*.6),x+Math.sin(time*13+puff.rand*9)*size*.3,y-size*(1.6+heat));
+      ctx.quadraticCurveTo(x+size*.7,y-size*(1.2+puff.rand*.6),x+size,y);
+      ctx.quadraticCurveTo(x,y+size*.6,x-size,y);
       ctx.fill();
     }
-    ctx.font='700 '+Math.max(8,scale*.24)+'px monospace';
-    for(let i=0;i<22;i++){
-      const t=((time*1.6+i*.137)%1);
-      const side=Math.sin(i*2.3)*reach*spread*t;
-      const [x,y]=r.project(...land(neck[0]+.5+reach*t,side));
+    for(let i=0;i<9;i++){
+      const a=i/9*Math.PI*2+time*.4;
+      const rad=(.25+((time*.8+i*.31)%1)*.6)*reach*.35;
+      const [x,y]=r.project(...ground(land+reach*.15+Math.cos(a)*rad,Math.sin(a)*rad*.9,0));
+      const lick=scale*(.18+.12*Math.sin(time*17+i*3));
+      ctx.fillStyle='#ff8a2a'+Math.round(strength*170).toString(16).padStart(2,'0');
+      ctx.beginPath();
+      ctx.moveTo(x-lick*.5,y);
+      ctx.quadraticCurveTo(x,y-lick*2.6,x+lick*.5,y);
+      ctx.fill();
+    }
+    const [mx,my]=r.project(...mouth);
+    const glow=ctx.createRadialGradient(mx,my,0,mx,my,scale*.6);
+    glow.addColorStop(0,'#fff2c8'+Math.round(strength*220).toString(16).padStart(2,'0'));
+    glow.addColorStop(1,'#ff8a2a00');
+    ctx.fillStyle=glow;
+    ctx.fillRect(mx-scale*.6,my-scale*.6,scale*1.2,scale*1.2);
+    ctx.font='700 '+Math.max(7,scale*.16)+'px monospace';
+    for(let i=0;i<18;i++){
+      const t=(time*.9+i*.137)%1;
+      const [x,y]=r.project(...ground(land+Math.sin(i*2.3)*reach*.35,Math.cos(i*1.7)*reach*.25,t*1.8));
       ctx.globalAlpha=strength*(1-t)*.9;
-      ctx.fillStyle=i%3?'#ffb35c':'#fff1c2';
-      ctx.fillText('*^~'[i%3],x,y-scale*(1-t)*.6);
+      ctx.fillStyle=i%2?'#ffb35c':'#fff1c2';
+      ctx.fillText('·*'[i%2],x+Math.sin(time*3+i)*scale*.2,y);
+    }
+    ctx.restore();
+  }
+
+  wingGust(spot,{strength=1,radius=3.2}={}){
+    const {game}=this,r=game.sceneRenderer,{ctx,scale}=r,time=quietEncounter?.matches?0:game.time;
+    const z=spot.elevation??game.world.groundHeight(spot.x,spot.y);
+    const power=clamp(strength,0,1);
+    if(power<=0) return;
+    ctx.save();
+    for(let ring=0;ring<3;ring++){
+      const t=(time*.9+ring/3)%1;
+      const rad=radius*(.25+t*.85);
+      const [cx,cy]=r.project(spot.x,spot.y,z+.03);
+      ctx.globalAlpha=power*(1-t)*.75;
+      ctx.strokeStyle='#f2ecdc';
+      ctx.lineWidth=Math.max(1,scale*(.12-t*.08));
+      ctx.setLineDash([scale*.5,scale*.25]);
+      ctx.lineDashOffset=-time*scale*2;
+      ctx.beginPath();ctx.ellipse(cx,cy,scale*rad,scale*rad*.5,0,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for(let i=0;i<40;i++){
+      const seed=Math.sin(i*57.3)*24634.6345,rand=seed-Math.floor(seed);
+      const a=i/40*Math.PI*2+rand*.3;
+      const t=(time*1.2+rand)%1;
+      const rad=radius*(.2+t*.95);
+      const [x0,y0]=r.project(spot.x+Math.cos(a)*rad*.62,spot.y+Math.sin(a)*rad*.62,z+.08+t*.25*rand);
+      const [x1,y1]=r.project(spot.x+Math.cos(a)*rad,spot.y+Math.sin(a)*rad,z+.06+t*.3*rand);
+      ctx.globalAlpha=power*(1-t)*.95;
+      ctx.strokeStyle=i%4===0?'#b6d67c':'#efe6cc';
+      ctx.lineWidth=Math.max(1.2,scale*.045);
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+      if(i%5===0){
+        ctx.fillStyle='#8fae58';
+        ctx.save();ctx.translate(x1,y1);ctx.rotate(time*6+i);
+        ctx.fillRect(-scale*.05,-scale*.02,scale*.1,scale*.04);
+        ctx.restore();
+      }
+    }
+    for(let i=0;i<14;i++){
+      const a=i/14*Math.PI*2;
+      const t=(time*.7+i*.21)%1;
+      const rad=radius*(.35+t*.75);
+      const [x,y]=r.project(spot.x+Math.cos(a)*rad,spot.y+Math.sin(a)*rad,z+.15+t*.3);
+      const size=scale*(.35+t*.6);
+      const dust=ctx.createRadialGradient(x,y,0,x,y,size);
+      dust.addColorStop(0,'#d8c8a6'+Math.round(power*(1-t)*190).toString(16).padStart(2,'0'));
+      dust.addColorStop(1,'#c9b99a00');
+      ctx.globalAlpha=1;
+      ctx.fillStyle=dust;
+      ctx.fillRect(x-size,y-size,size*2,size*2);
     }
     ctx.restore();
   }
