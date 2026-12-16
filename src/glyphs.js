@@ -57,7 +57,7 @@ export class GlyphRenderer {
     this.captured={scene:null,terrain:null};
     this.pending={scene:false,terrain:false};
     this.aligned={scene:null,terrain:null};
-    this.deferred=typeof createImageBitmap==='function';
+    this.deferred=false;
     this.glyphLayer=document.createElement('canvas');
     this.layerContext=this.glyphLayer.getContext('2d');
     this.surfaceLayer=document.createElement('canvas');
