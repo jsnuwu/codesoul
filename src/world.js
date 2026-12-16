@@ -1092,7 +1092,6 @@ export class World {
       const hall=casinoHall;
       if((x<hall.west+.15 || x>hall.east-.15 || y<hall.north+.2 || y>hall.south-.1) && !(Math.abs(x-hall.doorX)<hall.door && y>=hall.south-.1 && y<hall.south+1.6))
         return true;
-      if(Math.hypot(x-hall.car.x,y-hall.car.y)<hall.car.radius+.3) return true;
       if(hall.pillars.some(p=>Math.hypot(x-p.x,y-p.y)<.38)) return true;
       if(Math.abs(x-hall.bar.x)<hall.bar.length/2+.1 && Math.abs(y-hall.bar.y)<.45) return true;
     }

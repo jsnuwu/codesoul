@@ -101,7 +101,6 @@ export class SceneRenderer {
       ...[[-6,'JACKPOT','#ffd84a'],[0,'CASINO','#2fe0ff'],[6,'ROULETTE','#ff4fd8']].map(([x,label,color])=>
         ({x,y:-12.95,draw:()=>venue.neonWall({x,y:-12.95},{turn:Math.PI/2,label,length:4,color})})),
       {x:-12.9,y:-2,draw:()=>venue.neonWall({x:-12.9,y:-2},{label:'SLOTS',length:4.4,color:'#7dff6a'})},
-      {x:0,y:0,draw:()=>venue.turntable({x:0,y:0},{radius:casinoHall.car.radius})},
       ...casinoHall.pillars.map(({x,y})=>({x,y,draw:()=>this.cachedProp('pillar',{x,y},()=>{
         const kit=venue.kit({x,y},0,30);
         kit.lathe([0,0,0],[0,0,3.2],[[0,.3],[.06,.24],[.92,.22],[1,.32]],wall,{seg:10});
@@ -619,9 +618,9 @@ export class SceneRenderer {
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
-      ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:9.55,draw:()=>{
-        this.venue.casinoDoor({x:-8.6,y:9.72},{turn:-Math.PI/2});
-        this.venue.casinoSign({x:-6.7,y:8.2},{turn:.9});
+      ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:14.1,draw:()=>{
+        this.venue.casinoDoor({x:-8.6,y:14.25},{turn:-Math.PI/2});
+        this.venue.casinoSign({x:-6.7,y:12.7},{turn:.9});
       }}]:[]),
       ...(game.area().venue?this.casinoScenery():[]),
       ...(game.area().id==='webwood'?this.webScenery():[]),

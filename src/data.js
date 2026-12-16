@@ -561,7 +561,7 @@ export const routes=[
     {index:3,x:east,y:7.85,dx:1,dy:0,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
   [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true},
     {index:13,x:-6.5,y:east,dx:0,dy:1,label:'Spinnenhain'}],
-  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:-8.6,y:9.55,dx:0,dy:1,door:true,label:'Casino'},
+  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:-8.6,y:east,dx:0,dy:1,door:true,label:'Casino'},
     {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
       gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
