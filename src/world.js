@@ -82,7 +82,7 @@ export class World {
         Object.assign(game.combat.companion.actor,{x:game.player.x,y:game.player.y,elevation:game.player.elevation});
       }
     }
-    if(!boss && this.arenaFight && !game.combat.bossDeaths.some(death=>death.actor.bossId===room.boss)){
+    if(!boss && this.arenaFight && !game.combat.bossDeaths.some(death=>death.actor.bossId===room.boss) && !game.combat.eyeFinale.parts().length){
       this.arenaFight=null;
       game.audio.play('arenaGateOpen');
     }
@@ -738,6 +738,7 @@ export class World {
     combat.bossDeaths=[];
     combat.talismanCharge=0;
     combat.eyeEncounter.cancel();
+    combat.eyeFinale.reset();
     this.resetPassages();
     this.passage=passage;
     game.attack=game.roll=0;
@@ -1036,6 +1037,7 @@ export class World {
   blocked(x, y) {
     const game = this.game;
     const area=game.area();
+    if(game.combat?.eyeFinale?.covers()) return this.arenaWall(x,y);
     if(this.arenaWall(x,y)) return true;
     const treePresent=!area.frontier && !area.underground && !area.safe && area.id!=='slag' && game.profile.area!==2;
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
@@ -1191,6 +1193,9 @@ export class World {
 
   groundHeight(x,y,region=this.game.area().id) {
     const height=reliefHeight(region,x,y);
+    const finale=region==='sanctum'?this.game.combat?.eyeFinale:null;
+    const flat=finale?.flatness()??0;
+    if(flat>0) return height+(finale.floor-height)*flat;
     if(region!=='meadow') return height;
     const u=(x-hillside.x)/hillside.rx,v=(y-hillside.y)/hillside.ry;
     if(u*u+v*v>1.32) return height;

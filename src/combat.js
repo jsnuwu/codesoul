@@ -1,6 +1,7 @@
 import { enemyMoves, forgedWeapon, armorItems, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
+import { EyeFinale } from "./eye-finale.js";
 import { CombatCompanion } from "./companion.js";
 import { isHuntBoss, updateHuntBoss, updateFoundryFloor, frostFieldAt } from "./bestiary.js";
 
@@ -21,6 +22,7 @@ export class Combat {
     this.emptyCans = [];
     this.sprintDelay = 0;
     this.eyeEncounter=new EyeEncounter(game);
+    this.eyeFinale=new EyeFinale(game);
     this.companion=new CombatCompanion(game);
     this.lifeDelay=0;
     this.playerDeath=null;
@@ -435,9 +437,16 @@ export class Combat {
   resolveDefeated() {
     const game = this.game;
     const ui = game.ui;
+    const keeper=!game.world.memory && game.foes.find(foe=>foe.bossId==='eye-keeper' && !foe.hp && !foe.eyeFinale);
+    if(keeper){
+      this.startBossDeath(keeper);
+      game.foes=game.foes.filter(foe=>foe!==keeper);
+      this.eyeFinale.begin(keeper);
+    }
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
-    for(const foe of defeated) if(foe.bossId) this.startBossDeath(foe);
+    for(const foe of defeated) if(foe.bossId && !foe.eyeFinale) this.startBossDeath(foe);
+    if(defeated.some(foe=>foe.eyeFinale==='core')) this.eyeFinale.finish();
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(game.world.memory){
       const boss=defeated.find(foe=>foe.bossId===game.world.memory.id);
@@ -688,6 +697,10 @@ export class Combat {
     foe.postureDelay=Math.max(0,(foe.postureDelay||0)-dt);
     if(foe.kind==='founder') updateFoundryFloor(combat,foe,dt);
     if(!foe.postureDelay && foe.posture>0) foe.posture=Math.max(0,foe.posture-dt*24);
+    if(foe.eyeFinale){
+      foe.stagger=Math.max(0,(foe.stagger||0)-dt);
+      return;
+    }
     if(foe.stagger>0){
       foe.stagger=Math.max(0,foe.stagger-dt);
       return;
@@ -1079,6 +1092,7 @@ export class Combat {
       combat.updateProjectiles(dt);
       combat.updateRelics(dt);
       if(game.player.hp>0) combat.eyeEncounter.update(dt);
+      combat.eyeFinale.update(dt);
       if(game.player.hp>0) combat.companion.update(dt);
     }
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);

@@ -153,7 +153,10 @@ export class SceneRenderer {
     for(let axis=0;axis<2;axis++){
       const lead=quietBossFall?.matches?0:Math.max(-1.1,Math.min(1.1,velocity[axis]*.17));
       follow.lead[axis]+=(lead-follow.lead[axis])*lean;
-      const target=(axis?player.y:player.x)*framed+follow.lead[axis]*framed;
+      const finale=this.game.combat.eyeFinale;
+      const pull=finale.covers()?finale.bodyFade()*.38:0;
+      const focus=pull?finale.anchors.core[axis?'y':'x']:0;
+      const target=((axis?player.y:player.x)*(1-pull)+focus*pull)*framed+follow.lead[axis]*framed;
       const [offset,speed]=settle(this.camera[axis]-target,follow.speed[axis],8.5,step);
       this.camera[axis]=target+offset;
       follow.speed[axis]=speed;
@@ -354,7 +357,7 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
-    sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom;
+    sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom*(combat.eyeFinale.covers()?1-.3*combat.eyeFinale.bodyFade():1);
     this.worldReveal.update(game.player,dt);
     this.landscapes.drawSky();
     backgroundEye.drawHorizonLight();
@@ -384,18 +387,22 @@ export class SceneRenderer {
     this.landscapes.drawMillCauseway();
     if(game.area().id==='cistern') this.landscapes.drawCisternFlow();
     combat.eyeEncounter.drawGround();
+    combat.eyeFinale.drawVoid();
+    combat.eyeFinale.drawBody();
+    const voided=combat.eyeFinale.covers();
+    const shownFoes=voided?game.foes.filter(foe=>world.sameCombatSpace(foe)):game.foes;
     const ford=game.area().id==='ford' && !world.memory;
     if(ford && world.fordWaterlineRevealed()) terrain.hiddenReflection(fordReflection);
     const sharedLight=game.profile.ending?.choice==='share' && ['ford','kessel'].includes(game.area().id);
     const patrol=this.landscapes.homecomingLights();
-    const lamps=terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
+    const lamps=voided?[]:terrain.regionalLights().filter(at=>this.worldReveal.visibility(at.x,at.y)>.15);
     for(const torch of lamps){
       terrain.lampPool(torch.x,torch.y,sharedLight?2.36:1.95);
       if(game.area().id==='ford') terrain.lanternReflection(torch.x,torch.y);
     }
     for(const guard of patrol) if(this.worldReveal.visibility(guard.x,guard.y)>.16)
       terrain.lampPool(guard.x,guard.y,1.26);
-    terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
+    if(!voided) terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     for(const foe of game.foes){
       if(foe.frostField) drawDragonIce(game,foe.frostField);
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
@@ -424,7 +431,7 @@ export class SceneRenderer {
     if(game.profile.area===0) terrain.hill();
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
-    const scenery=[
+    const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
@@ -455,7 +462,7 @@ export class SceneRenderer {
       ...(game.profile.area===1 || game.profile.area===2?[{x:3.82,y:-5.5,draw:()=>terrain.waterfall()}]:[]),
       ...(game.profile.area===2?[-3.4,-1.5,.4].map(x=>({x,y:-5.7,draw:()=>terrain.outcrop(x,-5.7,0,.46,.39,2.1,Math.round((x+4)*7))})):[])
     ];
-    for(const item of [...scenery,game.player,...game.foes]){
+    for(const item of [...scenery,game.player,...shownFoes]){
       const alpha=this.worldReveal.visibility(item.x,item.y);
       if(alpha<.025) continue;
       this.ctx.globalAlpha=alpha;
@@ -471,7 +478,7 @@ export class SceneRenderer {
     typography.startSurfaceInk();
     this.captureSurface=typography.surfaceStrength>0;
     let bladeHighlights=[];
-    for(const item of [...scenery,game.player,...game.foes].sort((a,b)=>a.x+a.y-b.x-b.y)){
+    for(const item of [...scenery,game.player,...shownFoes].sort((a,b)=>a.x+a.y-b.x-b.y)){
       const alpha=item===game.player?1:this.worldReveal.visibility(item.x,item.y);
       if(alpha<.02) continue;
       const hiddenInFog=item.role==='ambusher' && !item.alert;
@@ -491,6 +498,7 @@ export class SceneRenderer {
         drawWard(game,true);
       }
       else if(item.draw) item.draw();
+      else if(item.eyeFinale){}
       else if(isHuntBoss(item)) drawHuntBoss(game,item);
       else if(isLesser(item)) drawLesserFoe(game,item);
       else if(item.kind==='wisp') models.drawWisp(item);
@@ -505,6 +513,8 @@ export class SceneRenderer {
     combat.eyeEncounter.drawGaze();
     combat.eyeEncounter.drawDebris();
     combat.eyeEncounter.drawDeath();
+    combat.eyeFinale.drawLasers();
+    combat.eyeFinale.drawEyes();
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
@@ -571,13 +581,14 @@ export class SceneRenderer {
       }
       this.ctx.globalAlpha=codeWarning;
       combat.eyeEncounter.drawGround();
+      combat.eyeFinale.drawLasers();
       this.ctx.globalAlpha=1;
     }
     if(!this.riftSplit.draw(combat.riftWake,ratio)) sceneRenderer.display.drawImage(sceneRenderer.scene,0,0);
     sceneRenderer.display.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.display.font='600 12px system-ui';
     sceneRenderer.display.textAlign='center';
-    for(const exit of world.exits()){
+    for(const exit of combat.eyeFinale.covers()?[]:world.exits()){
       const [x,y]=sceneRenderer.project(exit.x,exit.y,.25);
       if(x<0||x>sceneRenderer.width||y<0||y>sceneRenderer.height) continue;
       if(this.worldReveal.visibility(exit.x,exit.y)<.2) continue;

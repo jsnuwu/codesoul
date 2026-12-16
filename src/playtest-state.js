@@ -131,7 +131,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     .filter(offer=>offer.price<=profile.coins && offer.value>Math.max(current,ranking[0]?.value??0)*1.08)
     .sort((a,b)=>b.value-a.value);
   const room=world.arena();
-  const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss)
+  const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
   const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
   const nearbyChest=world.nearbyChest();
@@ -146,6 +146,14 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const dive=game.foes.find(foe=>foe.intent?.kind==='frostDive')?.intent;
   const eyeDanger=eye?.kind==='sanctuary' && Math.hypot(player.x-eye.target.x,player.y-eye.target.y)<=6.9?
     {kind:'eye',remaining:eye.charge-eye.age,safe:eye.shelters.map(point=>target(point,1.0))}:null;
+  const beam=game.combat.eyeFinale.lasers.find(laser=>{
+    if(laser.age<laser.charge*.42) return false;
+    const c=Math.cos(laser.angle),s=Math.sin(laser.angle),dx=player.x-laser.source.x,dy=player.y-laser.source.y;
+    return dx*c+dy*s>-.4 && Math.abs(dy*c-dx*s)<1.05;
+  });
+  const laserDanger=beam?{kind:'laser',remaining:beam.charge-beam.age,
+    safe:[1,-1].map(side=>({x:player.x-Math.sin(beam.angle)*side*1.65,y:player.y+Math.cos(beam.angle)*side*1.65}))
+      .filter(point=>world.insideArena(point,room,.4)).map(point=>target(point,.4))}:null;
   const diveDanger=dive && Math.hypot(player.x-dive.x,player.y-dive.y)<dive.radius+.2?{
     kind:'frostDive',remaining:dive.duration-dive.age,
     safe:Array.from({length:12},(_,i)=>{
@@ -184,7 +192,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
-    danger:eyeDanger??diveDanger,
+    danger:eyeDanger??diveDanger??laserDanger,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
       ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
     secret:secret?{...secret,...target(secret,.43),known:profile.discoveries.includes(secret.id),
@@ -195,7 +203,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,
-        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge)})),
+        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge),shielded:Boolean(foe.eyeFinale && foe.hop)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),

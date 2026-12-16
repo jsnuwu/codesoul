@@ -168,12 +168,12 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
   if(state.danger){
-    if(state.danger.kind!=='frostDive' && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
+    if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
       .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
     if(safe) return playtestMove(state,safe,plan,state.danger.kind==='frostDive'?
-      'Aus dem Landekreis sprinten':'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
+      'Aus dem Landekreis sprinten':state.danger.kind==='laser'?'Dem Laser ausweichen':'Zum grünen Schutzkreis laufen',{keys:['Shift'],ms:150,precise:true});
   }
 
   const hint=/mit (\d)\b/.exec(state.notice);
@@ -181,7 +181,7 @@ export function chooseAction(state,plan,strategy='weiter'){
     plan.hintAt=state.ms;
     return playtestPress('Hinweis befolgen · Taste '+hint[1],[hint[1]]);
   }
-  const ranked=[...foes].sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player));
+  const ranked=[...foes].sort((a,b)=>(a.shielded-b.shielded)*20+playtestDistance(a,player)-playtestDistance(b,player));
   const nearest=ranked[0];
   const gap=nearest?playtestDistance(nearest,player):Infinity;
   const threat=ranked.find(foe=>playtestDistance(foe,player)<(foe.boss?4.7:3.0) &&

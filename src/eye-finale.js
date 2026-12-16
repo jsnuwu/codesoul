@@ -1,0 +1,466 @@
+import { clamp, facing } from "./math.js";
+import { paintEye } from "./eye.js";
+
+const riseTime=3.1;
+const fadeTime=2.4;
+const hoverHeight=3.3;
+const laserCharge=1.15;
+const laserLock=.45;
+const laserWidth=.52;
+const laserLength=17;
+const eyeLife=360;
+const coreLife=460;
+const quietFinale=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+export class EyeFinale {
+  constructor(game){
+    this.game=game;
+    this.reset();
+  }
+
+  reset(){
+    this.stage='idle';
+    this.age=0;
+    this.lasers=[];
+    this.beams=[];
+    this.volley=0;
+    this.delay=0;
+    this.bursts=[];
+  }
+
+  covers(){
+    return this.stage!=='idle' && this.game.area().id==='sanctum';
+  }
+
+  flatness(){
+    if(!this.covers()) return 0;
+    if(this.stage==='fade') return 1-clamp(this.age/fadeTime,0,1);
+    if(this.stage==='rise') return clamp((this.age-.6)/1.8,0,1);
+    return 1;
+  }
+
+  begin(keeper){
+    const {game}=this,{world}=game;
+    const room=world.arena();
+    const [west,north,east,south]=room.bounds;
+    const center={x:(west+east)/2,y:(north+south)/2};
+    this.floor=world.groundHeight(center.x,center.y);
+    this.reset();
+    this.stage='rise';
+    this.origin={x:keeper.x,y:keeper.y};
+    const back={x:-Math.SQRT1_2,y:-Math.SQRT1_2},across={x:Math.SQRT1_2,y:-Math.SQRT1_2};
+    const spot=(behind,side)=>({
+      x:clamp(center.x+back.x*behind+across.x*side,west+1.3,east-1.3),
+      y:clamp(center.y+back.y*behind+across.y*side,north+1.3,south-1.3)
+    });
+    this.anchors={left:spot(4.2,-1.35),right:spot(4.2,1.35),core:spot(3.2,0)};
+    this.back=back;
+    game.combat.eyeEncounter.cancel();
+    game.combat.eyeEncounter.fissures=[];
+    game.combat.projectiles=[];
+    for(const side of ['left','right']) game.foes.push(this.part(side,eyeLife,side==='left'?'Linkes Auge':'Rechtes Auge'));
+    game.audio.play('eyeLock');
+    game.ui.notify('Ein zweites Auge öffnet sich');
+    game.ui.updateEncounterBar();
+  }
+
+  part(id,hp,name,extra={}){
+    const at=this.anchors[id];
+    return {x:at.x,y:at.y,elevation:this.floor,hp,maxHp:hp,rewardHp:60,boss:true,alert:true,eyeFinale:id,name,
+      region:'sanctum',speed:0,damage:36,flash:0,windup:0,recovery:0,posture:0,hop:1,opened:0,...extra};
+  }
+
+  parts(){
+    return this.game.foes.filter(foe=>foe.eyeFinale && foe.hp>0);
+  }
+
+  update(dt){
+    const {game}=this;
+    if(this.stage==='idle') return;
+    if(game.area().id!=='sanctum'){this.reset();return;}
+    this.age+=dt;
+    for(const burst of this.bursts) burst.age+=dt;
+    this.bursts=this.bursts.filter(burst=>burst.age<1.1);
+    for(const beam of this.beams) beam.age+=dt;
+    this.beams=this.beams.filter(beam=>beam.age<.32);
+    if(this.stage==='fade'){
+      if(this.age>=fadeTime) this.reset();
+      return;
+    }
+    if(this.stage==='rise'){
+      if(this.age<riseTime) return;
+      this.stage='fight';
+      this.delay=.6;
+      game.ui.notify('Die Augen kommen näher · Triff sie, wenn sie offen sind');
+    }
+    const parts=this.parts();
+    for(const part of parts){
+      part.opened=Math.max(0,part.opened-dt);
+      part.hop=part.eyeFinale==='core' || part.opened>0?0:1;
+      part.opening=part.opened;
+      part.elevation=this.floor;
+    }
+    for(const part of this.knownParts??[]) if(!part.hp && !part.burst){
+      part.burst=true;
+      this.bursts.push({x:part.x,y:part.y,age:0,id:part.eyeFinale});
+    }
+    this.knownParts=parts;
+    if(game.player.hp<=0) return;
+    for(const laser of this.lasers){
+      laser.age+=dt;
+      if(laser.source.hp>0 && laser.age<laser.charge*laserLock)
+        laser.angle=facing(laser.source,game.player)+laser.offset;
+    }
+    for(const laser of this.lasers.filter(laser=>laser.age>=laser.charge)) this.fire(laser);
+    this.lasers=this.lasers.filter(laser=>laser.age<laser.charge);
+    const eyes=parts.filter(part=>part.eyeFinale!=='core');
+    const core=parts.find(part=>part.eyeFinale==='core');
+    if(!eyes.length && !core){
+      game.foes.push(this.part('core',coreLife,'Kern des Auges',{bossId:'eye-keeper',hop:0,phaseTwo:true}));
+      this.delay=1.4;
+      game.audio.play('eyeSealLock');
+      game.ui.notify('Der Kern liegt offen');
+      game.ui.updateEncounterBar();
+      return;
+    }
+    if(this.lasers.length) return;
+    this.delay-=dt;
+    if(this.delay>0) return;
+    this.volley++;
+    if(core){
+      const spread=core.hp<core.maxHp*.5?[-.5,-.25,0,.25,.5]:[-.36,0,.36];
+      for(const offset of spread) this.lasers.push(this.aim(core,offset,laserCharge*1.05));
+      this.delay=core.hp<core.maxHp*.5?1.35:1.75;
+    }else if(eyes.length===2 && this.volley%3===0){
+      for(const eye of eyes) this.lasers.push(this.aim(eye,0,laserCharge*1.1));
+      this.delay=1.5;
+    }else{
+      const eye=eyes[this.volley%eyes.length];
+      this.lasers.push(this.aim(eye,0,laserCharge));
+      this.delay=eyes.length===2?1.15:.85;
+    }
+    game.audio.play('eyeLock');
+  }
+
+  aim(source,offset,charge){
+    return {source,offset,charge,age:0,angle:facing(source,this.game.player)+offset};
+  }
+
+  fire(laser){
+    const {game}=this,{combat}=game;
+    const {source,angle}=laser;
+    if(!source.hp) return;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    this.beams.push({x:source.x,y:source.y,angle,age:0});
+    for(const victim of combat.defenders()){
+      const dx=victim.x-source.x,dy=victim.y-source.y;
+      const along=dx*c+dy*s;
+      if(along<-.4 || along>laserLength) continue;
+      if(Math.abs(dy*c-dx*s)<=laserWidth)
+        combat.enemyHit(victim,source.eyeFinale==='core'?30:36,'#ffb399',facing(victim,source),'Laser · '+source.name);
+    }
+    if(source.eyeFinale!=='core') source.opened=3.2;
+    game.audio.play('eyeFracture');
+  }
+
+  finish(){
+    if(this.stage==='idle') return;
+    this.stage='fade';
+    this.age=0;
+    this.lasers=[];
+  }
+
+  visual(id){
+    const at=this.anchors[id];
+    const depth=id==='core'?1.6:2.4;
+    return [at.x+this.back.x*depth,at.y+this.back.y*depth,this.floor+(id==='core'?hoverHeight*.55:hoverHeight)];
+  }
+
+  screenEye(id){
+    const {game}=this,r=game.sceneRenderer;
+    const sky=game.backgroundEye.eyeGeometry();
+    const [ex,ey]=r.project(...this.visual(id));
+    const size=r.scale*(id==='core'?1.25:1.75);
+    if(this.stage!=='rise') return {x:ex,y:ey,r:size,open:1};
+    const start=id==='left'?{x:sky.x,y:sky.y,r:sky.r}:{x:sky.x+sky.r*2.25,y:sky.y+sky.r*.08,r:sky.r*.92};
+    const open=id==='left'?1:clamp(this.age/1.1,0,1);
+    const travel=quietFinale?.matches?1:clamp((this.age-1.05)/(riseTime-1.05),0,1);
+    const t=travel*travel*(3-2*travel);
+    return {x:start.x+(ex-start.x)*t,y:start.y+(ey-start.y)*t,r:start.r+(size-start.r)*t,open};
+  }
+
+  bodyFade(){
+    if(this.stage==='rise') return clamp((this.age-.9)/1.9,0,1);
+    if(this.stage==='fade') return 1-clamp(this.age/fadeTime,0,1);
+    return 1;
+  }
+
+  drawBody(){
+    if(!this.covers()) return;
+    const fade=this.bodyFade();
+    if(fade<=0) return;
+    const {game}=this,r=game.sceneRenderer,{ctx,scale,height}=r;
+    const [west,north,east,south]=game.world.arena().bounds;
+    const end=id=>{
+      const [x,y]=r.project(...this.visual(id));
+      return {x,y};
+    };
+    const left=end('left'),right=end('right'),chest=end('core');
+    const breath=quietFinale?.matches?0:Math.sin(game.time*1.1)*scale*.08;
+    const hx=(left.x+right.x)/2,hy=(left.y+right.y)/2-scale*.25+breath;
+    const span=Math.max(scale*3,Math.hypot(right.x-left.x,right.y-left.y));
+    const headW=span*1.55,headH=span*1.25;
+    const shoulderY=hy+headH*.62,shoulderW=span*2.5;
+    const waistY=Math.max(chest.y+span*1.1,height+scale*2);
+    const [lx,ly]=r.project(west,south,this.floor+.15);
+    const [rx,ry]=r.project(east,north,this.floor+.15);
+    const hands=[];
+    const stone=['#3a2f37','#231b21','#120d11','#5b4852'];
+    const shade=(x0,y0,x1,y1)=>{
+      const g=ctx.createLinearGradient(x0,y0,x1,y1);
+      g.addColorStop(0,stone[3]);g.addColorStop(.45,stone[0]);g.addColorStop(1,stone[2]);
+      return g;
+    };
+    const shape=(points,fill,line='#0c080b')=>{
+      ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.closePath();
+      ctx.fillStyle=fill;ctx.fill();
+      ctx.strokeStyle=line;ctx.lineWidth=Math.max(1,scale*.04);ctx.stroke();
+    };
+    const vein=(points,alpha=.55)=>{
+      ctx.save();
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=fade*alpha*(.75+.25*Math.sin(game.time*2.3));
+      ctx.strokeStyle='#ff6b55';
+      ctx.lineWidth=Math.max(1,scale*.035);
+      ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+      ctx.stroke();
+      ctx.restore();
+    };
+    const [cornerL,cornerT,cornerR]=[[west,south],[west,north],[east,north]].map(([x,y])=>r.project(x,y,this.floor));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cornerL[0]-r.width,cornerL[1]);
+    ctx.lineTo(...cornerL);ctx.lineTo(...cornerT);ctx.lineTo(...cornerR);
+    ctx.lineTo(cornerR[0]+r.width,cornerR[1]);
+    ctx.lineTo(cornerR[0]+r.width,-r.height);ctx.lineTo(cornerL[0]-r.width,-r.height);
+    ctx.closePath();
+    ctx.clip();
+    ctx.globalAlpha=fade*.96;
+    const aura=ctx.createRadialGradient(hx,hy+headH,0,hx,hy+headH,shoulderW*1.2);
+    aura.addColorStop(0,'#5a1f2a66');aura.addColorStop(1,'#00000000');
+    ctx.fillStyle=aura;
+    ctx.fillRect(hx-shoulderW*1.2,hy-headH,shoulderW*2.4,shoulderW*2.4);
+    for(const side of [-1,1]){
+      const shoulder=[hx+side*shoulderW*.46,shoulderY+span*.1];
+      const hand=side<0?[lx,ly]:[rx,ry];
+      const sway=quietFinale?.matches?0:Math.sin(game.time*.9+side)*scale*.12;
+      const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+hand[1])/2-span*.35+sway];
+      const limb=(a,b,wa,wb)=>{
+        const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+        shape([[a[0]+nx*wa,a[1]+ny*wa],[b[0]+nx*wb,b[1]+ny*wb],[b[0]-nx*wb,b[1]-ny*wb],[a[0]-nx*wa,a[1]-ny*wa]],shade(a[0]-nx*wa,a[1],a[0]+nx*wa,a[1]+wa));
+        for(let i=1;i<4;i++){
+          const t=i/4,cx=a[0]+dx*t,cy=a[1]+dy*t,w=wa+(wb-wa)*t;
+          ctx.strokeStyle='#120d10';ctx.lineWidth=Math.max(1,scale*.03);
+          ctx.beginPath();ctx.moveTo(cx+nx*w,cy+ny*w);ctx.lineTo(cx-nx*w,cy-ny*w);ctx.stroke();
+        }
+      };
+      limb(shoulder,elbow,span*.42,span*.34);
+      limb(elbow,hand,span*.34,span*.26);
+      shape([[shoulder[0]-span*.55,shoulder[1]-span*.35],[shoulder[0]+side*span*.25,shoulder[1]-span*.62],[shoulder[0]+side*span*.75,shoulder[1]-span*.1],
+        [shoulder[0]+side*span*.6,shoulder[1]+span*.42],[shoulder[0]-side*span*.3,shoulder[1]+span*.35]],shade(shoulder[0],shoulder[1]-span*.6,shoulder[0],shoulder[1]+span*.4));
+      const [fx,fy]=hand;
+      hands.push(()=>{
+      shape([[fx-span*.42,fy-span*.32],[fx+span*.42,fy-span*.32],[fx+span*.5,fy+span*.06],[fx-span*.5,fy+span*.06]],shade(fx,fy-span*.3,fx,fy+span*.1));
+      for(let f=0;f<4;f++){
+        const ox=fx+(f-1.5)*span*.24;
+        shape([[ox-span*.09,fy],[ox+span*.09,fy],[ox+span*.08+side*span*.04,fy+span*.28],[ox-span*.08+side*span*.04,fy+span*.28]],stone[1]);
+      }
+      });
+      vein([[shoulder[0],shoulder[1]],[elbow[0],elbow[1]],[hand[0],hand[1]-span*.2]],.35);
+    }
+    shape([[hx-shoulderW*.5,shoulderY],[hx+shoulderW*.5,shoulderY],[hx+span*.95,waistY],[hx-span*.95,waistY]],
+      shade(hx,shoulderY,hx,waistY));
+    for(let i=0;i<5;i++){
+      const y=shoulderY+span*(.55+i*.42),w=shoulderW*.42-i*span*.11;
+      ctx.strokeStyle='#130d11';ctx.lineWidth=Math.max(1,scale*.05);
+      ctx.beginPath();ctx.moveTo(hx-w,y);ctx.quadraticCurveTo(hx,y+span*.2,hx+w,y);ctx.stroke();
+    }
+    const plate=span*.62;
+    shape([[chest.x,chest.y-plate],[chest.x+plate,chest.y],[chest.x,chest.y+plate],[chest.x-plate,chest.y]],'#1d151a','#3b2a32');
+    vein([[chest.x,chest.y-plate*1.6],[chest.x,shoulderY-span*.1]],.4);
+    shape([[hx-span*.38,hy+headH*.38],[hx+span*.38,hy+headH*.38],[hx+span*.46,shoulderY+span*.2],[hx-span*.46,shoulderY+span*.2]],stone[1]);
+    shape([[hx-headW*.5,hy-headH*.12],[hx-headW*.36,hy-headH*.52],[hx,hy-headH*.64],[hx+headW*.36,hy-headH*.52],[hx+headW*.5,hy-headH*.12],
+      [hx+headW*.4,hy+headH*.36],[hx,hy+headH*.5],[hx-headW*.4,hy+headH*.36]],shade(hx,hy-headH*.6,hx,hy+headH*.5));
+    for(const side of [-1,1]){
+      shape([[hx+side*headW*.36,hy-headH*.46],[hx+side*headW*.78,hy-headH*.66],[hx+side*headW*.5,hy-headH*.28]],stone[0]);
+      shape([[hx+side*headW*.14,hy-headH*.6],[hx+side*headW*.22,hy-headH*.86],[hx+side*headW*.28,hy-headH*.55]],stone[1]);
+      const socket=side<0?left:right;
+      ctx.beginPath();
+      ctx.ellipse(socket.x,socket.y+breath,span*.56,span*.36,side*.12,0,Math.PI*2);
+      ctx.fillStyle='#0b070a';ctx.fill();
+      ctx.strokeStyle='#3a2730';ctx.lineWidth=Math.max(1,scale*.05);ctx.stroke();
+    }
+    vein([[hx,hy-headH*.62],[hx,hy-span*.35]],.5);
+    vein([[hx-headW*.3,hy+headH*.3],[hx,hy+headH*.42],[hx+headW*.3,hy+headH*.3]],.45);
+    ctx.font=Math.max(8,scale*.24)+'px monospace';
+    ctx.fillStyle='#ff8c6e';
+    for(let i=0;i<26;i++){
+      const seed=(i*73)%97/97,angle=i*2.39;
+      const x=hx+Math.cos(angle)*shoulderW*.45*seed,y=shoulderY+span*(.3+seed*2.6);
+      ctx.globalAlpha=fade*(.18+.2*Math.sin(game.time*1.7+i));
+      ctx.fillText('01<>/+='[i%7],x,y);
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha=fade*.96;
+    for(const hand of hands) hand();
+    ctx.restore();
+  }
+
+  drawVoid(){
+    if(!this.covers()) return;
+    const {game}=this,r=game.sceneRenderer,{ctx,width,height}=r;
+    const fade=this.stage==='rise'?clamp((this.age-.4)/1.6,0,1):this.stage==='fade'?1-clamp(this.age/fadeTime,0,1):1;
+    if(fade<=0) return;
+    ctx.save();
+    ctx.globalAlpha=fade*.97;
+    const [cx,cy]=r.project(game.player.x,game.player.y,this.floor);
+    const wash=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(width,height)*.8);
+    wash.addColorStop(0,'#1b1218');
+    wash.addColorStop(1,'#050407');
+    ctx.fillStyle=wash;
+    ctx.fillRect(0,0,width,height);
+    const [west,north,east,south]=game.world.arena()?.bounds??[-2.25,-6.94,11.65,5.75];
+    ctx.lineWidth=Math.max(.6,r.scale*.012);
+    for(let x=Math.ceil(west);x<=east;x++){
+      ctx.strokeStyle=x%3?'#3a222b66':'#6a344088';
+      ctx.beginPath();ctx.moveTo(...r.project(x,north,this.floor));ctx.lineTo(...r.project(x,south,this.floor));ctx.stroke();
+    }
+    for(let y=Math.ceil(north);y<=south;y++){
+      ctx.strokeStyle=y%3?'#3a222b66':'#6a344088';
+      ctx.beginPath();ctx.moveTo(...r.project(west,y,this.floor));ctx.lineTo(...r.project(east,y,this.floor));ctx.stroke();
+    }
+    ctx.strokeStyle='#d36f6a';
+    ctx.lineWidth=Math.max(1,r.scale*.03);
+    ctx.globalAlpha=fade*.7;
+    ctx.beginPath();
+    for(const [x,y] of [[west,north],[east,north],[east,south],[west,south],[west,north]]) ctx.lineTo(...r.project(x,y,this.floor));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawLasers(){
+    if(!this.covers()) return;
+    const {game}=this,r=game.sceneRenderer,{ctx}=r;
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(const laser of this.lasers){
+      const progress=clamp(laser.age/laser.charge,0,1);
+      const {x,y}=laser.source;
+      const c=Math.cos(laser.angle),s=Math.sin(laser.angle);
+      const [ax,ay]=r.project(x,y,this.floor+.05),[bx,by]=r.project(x+c*laserLength,y+s*laserLength,this.floor+.05);
+      const [px,py]=r.project(x+s*laserWidth,y-c*laserWidth,this.floor+.05);
+      const half=Math.hypot(px-ax,py-ay);
+      const nx=-(by-ay),ny=bx-ax,span=Math.hypot(nx,ny)||1;
+      ctx.globalAlpha=.16+progress*.22;
+      ctx.fillStyle='#ff7a5a';
+      ctx.beginPath();
+      ctx.moveTo(ax+nx/span*half,ay+ny/span*half);
+      ctx.lineTo(bx+nx/span*half,by+ny/span*half);
+      ctx.lineTo(bx-nx/span*half,by-ny/span*half);
+      ctx.lineTo(ax-nx/span*half,ay-ny/span*half);
+      ctx.fill();
+      ctx.globalAlpha=.4+progress*.5;
+      ctx.strokeStyle='#ffd0b0';
+      ctx.lineWidth=1;
+      const [sx,sy]=this.sourcePoint(laser.source);
+      ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
+    }
+    for(const beam of this.beams){
+      const fade=1-beam.age/.32;
+      const c=Math.cos(beam.angle),s=Math.sin(beam.angle);
+      const source=this.parts().find(part=>Math.abs(part.x-beam.x)<.01 && Math.abs(part.y-beam.y)<.01);
+      const [sx,sy]=source?this.sourcePoint(source):r.project(beam.x,beam.y,this.floor+hoverHeight);
+      const [bx,by]=r.project(beam.x+c*laserLength,beam.y+s*laserLength,this.floor+.3);
+      for(const [width,color,alpha] of [[r.scale*.42,'#ff5a46',.45],[r.scale*.2,'#ffb08a',.8],[r.scale*.07,'#fff3e6',1]]){
+        ctx.globalAlpha=fade*alpha;
+        ctx.strokeStyle=color;
+        ctx.lineWidth=Math.max(1,width);
+        ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(bx,by);ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  sourcePoint(part){
+    const eye=this.screenEye(part.eyeFinale);
+    const gaze=this.gaze(eye);
+    return [eye.x+gaze.x*eye.r*.43,eye.y+gaze.y*eye.r*.12];
+  }
+
+  gaze(eye){
+    const {game}=this,r=game.sceneRenderer;
+    const [px,py]=r.project(game.player.x,game.player.y,game.player.elevation+.85);
+    return {x:clamp((px-eye.x)/Math.max(1,eye.r*3.25),-.95,.95),y:clamp((py-eye.y)/Math.max(1,eye.r*2.35),-.8,.8)};
+  }
+
+  drawEyes(){
+    if(!this.covers()) return;
+    const {game}=this,r=game.sceneRenderer,{ctx}=r;
+    const fading=this.stage==='fade'?1-clamp(this.age/fadeTime,0,1):1;
+    const living=new Map(this.parts().map(part=>[part.eyeFinale,part]));
+    for(const id of ['left','right','core']){
+      const part=living.get(id);
+      const burst=this.bursts.find(entry=>entry.id===id);
+      if(!part && !burst && !(this.stage==='rise' && id!=='core')) continue;
+      const eye=this.screenEye(id);
+      const charging=this.lasers.find(laser=>laser.source===part);
+      const focus=charging?clamp(charging.age/charging.charge,0,1):0;
+      const closing=burst?clamp(burst.age/.7,0,1):0;
+      const sleeping=part && id!=='core' && this.stage==='fight' && !part.opened && !charging?.35:0;
+      const shutter=Math.max(1-eye.open,closing,sleeping);
+      const gaze=this.gaze(eye);
+      const bob=quietFinale?.matches?0:Math.sin(game.time*1.7+(id==='right'?2:0))*eye.r*.05;
+      if(part?.opened>0 || id==='core' && part){
+        const glow=ctx.createRadialGradient(eye.x,eye.y+bob,0,eye.x,eye.y+bob,eye.r*1.3);
+        glow.addColorStop(0,id==='core'?'#ff6a5a55':'#ffcf7a44');
+        glow.addColorStop(1,'#00000000');
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        ctx.globalAlpha=fading;
+        ctx.fillStyle=glow;
+        ctx.fillRect(eye.x-eye.r*1.3,eye.y+bob-eye.r*1.3,eye.r*2.6,eye.r*2.6);
+        ctx.restore();
+      }
+      paintEye(ctx,eye.x,eye.y+bob,eye.r,gaze.x,gaze.y,{focus,shutter,alpha:fading*(burst?1-clamp((burst.age-.5)/.6,0,1):1),
+        flash:part?.flash?part.flash*3:0});
+      if(part?.opened>0){
+        ctx.save();
+        ctx.globalAlpha=fading*clamp(part.opened,0,1);
+        ctx.strokeStyle='#ffe2a0';
+        ctx.lineWidth=Math.max(1,r.scale*.03);
+        ctx.setLineDash([r.scale*.12,r.scale*.08]);
+        ctx.beginPath();
+        ctx.ellipse(...r.project(part.x,part.y,this.floor+.03),r.scale*.75,r.scale*.38,0,0,Math.PI*2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if(part){
+        ctx.save();
+        ctx.globalAlpha=fading*.5;
+        ctx.strokeStyle=id==='core'?'#ff8a72':'#c98a7a';
+        ctx.lineWidth=Math.max(1,r.scale*.015);
+        ctx.beginPath();
+        ctx.moveTo(eye.x,eye.y+bob+eye.r*.3);
+        ctx.lineTo(...r.project(part.x,part.y,this.floor+.05));
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+}
+

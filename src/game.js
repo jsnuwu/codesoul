@@ -103,6 +103,7 @@ export class Game {
     world.prepareArea();
     world.resetPassages();
     combat.eyeEncounter.reset();
+    combat.eyeFinale.reset();
     this.stamina=this.maxEnergy();
     ui.refreshStatus();
     this.particles=[];

@@ -9,7 +9,7 @@ const pathPoint=index=>({x:index%pathSide*pathStep-mapLimit,y:Math.floor(index/p
 
 export function playtestNavigation(world,player) {
   const {profile}=world.game;
-  const key=[world.areaVisit,world.arenaFight,profile.discoveries.length,profile.shortcuts.length].join('/');
+  const key=[world.areaVisit,world.arenaFight,profile.discoveries.length,profile.shortcuts.length,world.game.combat.eyeFinale.covers()].join('/');
   let terrain=pathTerrain.get(world);
   if(terrain?.key!==key){
     const walls=Uint8Array.from({length:pathSide**2},(_,i)=>{

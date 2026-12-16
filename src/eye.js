@@ -154,57 +154,60 @@ export class BackgroundEye {
     const death=game.area().id==='sanctum'?game.combat.eyeEncounter.death:null;
     if(game.profile.defeatedBosses.includes('eye-keeper') && (!death || death.age>=1.55)) return;
     const shutter=death?clamp(death.age/1.29,0,1):0;
+    if(game.combat.eyeFinale?.covers()) return;
     if(r<1 || x+r<0 || x-r>sceneRenderer.width || y+r*.59<0 || y-r*.59>sceneRenderer.height) return;
-    const irisX=backgroundEye.gaze.x*r*.43;
-    const irisY=backgroundEye.gaze.y*r*.12;
     const tell=game.combat.eyeEncounter.tell;
-    const focus=tell?clamp(tell.age/tell.charge,0,1):0;
-    const irisRadius=r*(.36-focus*.045);
-    const openingHeight=r*.565;
-    sceneRenderer.ctx.save();
-    sceneRenderer.ctx.translate(x,y);
-    if(death){
-      sceneRenderer.ctx.globalAlpha=1-clamp((death.age-.78)/.76,0,1);
-      sceneRenderer.ctx.scale(1,Math.max(.038,1-shutter**1.53));
-    }
-    sceneRenderer.ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
-    sceneRenderer.ctx.beginPath();
-    const rimWidth=r*.91;
-    for(let i=0;i<=36;i++){
-      const u=i/18-1;
-      const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
-      const px=u*rimWidth;
-      const py=(-.46*rim-.045*u)*openingHeight;
-      if(i===0) sceneRenderer.ctx.moveTo(px,py);
-      else sceneRenderer.ctx.lineTo(px,py);
-    }
-    for(let i=36;i>=0;i--){
-      const u=i/18-1;
-      const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
-      sceneRenderer.ctx.lineTo(u*rimWidth,(.39*rim-.045*u)*openingHeight);
-    }
-    sceneRenderer.ctx.closePath();
-    sceneRenderer.ctx.clip();
-    sceneRenderer.ctx.beginPath();
-    sceneRenderer.ctx.ellipse(irisX,irisY,irisRadius,irisRadius*.99,0,0,Math.PI*2);
-    sceneRenderer.ctx.fillStyle='#160f10';
-    sceneRenderer.ctx.fill();
-    sceneRenderer.ctx.drawImage(eyeArt.iris,irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
-    if(tell){
-      const {ctx}=sceneRenderer;
-      ctx.globalCompositeOperation='lighter';
-      ctx.lineWidth=Math.max(.85,r*.012);
-      ctx.strokeStyle='#ffae82';
-      ctx.globalAlpha=.25+focus*.6;
-      ctx.beginPath();
-      ctx.ellipse(irisX,irisY,irisRadius*.76,irisRadius*.72,0,0,Math.PI*2);
-      ctx.stroke();
-      const shine=ctx.createRadialGradient(irisX,irisY,0,irisX,irisY,irisRadius*.58);
-      shine.addColorStop(0,'#ffb19aab');
-      shine.addColorStop(1,'#ff907000');
-      ctx.fillStyle=shine;
-      ctx.fillRect(irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
-    }
-    sceneRenderer.ctx.restore();
+    paintEye(sceneRenderer.ctx,x,y,r,backgroundEye.gaze.x,backgroundEye.gaze.y,{
+      focus:tell?clamp(tell.age/tell.charge,0,1):0,
+      shutter,alpha:death?1-clamp((death.age-.78)/.76,0,1):1});
   }
+}
+
+export function paintEye(ctx,x,y,r,gazeX,gazeY,{focus=0,shutter=0,alpha=1,flash=0}={}){
+  const irisX=gazeX*r*.43;
+  const irisY=gazeY*r*.12;
+  const irisRadius=r*(.36-focus*.045);
+  const openingHeight=r*.565;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.globalAlpha*=alpha;
+  if(shutter>0) ctx.scale(1,Math.max(.038,1-shutter**1.53));
+  ctx.drawImage(eyeArt.socket,-r,-openingHeight,r*2,openingHeight*2);
+  ctx.beginPath();
+  const rimWidth=r*.91;
+  for(let i=0;i<=36;i++){
+    const u=i/18-1;
+    const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
+    const px=u*rimWidth;
+    const py=(-.46*rim-.045*u)*openingHeight;
+    if(i===0) ctx.moveTo(px,py);
+    else ctx.lineTo(px,py);
+  }
+  for(let i=36;i>=0;i--){
+    const u=i/18-1;
+    const rim=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u),1.58)));
+    ctx.lineTo(u*rimWidth,(.39*rim-.045*u)*openingHeight);
+  }
+  ctx.closePath();
+  ctx.clip();
+  ctx.beginPath();
+  ctx.ellipse(irisX,irisY,irisRadius,irisRadius*.99,0,0,Math.PI*2);
+  ctx.fillStyle='#160f10';
+  ctx.fill();
+  ctx.drawImage(eyeArt.iris,irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
+  if(focus>0 || flash>0){
+    ctx.globalCompositeOperation='lighter';
+    ctx.lineWidth=Math.max(.85,r*.012);
+    ctx.strokeStyle='#ffae82';
+    ctx.globalAlpha=alpha*Math.min(1,.25+focus*.6+flash);
+    ctx.beginPath();
+    ctx.ellipse(irisX,irisY,irisRadius*.76,irisRadius*.72,0,0,Math.PI*2);
+    ctx.stroke();
+    const shine=ctx.createRadialGradient(irisX,irisY,0,irisX,irisY,irisRadius*.58);
+    shine.addColorStop(0,'#ffb19aab');
+    shine.addColorStop(1,'#ff907000');
+    ctx.fillStyle=shine;
+    ctx.fillRect(irisX-irisRadius,irisY-irisRadius,irisRadius*2,irisRadius*2);
+  }
+  ctx.restore();
 }
