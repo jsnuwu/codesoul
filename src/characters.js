@@ -386,10 +386,13 @@ export class CharacterRenderer {
     const plate=['#7f8597',figureTint('#363944',armorTint[0],.3),figureTint('#22232b',armorTint[1],.22),'#0c0d11'];
     const edgeLine=figureTint('#c9cfdc',accent,.12);
     const glowSpots=[];
+    const look=armorItems[body]?.look??'knight';
+    const heavy=look==='heavy',light=look==='light',medic=look==='medic';
     const facingViewer=forwardX*figureView[0]+forwardY*figureView[1]>-.12;
     const leather=['#6d554b','#48372f','#2e231f','#1a1311'];
     const metal=plate;
     const hoodTint=armorItems[head]?.colors?.[1];
+    const tabard=['#f6f3ec','#ddd7cb','#aaa397','#6e6961'];
     const hood=hoodTint?[figureTint('#433d4d',hoodTint,.28),figureTint('#2b2733',hoodTint,.24),'#1a171f','#0c0b0f']:cloth;
     const bob=Math.abs(stride)*.12;
     const kit=figureKit(sceneRenderer,(front,side,height)=>point(side,front,height>.42?height+bob:height),
@@ -463,8 +466,9 @@ export class CharacterRenderer {
         [-.04,wing*(.42+flare),.28],[-.1+sway,wing*(.44+flare),.13],[-.16,wing*(.38+flare),.3],[-.14,wing*.29,.92]],drape);
     }
     const skirtLow=longCoat?.18:.27;
-    kit.lathe([0,0,skirtLow],[0,0,.6],[[0,.205],[.45,.18],[1,.152]],cloth,{ratio:1.14,seg:12});
-    for(const side of [-1,1]){
+    kit.lathe([0,0,skirtLow],[0,0,.6],[[0,.205],[.45,.18],[1,.152]],medic?tabard:cloth,{ratio:1.14,seg:12});
+    if(heavy) kit.lathe([0,0,.3],[0,0,.6],[[0,.235],[.5,.215],[1,.18]],plate,{ratio:1.14,seg:14});
+    if(!light) for(const side of [-1,1]){
       kit.shade([[.155,side*.03,.6],[.15,side*.16,.58],[.2,side*.18,.4],[.21,side*.04,.42]],plate,{cull:true});
       kit.shade([[.05,side*.18,.6],[-.05,side*.2,.58],[-.06,side*.24,.4],[.06,side*.22,.42]],plate,{cull:true});
     }
@@ -478,23 +482,39 @@ export class CharacterRenderer {
     if(facingViewer && !game.roll) glowSpots.push([point(0,.2,.595),accent,.06]);
     kit.blob([.02,.2,.52],.065,.042,.06,leather,{seg:7});
     kit.lathe([0,0,.6],[0,0,.99],[[0,.152],[.35,.162],[.75,.176],[1,.13]],cloth,{ratio:1.17,seg:12});
-    kit.lathe([0,0,.67],[0,0,.96],[[0,.168],[.45,.19],[.85,.186],[1,.16]],plate,
-      {ratio:1.17,seg:14,arc:[-Math.PI/2-1.12,-Math.PI/2+1.12]});
-    kit.line([[.2,0,.7],[.212,0,.93]],edgeLine,.01,{halo:false});
+    if(light){
+      kit.lathe([0,0,.67],[0,0,.94],[[0,.165],[.5,.18],[1,.155]],leather,{ratio:1.17,seg:12,arc:[-Math.PI/2-.95,-Math.PI/2+.95]});
+      kit.line([[.19,-.12,.92],[.2,.12,.7]],leather[2],.018,{halo:false});
+    }else if(medic){
+      kit.lathe([0,0,.66],[0,0,.97],[[0,.172],[.45,.194],[.85,.19],[1,.163]],tabard,
+        {ratio:1.17,seg:14,arc:[-Math.PI/2-1.15,-Math.PI/2+1.15]});
+      kit.panel([[.215,-.035,.72],[.215,.035,.72],[.215,.035,.92],[.215,-.035,.92]],'#d8262e');
+      kit.panel([[.216,-.1,.79],[.216,.1,.79],[.216,.1,.85],[.216,-.1,.85]],'#d8262e');
+    }else kit.lathe([0,0,.67],[0,0,.96],[[0,.168],[.45,.19],[.85,.186],[1,.16]],plate,
+      {ratio:heavy?1.24:1.17,seg:14,arc:[-Math.PI/2-1.12,-Math.PI/2+1.12]});
+    if(!light && !medic) kit.line([[.2,0,.7],[.212,0,.93]],edgeLine,.01,{halo:false});
     kit.line([[.19,-.13,.9],[.2,0,.94],[.19,.13,.9]],edgeLine,.009,{halo:false});
     kit.line([[.19,.15,.93],[.2,-.12,.66]],leather[1],.02,{halo:false});
     kit.blob([.215,.03,.79],.014,.022,.022,glow,{seg:6});
     if(facingViewer && !game.roll) glowSpots.push([point(.03,.22,.79),accent,.075]);
     kit.line([[.2,-.16,.68],[.215,0,.66],[.2,.16,.68]],edgeLine,.008,{halo:false});
-    kit.lathe([0,0,.92],[0,0,1.0],[[0,.15],[.6,.13],[1,.1]],plate,{ratio:1.12,seg:12});
+    kit.lathe([0,0,.92],[0,0,1.0],[[0,.15],[.6,.13],[1,.1]],light?leather:plate,{ratio:1.12,seg:12});
+    if(heavy){
+      kit.lathe([0,0,.9],[0,0,1.04],[[0,.19],[.6,.17],[1,.13]],plate,{ratio:1.15,seg:14});
+      for(const side of [-1,1]) kit.blob([-.01,side*.3,.99],.15,.13,.12,plate,{seg:10});
+    }
+    if(light) for(const side of [-1,1]) kit.blob([0,side*.26,.94],.09,.07,.06,leather,{seg:8});
     for(const side of [-1,1]){
-      for(let lame=0;lame<3;lame++){
-        const z=.93-lame*.06,out=.245+lame*.022;
+      for(let lame=0;lame<(light?0:heavy?4:3);lame++){
+        const z=.93-lame*.06,out=.245+lame*(heavy?.03:.022)+(heavy?.025:0);
         kit.lathe([0,side*(out-.06),z-.05],[0,side*(out+.02),z+.04-lame*.01],[[0,.125-lame*.01],[.55,.12-lame*.012],[1,.05]],plate,
           {seg:9,ratio:1.08,arc:side<0?[-Math.PI*1.2,.2]:[-Math.PI-.2,Math.PI*.2]});
       }
-      kit.lathe([-.01,side*.29,.98],[-.07,side*.39,1.13],[[0,.034],[1,0]],plate,{seg:5});
-      kit.lathe([.05,side*.3,.94],[.08,side*.42,1.02],[[0,.024],[1,0]],plate,{seg:5});
+      if(!light && !medic){
+        kit.lathe([-.01,side*.29,.98],[-.07,side*.39,1.13],[[0,.034],[1,0]],plate,{seg:5});
+        kit.lathe([.05,side*.3,.94],[.08,side*.42,1.02],[[0,.024],[1,0]],plate,{seg:5});
+      }
+      if(medic) kit.panel([[0,side*.31,.9],[0,side*.31,.99],[.05,side*.31,.99],[.05,side*.31,.9]].map(([u,v,h],i)=>[u+.02,v,h]),'#d8262e');
       kit.line([[.1,side*.26,.98],[.02,side*.34,.99],[-.08,side*.3,1.0]],edgeLine,.009,{halo:false});
       kit.line([[.08,side*.28,.87],[-.06,side*.33,.88]],edgeLine,.007,{halo:false});
     }
@@ -538,11 +558,11 @@ export class CharacterRenderer {
       const bend=Math.max(0,.46-span)*.9;
       const elbow=[shoulder[0]+reach[0]*.5-bend*.5-.03,shoulder[1]+reach[1]*.5+side*(.06+bend*.4),shoulder[2]+reach[2]*.5-bend*.25];
       kit.limb(shoulder,elbow,.072,.062,cloth,{seg:8});
-      kit.blob(elbow,.05,.055,.05,plate,{seg:7});
-      kit.limb(elbow,hand,.064,.056,plate,{seg:8});
+      kit.blob(elbow,heavy?.065:.05,heavy?.07:.055,heavy?.065:.05,light?leather:plate,{seg:7});
+      kit.limb(elbow,hand,heavy?.08:.064,heavy?.07:.056,light?leather:plate,{seg:8});
       kit.line([[elbow[0]+(hand[0]-elbow[0])*.55,elbow[1]+(hand[1]-elbow[1])*.55,elbow[2]+(hand[2]-elbow[2])*.55+.06],
         [elbow[0]+(hand[0]-elbow[0])*.55,elbow[1]+(hand[1]-elbow[1])*.55,elbow[2]+(hand[2]-elbow[2])*.55-.06]],leather[1],.012,{halo:false});
-      kit.blob(hand,.062,.056,.054,plate,{seg:8});
+      kit.blob(hand,heavy?.075:.062,heavy?.068:.056,heavy?.066:.054,light?leather:plate,{seg:8});
       if(lift && (side===1 || use.id==='heal') && use.id==='focus'){
         const rise=.16*(1-.67*lift),tilt=.14*lift;
         kit.limb([hand[0]-tilt*.2,hand[1],hand[2]+.04],[hand[0]-tilt,hand[1],hand[2]+rise+.06],.06,.05,['#a9e8c4','#7cc59b','#52836a','#2f5a45']);
