@@ -432,11 +432,14 @@ export class VenueArt {
       }
     }
     if(label){
-      const [x,y]=at(0,1.25);
+      const [ox,oy]=at(0,1.25),[ax,ay]=at(-1,1.25),[bx,by]=at(0,.25);
       ctx.globalAlpha=1;
-      ctx.font='700 '+Math.max(10,scale*.36)+'px system-ui, sans-serif';
+      ctx.font='700 100px system-ui, sans-serif';
+      const glyph=Math.min(.85,(length*.78)/(ctx.measureText(label).width/100));
+      ctx.transform(ax-ox,ay-oy,bx-ox,by-oy,ox,oy);
+      ctx.scale(glyph/100,glyph/100);
       ctx.textAlign='center';ctx.textBaseline='middle';
-      for(const [blur,fill] of [[scale*.3,color],[0,'#e9fdff']]){ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.fillStyle=fill;ctx.fillText(label,x,y);}
+      for(const [blur,fill] of [[.3,color],[0,'#e9fdff']]){ctx.shadowColor=color;ctx.shadowBlur=blur*100;ctx.fillStyle=fill;ctx.fillText(label,0,0);}
     }
     ctx.restore();
   }

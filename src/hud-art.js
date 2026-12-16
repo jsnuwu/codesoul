@@ -90,40 +90,96 @@ export function drawArmorIcon(ctx,x,y,size,look='knight'){
   ctx.restore();
 }
 
-export function drawFlaskIcon(ctx,x,y,size,kind='heal',fill=1){
+export function drawCigaretteIcon(ctx,x,y,size,filled=1,time=0){
   const s=size/100;
-  const liquid=kind==='heal'?['#ff6b6b','#c0272d','#6e0f14']:['#7fe6a8','#2e9a5e','#11452a'];
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(s,s);
+  ctx.rotate(-.5);
+  if(!filled){
+    ctx.strokeStyle='#d9e2ea55';
+    ctx.lineWidth=3;
+    ctx.setLineDash([6,5]);
+    ctx.strokeRect(-40,-7,80,14);
+    ctx.restore();
+    return;
+  }
+  const paper=ctx.createLinearGradient(0,-7,0,7);
+  paper.addColorStop(0,'#ffffff');paper.addColorStop(.5,'#ece6d6');paper.addColorStop(1,'#b9b19d');
+  ctx.fillStyle=paper;
+  ctx.fillRect(-14,-7,52,14);
+  const filter=ctx.createLinearGradient(0,-7,0,7);
+  filter.addColorStop(0,'#e7a865');filter.addColorStop(.5,'#c07a3f');filter.addColorStop(1,'#7e4a22');
+  ctx.fillStyle=filter;
+  ctx.fillRect(-40,-7,26,14);
+  ctx.fillStyle='#f6d3a066';
+  for(let i=0;i<9;i++) ctx.fillRect(-38+i*3,-5+(i%3)*3,1.5,1.5);
+  ctx.fillStyle='#d9b88a';
+  ctx.fillRect(-15,-7,2,14);
+  const ash=ctx.createLinearGradient(38,0,46,0);
+  ash.addColorStop(0,'#3a2a22');ash.addColorStop(1,'#8a817a');
+  ctx.fillStyle=ash;
+  ctx.fillRect(38,-7,7,14);
+  const ember=ctx.createRadialGradient(42,0,0,42,0,14);
+  ember.addColorStop(0,'#fff2c2');ember.addColorStop(.3,'#ff8a2a');ember.addColorStop(1,'#ff4a1a00');
+  ctx.globalCompositeOperation='lighter';
+  ctx.fillStyle=ember;
+  ctx.fillRect(28,-14,28,28);
+  ctx.globalCompositeOperation='source-over';
+  ctx.strokeStyle='#e7ecef88';
+  ctx.lineWidth=2.5;
+  ctx.lineCap='round';
+  const drift=Math.sin(time*1.7)*4;
   ctx.beginPath();
-  ctx.moveTo(-10,-40);ctx.lineTo(10,-40);ctx.lineTo(10,-18);
-  ctx.bezierCurveTo(34,-8,34,40,0,40);
-  ctx.bezierCurveTo(-34,40,-34,-8,-10,-18);
-  ctx.closePath();
-  ctx.fillStyle='#1a1f26cc';
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  const level=40-70*clamp(fill,0,1);
-  const potion=ctx.createLinearGradient(0,level,0,40);
-  potion.addColorStop(0,liquid[0]);potion.addColorStop(.5,liquid[1]);potion.addColorStop(1,liquid[2]);
-  ctx.fillStyle=potion;
-  ctx.fillRect(-40,level,80,90);
-  ctx.fillStyle='#ffffff30';
-  ctx.fillRect(-40,level,80,4);
-  ctx.restore();
-  ctx.lineWidth=3.5;
-  ctx.strokeStyle='#d9e2ea';
+  ctx.moveTo(47,-4);
+  ctx.bezierCurveTo(56,-14+drift,40,-24-drift,52,-36+drift);
   ctx.stroke();
-  ctx.fillStyle='#8a5a34';
-  ctx.fillRect(-12,-50,24,12);
-  ctx.strokeRect(-12,-50,24,12);
-  ctx.fillStyle='#ffffff55';
-  ctx.beginPath();ctx.ellipse(-12,6,4,14,-.2,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
 
-export function drawFlaskBelt(ctx,x,y,size,kind,count,capacity){
-  for(let i=0;i<capacity;i++) drawFlaskIcon(ctx,x+i*size*.62,y,size*.6,kind,i<count?1:0);
+export function drawEnergyCanIcon(ctx,x,y,size,filled=1){
+  const s=size/100;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(s,s);
+  ctx.rotate(.12);
+  if(!filled){
+    ctx.strokeStyle='#d9e2ea55';
+    ctx.lineWidth=3;
+    ctx.setLineDash([6,5]);
+    ctx.strokeRect(-20,-38,40,76);
+    ctx.restore();
+    return;
+  }
+  const body=ctx.createLinearGradient(-22,0,22,0);
+  body.addColorStop(0,'#1f5a44');body.addColorStop(.3,'#5fe3a6');body.addColorStop(.55,'#2a9a6c');body.addColorStop(1,'#0f3326');
+  ctx.fillStyle=body;
+  ctx.beginPath();
+  ctx.moveTo(-20,-32);ctx.lineTo(20,-32);ctx.lineTo(20,32);ctx.quadraticCurveTo(0,38,-20,32);ctx.closePath();
+  ctx.fill();
+  const rim=ctx.createLinearGradient(-22,0,22,0);
+  rim.addColorStop(0,'#7d878e');rim.addColorStop(.35,'#f2f5f7');rim.addColorStop(1,'#5a6268');
+  ctx.fillStyle=rim;
+  ctx.beginPath();ctx.ellipse(0,-33,20,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillRect(-20,-36,40,4);
+  ctx.fillRect(-20,30,40,4);
+  ctx.fillStyle='#b9c2c8';
+  ctx.beginPath();ctx.ellipse(4,-34,6,2.2,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff1a8';
+  ctx.strokeStyle='#1b1a10';
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(4,-22);ctx.lineTo(-10,4);ctx.lineTo(0,3);ctx.lineTo(-6,24);ctx.lineTo(11,-4);ctx.lineTo(1,-3);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ffffff40';
+  ctx.fillRect(-14,-28,4,56);
+  ctx.restore();
+}
+
+export function drawSupplyBelt(ctx,x,y,size,kind,count,capacity,time=0){
+  for(let i=0;i<capacity;i++){
+    const at=x+i*size*.62;
+    if(kind==='heal') drawCigaretteIcon(ctx,at,y,size*.6,i<count,time+i);
+    else drawEnergyCanIcon(ctx,at,y,size*.6,i<count);
+  }
 }
