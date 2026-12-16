@@ -40,7 +40,7 @@ export class SceneRenderer {
     this.canvas = canvas;
     this.display = canvas.getContext("2d");
     this.scene = document.createElement("canvas");
-    this.ctx = this.scene.getContext("2d", {alpha: false});
+    this.ctx = this.scene.getContext("2d");
     this.zoom = 1;
     this.targetZoom = 1;
     this.camera = [0, 0];
@@ -64,7 +64,7 @@ export class SceneRenderer {
     try {
       const { PixiScene } = await import('./pixi-scene.js');
       this.pixi ??= new PixiScene(this.canvas, () => {
-        this.pixi?.view.setAttribute('hidden', '');
+        this.pixi?.hide();
         this.draw(0);
         // Release Pixi after its own context-loss handler has finished.
         queueMicrotask(() => this.disablePixi());
@@ -192,8 +192,14 @@ export class SceneRenderer {
     }
     const z=this.game.world.groundHeight((west+east)/2,(north+south)/2)+.01;
     const [ox,oy]=this.project(0,0,z),[xx,xy]=this.project(1,0,z),[yx,yy]=this.project(0,1,z);
+    const matrix=[xx-ox,xy-oy,yx-ox,yy-oy,ox,oy];
+    if(this.nativeGround && !this.landscapes.terrainPanels(this.game.area().id).length){
+      this.nativeGround.carpet=[this.carpet,matrix,west,north,east-west,south-north];
+      this.nativeGround.carpetRevision=this.carpet;
+      return;
+    }
     this.ctx.save();
-    this.ctx.transform(xx-ox,xy-oy,yx-ox,yy-oy,ox,oy);
+    this.ctx.transform(...matrix);
     this.ctx.drawImage(this.carpet,west,north,east-west,south-north);
     this.ctx.restore();
   }
@@ -551,14 +557,26 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.pixelRatio=ratio;
+    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
+    const split=combat.riftWake;
+    let usePixi=Boolean(this.pixi && !tipsy && !split && !this.pixi.app.renderer.gl.isContextLost());
+    const ground=usePixi && this.reveal()<=.12 && !combat.eyeFinale.covers()?{}:null;
+    this.nativeGround=ground;
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
     sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom*(combat.eyeFinale.covers()?1-.3*combat.eyeFinale.bodyFade():1);
     this.worldReveal.full=Boolean(game.area().venue);
     this.worldReveal.update(game.player,dt);
-    this.landscapes.drawSky();
-    backgroundEye.drawHorizonLight();
-    backgroundEye.updateGaze(dt);
-    backgroundEye.drawEye();
+    const sceneContext=this.ctx;
+    if(ground){
+      sceneContext.clearRect(0,0,pixelWidth/ratio,pixelHeight/ratio);
+      this.ctx=this.pixi.skyLayer(pixelWidth,pixelHeight,ratio);
+    }
+    try {
+      this.landscapes.drawSky();
+      backgroundEye.drawHorizonLight();
+      backgroundEye.updateGaze(dt);
+      backgroundEye.drawEye();
+    } finally { this.ctx=sceneContext; }
     const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
     const maxX=Math.min(mapRadius,Math.ceil(game.player.x+revealRadius));
     const minY=Math.max(-mapRadius,Math.floor(game.player.y-revealRadius));
@@ -786,9 +804,6 @@ export class SceneRenderer {
     this.captureSurface=false;
     this.drawBossDeaths();
     this.lighting.finish(game.area().id,game.time);
-    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
-    const split=combat.riftWake;
-    let usePixi=Boolean(this.pixi && !tipsy && !split);
     // Full conversion samples the CPU scene. Its glyphs stay in that scene so all
     // foreground code highlights and relic effects keep their original ordering.
     const glyph=typography.renderGlyphs(usePixi && typography.grid?.blend===0);
@@ -828,8 +843,14 @@ export class SceneRenderer {
       this.ctx.globalAlpha=1;
     }
     if (usePixi) {
-      try { usePixi=this.pixi.draw(this.scene,glyph,ratio); }
+      try { usePixi=this.pixi.draw(this.scene,glyph,ratio,ground); }
       catch { this.disablePixi(); usePixi=false; }
+    }
+    this.nativeGround=null;
+    if (!usePixi && ground) {
+      this.disablePixi();
+      this.draw(0);
+      return;
     }
     if (usePixi) {
       this.canvas.dataset.renderer='webgl';
@@ -843,7 +864,7 @@ export class SceneRenderer {
       }
     } else {
       delete this.canvas.dataset.renderer;
-      if (this.pixi) this.pixi.view.hidden=true;
+      this.pixi?.hide();
       if (glyph) {
         this.ctx.drawImage(glyph.canvas,glyph.x,glyph.y,glyph.width,glyph.height);
         drawRelicEffects(game);

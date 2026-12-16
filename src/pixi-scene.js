@@ -1,19 +1,19 @@
-import { Application, Container, Sprite, Texture } from 'pixi.js';
+import { Application, Container, Matrix, Sprite, Texture } from 'pixi.js';
 
 export class PixiScene {
   constructor(canvas, onLoss) {
     const view = document.createElement('canvas');
-    const context = view.getContext('webgl2', { alpha: false, antialias: false }) ??
-      view.getContext('webgl', { alpha: false, antialias: false });
+    const context = view.getContext('webgl2', { alpha: true, antialias: false }) ??
+      view.getContext('webgl', { alpha: true, antialias: false });
     if (!context) throw new Error('WebGL ist nicht verfügbar.');
 
     this.app = new Application({
       view, context, autoStart: false, sharedTicker: false, antialias: false,
-      width: 1, height: 1, backgroundAlpha: 1
+      width: 1, height: 1, backgroundAlpha: 0
     });
     this.app.stop();
     this.view = view;
-    this.layers = Object.fromEntries(['world', 'glyphs'].map(name => [name, new Container()]));
+    this.layers = Object.fromEntries(['terrain', 'carpet', 'world', 'glyphs'].map(name => [name, new Container()]));
     this.app.stage.addChild(...Object.values(this.layers));
     this.sources = new Map();
     view.className = 'pixi-scene';
@@ -23,7 +23,12 @@ export class PixiScene {
       event.preventDefault();
       onLoss();
     });
-    canvas.before(view);
+    this.sky = document.createElement('canvas');
+    this.sky.className = 'pixi-sky';
+    this.sky.setAttribute('aria-hidden', 'true');
+    this.sky.hidden = true;
+    this.skyContext = this.sky.getContext('2d', { alpha: false });
+    canvas.before(this.sky, view);
   }
 
   update(name, canvas, x, y, width, height, refresh = true) {
@@ -43,10 +48,40 @@ export class PixiScene {
     return sprite;
   }
 
-  draw(scene, glyph, ratio) {
+  skyLayer(width, height, ratio) {
+    if (this.sky.width !== width || this.sky.height !== height) {
+      this.sky.width = width;
+      this.sky.height = height;
+    }
+    this.skyContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return this.skyContext;
+  }
+
+  drawGround(name, source, matrix, x, y, width, height, ratio, revision) {
+    const refresh = this.sources.get(name)?.revision !== revision;
+    const sprite = this.update(name, source, 0, 0, source.width, source.height, refresh);
+    const [a,b,c,d,tx,ty] = matrix;
+    const sx = width / source.width * ratio, sy = height / source.height * ratio;
+    sprite.transform.setFromMatrix(new Matrix(a*sx,b*sx,c*sy,d*sy,
+      (tx+a*x+c*y)*ratio,(ty+b*x+d*y)*ratio));
+    this.sources.get(name).revision = revision;
+    this.layers[name].visible = true;
+  }
+
+  hide() {
+    this.view.hidden = true;
+    this.sky.hidden = true;
+  }
+
+  draw(scene, glyph, ratio, ground) {
     if (this.app.renderer.gl.isContextLost()) return false;
     const { width, height } = scene;
     if (this.view.width !== width || this.view.height !== height) this.app.renderer.resize(width, height);
+    for (const name of ['terrain', 'carpet']) {
+      const tile = ground?.[name];
+      this.layers[name].visible = Boolean(tile);
+      if (tile) this.drawGround(name, ...tile, ratio, ground[name + 'Revision']);
+    }
     this.update('world', scene, 0, 0, width, height);
     this.layers.glyphs.visible = Boolean(glyph);
     if (glyph) {
@@ -56,6 +91,7 @@ export class PixiScene {
       this.glyphRevision = revision;
     }
     this.app.render();
+    this.sky.hidden = !ground;
     this.view.hidden = false;
     return true;
   }
@@ -65,7 +101,8 @@ export class PixiScene {
   }
 
   destroy() {
-    this.view.hidden = true;
+    this.hide();
+    this.sky.remove();
     for (const source of this.sources.values()) this.release(source);
     this.sources.clear();
     this.app.destroy(true, { children: true });

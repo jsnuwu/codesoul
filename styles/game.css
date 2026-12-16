@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
 #gameCanvas{position:relative;display:block;width:100%;height:100vh;height:100dvh;touch-action:none}
-.pixi-scene{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;pointer-events:none}
+.pixi-scene,.pixi-sky{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;pointer-events:none}
 [hidden]{display:none!important}
 button{color:inherit;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}

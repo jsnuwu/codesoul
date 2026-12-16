@@ -155,9 +155,16 @@ export class TerrainSurface {
     }
     const [ox,oy]=r.project(0,0);
     const [xx,xy]=r.project(1,0),[yx,yy]=r.project(0,1);
+    const matrix=[xx-ox,xy-oy,yx-ox,yy-oy,ox,oy];
+    if(r.nativeGround){
+      const texture=reveal.full?atlas:this.composite;
+      r.nativeGround.terrain=[texture,matrix,-mapRadius,-mapRadius,diameter,diameter];
+      r.nativeGround.terrainRevision=reveal.full?atlas:this.lastMask;
+      return;
+    }
     const {ctx}=r;
     ctx.save();
-    ctx.transform(xx-ox,xy-oy,yx-ox,yy-oy,ox,oy);
+    ctx.transform(...matrix);
     ctx.drawImage(this.composite,-mapRadius,-mapRadius,diameter,diameter);
     ctx.restore();
   }
