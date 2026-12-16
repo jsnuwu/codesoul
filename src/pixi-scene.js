@@ -13,7 +13,7 @@ export class PixiScene {
     });
     this.app.stop();
     this.view = view;
-    this.layers = Object.fromEntries(['terrain', 'carpet', 'world', 'glyphs'].map(name => [name, new Container()]));
+    this.layers = Object.fromEntries(['terrain', 'carpet', 'shadows', 'world', 'glyphs'].map(name => [name, new Container()]));
     this.app.stage.addChild(...Object.values(this.layers));
     this.sources = new Map();
     view.className = 'pixi-scene';
@@ -72,6 +72,24 @@ export class PixiScene {
     this.layers[name].visible = true;
   }
 
+  drawShadows(ground, ratio) {
+    const layer = this.layers.shadows;
+    const shadows = ground?.shadows;
+    layer.visible = Boolean(shadows?.length);
+    if (!layer.visible) return;
+    this.shadowTexture ??= Texture.from(ground.shadowCanvas);
+    while (layer.children.length < shadows.length) layer.addChild(new Sprite(this.shadowTexture));
+    for (const [index, sprite] of layer.children.entries()) {
+      sprite.visible = index < shadows.length;
+      if (!sprite.visible) continue;
+      const [x,y,width,height,alpha] = shadows[index];
+      sprite.position.set(x*ratio,y*ratio);
+      sprite.width = width*ratio;
+      sprite.height = height*ratio;
+      sprite.alpha = alpha;
+    }
+  }
+
   hide() {
     this.view.hidden = true;
     this.sky.hidden = true;
@@ -87,6 +105,7 @@ export class PixiScene {
       this.layers[name].visible = Boolean(tile);
       if (tile) this.drawGround(name, ...tile, ratio, ground[name + 'Revision']);
     }
+    this.drawShadows(ground, ratio);
     // The browser composites the existing foreground canvas over the ground
     // pass. This avoids uploading the entire viewport just to display it.
     this.layers.world.visible = !ground;
@@ -116,5 +135,6 @@ export class PixiScene {
     for (const source of this.sources.values()) this.release(source);
     this.sources.clear();
     this.app.destroy(true, { children: true });
+    this.shadowTexture?.destroy(true);
   }
 }

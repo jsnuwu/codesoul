@@ -20,12 +20,16 @@ export class SceneLighting {
     const [px, py] = this.renderer.project(x, y, z);
     const r = scale * radius;
     if (r < 1 || px < -2*r || px > width+2*r || py < -2*r || py > height+2*r) return;
-    ctx.save();
-    ctx.translate(px + r*.23*length, py + r*.075);
-    ctx.scale(length, .4);
+    const left=px + r*.23*length - r*length;
+    const top=py + r*.075 - r*.4;
     this.shadow ??= radialLight([[0,'#060b11c9'],[.48,'#080c1184'],[1,'#080c1100']],-.25,.06);
-    ctx.drawImage(this.shadow,-r,-r,r*2,r*2);
-    ctx.restore();
+    const ground=this.renderer.nativeGround;
+    if(ground?.shadows){
+      ground.shadowCanvas=this.shadow;
+      ground.shadows.push([left,top,r*2*length,r*.8,ctx.globalAlpha]);
+      return;
+    }
+    ctx.drawImage(this.shadow,left,top,r*2*length,r*.8);
   }
 
   groundGlow(x,y,z,radius,color,opacity,angle=0,flatten=.5) {

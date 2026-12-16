@@ -561,6 +561,7 @@ export class SceneRenderer {
     const split=combat.riftWake;
     let usePixi=Boolean(this.pixi && !tipsy && !split && !this.pixi.app.renderer.gl.isContextLost());
     const ground=usePixi && this.reveal()<=.12 && !combat.eyeFinale.covers()?{}:null;
+    if(ground && game.area().venue) ground.shadows=[];
     this.nativeGround=ground;
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
     sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom*(combat.eyeFinale.covers()?1-.3*combat.eyeFinale.bodyFade():1);
