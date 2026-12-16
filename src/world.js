@@ -1086,6 +1086,8 @@ export class World {
     const area=game.area();
     if(game.combat?.eyeFinale?.covers()) return this.arenaWall(x,y);
     if(this.arenaWall(x,y)) return true;
+    if(area.venue && (Math.abs(x)>8 || y<-7.2 || y>7.7) && !(Math.abs(x)<1.42 && y>=7.7 && y<10))
+      return true;
     const treePresent=!area.frontier && !area.underground && !area.safe && area.id!=='slag' && game.profile.area!==2;
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;

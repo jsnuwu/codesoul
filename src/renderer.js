@@ -467,6 +467,12 @@ export class SceneRenderer {
         this.venue.casinoSign({x:4.7,y:8.2},{turn:0});
       }}]:[]),
       ...(game.area().venue?[
+        {x:0,y:-7.35,draw:()=>terrain.block(-8.1,-7.38,0,16.2,.22,1.12,['#77596f','#573c55','#312537'])},
+        {x:-8.05,y:0,draw:()=>terrain.block(-8.12,-7.25,0,.24,15,.74,['#694f65','#4f3650','#2b2535'])},
+        {x:8.05,y:0,draw:()=>terrain.block(7.98,-7.25,0,.24,15,.34,['#694f65','#4f3650','#2b2535'])},
+        ...[-1,1].map(side=>({x:side*4.8,y:7.8,draw:()=>terrain.block(side>0?1.38:-8.02,7.66,0,6.64,.25,.35,
+          ['#694f65','#4f3650','#2b2535'])})),
+        {x:0,y:8.43,draw:()=>this.venue.casinoDoor({x:0,y:8.43})},
         {x:0,y:1,draw:()=>this.venue.chandelier({x:0,y:1})},
         {x:-1.6,y:-6.4,draw:()=>this.venue.bar({x:-1.6,y:-6.4},{length:4.5})},
         {x:0,y:-7.1,draw:()=>this.venue.neonWall({x:0,y:-7.1},{label:'CASINO',length:4})},
