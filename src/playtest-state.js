@@ -1,4 +1,4 @@
-import { areas, armorItems, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { areas, armorItems, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -65,6 +65,36 @@ export function playtestExplorationReport(state,plan){
   });
 }
 
+export function playtestWeaponValue(profile,id){
+  const weapon=forgedWeapon(id,profile.forged?.[id]);
+  if(!weapon) return 0;
+  const strikes=weapon.strikes??[weapon];
+  const edge=profile.talents.includes('edge')?1.2:1;
+  const base=strikes.reduce((sum,strike)=>sum+Math.round(strike.damage*edge)*(weapon.tipBonus?(1+(weapon.tipBonus-1)*.45):1),0);
+  const relic=weapon.relic;
+  const extra=!relic?0:
+    relic.kind==='wave'?relic.damage*.85:
+    relic.kind==='storm'?relic.damage+relic.damage*.65*.5:
+    relic.kind==='drain'?relic.damage*3+relic.healing*3*.6:
+    relic.kind==='echo'?relic.damage*.3:0;
+  const styled=weapon.style==='rapier'?5*.35:0;
+  const heated=profile.talisman==='emberband' && weapon.style==='maul'?10*.3:0;
+  const swing=base+extra+styled+heated;
+  const reach=Math.min(...strikes.map(strike=>strike.reach??weapon.reach),relic?.kind==='wave'?weapon.reach+1:Infinity);
+  const arc=Math.max(...strikes.map(strike=>strike.arc??weapon.arc??1.05));
+  const perSecond=swing/weapon.duration;
+  const perStamina=swing/weapon.cost;
+  const posture=(weapon.postureBonus??1)*(weapon.style==='maul'?1.12:1);
+  const guard=weapon.block?1+(1-weapon.block.damage)*.18:1;
+  return Math.round(perSecond**.6*(perStamina*10)**.4*(.72+.28*Math.min(reach/2.4,1.25))*(.92+.08*Math.min(arc,1.6))*posture**.25*guard*10)/10;
+}
+
+export function playtestWeaponRanking(profile){
+  return profile.unlocked.filter(id=>id!=='fists' && weapons[id])
+    .map(id=>({id,value:playtestWeaponValue(profile,id)}))
+    .sort((a,b)=>b.value-a.value);
+}
+
 export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const {world,player,profile,sceneRenderer}=game;
   const text=selector=>{
@@ -92,8 +122,14 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const bestArmor=Object.keys(profile.armor).map(slot=>profile.armorOwned
     .filter(id=>armorItems[id].slot===slot)
     .sort((a,b)=>armorItems[b].guard-armorItems[a].guard)[0]).filter(id=>id&&!Object.values(profile.armor).includes(id));
-  const preferred=['frostfang','glasssabre','kesselrapier','mistblade','bellhook','rivensabre','ember','spear','watchrapier','watchshield','blade','axe'];
-  const bestWeapon=preferred.find(id=>profile.unlocked.includes(id))??profile.weapon;
+  const ranking=playtestWeaponRanking(profile);
+  const current=playtestWeaponValue(profile,profile.weapon);
+  const bestWeapon=ranking[0] && ranking[0].value>current*1.03?ranking[0].id:profile.weapon;
+  const merchantStock=game.ui.menuType==='merchant'?Object.keys(shopCatalog[game.ui.merchant?.shop]??{}):[];
+  const weaponOffers=merchantStock.filter(id=>weapons[id] && !profile.unlocked.includes(id))
+    .map(id=>({id,price:shopCatalog[game.ui.merchant.shop][id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
+    .filter(offer=>offer.price<=profile.coins && offer.value>Math.max(current,ranking[0]?.value??0)*1.08)
+    .sort((a,b)=>b.value-a.value);
   const room=world.arena();
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss)
     ?room:null;
@@ -125,7 +161,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
     weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,
       shield:Boolean(game.equipped().block)},
-    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon},
+    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id)},
     coins:profile.coins,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
@@ -214,7 +250,7 @@ export function playtestConsequences(before,after,action){
   }
   for(const talent of after.talents.filter(id=>!before.talents.includes(id)))
     describe('talent',talents[talent].name+' gelernt',{talent});
-  if(after.weapon.id!==before.weapon.id) describe('equip',after.weapon.name+' ausgerüstet');
+  if(after.weapon.id!==before.weapon.id) describe('equip',after.weapon.name+' ausgerüstet · Kampfwert '+before.upgrades.weaponValue+' → '+after.upgrades.weaponValue);
   for(const id of Object.values(after.armor).filter(id=>id&&!Object.values(before.armor).includes(id)))
     describe('equip',lootItemName(id)+' angelegt');
   for(const boss of after.defeated.filter(id=>!before.defeated.includes(id)))

@@ -50,8 +50,7 @@ function playtestMenu(state,plan){
       return playtestClick('Mara Hilfe anbieten','[data-delivery-action="start"]','quest','start');
     if(options.quests.includes('return'))
       return playtestClick('Maras Lieferung zurückgeben','[data-delivery-action="return"]','quest','return');
-    const order=options.merchant==='kessel-ivo' && upgrades.weapon!=='kesselrapier'
-      ?['kesselrapier','watchshield','watchrapier']:['heal'];
+    const order=[...upgrades.weaponOffers,'heal'];
     const item=order.find(id=>options.trades.includes(id) && (id!=='heal' || state.stock.heal<2));
     if(item) return playtestClick('Beim Händler kaufen','[data-trade-item="'+item+'"]','shop',item);
     if(options.merchant==='kessel-mara' && ['idle','found'].includes(state.delivery) && options.selectedTab!=='delivery')
