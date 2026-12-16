@@ -40,7 +40,7 @@ export class SceneRenderer {
     this.canvas = canvas;
     this.display = canvas.getContext("2d", {alpha: false});
     this.scene = document.createElement("canvas");
-    this.ctx = this.scene.getContext("2d", {alpha: false, willReadFrequently: true});
+    this.ctx = this.scene.getContext("2d", {alpha: false});
     this.zoom = 1;
     this.targetZoom = 1;
     this.camera = [0, 0];
@@ -110,7 +110,6 @@ export class SceneRenderer {
       ...[-2.4,0,2.4].map((x,i)=>({x,y:-11.6,draw:()=>venue.barkeeper({x,y:-11.6},{turn:Math.PI/2})})),
       ...[-2.4,-.8,.8,2.4].map((x,i)=>person(x,-9.9,-Math.PI/2,i+2)),
       ...[[-10,'b'],[-3.4,'b'],[3.4,'r'],[10,'r']].flatMap(([x,kind],k)=>[
-        {x,y:-6.6,draw:()=>kind==='b'?this.cachedProp('blackjack'+k,{x,y:-6.6},()=>venue.blackjackTable({x,y:-6.6},{turn:-Math.PI/2,cards:3+k%3})):venue.rouletteTable({x,y:-6.6},{turn:-Math.PI/2,spin:1.2+k*.3})},
         {x,y:-7.6,draw:()=>venue.croupier({x,y:-7.6},{turn:Math.PI/2})},
         ...[-.7,.7].map((o,i)=>person(x+o,-5.4,-Math.PI/2,k*3+i))
       ]),

@@ -485,7 +485,12 @@ export const areas = [
   {id:'casino',name:'Casino',safe:true,venue:true,entry:{x:0,y:10.9},shrine:{x:3.4,y:10.4},sites:[
     {id:'casino-slots',name:'Spielautomat',x:-3.6,y:6.4,casino:'slots'},
     {id:'casino-blackjack',name:'Blackjack',x:-6.5,y:-6.6,casino:'blackjack'},
-    {id:'casino-roulette',name:'Roulette',x:6.5,y:-6.6,casino:'roulette'}
+    {id:'casino-blackjack-west',name:'Blackjack',x:-10,y:-6.6,casino:'blackjack'},
+    {id:'casino-blackjack-east',name:'Blackjack',x:-3.4,y:-6.6,casino:'blackjack'},
+    {id:'casino-roulette',name:'Roulette',x:6.5,y:-6.6,casino:'roulette'},
+    {id:'casino-roulette-west',name:'Roulette',x:3.4,y:-6.6,casino:'roulette'},
+    {id:'casino-roulette-east',name:'Roulette',x:10,y:-6.6,casino:'roulette'},
+    {id:'casino-slots-east',name:'Spielautomat',x:3.6,y:6.4,casino:'slots'}
   ],treasure:[],encounter:[]},
   {id:'webwood',name:'Spinnenhain',optional:true,underground:true,side:true,entry:{x:0,y:-12.9},
     shrine:{x:1.6,y:-11.2},sites:[

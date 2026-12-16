@@ -133,9 +133,13 @@ export class GlyphRenderer {
     const fits=stored && stored.area===area && this.frame-stored.frame<5 && stored.columns===columns && stored.rows===rows &&
       Math.abs(stored.cellWidth-cellWidth)<.001 && Math.abs(stored.colOffset-colOffset)<columns*.2 && Math.abs(stored.rowOffset-rowOffset)<rows*.2;
     if(!this.deferred || !fits){
-      this.sampler.clearRect(0,0,columns,rows);
-      this.sampler.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
-      const data=this.sampler.getImageData(0,0,columns,rows).data;
+      if(this.shrink.width!==columns || this.shrink.height!==rows){
+        this.shrink.width=columns;
+        this.shrink.height=rows;
+      }
+      this.shrinkContext.clearRect(0,0,columns,rows);
+      this.shrinkContext.drawImage(r.scene,-x0/cellWidth,-y0/cellHeight,r.width/cellWidth,r.height/cellHeight);
+      const data=this.shrinkContext.getImageData(0,0,columns,rows).data;
       this.captured[kind]={data,columns,rows,cellWidth,colOffset,rowOffset,area,frame:this.frame};
       return data;
     }
