@@ -572,6 +572,8 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 }
 
 .casino-table{background:radial-gradient(ellipse at 50% 30%,#245248,#122e2b 82%);border:1px solid #a48b56;border-radius:20px;padding:clamp(12px,4vw,25px);text-align:center;display:grid;gap:14px}
+.roulette-wheel{width:min(260px,60vw);aspect-ratio:1/1.08;justify-self:center}
+.roulette-board{width:min(340px,80vw);aspect-ratio:1/.36;justify-self:center}
 .casino-table output{color:#ffe8b1;font-weight:650}
 .casino-hands,.casino-actions,.casino-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .casino-hands{gap:20px}

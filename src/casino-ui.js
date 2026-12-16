@@ -1,9 +1,81 @@
-import { createElement as h } from 'react';
+import { createElement as h, useEffect, useRef, useState } from 'react';
+import { drawRouletteWheel, drawRouletteBoard, rouletteOrder } from './hud-art.js';
 import { createRoot } from 'react-dom/client';
 import { blackjackValue, casinoAction, casinoWager } from './casino.js';
 
 const colorNames={red:'Rot',black:'Schwarz',green:'Null'};
 const card=({rank,suit})=>rank+suit;
+
+const spinTime=3.4;
+const ease=t=>1-Math.pow(1-t,3);
+
+function RouletteWheel({result,onDone}){
+  const canvas=useRef(null);
+  const state=useRef({wheel:0,ball:0,from:null});
+  useEffect(()=>{
+    const node=canvas.current;
+    if(!node) return;
+    const ratio=Math.min(2,devicePixelRatio||1);
+    const size=node.clientWidth||260;
+    node.width=size*ratio;node.height=size*1.08*ratio;
+    const ctx=node.getContext('2d');
+    const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const slice=Math.PI*2/rouletteOrder.length;
+    const s=state.current;
+    let frame=0,start=performance.now();
+    const target=result?rouletteOrder.indexOf(result.number):null;
+    const wheelFrom=s.wheel,wheelTo=wheelFrom+Math.PI*2*(quiet?0:2.2)+.6;
+    const ballFrom=s.ball,ballEnd=target===null?ballFrom:wheelTo+(target+.5)*slice-Math.PI*2*(quiet?0:5);
+    const paint=now=>{
+      const t=result?Math.min(1,(now-start)/1000/(quiet?.01:spinTime)):1;
+      const k=ease(t);
+      const wheel=result?wheelFrom+(wheelTo-wheelFrom)*k:s.wheel+(quiet?0:(now-start)/1000*.25);
+      const ball=result?ballFrom+(ballEnd-ballFrom)*k:null;
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      ctx.clearRect(0,0,size,size*1.08);
+      const radius=size*.44;
+      drawRouletteWheel(ctx,size/2,size*.5,radius,{angle:wheel,ball:result?ball:null});
+      ctx.fillStyle='#ffe3a1';
+      ctx.beginPath();ctx.moveTo(size/2,size*.5-radius*1.12);ctx.lineTo(size/2-7,size*.5-radius*1.25);ctx.lineTo(size/2+7,size*.5-radius*1.25);ctx.fill();
+      if(result && t<1){frame=requestAnimationFrame(paint);return;}
+      if(result){s.wheel=wheelTo;s.ball=ballEnd;onDone?.();}
+      else frame=requestAnimationFrame(paint);
+    };
+    frame=requestAnimationFrame(paint);
+    return ()=>cancelAnimationFrame(frame);
+  },[result]);
+  return h('canvas',{ref:canvas,className:'roulette-wheel','aria-hidden':'true'});
+}
+
+function RouletteBoard({highlight}){
+  const canvas=useRef(null);
+  useEffect(()=>{
+    const node=canvas.current;
+    if(!node) return;
+    const ratio=Math.min(2,devicePixelRatio||1);
+    const width=node.clientWidth||300;
+    node.width=width*ratio;node.height=width*.36*ratio;
+    const ctx=node.getContext('2d');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    drawRouletteBoard(ctx,width*.04,width*.03,width*.92,{highlight});
+  },[highlight]);
+  return h('canvas',{ref:canvas,className:'roulette-board','aria-hidden':'true'});
+}
+
+function RouletteTable({world,coins,tableButton,colorNames,winText}){
+  const roulette=world.roulette;
+  const [shown,setShown]=useState(roulette);
+  const first=useRef(roulette);
+  const spinning=roulette && roulette!==shown;
+  return h('section',{className:'casino-table roulette-table','aria-label':'Roulettetisch'},
+    h(RouletteWheel,{result:roulette!==first.current?roulette:null,onDone:()=>setShown(roulette)}),
+    h(RouletteBoard,{highlight:spinning?null:shown?.number??null}),
+    h('output',{'aria-live':'polite'},spinning?'Die Kugel rollt …':shown?
+      shown.number+' · '+colorNames[shown.color]+' · '+winText(shown.payout):'Setze auf eine Farbe oder die Null.'),
+    !spinning && shown?h('p',null,'Gast setzte auf '+colorNames[shown.guest]+(shown.guestWon?' und gewinnt.':'.')):null,
+    h('div',{className:'casino-actions'},Object.entries(colorNames).map(([id,name])=>
+      tableButton(id,name,coins<casinoWager||spinning))));
+}
 
 function CasinoTable({site,world,coins,play}){
   const round=world.blackjack;
@@ -12,14 +84,7 @@ function CasinoTable({site,world,coins,play}){
     type:'button',key:id,disabled,'data-casino-action':id,onClick:()=>play(id)
   },label);
   const winText=payout=>payout?('Auszahlung: '+payout+' Taler'):'Einsatz verloren';
-  if(site.casino==='roulette'){
-    return h('section',{className:'casino-table roulette-table','aria-label':'Roulettetisch'},
-      h('output',{'aria-live':'polite'},roulette?
-        roulette.number+' · '+colorNames[roulette.color]+' · '+winText(roulette.payout):'Setze auf eine Farbe oder die Null.'),
-      roulette?h('p',null,'Gast setzte auf '+colorNames[roulette.guest]+(roulette.guestWon?' und gewinnt.':'.')):null,
-      h('div',{className:'casino-actions'},Object.entries(colorNames).map(([id,name])=>
-        tableButton(id,name,coins<casinoWager))));
-  }
+  if(site.casino==='roulette') return h(RouletteTable,{world,coins,tableButton,colorNames,winText});
   const hand=(name,cards,hidden=false)=>h('div',{className:'casino-hand'},
     h('strong',null,name+(hidden?'':' · '+blackjackValue(cards))),
     h('div',{className:'casino-cards'},cards.map((entry,i)=>h('span',{

@@ -195,10 +195,12 @@ export class TerrainRenderer {
     const {sceneRenderer}=this.game;
     const ctx=sceneRenderer.ctx;
     ctx.fillStyle='#80918a72';
+    ctx.beginPath();
     for(let i=0;i<4;i++){
       const [u,v]=sceneRenderer.project(x+.16+i*.18,y+.2+(i*17%7)*.09,.009);
-      ctx.fillRect(u,v,Math.max(1,sceneRenderer.scale*.030),Math.max(1,sceneRenderer.scale*.014));
+      ctx.rect(u,v,Math.max(1,sceneRenderer.scale*.030),Math.max(1,sceneRenderer.scale*.014));
     }
+    ctx.fill();
   }
 
   block(x,y,z,w,d,h,colors){

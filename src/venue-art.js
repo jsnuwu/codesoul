@@ -247,9 +247,10 @@ export class VenueArt {
     top.draw();
   }
 
-  rouletteTable(spot,{turn=0,spin=0}={}){
+  rouletteTable(spot,{turn=0,spin=0,part='all'}={}){
     const {game}=this,time=game.time;
     const table=this.kit(spot,turn,40);
+    if(part!=='wheel'){
     for(const [u,v] of [[-.45,-.75],[-.45,.75],[.45,-.75],[.45,.75]]) table.limb([u,v,0],[u,v,.62],.04,.04,rail,{seg:6});
     this.box(table,[0,0,.62],[1.05,1.75,.07],rail);
     table.draw();
@@ -260,6 +261,8 @@ export class VenueArt {
       top.panel([[u-.075,v-.06,.7],[u+.075,v-.06,.7],[u+.075,v+.06,.7],[u-.075,v+.06,.7]],(row+col)%2?'#b2232c':'#17151b');
     }
     top.draw();
+    }
+    if(part==='base') return;
     const wheel=this.kit(spot,turn,48);
     const turnWheel=quietVenue?.matches?0:time*(spin||1.4);
     const disc=(radius,h)=>Array.from({length:20},(_,i)=>{const a=i/20*Math.PI*2;return [Math.cos(a)*radius,-.48+Math.sin(a)*radius,h];});
@@ -389,8 +392,13 @@ export class VenueArt {
     ctx.restore();
   }
 
-  chandelier(spot,{height=2.8}={}){
-    const {game}=this,time=quietVenue?.matches?0:game.time;
+  chandelier(spot,{height=2.8,part='all'}={}){
+    const {game}=this,time=part==='all' && !quietVenue?.matches?game.time:0;
+    const z=(spot.elevation??game.world.groundHeight(spot.x,spot.y))+height;
+    if(part==='light'){
+      this.glow(spot.x,spot.y,z,2.2,'#ffe2a3',.32+.05*Math.sin(game.time*3));
+      return;
+    }
     const kit=this.kit(spot,time*.1,40);
     kit.line([[0,0,height+1.4],[0,0,height+.3]],'#c9a35a',.012,{halo:false});
     kit.lathe([0,0,height],[0,0,height+.3],[[0,.05],[.5,.55],[1,.12]],brass,{seg:16,ratio:1});
@@ -400,7 +408,15 @@ export class VenueArt {
         ['#ffffff','#dff6ff','#9fd0e8','#5a8aa3'],{seg:5});
     }
     kit.draw();
-    const z=(spot.elevation??game.world.groundHeight(spot.x,spot.y))+height;
+    if(part==='body'){
+      for(let i=0;i<10;i++){
+        const a=i/10*Math.PI*2;
+        const [x,y]=game.sceneRenderer.project(spot.x+Math.cos(a)*.48,spot.y+Math.sin(a)*.48,z+.05);
+        game.sceneRenderer.ctx.fillStyle='#fff6d8';
+        game.sceneRenderer.ctx.beginPath();game.sceneRenderer.ctx.arc(x,y,Math.max(1,game.sceneRenderer.scale*.03),0,Math.PI*2);game.sceneRenderer.ctx.fill();
+      }
+      return;
+    }
     this.glow(spot.x,spot.y,z,2.2,'#ffe2a3',.32+.05*Math.sin(time*3));
     for(let i=0;i<10;i++){
       const a=i/10*Math.PI*2+time*.1;
