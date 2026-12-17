@@ -147,7 +147,7 @@ export class GameInterface {
     this.resultNote.textContent=dropped
       ?dropped+' warten am Todesort. Der Fundort ist auf der Karte markiert. Birg die Beute mit '+game.input.label('interact')+'.'
       :'Du hast kein ungesichertes Echo zurückgelassen.';
-    this.resultButton.textContent=game.profile.bossRest?'Am Raststein erwachen':checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
+    this.resultButton.textContent=game.profile.bossRest && game.world.restStone()?.boss===game.profile.bossRest?'Am Raststein erwachen':checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
     this.resultButton.dataset.wake='yes';
     this.result.hidden=false;
     this.resultButton.focus({preventScroll:true});

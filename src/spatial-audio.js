@@ -10,7 +10,7 @@ export function attachSpatialAudio(audio){
     update(){
       const {game}=audio;
       const {master,music}=game.profile.audio;
-      const volume=game.active && game.world.arenaFight && !game.ui.menuType && !document.hidden?
+      const volume=game.active && (game.world.arenaFight || game.world.openFight) && !game.ui.menuType && !document.hidden?
         master*music*.34/10000:0;
       if(volume>0 && id===null) id=pulse.play();
       if(id!==null && volume!==previous) pulse.fade(previous,volume,380,id);

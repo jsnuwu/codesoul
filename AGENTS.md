@@ -128,7 +128,8 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
-- 2026-12-17: Arenen vergrößert: Furtplünderer 8,1 × 7,9 (vorher 6,2 × 5,9), Tod 9 × 13,5 (Grab nach x 4.05 verlegt, Basaltfels aus der Arena), Wurzelwächter 10,8 × 11,2 (Käfer vor die Arena). Bossstarts mittig. Bei der nächsten Browserprüfung Wände, Tore und Agent-Navigation in den drei Arenen ansehen.
+- 2026-12-17: Furtplünderer und Madenmutter kämpfen frei ohne Arena (bossRooms ford und depthGrubs entfernt). Neuer offener Kampf in world.js (`openFight`): Ankündigung beim ersten Kontakt, Kampfmusik solange der Boss in der Nähe ist. Im Browser prüfen: Ankündigung, Musik, Bossleiste, Teilung der Madenmutter im offenen Gelände, Agent findet und besiegt beide.
+- 2026-12-17: Arenen vergrößert: Tod 9 × 13,5 (Grab nach x 4.05 verlegt, Basaltfels aus der Arena), Wurzelwächter 10,8 × 11,2 (Käfer vor die Arena). Bossstarts mittig. Bei der nächsten Browserprüfung Wände, Tore und Agent-Navigation in den drei Arenen ansehen.
 - 2026-12-17: Dorfbewohner nur im Dorfkern von Kesselstadt, nicht über die ganze Karte und nicht in der Mooswiese.
 - 2026-12-17: Schilfwache-Arena vergrößert (bounds 2.85/1.30 bis 12.85/11.85, Tor y 6.3), die zwei Säulen und der Felsen in der Arena entfernt, Boss mittiger. Bei der nächsten Messung Kampfzeit und Agent-Navigation dort prüfen.
 - 2026-12-17: Loch von der Mooswiese ins verlassene Dorf der Aschenwacht verlegen.

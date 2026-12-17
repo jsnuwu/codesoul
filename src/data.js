@@ -715,8 +715,6 @@ export const beforeEyeBosses=[...actOneBosses,...actTwoBosses];
 export const actTwoWins=defeated=>actTwoBosses.filter(id=>defeated.includes(id)).length;
 
 export const bossRooms={
-  depthGrubs:{boss:'grub-mother',name:'Madenhort',bounds:[-1.6,-7.2,12.6,6.1],side:'west',gate:0,ink:'#bb8bc5'},
-  ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-13.60,13.60,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
   heart:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
   archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[2.85,1.30,12.85,11.85],side:'west',gate:6.3,ink:'#a7c7b1'},
   gorge:{boss:'reaper',name:'Hof der Gebeine',bounds:[4.75,-2.30,13.75,11.20],side:'west',gate:2.40,ink:'#b489d4'},

@@ -28,6 +28,8 @@ export class World {
   resetPassages() {
     this.areaVisit++;
     this.arenaFight=null;
+    this.openFight=null;
+    this.openSeen=new Set();
     this.arenaEntered=null;
     this.restKindled=null;
     this.game.lockedTarget=null;
@@ -102,7 +104,20 @@ export class World {
   updateArena(){
     const {game}=this;
     const room=this.arena();
-    if(!room || this.memory) return;
+    if(this.memory) return;
+    if(!room){
+      const near=game.foes.find(foe=>foe.boss && foe.hp>0 && foe.alert && distance(foe,game.player)<7);
+      if(near && this.openFight!==near.bossId){
+        this.openFight=near.bossId;
+        if(!this.openSeen.has(near.bossId)){
+          this.openSeen.add(near.bossId);
+          game.ui.showEncounter('arrival',near,game.area().name);
+        }
+      }
+      if(this.openFight && !game.foes.some(foe=>foe.bossId===this.openFight && foe.hp>0 && distance(foe,game.player)<12))
+        this.openFight=null;
+      return;
+    }
     const boss=game.foes.find(foe=>foe.bossId===room.boss && foe.hp>0);
     if(boss && !this.arenaFight && this.insideArena(game.player,room,.31)){
       this.arenaFight=room.boss;
