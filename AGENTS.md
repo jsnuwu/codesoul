@@ -49,83 +49,22 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](docs/vorschau).
   - `maggot({step, flying 0–1})`: kleine Made, die die Madenmutter ausspuckt (flying während des Flugs) und die danach selbst angreift.
   - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
 - `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
-- Schon angeschlossen:
-  - `characters.js` zeichnet Robe und Kapuze, sobald `armor.body === 'summonerRobe'` bzw. `armor.head === 'summonerHood'`. Fehlt nur der Eintrag in `armorItems` (data.js). Bei `colors` dunkles Violett angeben, damit der Rückenumhang passt.
-  - `renderer.js` zeichnet statt Himmel und Auge `caveSky`, sobald das Gebiet `depth: true` hat (Stimmung über `depthLevel`). Die Bodenmarken des Auges entfallen dort.
 
 ### [docs/weltkarte-neu.png](docs/weltkarte-neu.png)
 Der neue Gebietsaufbau.
 
-## Offen (in dieser Reihenfolge)
+## Offen
 
-### 2. Bosszeiten auf Zielwert bringen
-- Kampagnenlauf messen, Kampfdauer pro Boss im Bericht ausgeben. Der erste vollständige Lauf auf der neuen Karte lag bei rund 24–53 s pro Boss. Der Furtplünderer erreichte nach der ersten Kalibrierung 62 s. Die übrigen Zielzeiten werden weiter geprüft.
-- Leben, Haltung, Schaden und Muster anpassen, bis die Zielzeiten aus BALANCING.md erreicht werden.
+### Bosszeiten und vollständiger Playtest
 
-### 3. Weitere Taler-Ausgaben
-- Händler: Wurfmesser, Brandbomben, Waffenöle (Gift, Frost, Feuer, Licht), Feuer- und Frostpfeile, Futter für den Kohlenfuchs.
-- Trophäenzimmer (trophyStand).
-- Preise in BALANCING.md, passend zu den Taler-Einnahmen pro Abschnitt.
+- Die gezielte Kalibrierung ist eingebaut. Leben, Haltung, Angriffe und Konterfenster wurden angepasst (b8a8151, b06e2e3, 11d6123).
+- Der letzte vollständige Lauf vor der Höhlen-Erweiterung erreichte nach sieben Pflichtbossen und zwei Toden den Epilog. Einzelne Kämpfe blieben unter den Zielzeiten aus BALANCING.md. Die nächste Messrunde und die vollständige Kampagnenprüfung des neuen Stands sind zurückgestellt.
 
-### 4. Hüte und Umhänge für den Spieler (nur diese beiden Kategorien)
-- Zwei eigene Läden in Kesselstadt:
-  - Hutmacher (ShopArt.hatShop) verkauft die 3 Hüte.
-  - Schneider (ShopArt.capeShop) verkauft die 3 Umhänge.
-- Preise in BALANCING.md als Taler-Sink, z. B. 150 / 400 / 900.
-- Im Inventar ein eigener Reiter „Garderobe" mit zwei Plätzen, Hut und Umhang, beide auch leer wählbar.
-- Rein optisch, keine Werte.
-- Symbole: hatFeather, hatWizard, hatTricorn, capeWanderer, capeRoyal, capeStarry über drawShopIcon.
-- Rüstungsvorschau (previewArmor) zeigt Hut und Umhang mit.
-- Spielstand-Migration: `wardrobe {hat:null, cape:null}`, gekaufte Teile in `wardrobeOwned`.
+### PixiJS-Umstellung
 
-### 5. Mehr Leben im Dorf
-- Kesselstadt (und etwas weniger in der Mooswiese) mit 8–14 herumlaufenden Bewohnern (villager in allen kinds), dazu ein paar Hühner (chicken).
-- Verhalten:
-  - Sie laufen zufällig zwischen Wegpunkten, bleiben stehen, drehen sich und weichen Spieler und Gebäuden aus, ohne Kollision mit dem Spieler.
-  - Der Betrunkene torkelt vor dem Casino, die Wache patrouilliert, der Barde steht am Platz.
-  - Ab und zu kurze Sprechblasen, z. B. „Schönes Wetter heute.“ oder „Hast du die Glocke gehört?“.
-- Nur im sichtbaren Bereich animieren. Bei „reduzierter Bewegung“ stehen sie still.
-
-### 6. PixiJS-Umstellung fertig machen
-- Statische Modelle (Bäume, Häuser, Props, Casino, sitzende NPCs, Shop-Modelle) als Texturen.
+- Statische Modelle (Bäume, Häuser, Props, Casino, sitzende NPCs und Shop-Modelle) als Texturen.
 - Danach animierte Figuren, Gegner, Bosse und Dorfbewohner. Hut und Umhang des Spielers bleiben animiert.
-- Aussehen beibehalten, Canvas2D-Fallback behalten. FPS vorher und nachher im Commit nennen.
-
-### 7. Das Loch (geheime Unterwelt)
-- **Eingang:**
-  - Ein kleines, unscheinbares Erdloch versteckt im hohen Gras der Mooswiese. Es lässt sich erst benutzen, wenn der Wurzelwächter besiegt ist, vorher steht „Zu eng“.
-  - Interaktion zeigt ein kleines Live-Bild (Bild im Bild) der Wiese ringsum mit dem Loch in der Mitte, Text „Loch“.
-  - Kurz darauf zoomt die Kamera ins Loch, als würde man hineingetreten (kurzer Ruck von hinten).
-  - Dann der Fall: dunkler Schacht, Erdbrocken und Wurzeln fliegen nach oben, harte Landung mit Staub.
-- Modelle und Sequenz sind fertig in [src/depth-art.js](src/depth-art.js), siehe oben. Diese verwenden und das Gameplay dazu umsetzen.
-- Das Live-Bild über `holeIntro(..., {paintScene})` aus der echten Szene rund um das Loch rendern.
-- **Unterwelt „Die Tiefe“:** eigene Ebene mit 4 Gebieten, linear. Alle Gebiete bekommen `depth: true` und `depthLevel` 0–3, damit kein Auge im Hintergrund erscheint, sondern Höhlenstimmung (dunkler, Licht nur von Pilzen, Laternen und Kristallen):
-  1. Wurzelstollen
-  2. Pilzgrotte mit leuchtenden Pilzen als Lichtquelle
-  3. Knochengrube
-  4. Madenhort mit Boss
-- **Eigene Gegner, nur dort:**
-  - Höhlenwürmer (brechen aus dem Boden, beißen und tauchen wieder ab, kriechen auch offen herum)
-  - Gräber (taucht in den Boden ab und springt unter dem Spieler hoch)
-  - Pilzling (Sporenwolke, verlangsamt)
-  - Höhlenfledermäuse (Schwarm)
-  - Knochenkriecher (zerfällt und setzt sich wieder zusammen, wenn man ihn nicht schnell erledigt)
-- **Boss „Die Madenmutter“:**
-  - Eine riesige Made (grubMother).
-  - Spuckt kleine Maden (maggot), die landen und den Spieler selbst angreifen. In Phase 2 spuckt sie mehr und öfter, ist rötlich und walzt sich nach vorne.
-  - Bei halbem Leben teilt sie sich: Die Mitte reißt auf (tear 0 → 1 über ca. 1,2 s, kurz unverwundbar), dann werden daraus zwei Hälften (`half: true`, size ca. 1.35).
-  - Die Hälften sind kleiner, aber deutlich schneller (ca. 1,6-fache Laufgeschwindigkeit, kürzere Pausen), haben je die Hälfte des Restlebens, spucken weiter Maden und greifen von zwei Seiten an.
-  - Der Kampf ist gewonnen, wenn beide Hälften tot sind. Die Robe droppt bei der zweiten.
-  - Droppt garantiert die „Beschwörerrobe“.
-- **Beschwörer-Set aus 2 Teilen:**
-  - Beschwörerrobe (Körper): garantierter Drop von der Madenmutter.
-  - Beschwörerkapuze (Kopf): nur beim Händler in Kesselstadt kaufbar, sehr teuer (Richtwert 2500 Taler, in BALANCING.md festlegen). Erscheint im Sortiment erst, wenn die Madenmutter besiegt ist.
-  - Set-Bonus mit beiden Teilen: „Beschwörer: +2 Begleiter“, ein Irrlicht (Fernangriff) und ein Knochenhund (Nahkampf), zusätzlich zum Kohlenfuchs. Sie respawnen nach dem Tod an der nächsten Rast.
-  - Einzeln haben die Teile nur normale Rüstungswerte.
-- Rückweg: Wurzelaufzug am Ende von Gebiet 4 zurück zum Loch, danach Abkürzung zwischen Loch und Gebiet 4.
-- Fundstufe der Tiefe etwa wie Akt 2. Werte in BALANCING.md.
-- Playtest-Bot findet das Loch, spielt die Tiefe durch, besiegt die Madenmutter, kauft die Kapuze und rüstet das Set aus.
-- Spielstand-Migration: neue Gebiete, Boss-Status, beide Set-Teile.
+- Aussehen und Canvas2D-Fallback beibehalten. FPS vorher und nachher im Commit nennen.
 
 ## Absicherung bei jeder Änderung
 
@@ -140,11 +79,15 @@ Der neue Gebietsaufbau.
 
 ## Erledigt
 
+- Trophäenzimmer in Kesselstadt mit Ausstellungsstücken aus besiegten Bossen. Mara verkauft Wurfmesser, Brandbomben, vier Waffenöle, Feuer- und Frostpfeile sowie Kohlenfuchsfutter. Preise stehen in BALANCING.md (b1b1fee).
+- Hutmacher, Schneider, Garderobe und Vorschau für drei Hüte und drei Umhänge. Bewohner und Hühner beleben Kesselstadt und die Mooswiese (be09771).
+- Loch mit Bildausschnitt aus der Spielszene, vier Höhlen, Madenmutter mit Teilungsphase, garantierte Robe, käufliche Kapuze, zwei Beschwörungen und Wurzelaufzug. Start- und Beleuchtungsfehler behoben (cc9ac68, b1b1fee).
+- Gezielte Browserprüfungen für den Abstieg, alle vier Höhlen, Boss-Teilung, Beute, Rückweg und Beschwörer-Set sowie für Händlerwaren, Kampfbedarf, Garderobe und Trophäenzimmer. Build, Unit-Tests und Startprüfung an Desktop- und Handybreite erfolgreich (b1b1fee).
 - Casino-Bar mit fünf zeitlich begrenzten Effekten und den vorbereiteten Trinkmodellen (5de1791).
 - Bank, fünf Prozent Einzahlungsgebühr und wiederauffindbare Taler am Todesort (095099b).
 - Losbude, Wahrsagerei, Kartograf und Reisewagen (1e900c2).
 - Gildenangebote für Waffenplätze und Talentpunkte, Wetzstein und sechs Rüstungsfarben (5022578).
-- Neuer Gebietsaufbau nach der Weltkarte mit linearem Akt 1, Kesselstadt als Verteiler, drei Außenästen, Rückwegen und der Herzkammer als Finalarena. Die Kampagne erreicht den Epilog mit dem neuen Aufbau (000e302). Die neuen Händler und Einrichtungen bleiben unter den jeweiligen Punkten offen.
+- Neuer Gebietsaufbau nach der Weltkarte mit linearem Akt 1, Kesselstadt als Verteiler, drei Außenästen, Rückwegen und der Herzkammer als Finalarena. Die Kampagne erreicht den Epilog mit dem neuen Aufbau (000e302).
 - Progression, Beute-Obergrenzen, Schmied mit Materialien, Mana-Leiste und Manatränke.
 - Bögen mit Pfeilen, Haltung und Taumeln, Inventar mit 12 Plätzen (Doppelte werden zu Talern und Splittern).
 - Koloss-Hände als Angriffe, Aschenwacht, teilweise Pixi (Boden, Teppich, Schatten, Licht, Nebel, Zeichenebene).
