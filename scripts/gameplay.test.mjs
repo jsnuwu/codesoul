@@ -81,17 +81,17 @@ test('Spielstand von früher behält Kartenzellen, Raststein und überschüssige
   const loaded=storage.read();
   assert.deepEqual(loaded.charted.meadow,[16,112,208]);
   assert.equal(loaded.bossRest,'ford-raider');
-  assert.deepEqual(loaded.stock,{heal:6,focus:6});
-  assert.deepEqual(loaded.reserve,{heal:5,focus:1});
+  assert.deepEqual(loaded.stock,{heal:6,focus:6,mana:0});
+  assert.deepEqual(loaded.reserve,{heal:5,focus:1,mana:0});
   loaded.armor={head:'forgemask',body:'citycoat'};
   assert.equal(activeArmorSet(loaded.armor),'stock');
   limitPotionStock(loaded,true);
-  assert.deepEqual(loaded.stock,{heal:9,focus:7});
+  assert.deepEqual(loaded.stock,{heal:9,focus:7,mana:0});
   loaded.armor.body='guard';
   assert.equal(activeArmorSet(loaded.armor),null);
   limitPotionStock(loaded);
-  assert.deepEqual(loaded.stock,{heal:6,focus:6});
-  assert.deepEqual(loaded.reserve,{heal:5,focus:1});
+  assert.deepEqual(loaded.stock,{heal:6,focus:6,mana:0});
+  assert.deepEqual(loaded.reserve,{heal:5,focus:1,mana:0});
 });
 
 test('Exkalibur und die Sense des Todes haben die höchsten Kampfwerte',()=>{

@@ -3,9 +3,9 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { materials, weaponSlots, weaponFamily, weaponDamage, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
-const machineItemName=id=>(weapons[id]||armorItems[id]||potions[id])?.name||'';
+const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
 function formatRunTime(ms,precise=false){
   const duration=Math.max(0,ms);
@@ -103,7 +103,8 @@ export class GameInterface {
     const cleared=game.profile.runCleared.includes(game.area().id)&&!game.foes.some(foe=>foe.boss&&foe.hp>0);
     ui.areaProgress.textContent=cleared?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
-    ui.weaponText.textContent=game.equipped().name+(!game.combat.workshop && !game.equipped().ranged && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    const level=game.profile.weaponLevels?.[game.profile.weapon]??0;
+    ui.weaponText.textContent=game.equipped().name+(level?' +'+level:'')+(game.equipped().ranged?' · '+game.profile.arrows+' Pfeile':'')+(!game.combat.workshop && !game.equipped().ranged && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
     paintItemImage(ui.weaponImage,game.combat.workshop?.id??game.profile.weapon);
     paintItemImage(ui.potionImage,game.profile.potion);
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
@@ -156,6 +157,14 @@ export class GameInterface {
       paintItemImage(picture,id);
       const label=document.createElement('figcaption');
       label.textContent=(count>1?count+'× ':'')+lootItemName(id);
+      if(weapons[id]){
+        const profile=this.game.profile;
+        const incoming=weaponDamage(forgedWeapon(id,profile.forged[id],profile.weaponLevels[id]));
+        const current=weaponDamage(forgedWeapon(profile.weapon,profile.forged[profile.weapon],profile.weaponLevels[profile.weapon]));
+        const compare=document.createElement('small');
+        compare.textContent=incoming+' Schaden · ausgerüstet '+current+(weapons[id].relic?' · '+weapons[id].relic.description:'');
+        label.append(document.createElement('br'),compare);
+      }
       card.append(picture,label);
       return card;
     });
@@ -318,7 +327,7 @@ export class GameInterface {
     for(const id of stakes){
       const stock=id in potions?' · '+profile.stock[id]+' im Vorrat':'';
       const label=machineItemName(id)+' einsetzen'+stock;
-      const button=this.menuButton(label,'Möglicher Gewinn: Tränke, Waffe oder Rüstung',()=>{
+      const button=this.menuButton(label,'Möglicher Gewinn: Taler, Tränke oder Material',()=>{
         world.spinArmorMachine(id);
         this.updateMachine();
       },{itemId:id});
@@ -347,7 +356,7 @@ export class GameInterface {
     const {profile,world}=game;
     this.menuDetail.textContent=profile.coins.toLocaleString('de-DE')+' Taler';
     const tabs=[
-      ['weapons','Waffen',profile.unlocked.length],
+      ['weapons','Waffen',profile.unlocked.length+'/'+weaponSlots],
       ['armor','Rüstung',profile.armorOwned.length],
       ['talismans','Talismane',profile.talismanOwned.length],
       ['items','Vorrat',Object.keys(potions).filter(id=>profile.stock[id]>0).length],
@@ -407,15 +416,16 @@ export class GameInterface {
       invTab==='armor'?[...profile.armorOwned]:invTab==='talismans'?[...profile.talismanOwned]:Object.keys(potions);
     const worn=id=>Object.values(profile.armor).includes(id)||profile.talisman===id;
     const order=id=>id===profile.weapon?3:id===profile.offhand?2:worn(id)?1:0;
-    ids.sort((a,b)=>order(b)-order(a) ||
-      (weapons[b]?.tier??armorItems[b]?.guard??0)-(weapons[a]?.tier??armorItems[a]?.guard??0)||
-      lootItemName(a).localeCompare(lootItemName(b),'de'));
+    ids.sort((a,b)=>invTab==='weapons'?
+      weaponFamily(a).localeCompare(weaponFamily(b),'de') || weapons[b].tier-weapons[a].tier ||
+      (profile.weaponLevels[b]??0)-(profile.weaponLevels[a]??0) || lootItemName(a).localeCompare(lootItemName(b),'de'):
+      order(b)-order(a) || (armorItems[b]?.guard??0)-(armorItems[a]?.guard??0) || lootItemName(a).localeCompare(lootItemName(b),'de'));
     if(!ids.length){
       this.emptyMessage(this.menuContent,invTab==='talismans'?'Noch kein Talisman im Gepäck. Einen findest du im Norden der Nebelklamm.':
         'Noch keine Rüstung im Gepäck.');
       return;
     }
-    const current=ids.includes(this.invItem)?this.invItem:ids[0];
+    const current=ids.includes(this.invItem)?this.invItem:invTab==='weapons' && ids.includes(profile.weapon)?profile.weapon:ids[0];
     const grid=document.createElement('div');
     grid.className='inventory-columns';
     const shelf=document.createElement('section');
@@ -427,7 +437,8 @@ export class GameInterface {
       const status=id===profile.weapon?'Haupthand':id===profile.offhand?'Nebenhand':
         worn(id)?'Ausgerüstet':potions[id]?(profile.potion===id?'Schnellslot · ':'')+'× '+profile.stock[id]:
           armorItems[id]?Math.round(armorItems[id].guard*100)+' % Schutz':weapons[id]?weaponTiers[weapons[id].tier].name:'';
-      const label=lootItemName(id);
+      const level=profile.weaponLevels[id]??0;
+      const label=lootItemName(id)+(level?' +'+level:'');
       const button=this.menuButton(label,status,()=>{
         const scroll=list.scrollTop;
         this.invItem=id;
@@ -489,7 +500,7 @@ export class GameInterface {
     thumb.alt='';
     paintItemImage(thumb,current);
     const stats=document.createElement('p');
-    const item=weapons[current]?forgedWeapon(current,profile.forged[current]):null;
+    const item=weapons[current]?forgedWeapon(current,profile.forged[current],profile.weaponLevels[current]):null;
     const equippedStatus=current===profile.weapon?'Haupthand':current===profile.offhand?'Nebenhand':
       worn(current)?'Ausgerüstet':profile.potion===current?'Schnellslot':'';
     if(item){
@@ -697,8 +708,8 @@ export class GameInterface {
       const cost=selling?world.resale(id):goods[id];
       const status=selling?cost+' Taler erhalten':
         !potions[id]&&owned?'Bereits im Gepäck':cost+' Taler';
-      return {id,name:lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
-        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost)};
+      return {id,name:id==='arrows'?'12 Pfeile':lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
+        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(weapons[id] && profile.unlocked.length>=weaponSlots))};
     });
     const trade=id=>{
       if(world.trade(merchant,id,selling)) queueMicrotask(()=>this.showMenu('merchant'));
@@ -789,27 +800,49 @@ export class GameInterface {
 
   drawForge(merchant){
     const {world,profile}=this.game;
-    this.emptyMessage(this.menuContent,profile.forgeCores+' Bosskern'+(profile.forgeCores===1?'':'e')+
-      ' · Pro Waffe kannst du eine Veredelung wählen. Sie kostet 1 Bosskern und '+forgeCost+' Taler.');
+    this.emptyMessage(this.menuContent,Object.entries(materials).map(([id,name])=>profile.materials[id]+' '+name).join(' · '));
     if(!profile.unlocked.length){this.emptyMessage(this.menuContent,'Du brauchst eine Waffe im Inventar.');return;}
-    const label=document.createElement('label');
-    label.className='map-select';
-    label.textContent='Waffe';
     const pick=document.createElement('select');
-    for(const id of profile.unlocked) pick.append(new Option(weapons[id].name,id));
-    const id=profile.unlocked.includes(this.forgeItem)?this.forgeItem:profile.unlocked[0];
+    pick.setAttribute('aria-label','Waffe schmieden');
+    for(const id of profile.unlocked) pick.append(new Option(weapons[id].name+' +'+(profile.weaponLevels[id]??0),id));
+    const id=profile.unlocked.includes(this.forgeItem)?this.forgeItem:profile.weapon;
     pick.value=id;
     pick.onchange=()=>{
       this.forgeItem=pick.value;
       this.showMenu('merchant');
     };
-    label.append(pick);
-    this.menuContent.append(label,this.forgeComparison(id));
+    this.menuContent.append(pick);
+    const level=profile.weaponLevels[id]??0;
+    const cap=smithUpgradeCap(profile.defeatedBosses);
+    if(level<10){
+      const [price,material,count]=upgradePrices[level];
+      const detail=level<cap?count+' '+materials[material]+' · '+price+' Taler':'Freischaltung durch einen weiteren Boss';
+      const action=this.menuButton(weapons[id].name+' auf +'+(level+1)+' aufwerten',detail,()=>{
+        if(world.upgradeWeapon(merchant,id)) this.showMenu('merchant');
+      },{disabled:level>=cap || profile.materials[material]<count || profile.coins<price});
+      action.dataset.forge='upgrade';
+    }
+    const transferable=profile.unlocked.filter(other=>other!==id && profile.weaponLevels[other]>=2);
+    if(transferable.length && level<cap){
+      const source=document.createElement('select');
+      source.setAttribute('aria-label','Waffe für Stufentransfer');
+      for(const other of transferable) source.append(new Option(weapons[other].name+' +'+profile.weaponLevels[other],other));
+      this.menuContent.append(source);
+      this.menuButton('Stufen auf '+weapons[id].name+' übertragen','Die Hälfte der Stufen der Quellwaffe · 25 Taler je Stufe',()=>{
+        if(world.transferWeaponLevels(merchant,source.value,id)) this.showMenu('merchant');
+      });
+    }
+    this.menuButton('Waffe in Splitter zerlegen','Entfernt '+weapons[id].name+' aus dem Inventar',event=>{
+      if(this.forgeDiscard!==id){this.forgeDiscard=id;event.currentTarget.firstChild.textContent='Zerlegen bestätigen';return;}
+      this.forgeDiscard=null;
+      if(world.dismantleWeapon(merchant,id)) this.showMenu('merchant');
+    },{disabled:profile.unlocked.length<=1});
     if(profile.forged[id]) return;
+    this.menuContent.append(this.forgeComparison(id));
     for(const [path,{name,detail}] of Object.entries(forgePaths)){
-      const action=this.menuButton(name+' schmieden',detail,()=>{
+      const action=this.menuButton(name+' schmieden',detail+' · 1 Rune oder Bosskern · '+forgeCost+' Taler',()=>{
         if(world.forgeWeapon(merchant,id,path)) this.showMenu('merchant');
-      },{disabled:profile.forgeCores<1 || profile.coins<forgeCost});
+      },{disabled:!profile.materials.rune && !profile.forgeCores || profile.coins<forgeCost});
       action.dataset.forge=path;
     }
   }
@@ -1447,10 +1480,10 @@ export class GameInterface {
     const justReleased=combat.riftWake && combat.riftWake.age<.18;
     ui.riftCharge.hidden=!(combat.riftCast || justReleased || combat.weaponCharge) || Boolean(ui.menuType);
     if(combat.weaponCharge){
-      const progress=combat.weaponCharge.age/weaponTechniques.bellhook.charge;
+      const progress=combat.weaponCharge.age/combat.weaponCharge.limit;
       ui.riftProgress.value=progress;
-      ui.riftCharge.querySelector('label').textContent=progress>=1?'Glockenbrecher · Loslassen':
-        'Glockenbrecher · '+key('strike')+' halten';
+      const chargeName=combat.weaponCharge.weapon.ranged?'Bogen':'Glockenbrecher';
+      ui.riftCharge.querySelector('label').textContent=chargeName+(progress>=1?' · Loslassen':' · '+key('strike')+' halten');
     }else if(combat.riftCast){
       ui.riftProgress.value=Math.min(1,combat.riftCast.age/abilitySpecs.rift.charge);
       ui.riftCharge.querySelector('label').textContent=game.input.device==='touch'?'Glutriss · gedrückt halten':'Glutriss · '+key('rift')+' halten';

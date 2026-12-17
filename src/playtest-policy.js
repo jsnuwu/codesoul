@@ -1,3 +1,5 @@
+import { abilitySpecs } from './data.js';
+
 const playtestDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const playtestAngleDelta=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 
@@ -70,7 +72,12 @@ function playtestMenu(state,plan){
       return playtestClick('Mara Hilfe anbieten','[data-delivery-action="start"]','quest','start');
     if(options.quests.includes('return'))
       return playtestClick('Maras Lieferung zurückgeben','[data-delivery-action="return"]','quest','return');
-    const order=[...upgrades.weaponOffers,'heal'];
+    if(options.selectedTab==='forge' && options.forge.includes('upgrade'))
+      return playtestClick('Waffe am Schmied aufwerten','[data-forge="upgrade"]','forge','upgrade');
+    if(options.tabs.includes('forge') && options.selectedTab!=='forge' && upgrades.canUpgrade)
+      return tab('forge');
+    const order=[...(weapon.ranged && state.arrows<12?['arrows']:[]),...upgrades.weaponOffers,'heal'];
+
     const item=order.find(id=>options.trades.includes(id) && (id!=='heal' || state.stock.heal<2));
     if(item) return playtestClick('Beim Händler kaufen','[data-trade-item="'+item+'"]','shop',item);
     if(options.merchant==='kessel-mara' && ['idle','found'].includes(state.delivery) && options.selectedTab!=='delivery')
@@ -117,17 +124,17 @@ function playtestCombat(state,plan,nearest,threat){
     return playtestMove(state,{x:2*player.x-threat.x,y:2*player.y-threat.y},plan,'Abstand gewinnen und Ausdauer erholen');
   }
   if(talents.includes('ward') && !state.ward && abilities.ward===0 && player.hp<player.hpMax*.57 &&
-     player.mana>=22 && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
-  if(talents.includes('rift') && abilities.rift===0 && player.mana>=54 && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
+     player.mana>=abilitySpecs.ward.cost && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
+  if(talents.includes('rift') && abilities.rift===0 && player.mana>=abilitySpecs.rift.cost && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
      (nearest.boss || state.foes.filter(foe=>foe.ready).length>=2))
     return playtestPress('Glutriss bis zum Auslösen halten',['3'],610);
-  if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=30 && gap<2.6 &&
+  if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=abilitySpecs.pulse.cost && gap<2.6 &&
      state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
     return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
   const finishingHit=!weapon.ranged && nearest.hp<=weapon.damage && !nearest.shielded;
   const reserve=nearest.opening>0 || finishingHit?0:nearest.windup||nearest.boss?rollCost:12;
   if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+reserve)
-    return playtestPress(nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],150);
+    return playtestPress(weapon.ranged?'Bogen spannen':nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],weapon.ranged?650:150);
   if(player.stamina<weapon.cost+reserve && gap<3.1){
     if(plan.tuning.rush && (nearest.opening>.24 || gap>weapon.reach+.45))
       return playtestWaitAction('Ausdauer im sicheren Abstand erholen',160);
@@ -244,6 +251,10 @@ export function chooseAction(state,plan,strategy='weiter'){
   const dangerous=Boolean(nearest && gap<3.8 && (nearest.ready||nearest.windup));
   const {tuning}=plan;
   const healNeeded=player.hp<player.hpMax-(dangerous?tuning.healDanger:tuning.heal);
+  if(!dangerous && state.stock.mana && player.mana<21){
+    if(state.potion!=='mana') return playtestPress('Manatrank in den Schnellslot wechseln',['f'],130);
+    return playtestPress('Manatrank trinken',['x'],350);
+  }
   if(healNeeded && state.stock.heal && !threat){
     if(!dangerous || gap>2.65 && nearest.opening>.50){
       if(state.potion!=='heal') return playtestPress('Heiltrank in den Schnellslot wechseln',['f'],130);
@@ -375,7 +386,7 @@ function playtestSolveSecret(state,plan){
     if(secret.navigation?.reachable===false) return null;
     return playtestTarget(state,plan,{...secret,id:secret.id+'-ansatz'},'Hinweis prüfen · '+secret.name,false,'explore');
   }
-  if(secret.cooldown>0 || player.mana<(secret.ability==='ward'?22:30)) return playtestWaitAction('Mana sammeln · '+secret.name,200);
+  if(secret.cooldown>0 || player.mana<(abilitySpecs[secret.ability]?.cost??0)) return playtestWaitAction('Mana sammeln · '+secret.name,200);
   plan.survey.attempted.add(secret.id);
   const attempts=(plan.attempts.get(id)??0)+1;
   plan.attempts.set(id,attempts);
@@ -400,7 +411,7 @@ function playtestExpedition(state){
 
 function playtestStorySite(state,site,destination){
   if(site.companion) return true;
-  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara';
+  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara' || site.shop==='smith' && state.upgrades.canUpgrade;
   if(site.quest==='tracks') return state.delivery==='search';
   if(site.quest==='crate') return state.delivery==='trace' && state.defeated.includes('ford-raider');
   if(site.finale) return !site.known;

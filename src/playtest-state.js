@@ -1,4 +1,4 @@
-import { areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
@@ -67,7 +67,7 @@ export function playtestExplorationReport(state,plan){
 }
 
 export function playtestWeaponValue(profile,id){
-  const weapon=forgedWeapon(id,profile.forged?.[id]);
+  const weapon=forgedWeapon(id,profile.forged?.[id],profile.weaponLevels?.[id]);
   if(!weapon) return 0;
   const strikes=weapon.strikes??[weapon];
   const edge=profile.talents.includes('edge')?1.2:1;
@@ -136,6 +136,10 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     .map(id=>({id,price:goods[id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
     .filter(offer=>offer.price<=profile.coins && offer.value>Math.max(current,ranking[0]?.value??0)*1.08)
     .sort((a,b)=>b.value-a.value);
+  const level=profile.weaponLevels[profile.weapon]??0;
+  const price=upgradePrices[level];
+  const canUpgrade=level<smithUpgradeCap(profile.defeatedBosses) && price &&
+    profile.coins>=price[0] && profile.materials[price[1]]>=price[2];
   const room=world.arena();
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
@@ -191,10 +195,10 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
       staminaMax:game.maxEnergy(),mana:playtestRound(game.mana),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
-    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,damage:game.equipped().damage,ranged:Boolean(game.equipped().ranged),
+    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,damage:game.equipped().damage,totalDamage:weaponDamage(game.equipped()),grade:weaponGrade(profile.weapon),level,ranged:Boolean(game.equipped().ranged),
       shield:Boolean(game.equipped().block)},
-    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id)},
-    coins:profile.coins,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
+    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
+    coins:profile.coins,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
@@ -236,6 +240,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     })),
     menuOptions:{
       merchant:foyer?.id,loading:Boolean(document.querySelector('.merchant-catalog[data-loading]')),tabs:options('data-tab'),trades:options('data-trade-item'),
+      forge:options('data-forge'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       casino:options('data-casino-action'),casinoStakes:options('data-casino-stake'),quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),

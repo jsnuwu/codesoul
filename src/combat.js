@@ -1,5 +1,5 @@
 import { barDrinks } from "./casino.js";
-import { enemyMoves, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
+import { enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { EyeFinale } from "./eye-finale.js";
@@ -69,7 +69,7 @@ export class Combat {
 
   get swingSpec(){
     return this.attackSpec?.id===this.swingWeapon?this.attackSpec.weapon:
-      forgedWeapon(this.swingWeapon,this.game.profile.forged[this.swingWeapon]);
+      forgedWeapon(this.swingWeapon,this.game.profile.forged[this.swingWeapon],this.game.profile.weaponLevels?.[this.swingWeapon]);
   }
 
   get guarding(){
@@ -200,7 +200,8 @@ export class Combat {
 
   cyclePotion() {
     const game = this.game;
-    game.profile.potion=game.profile.potion==='heal'?'focus':'heal';
+    const slots=Object.keys(potions);
+    game.profile.potion=slots[(slots.indexOf(game.profile.potion)+1)%slots.length];
     game.saveProfile();
   }
 
@@ -215,10 +216,10 @@ export class Combat {
       ui.notify('Geh näher an den Kohlenfuchs heran');
       return;
     }
-    if(!game.profile.stock[id]){ui.notify(id==='heal'?'Kein Heiltrank übrig':'Kein Ausdauertrank übrig');return;}
-    const full=give?pet.hp>=pet.maxHp:id==='heal'?game.player.hp>=game.maxLife():game.stamina>=game.maxEnergy();
+    if(!game.profile.stock[id]){ui.notify(potions[id].name+' fehlt');return;}
+    const full=give?pet.hp>=pet.maxHp:id==='heal'?game.player.hp>=game.maxLife():id==='mana'?game.mana>=game.maxMana():game.stamina>=game.maxEnergy();
     if(full){
-      ui.notify(give?'Der Kohlenfuchs ist unverletzt':id==='heal'?'Leben bereits voll':'Ausdauer bereits voll');
+      ui.notify(give?'Der Kohlenfuchs ist unverletzt':id==='heal'?'Leben bereits voll':id==='mana'?'Mana bereits voll':'Ausdauer bereits voll');
       return;
     }
     if(give) game.aim=facing(game.player,pet);
@@ -253,6 +254,8 @@ export class Combat {
       }else if(use.id==='heal'){
         game.player.hp=Math.min(game.maxLife(),game.player.hp+amount);
         this.smokeTime=3.5;
+      }else if(use.id==='mana'){
+        game.mana=Math.min(game.maxMana(),game.mana+amount);
       } else {
         game.stamina=Math.min(game.maxEnergy(),game.stamina+amount);
       }
@@ -286,14 +289,21 @@ export class Combat {
     const side=mistReady && game.profile.weapon==='mistblade'?1:
       mistReady && alternate && game.profile.offhand==='mistblade'?-1:alternate?this.nextSide:1;
     const id=this.workshop?.id??(side<0 && !unarmed?game.profile.offhand:game.profile.weapon);
-    const weapon=forgedWeapon(id,this.workshop?this.workshop.path:game.profile.forged[id]);
+    const weapon=forgedWeapon(id,this.workshop?this.workshop.path:game.profile.forged[id],game.profile.weaponLevels?.[id]);
     if(!game.active || game.ui.menuType || game.world.passage || game.attack || game.roll || this.usingItem || this.riftCast || this.weaponCharge) return;
+    if(weapon.ranged){
+      if(!this.workshop && game.profile.arrows<1){game.ui.notify('Keine Pfeile · Beim Händler nachfüllen');return;}
+      if(canHold && game.stamina>=weapon.cost){
+        this.weaponCharge={id,side,weapon,age:0,limit:.62,areaVisit:game.world.areaVisit};
+        return;
+      }
+    }
     if(id==='mistblade' && this.mistCounter>0 && this.beginSwing(id,side,this.techniqueWeapon(id,weapon))){
       this.mistCounter=0;
       return;
     }
     if(id==='bellhook' && canHold && game.stamina>=weaponTechniques.bellhook.cost){
-      this.weaponCharge={id,side,weapon,age:0,areaVisit:game.world.areaVisit};
+      this.weaponCharge={id,side,weapon,age:0,limit:weaponTechniques.bellhook.charge,areaVisit:game.world.areaVisit};
       return;
     }
     this.beginSwing(id,side,weapon);
@@ -322,9 +332,15 @@ export class Combat {
       this.weaponCharge=null;
       return;
     }
-    const limit=weaponTechniques.bellhook.charge;
+    const {limit}=charge;
     if(!game.input.holding('strike')){
       this.weaponCharge=null;
+      if(charge.weapon.ranged){
+        const power=clamp(charge.age/limit,0,1);
+        const weapon={...charge.weapon,damage:Math.round(charge.weapon.damage*(.65+.65*power)),shotPower:power};
+        this.beginSwing(charge.id,charge.side,weapon);
+        return;
+      }
       if(charge.age>=limit && this.beginSwing(charge.id,charge.side,this.techniqueWeapon(charge.id,charge.weapon))) return;
       this.beginSwing(charge.id,charge.side,charge.weapon);
       return;
@@ -441,7 +457,7 @@ export class Combat {
       actor.postureDelay=1.4;
       const limit=actor.bossId==='reaper'?275:actor.boss?actor.bossId==='eye-keeper'?138:210:actor.small?50:actor.kind?62:70;
       const braced=actor.eyeFinale || actor.braced>0;
-      if(!braced && this.addPosture(actor,damage*.8*postureBonus,limit)){
+      if(!braced && this.addPosture(actor,damage*.66*postureBonus,limit)){
         actor.braced=actor.boss?5.4:2.2;
         actor.stagger=actor.boss?.72:.46;
         actor.windup=actor.lunge=0;
@@ -452,7 +468,9 @@ export class Combat {
       }
     }
     actor.flash = .18;
-    for(let i=0;i<(postureBonus===0?4:20);i++){
+    const scytheHit=this.swingWeapon==='reaperscythe' && Boolean(game.attack);
+    const sparks=Math.min(Math.max(0,200-game.particles.length),postureBonus===0?3:scytheHit?7:16);
+    for(let i=0;i<sparks;i++){
       game.particles.push({x:actor.x,y:actor.y,z:(actor.elevation||0)+.8,dir:Math.random()*6.28,
         speed:1+Math.random()*4,age:.35+Math.random()*.4,color,glyph:glyphs[i%glyphs.length]});
     }
@@ -490,6 +508,16 @@ export class Combat {
       },0);
       const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
       game.world.credit(coins);
+      const drops={};
+      const collect=(id,amount=1)=>drops[id]=(drops[id]??0)+amount;
+      for(const foe of defeated){
+        if(foe.boss) continue;
+        if(foe.elite || foe.veteran){
+          collect('shards');
+          if(Math.random()<.30) collect('rune');
+        }else if(Math.random()<.35) collect('shards');
+      }
+      for(const [id,count] of Object.entries(drops)) game.world.grantItem(id,count);
       let cores=0;
       const defeatedBosses=[];
       for(const foe of defeated){
@@ -513,7 +541,7 @@ export class Combat {
       const defeatedBoss=defeated.find(foe=>foe.bossId);
       if(defeatedBoss) ui.showEncounter('victory',defeatedBoss,'Besiegt');
       ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
-        (advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+' · +'+coins+' Taler');
+        (advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+' · +'+coins+' Taler'+Object.entries(drops).map(([id,count])=>' · +'+count+' '+materials[id]).join(''));
       if(game.profile.talents.includes('momentum')) game.stamina=Math.min(game.maxEnergy(),game.stamina+defeated.length*12);
     }
     for(const split of fallen){
@@ -900,7 +928,9 @@ export class Combat {
             this.workshop.damage+=shot.damage;
             this.workshop.broken=this.addPosture(target,shot.damage*.24,76) || this.workshop.broken;
           }else{
+            const previousHP=target.hp;
             this.hurt(target,shot.damage,shot.color,undefined,undefined,.30);
+            if(target.hp<previousHP) this.restoreManaFromHit();
             this.resolveDefeated();
           }
         }
@@ -946,6 +976,7 @@ export class Combat {
       const damage=Math.min(hpBefore,drain.damage);
       this.hurt(foe,damage,'#9b69b4',undefined,undefined,0,false);
       if(game.player.hp>0) game.player.hp=Math.min(game.maxLife(),game.player.hp+Math.min(hpBefore-foe.hp,drain.healing));
+      if(foe.boss) drain.healing=0;
       drain.wait+=.29;
       if(--drain.ticks===0) foe.soulDrain=null;
       hit=true;
@@ -976,7 +1007,7 @@ export class Combat {
       game.audio.play('wardCounter');
     }else if(relic.kind==='drain'){
       for(const foe of targets) if(foe.hp && foe.soulDrain?.visit!==world.areaVisit)
-        foe.soulDrain={wait:.24,ticks:3,damage:relic.damage,healing:relic.healing,visit:world.areaVisit};
+        foe.soulDrain={wait:.24,ticks:3,damage:foe.boss?2:relic.damage,healing:foe.boss?1:relic.healing,visit:world.areaVisit};
     }else if(relic.kind==='echo' && this.echoCounter>0 && targets.length){
       this.echoCounter=0;
       const foe=targets[0];
@@ -992,6 +1023,8 @@ export class Combat {
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1)*
       (activeArmorSet(game.profile.armor)==='damage'?1.15:1));
     if(weapon.ranged){
+      if(!workshop && game.profile.arrows<1) return;
+      if(!workshop){game.profile.arrows--;game.saveProfile();}
       const {player}=game;
       let direction=game.aim;
       if(game.lockedTarget?.hp>0 && game.world.sameCombatSpace(game.lockedTarget))
@@ -1003,8 +1036,9 @@ export class Combat {
           .sort((a,b)=>distance(player,a)-distance(player,b))[0];
         if(target) direction=facing(player,target);
       }
-      const speed=15;
-      this.projectiles.push({x:player.x,y:player.y,direction,damage,speed,life:weapon.reach/speed,
+      const power=weapon.shotPower??0;
+      const speed=12+power*7;
+      this.projectiles.push({x:player.x,y:player.y,direction,damage,speed,life:weapon.reach*(.75+.25*power)/speed,
         color:weapon.color,region:game.area().id,arrow:true});
       game.audio.play('rapierReady',.35);
       return;
@@ -1045,6 +1079,7 @@ export class Combat {
       this.resolveDefeated();
     }
     if(hit){
+      if(!workshop) this.restoreManaFromHit();
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
         this.talismanCharge=0;
@@ -1060,6 +1095,11 @@ export class Combat {
       this.hitStop=weapon.model==='greatsword'?.095:heavy?.083:this.swingWeapon==='reaperscythe'?.026:weapon.model==='scythe'?.044:thrust?.022:.033;
       if(heavy || thrust) game.audio.play(heavy?'hammerHit':'rapierHit');
     }
+  }
+
+  restoreManaFromHit(){
+    const {game}=this;
+    game.mana=Math.min(game.maxMana(),game.mana+3);
   }
 
   update(dt) {
@@ -1193,7 +1233,7 @@ export class Combat {
       if(game.player.hp>0) combat.companion.update(dt);
     }
     combat.manaDelay=Math.max(0,combat.manaDelay-dt);
-    if(!combat.riftCast && !combat.manaDelay) game.mana=Math.min(game.maxMana(),game.mana+dt*8);
+    if(!combat.riftCast && !combat.manaDelay) game.mana=Math.min(game.maxMana(),game.mana+dt*3.2);
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
     if(!combat.workshop && game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
       game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);

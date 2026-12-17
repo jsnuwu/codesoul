@@ -25,8 +25,8 @@ const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([
 
 export const weapons = {
   fists:{name:'Fäuste',tier:0,damage:12,reach:1.04,cost:12,duration:.32,impact:.20,color:'#cacfcc'},
-  blade:{name:'Wanderklinge',tier:0,damage:24,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
-  axe:{name:'Axt',tier:1,damage:35,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#cdd3d0'},
+  blade:{name:'Wanderklinge',tier:0,damage:28,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
+  axe:{name:'Axt',tier:1,damage:38,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#cdd3d0'},
   spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
   ashbow:{name:'Eschenbogen',tier:1,model:'bow',ranged:true,damage:26,reach:7.6,cost:22,duration:.72,impact:.27,
     color:'#e4c49a',metal:['#866142','#4b322b','#ecd19b'],hiddenUntilFound:true},
@@ -53,16 +53,16 @@ export const weapons = {
       {impact:.51,damage:19,reach:2.35,arc:1.42,sound:'mistSweep'},
       {impact:.24,damage:26,reach:3.15,arc:.32,sound:'mistThrust'}
     ]},
-  waterfallblade:{name:'Wellenklinge',tier:4,grade:2,model:'sword',damage:37,reach:2.20,cost:23,duration:.44,impact:.22,arc:1,
+  waterfallblade:{name:'Wellenklinge',tier:4,grade:1,model:'sword',damage:29,reach:2.20,cost:23,duration:.44,impact:.22,arc:1,
     color:'#81dfef',metal:['#528996','#234651','#d2ffff'],aura:'#76d9ed',hiddenUntilFound:true,
-    relic:{kind:'wave',damage:15,description:'Jeder Hieb schickt eine kurze Welle mit 15 Schaden voraus.'}},
+    relic:{kind:'wave',damage:9,description:'Jeder Hieb schickt eine kurze Welle mit 9 Schaden voraus.'}},
   excalibur:{name:'Exkalibur',tier:8,grade:6,model:'sword',damage:118,reach:2.36,cost:26,duration:.46,impact:.22,arc:1.04,
     color:'#ffe298',metal:['#c38f4b','#5b4143','#fff4ba'],aura:'#ffd36d',hiddenUntilFound:true,
     relic:{kind:'storm',damage:18,description:'Ein Treffer ruft einen Blitz mit 18 Schaden. Er kann auf einen nahen Gegner überspringen.'}},
-  reaperscythe:{name:'Sense des Todes',tier:8,grade:6,model:'scythe',damage:118,reach:2.87,cost:31,duration:.64,impact:.31,arc:1.60,
+  reaperscythe:{name:'Sense des Todes',tier:8,grade:6,model:'scythe',damage:111,reach:2.87,cost:31,duration:.64,impact:.31,arc:1.60,
     color:'#c3a6f1',metal:['#2c2533','#12101a','#b197d5'],aura:'#a885ef',hiddenUntilFound:true,
-    relic:{kind:'drain',damage:4,healing:3,description:'Treffer verdunkeln Gegner und entziehen dreimal 4 LP. Jeder Entzug heilt dich um bis zu 3 LP.'}},
-  echothorn:{name:'Echodorn',tier:5,grade:3,model:'spear',damage:43,reach:3.10,cost:21,duration:.45,impact:.23,arc:.51,
+    relic:{kind:'drain',damage:4,healing:3,description:'Drei Entzugstreffer. Bei Bossen je 2 Schaden und höchstens einmal 1 LP Heilung.'}},
+  echothorn:{name:'Echodorn',tier:4,grade:2,model:'spear',damage:35,reach:3.10,cost:21,duration:.45,impact:.23,arc:.51,
     color:'#8debbb',metal:['#4b8c75','#205043','#d7ffe9'],aura:'#75dea9',hiddenUntilFound:true,
     relic:{kind:'echo',damage:24,description:'Weichst du im letzten Moment aus, trifft dein nächster Stich zusätzlich als Echo.'}},
   ...gradedWeapons
@@ -76,6 +76,44 @@ export const weaponTechniques={
 };
 
 export const forgeCost=28;
+export const weaponSlots=12;
+export const maxMana=80;
+export const materials={shards:'Splitter',emberstone:'Glutstein',starsteel:'Sternstahl',coreShard:'Kernsplitter',rune:'Rune'};
+export const upgradePrices=[
+  [15,'shards',2],[25,'shards',3],[35,'shards',4],[45,'shards',4],
+  [60,'emberstone',3],[80,'emberstone',3],[110,'starsteel',2],[140,'starsteel',2],
+  [200,'coreShard',1],[200,'coreShard',1]
+];
+export function smithUpgradeCap(defeated){
+  if(defeated.some(id=>['frostwing','reaper','sluice-warden'].includes(id))) return 10;
+  if(defeated.includes('founder')) return 8;
+  if(defeated.some(id=>['archive-keeper','root-watcher'].includes(id))) return 6;
+  return defeated.includes('ford-raider')?4:2;
+}
+
+export function smithWeaponCap(defeated){
+  if(defeated.some(id=>['frostwing','sluice-warden','reaper'].includes(id))) return 5;
+  if(defeated.some(id=>['founder','archive-keeper','root-watcher'].includes(id))) return 4;
+  return defeated.includes('ford-raider')?2:1;
+}
+
+export const areaWeaponCaps={meadow:1,ford:1,sanctum:2,archive:2,gorge:2,aurora:2,roots:2,kessel:2,slag:2,
+  cistern:4,sluiceworks:4,webwood:4,ashenwatch:2,heart:5,casino:5};
+
+const specialGrades={ember:2,rootmaul:4,frostfang:4,kesselrapier:2,rivethammer:2,watchshield:2,
+  floodshield:4,glasssabre:2,bellhook:4,mistblade:2,ironbow:2};
+export const weaponGrade=id=>weapons[id]?.grade??specialGrades[id]??1;
+export const weaponFamily=id=>{
+  const weapon=weapons[id];
+  if(weapon?.block) return 'Schild';
+  return ({bow:'Fernkampf',greatsword:'Großschwert',spear:'Speer',scythe:'Sense',axe:'Axt',sword:'Schwert'})[
+    weapon?.model??({maul:'greatsword',pike:'spear',hook:'scythe'})[weapon?.style]??(id==='axe'?'axe':id==='spear'?'spear':'sword')];
+};
+export const weaponSaleValue=id=>Math.floor((shopCatalog.smith[id]??shopCatalog.outfitter[id]??weapons[id]?.price??
+  (20+weaponGrade(id)*12))*.30);
+export const weaponDismantleValue=id=>Math.max(1,Math.floor(weaponGrade(id)/2));
+export const weaponDamage=weapon=>weapon.strikes?.reduce((sum,strike)=>sum+strike.damage,0)??weapon.damage;
+
 export const forgePaths={
   impact:{name:'Wucht',detail:'+35 % Haltungsschaden'},
   recovery:{name:'Leichtbau',detail:'−30 % Erholungszeit nach dem letzten Treffer'}
@@ -90,8 +128,20 @@ const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
   return [id,{impact:{...base,postureBonus:(base.postureBonus??1)*1.35},recovery}];
 }));
 
-export function forgedWeapon(id,path){
-  return forgedSpecs[id]?.[path]??weapons[id];
+const upgradedSpecs=new Map();
+export function forgedWeapon(id,path,level=0){
+  const base=forgedSpecs[id]?.[path]??weapons[id];
+  if(!base || !level) return base;
+  const key=id+'/'+(path??'')+'/'+level;
+  let spec=upgradedSpecs.get(key);
+  if(!spec){
+    const scale=damage=>Math.round(damage*(1+.07*level));
+    spec={...base,level};
+    if(base.strikes) spec.strikes=base.strikes.map(strike=>({...strike,damage:scale(strike.damage)}));
+    else spec.damage=scale(base.damage);
+    upgradedSpecs.set(key,spec);
+  }
+  return spec;
 }
 
 export function normalizeWeaponLoadout(profile) {
@@ -172,18 +222,24 @@ export const talismans={
   emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
 };
 export const shopCatalog={
-  smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,ashbow:48,ironbow:105,glasssabre:113,citycoat:72,focus:18,
+  smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,ashbow:48,ironbow:105,glasssabre:113,citycoat:72,focus:18,mana:24,arrows:12,shards:9,emberstone:25,starsteel:45,
     ...Object.fromEntries(Object.entries(gradedWeapons).filter(([,weapon])=>weapon.grade===1).map(([id,{price}])=>[id,price]))},
-  outfitter:{heal:22,focus:15,reedhood:37,woven:42,spear:56}
+  outfitter:{heal:22,focus:15,mana:25,arrows:13,reedhood:37,woven:42,spear:56}
 };
 
 export const bossWeaponLoot={
-  reaper:['reaperscythe'],
-  'archive-keeper':['scythe-2'],
-
-  'sluice-warden':['spear-6'],
-
-  frostwing:['sword-5']
+  reaper:'reaperscythe',
+  'ford-raider':'sword-2',
+  'archive-keeper':'scythe-2',
+  'root-watcher':'rootmaul',
+  founder:'bellhook',
+  'sluice-warden':'spear-6',
+  frostwing:'sword-6'
+};
+export const bossMaterials={
+  'ford-raider':['shards',5],'archive-keeper':['emberstone',3],'root-watcher':['emberstone',3],
+  founder:['starsteel',2],frostwing:['coreShard',1],reaper:['coreShard',1],'sluice-warden':['coreShard',1],
+  'eye-keeper':['coreShard',1]
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
@@ -217,14 +273,14 @@ export const rollDuration = .46;
 export const abilitySpecs = {
   pulse:{name:'Runenstoß',cost:30,recharge:7,radius:2.8,damage:36,waveDuration:.96,counterRadius:3.65,counterDamage:56},
   ward:{name:'Steinhaut',cost:22,recharge:12,duration:4,counterWindow:1.65},
-  rift:{name:'Glutriss',cost:54,recharge:12,charge:.62,damage:74,sweep:.43,linger:1.12}
+  rift:{name:'Glutriss',cost:58,recharge:14,charge:.62,damage:74,sweep:.43,linger:1.12}
 };
 
-export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61}};
+export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61},mana:{name:'Manatrank',restore:'40 Mana',amount:40,duration:.95,commit:.57}};
 
 export function lootItemName(id){
   return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id]||talismans[id])?.name||
-    ({coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
+    ({...materials,arrows:'Pfeile',coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
 }
 
 export const talents = {
@@ -242,7 +298,7 @@ export const talents = {
   ironstride:{name:'Eisenschritt',effect:'Sprint kostet 20 % weniger Ausdauer',requires:'endurance'},
   dual:{name:'Zwei Klingen',effect:'Zweite Waffe ausrüsten',requires:'edge'},
   pulse:{name:'Runenstoß',effect:'[1] Flächenschaden · schleudert geladene Steinplatten · 30 Mana',requires:'dual'},
-  rift:{name:'Glutriss',effect:'[3] 74 Schaden im ganzen Gebiet · 54 Mana',requires:'edge'},
+  rift:{name:'Glutriss',effect:'[3] 74 Schaden im ganzen Gebiet · 58 Mana',requires:'edge'},
   ward:{name:'Steinhaut',effect:'[2] 4 Sek. Schadensschutz · Treffer lädt kurz den Runenstoß · 22 Mana',requires:'tonic'},
   tumble:{name:'Federtritt',effect:'Ausweichrolle kostet 7 AP weniger',requires:'momentum'},
   momentum:{name:'Nachschub',effect:'+12 AP pro besiegtem Gegner',requires:'renewal'}
@@ -264,7 +320,7 @@ export const areas = [
     {id:'trail-sign',name:'Weg in die Versunkene Furt',x:7.95,y:.55,
       text:'Folge den Fackeln nach Osten.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
-    {x:-4.6,y:1.55,loot:{axe:1,coins:7}},
+    {x:-4.6,y:1.55,loot:{axe:1,coins:12,shards:2}},
     {x:-5.05,y:-5.14,loot:{focus:1}},
     {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
     {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}}
@@ -298,10 +354,10 @@ export const areas = [
     {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
       text:'Maras Warenballen.'}
   ],treasure:[
-    {x:4.7,y:3.85,loot:{spear:1,focus:1}},
+    {x:4.7,y:3.85,loot:{coins:18,shards:3,focus:1}},
     {x:-4.6,y:1.55,loot:{heal:1}},
     {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
-    {id:'millblade',x:-3.24,y:7.42,loot:{rivensabre:1,sigil:1}},
+    {id:'millblade',x:-3.24,y:7.42,loot:{coins:17,shards:2,sigil:1}},
     {id:'silver-pike',x:3.40,y:5.38,requiresDiscovery:fordMillSluice.wheel,loot:{coins:21}},
     {id:'waterfall-blade',x:4.35,y:-7.95,requiresDiscovery:'ford-waterfall',requiresBoss:'ford-raider',loot:{waterfallblade:1}}
   ],encounter:[
@@ -341,7 +397,7 @@ export const areas = [
       {id:'reed',x:2.3,y:7.9,requiresBoss:'archive-keeper',loot:{reed:1,reedhood:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
       {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}},
-      {id:'silver-scythe',x:-5.55,y:7.3,loot:{coins:22}}
+      {id:'silver-scythe',x:-5.55,y:7.3,loot:{coins:22,emberstone:2}}
     ],encounter:[
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
@@ -369,7 +425,7 @@ export const areas = [
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
       {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}},
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
-      {id:'silver-sword',x:-7.1,y:-8.0,loot:{coins:24}}
+      {id:'silver-sword',x:-7.1,y:-8.0,loot:{coins:24,shards:3}}
     ],encounter:[
       {x:10.55,y:4.14,hp:665,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
         name:'Der Tod',requiresDiscovery:reaperGrave},
@@ -393,7 +449,7 @@ export const areas = [
     ],treasure:[
       {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
       {id:'observatory',x:-2.7,y:4.3,loot:{coins:9,heal:1}},
-      {id:'icehoard',x:-4.05,y:1.35,requiresBoss:'frostwing',loot:{frostfang:1,frostscale:1,sigil:2}}
+      {id:'icehoard',x:-4.05,y:1.35,requiresBoss:'frostwing',loot:{coins:35,coreShard:1,frostscale:1,sigil:2}}
     ],encounter:[
       {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
@@ -411,7 +467,7 @@ export const areas = [
     ],treasure:[
       {id:'watch',x:.4,y:6.42,loot:{rootcoat:1,sigil:1}},
       {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
-      {id:'root-keeper',x:1.1,y:10.3,requiresBoss:'root-watcher',loot:{rootmaul:1,rootvisor:1,sigil:2}},
+      {id:'root-keeper',x:1.1,y:10.3,requiresBoss:'root-watcher',loot:{coins:32,emberstone:2,rootvisor:1,sigil:2}},
       {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}}
     ],encounter:[
       {x:-3.0,y:-4.2,hp:53,damage:12,speed:2.03,kind:'wisp'},
@@ -446,7 +502,7 @@ export const areas = [
       {id:'slag-coolant',name:'Kühlrad',x:-5.49,y:8.42,fieldValve:true,
         text:'Der Kühlgang ist frei.'}
     ],treasure:[
-      {id:'foundry',x:-1.2,y:-2.2,requiresBoss:'founder',loot:{bellhook:1,forgemask:1,sigil:2}},
+      {id:'foundry',x:-1.2,y:-2.2,requiresBoss:'founder',loot:{coins:30,starsteel:1,forgemask:1,sigil:2}},
       {id:'emberband',x:-1.2,y:3.85,requiresBoss:'founder',loot:{emberband:1}},
       {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
@@ -514,7 +570,7 @@ export const areas = [
     ]},
   {id:'ashenwatch',name:'Aschenwacht',optional:true,side:true,entry:{x:0,y:12.45},
     shrine:{x:-2.7,y:10.1},sites:[],treasure:[
-      {id:'market-cache',x:-8.5,y:-1.6,loot:{coins:21,heal:1}},
+      {id:'market-cache',x:-8.5,y:-1.6,loot:{coins:21,heal:1,shards:3}},
       {id:'chapel-cache',x:7.6,y:-9.75,loot:{sigil:1,coins:34}}
     ],encounter:[
       {x:1.55,y:7.6,hp:79,damage:16,speed:2.1,kind:'skeleton'},
@@ -550,7 +606,8 @@ export const arenaGateHalf=1.28;
 export function bossEquipment(profile){
   const {weapon,offhand,armor,forged,talisman}=profile;
   return {weapon,offhand,armor:{...armor},talisman:Object.hasOwn(talismans,talisman)?talisman:null,forged:Object.fromEntries([weapon,offhand]
-    .filter(id=>id && Object.hasOwn(forgePaths,forged[id])).map(id=>[id,forged[id]]))};
+    .filter(id=>id && Object.hasOwn(forgePaths,forged[id])).map(id=>[id,forged[id]])),
+    weaponLevels:Object.fromEntries([weapon,offhand].filter(Boolean).map(id=>[id,profile.weaponLevels?.[id]??0]))};
 }
 
 const east=mapLimit-.25;

@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout } from "./data.js";
+import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout, materials, maxMana, weaponDismantleValue, weaponSaleValue } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -6,12 +6,12 @@ const defaultAudio={master:65,music:36,effects:75};
 export const defaultProfile = ()=>({
   playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
-  unlocked:['blade','axe'],stock:{heal:1,focus:1},talents:[],collected:[],cleared:[],
+  unlocked:['blade'],stock:{heal:1,focus:1,mana:0},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
-  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0},chartVersion:2,
+  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
-  delivery:'idle',forgeCores:0,forged:{},mapNotes:{},pinnedHints:[],
+  delivery:'idle',forgeCores:0,forged:{},weaponLevels:{},materials:Object.fromEntries(Object.keys(materials).map(id=>[id,0])),mana:maxMana,arrows:0,mapNotes:{},pinnedHints:[],
   shrines:[],bossMemories:{},memoryTimes:{},ending:null,runTiming:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
   talismanOwned:[],talisman:null
@@ -39,7 +39,7 @@ function loadBossEquipment(snapshot){
     armorItems[snapshot.armor?.[slot]]?.slot===slot?snapshot.armor[slot]:null]));
   const offhand=Object.hasOwn(weapons,snapshot.offhand) && !weapons[snapshot.offhand].block && snapshot.offhand!=='fists' &&
     snapshot.weapon!==snapshot.offhand?snapshot.offhand:null;
-  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{},talisman:snapshot.talisman});
+  return bossEquipment({weapon:snapshot.weapon,offhand,armor,forged:snapshot.forged??{},talisman:snapshot.talisman,weaponLevels:Object.fromEntries([snapshot.weapon,offhand].filter(Boolean).map(id=>[id,safeInt(snapshot.weaponLevels?.[id],0,10)]))});
 }
 
 function decodeProfile(stored){
@@ -54,7 +54,11 @@ function decodeProfile(stored){
       const previousRoll=['lost','kept','won'].includes(armorRoll)?
         {outcome:armorRoll,stake:'starter',prize:armorRoll==='won'?{id:'jackpot',count:1}:null}:null;
       const owned=validList(saved.armorOwned,armorItems);
-      const unlocked=saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id));
+      const ownedWeapons=saved.unlocked.filter(id=>id!=='fists' && Object.hasOwn(weapons,id));
+      const unlocked=[...new Set(ownedWeapons)];
+      const duplicates=ownedWeapons.filter((id,i)=>ownedWeapons.indexOf(id)!==i);
+      const supplies=Object.fromEntries(Object.keys(materials).map(id=>[id,safeInt(saved.materials?.[id],0)]));
+      supplies.shards+=duplicates.reduce((sum,id)=>sum+weaponDismantleValue(id),0);
       const defeatedBosses=Array.isArray(saved.defeatedBosses)?saved.defeatedBosses:
         clears.includes('sanctum')?['eye-keeper']:[];
       const discoveries=Array.isArray(saved.discoveries)?
@@ -63,13 +67,13 @@ function decodeProfile(stored){
       const ending=saved.ending;
       const validEnding=ending && Object.hasOwn(endings,ending.choice) && defeatedBosses.includes('eye-keeper');
       const home=saved.homecoming;
-      const stock=Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.stock?.[id],1)]));
+      const stock=Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.stock?.[id],id==='mana'?0:1)]));
       const talismanOwned=validList(saved.talismanOwned,talismans);
       const armor=Object.fromEntries(['head','body'].map(slot=>[slot,
         Object.hasOwn(armorItems,saved.armor?.[slot]) && armorItems[saved.armor[slot]].slot===slot
           && owned.includes(saved.armor[slot])?saved.armor[slot]:slot==='body'&&legacyArmor&&!saved.armor?.body?'starter':null]));
       const roll=saved.machineRoll??previousRoll;
-      const knownItem=id=>[weapons,armorItems,potions].some(items=>Object.hasOwn(items,id));
+      const knownItem=id=>['coins','arrows'].includes(id) || [weapons,armorItems,potions,materials].some(items=>Object.hasOwn(items,id));
       const goodRoll=roll && ['lost','kept','won'].includes(roll.outcome) && knownItem(roll.stake) &&
         (roll.outcome!=='won' || knownItem(roll.prize?.id));
 
@@ -98,7 +102,10 @@ function decodeProfile(stored){
         shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
         companion:saved.companion===true,
         companionHp:Number.isFinite(saved.companionHp)?Math.max(0,Math.min(companionMaxLife,saved.companionHp)):companionMaxLife,
-        coins:Number.isSafeInteger(saved.coins)?Math.max(0,saved.coins):0,
+        coins:Math.min(Number.MAX_SAFE_INTEGER,safeInt(saved.coins,0,Number.MAX_SAFE_INTEGER)+duplicates.reduce((sum,id)=>sum+weaponSaleValue(id),0)),
+        materials:supplies,arrows:safeInt(saved.arrows,unlocked.some(id=>weapons[id].ranged)?18:0,999),
+        mana:Number.isFinite(saved.mana)?Math.max(0,Math.min(maxMana,saved.mana)):maxMana,
+        weaponLevels:Object.fromEntries(unlocked.map(id=>[id,safeInt(saved.weaponLevels?.[id],0,10)])),
         prints:Array.isArray(saved.prints)?[...new Set(saved.prints.filter(id=>Object.hasOwn(keepsakes,id)))]:[],
         defeatedBosses,
         runTiming:loadRunTiming(saved.runTiming,defeatedBosses),
