@@ -29,8 +29,8 @@ Diese Datei ist kurz gehalten. Die Details jeder Aufgabe stehen in einer eigenen
 | 3 | [Dorfbewohner nur im Dorfkern](docs/aufgaben/03-dorfbewohner.md) | offen |
 | 4 | [Loch in die Aschenwacht verlegen](docs/aufgaben/04-loch-aschenwacht.md) | offen |
 | 5 | [Bosszeiten messen und volle Kampagne](docs/aufgaben/05-bossmessung.md) | offen |
-| 6 | [Neue Schlaganimationen für den Spieler](docs/aufgaben/07-schlaganimationen.md) | offen |
-| 7 | [PixiJS-Umstellung fertig machen](docs/aufgaben/06-pixi.md) | offen |
+| 6 | [Neue Schlaganimationen für den Spieler](docs/aufgaben/06-schlaganimationen.md) | offen |
+| 7 | [PixiJS-Umstellung fertig machen](docs/aufgaben/07-pixi.md) | offen |
 
 ## Gilt bei jeder Änderung
 
