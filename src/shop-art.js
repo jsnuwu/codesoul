@@ -15,6 +15,7 @@ const cloth=c=>({
   red:['#a8443c','#82302a','#5a1e1a','#30100d'],
   brown:['#8a6a4e','#634a35','#423024','#241911']
 }[c]);
+const shadeHex=(c,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
 const hex=v=>Math.round(clamp(v,0,1)*255).toString(16).padStart(2,'0');
 
 export class ShopArt {
@@ -273,6 +274,162 @@ export class ShopArt {
     ctx.restore();
   }
 
+  cosmeticShop(spot,{turn=0}={}){
+    const time=this.time();
+    const back=this.kit({...spot,x:spot.x-Math.cos(turn)*.45,y:spot.y-Math.sin(turn)*.45},turn,40);
+    this.person(back,{robe:cloth('red'),head:'none',hat:'glasses'});
+    back.line([[.1,-.13,.98],[.14,0,.94],[.1,.13,.98],[.14,.12,.7]],'#ffd84a',.025,{halo:false});
+    back.draw();
+    const kit=this.kit(spot,turn,40);
+    for(const [u,v] of [[-.9,-1.1],[-.9,1.1],[.6,-1.1],[.6,1.1]]) kit.limb([u,v,0],[u,v,2.0],.04,.04,darkWood,{seg:6});
+    const stripes=8;
+    for(let i=0;i<stripes;i++){
+      const v0=-1.2+i*2.4/stripes,v1=v0+2.4/stripes;
+      kit.shade([[-1.0,v0,2.15],[.75,v0,1.95],[.75,v1,1.95],[-1.0,v1,2.15]],i%2?cloth('cream'):cloth('purple'));
+      kit.shade([[.75,v0,1.95],[.78,(v0+v1)/2,1.8],[.75,v1,1.95]],i%2?cloth('cream'):cloth('purple'));
+    }
+    this.box(kit,[.25,0,0],[.4,1.9,.7],wood);
+    this.box(kit,[.25,0,.7],[.48,2.0,.05],darkWood);
+    const bolts=['#c8343a','#3f6ad8','#2f8a5a','#e0b45e','#7a4ad8','#e9dcc0'];
+    bolts.forEach((c,i)=>{
+      const v=-.8+i*.32;
+      kit.lathe([.12,v,.83],[.38,v,.83],[[0,.08],[1,.08]],[c,shadeHex(c,.8),shadeHex(c,.55),shadeHex(c,.3)],{seg:10});
+    });
+    kit.draw();
+    const mirror=this.kit({...spot,x:spot.x+Math.cos(turn)*-.1-Math.sin(turn)*-1.75,y:spot.y+Math.sin(turn)*-.1+Math.cos(turn)*-1.75},turn,40);
+    for(const v of [-.24,.24]) mirror.limb([-.05,v,0],[0,v,1.2],.02,.02,darkWood,{seg:5});
+    const frame=Array.from({length:20},(_,i)=>{const a=i/20*Math.PI*2;return [0,Math.cos(a)*.22,.82+Math.sin(a)*.34];});
+    mirror.shade(frame.map(([u,v,h])=>[u,v*1.18,(h-.82)*1.1+.82]),brass);
+    mirror.shade(frame,['#cfe4f0','#9ab8cc','#6a889c','#3a4e5c']);
+    mirror.line([[.01,-.12,.95],[.01,.02,1.05]],'#ffffffcc',.025,{halo:false});
+    mirror.draw();
+    const left=this.kit({...spot,x:spot.x+Math.cos(turn)*1.25-Math.sin(turn)*-1.5,y:spot.y+Math.sin(turn)*1.25+Math.cos(turn)*-1.5},turn,40);
+    left.lathe([0,0,0],[0,0,.06],[[0,.2],[1,.18]],darkWood,{seg:10});
+    left.limb([0,0,.06],[0,0,.7],.025,.025,darkWood,{seg:5});
+    left.lathe([0,0,.66],[0,0,1.2],[[0,.16],[.5,.2],[.85,.24],[1,.12]],['#d9c9a8','#b8a684','#8a7a5e','#4e4434'],{seg:10,ratio:1.3});
+    left.blob([0,0,1.3],.09,.09,.1,['#d9c9a8','#b8a684','#8a7a5e','#4e4434'],{seg:8});
+    const sway=Math.sin(time*1.3)*.04;
+    left.shade([[-.12,-.28,1.14],[-.12,.28,1.14],[-.3+sway,.36,.3],[-.3+sway,-.36,.3]],cloth('red'));
+    left.lathe([0,0,1.36],[0,0,1.38],[[0,.22],[1,.22]],cloth('ink'),{seg:14});
+    left.lathe([0,0,1.38],[0,0,1.62],[[0,.11],[1,.1]],cloth('ink'),{seg:12});
+    left.lathe([0,0,1.4],[0,0,1.44],[[0,.115],[1,.115]],brass,{seg:12});
+    left.draw();
+    const right=this.kit({...spot,x:spot.x+Math.cos(turn)*1.2-Math.sin(turn)*1.5,y:spot.y+Math.sin(turn)*1.2+Math.cos(turn)*1.5},turn,40);
+    right.limb([0,0,0],[0,0,1.5],.03,.03,darkWood,{seg:6});
+    right.lathe([0,0,0],[0,0,.05],[[0,.2],[1,.2]],darkWood,{seg:10});
+    const hats=[[.18,0,1.2,'feather'],[-.08,.16,1.36,'top'],[-.06,-.16,1.02,'straw']];
+    for(const [u,v,h,kind] of hats){
+      right.limb([0,0,h],[u*.8,v*.8,h-.04],.012,.012,darkWood,{seg:4});
+      this.hat(right,[u,v,h],kind);
+    }
+    right.draw();
+    const place=this.world(spot,turn);
+    this.glow(place(.6,0,1.3),1.4,'#ffd27a',.18);
+  }
+
+  hat(kit,[u,v,h],kind){
+    if(kind==='feather'){
+      kit.lathe([u,v,h],[u,v,h+.03],[[0,.2],[1,.2]],cloth('purple'),{seg:14});
+      kit.lathe([u,v,h+.03],[u,v,h+.16],[[0,.12],[1,.09]],cloth('purple'),{seg:12});
+      kit.line([[u-.06,v+.06,h+.12],[u-.14,v+.1,h+.3],[u-.24,v+.08,h+.38]],'#ffd84a',.04);
+    }else if(kind==='top'){
+      kit.lathe([u,v,h],[u,v,h+.02],[[0,.18],[1,.18]],cloth('ink'),{seg:14});
+      kit.lathe([u,v,h+.02],[u,v,h+.26],[[0,.1],[1,.1]],cloth('ink'),{seg:12});
+      kit.lathe([u,v,h+.03],[u,v,h+.07],[[0,.105],[1,.105]],cloth('red'),{seg:12});
+    }else if(kind==='straw'){
+      kit.lathe([u,v,h],[u,v,h+.02],[[0,.24],[1,.24]],['#f0d890','#d6b866','#a88a44','#5e4a22'],{seg:16});
+      kit.lathe([u,v,h+.02],[u,v,h+.13],[[0,.11],[1,.06]],['#f0d890','#d6b866','#a88a44','#5e4a22'],{seg:12});
+    }else if(kind==='helm'){
+      kit.blob([u,v,h+.04],.13,.13,.1,['#d8dce2','#a4aab2','#6a7078','#33373c'],{seg:10,shape:[[0,1],[.4,1],[.8,.8],[1,.3]]});
+    }else if(kind==='scarf'){
+      kit.blob([u-.02,v,h-.02],.14,.135,.1,cloth('red'),{seg:10,shape:[[0,.9],[.4,1],[.8,.8],[1,.3]]});
+    }else if(kind==='cap'){
+      kit.blob([u,v,h],.12,.12,.06,cloth('teal'),{seg:10,shape:[[0,1],[.6,.9],[1,.3]]});
+      kit.panel([[u+.08,v-.09,h-.01],[u+.2,v-.06,h-.03],[u+.2,v+.06,h-.03],[u+.08,v+.09,h-.01]],'#1d4a47');
+    }
+  }
+
+  villager(spot,{turn=0,kind='farmer',seed=0,step=null}={}){
+    const time=this.time();
+    const phase=step??(time*5+seed*1.7);
+    const drunk=kind==='drunk';
+    const facing=turn+(drunk?Math.sin(time*1.1+seed)*.5:0);
+    const kit=this.kit(spot,facing,40,kind==='child'?.75:1);
+    const look={
+      farmer:{body:cloth('brown'),legs:cloth('cream'),hat:'straw'},
+      maid:{body:cloth('teal'),legs:cloth('teal'),hat:'scarf',dress:true},
+      elder:{body:cloth('ink'),legs:cloth('ink'),hat:null,beard:true,dress:true},
+      merchant:{body:cloth('red'),legs:cloth('brown'),hat:'cap',belly:true},
+      guard:{body:['#9aa0a8','#6e747c','#4a4e54','#24272b'],legs:cloth('ink'),hat:'helm'},
+      drunk:{body:cloth('purple'),legs:cloth('brown'),hat:null},
+      bard:{body:cloth('cream'),legs:cloth('red'),hat:'feather'}
+    }[kind]??{body:cloth('brown'),legs:cloth('cream'),hat:null};
+    const swing=Math.sin(phase)*(kind==='elder'?.1:.18);
+    const bob=Math.abs(Math.cos(phase))*.035;
+    const lean=drunk?Math.sin(time*1.7+seed)*.12:kind==='elder'?.08:0;
+    for(const side of [-1,1]){
+      const s=swing*side,lift=Math.max(0,Math.sin(phase+(side>0?0:Math.PI)))*.06;
+      if(!look.dress) kit.limb([0,side*.09,.56+bob],[s*.5,side*.1,.3+bob],.07,.06,look.legs,{seg:7});
+      if(!look.dress) kit.limb([s*.5,side*.1,.3+bob],[s,side*.1,.06+lift],.06,.05,look.legs,{seg:7});
+      kit.blob([s+.04,side*.1,.04+lift],.09,.05,.04,darkWood,{seg:6});
+    }
+    if(look.dress) kit.lathe([0,0,.04+bob],[lean*.5,0,.95+bob],[[0,.3],[.4,.24],[.8,.18],[1,.15]],look.body,{seg:12,ratio:1.05});
+    else kit.lathe([0,0,.52+bob],[lean*.5,0,1.0+bob],[[0,look.belly?.24:.18],[.4,look.belly?.3:.2],[.8,.19],[1,.14]],look.body,{seg:12,ratio:1.15});
+    const head=[lean,0,1.14+bob];
+    kit.blob(head,.12,.115,.13,skin,{seg:10});
+    if(look.beard) kit.lathe([lean+.09,0,1.09+bob],[lean+.13,0,.88+bob],[[0,.09],[1,.02]],['#e9e4da','#c4beb2','#8e897e','#4e4a44'],{seg:8});
+    if(drunk) kit.blob([lean+.11,0,1.12+bob],.03,.03,.025,['#e8706a','#c04a44','#8a2e2a','#4a1614'],{seg:6});
+    if(look.hat) this.hat(kit,[lean-.01,0,1.24+bob],look.hat);
+    for(const side of [-1,1]){
+      const s=-swing*side;
+      const shoulder=[lean*.7,side*.2,.95+bob];
+      let hand=[s*.8,side*.25,.6+bob];
+      if(kind==='guard'&&side>0) hand=[.12,.26,.72+bob];
+      if(kind==='drunk'&&side>0) hand=[.22,.22,.95+bob];
+      if(kind==='bard'&&side<0) hand=[.22,-.05,.78+bob];
+      if(kind==='elder'&&side>0) hand=[.24,.24,.62+bob];
+      if(kind==='maid'&&side<0) hand=[.06,-.28,.66+bob];
+      const elbow=[(shoulder[0]+hand[0])/2-.04,side*.25,(shoulder[2]+hand[2])/2];
+      kit.limb(shoulder,elbow,.055,.05,look.body,{seg:7});
+      kit.limb(elbow,hand,.05,.045,look.body,{seg:7});
+      kit.blob(hand,.045,.04,.04,skin,{seg:6});
+    }
+    if(kind==='guard') kit.limb([.12,.26,.05],[.12,.26,1.75],.02,.02,darkWood,{seg:5}),kit.lathe([.12,.26,1.75],[.12,.26,1.95],[[0,.05],[1,0]],['#e8ecf0','#b0b6be','#70767e','#33373c'],{seg:6});
+    if(kind==='elder') kit.limb([.26,.24,.66+bob],[.3+swing*.2,.26,.02],.018,.018,darkWood,{seg:5});
+    if(kind==='farmer') kit.limb([-.3,-.28,.25],[.25,-.25,1.55],.018,.018,wood,{seg:5}),kit.line([[.2,-.33,1.5],[.3,-.33,1.72]],'#a4aab2',.02,{halo:false}),kit.line([[.25,-.25,1.55],[.35,-.25,1.76]],'#a4aab2',.02,{halo:false}),kit.line([[.3,-.17,1.5],[.4,-.17,1.72]],'#a4aab2',.02,{halo:false});
+    if(kind==='maid'){
+      kit.lathe([.06,-.32,.42+bob],[.06,-.32,.6+bob],[[0,.1],[1,.14]],wood,{seg:10});
+      for(const [du,dv,c] of [[-.04,-.03,'#c8343a'],[.04,.03,'#e0b45e'],[0,.0,'#7dbf4a']]) kit.blob([.06+du,-.32+dv,.62+bob],.04,.04,.04,[c,shadeHex(c,.75),shadeHex(c,.5),shadeHex(c,.3)],{seg:6});
+    }
+    if(kind==='merchant') kit.blob([-.24,0,.85+bob],.16,.18,.2,['#c9b894','#a08f6c','#6e6048','#3a3224'],{seg:8});
+    if(kind==='drunk') kit.lathe([.22,.22,.95+bob],[.3,.22,1.15+bob],[[0,.035],[.6,.035],[1,.015]],['#6ac06a','#3e8a3e','#225a22','#0e2e0e'],{seg:6});
+    if(kind==='bard'){
+      kit.blob([.2,-.06,.78+bob],.05,.14,.12,wood,{seg:10});
+      kit.limb([.2,.06,.82+bob],[.2,.32,.95+bob],.02,.02,darkWood,{seg:4});
+    }
+    kit.draw();
+    if(drunk&&Math.sin(time*.7+seed)>.6){
+      const [x,y]=this.game.sceneRenderer.project(...this.world(spot,facing)(lean,0,1.6));
+      const ctx=this.game.sceneRenderer.ctx;
+      ctx.save();ctx.fillStyle='#e9e4dacc';ctx.font=`700 ${Math.round(this.game.sceneRenderer.scale*.22)}px system-ui`;ctx.textAlign='center';ctx.fillText('hicks',x,y);ctx.restore();
+    }
+  }
+
+  chicken(spot,{turn=0,seed=0}={}){
+    const time=this.time();
+    const peck=Math.max(0,Math.sin(time*3+seed*2.1))**4;
+    const kit=this.kit(spot,turn,40,.6);
+    for(const side of [-1,1]) kit.limb([0,side*.05,.2],[.02,side*.06,0],.015,.012,['#f0b040','#c88a20','#8a5a10','#4a2e08'],{seg:4});
+    const white=['#f6f2ea','#d8d2c6','#a8a296','#5e5a52'];
+    kit.blob([-.02,0,.32],.2,.13,.14,white,{seg:10});
+    kit.blob([-.2,0,.44],.06,.06,.1,white,{seg:6});
+    const head=[.16+peck*.1,0,.52-peck*.32];
+    kit.blob(head,.07,.06,.07,white,{seg:8});
+    kit.blob([head[0]-.01,0,head[2]+.07],.04,.015,.04,['#e8403a','#b82a24','#801a16','#400a08'],{seg:5});
+    kit.blob([head[0]+.08,0,head[2]-.01],.04,.02,.015,['#f0b040','#c88a20','#8a5a10','#4a2e08'],{seg:4});
+    kit.draw();
+  }
+
   heldItem(kit,hand,kind,lift=1){
     const rise=.16*(1-.67*lift),tilt=.14*lift;
     const base=[hand[0]-tilt*.2,hand[1],hand[2]+.02];
@@ -504,6 +661,33 @@ const icons={
     ctx.strokeStyle='#e0b45e';ctx.lineWidth=2;ctx.strokeRect(-20,-26,40,50);
     ctx.fillStyle='#e0b45e';ctx.font='700 22px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('T',0,0);
     ctx.fillStyle='#e9dcc0';ctx.fillRect(22,-30,4,58);
+  },
+  hatFeather(ctx){
+    ctx.fillStyle='#4a2a5e';ctx.beginPath();ctx.ellipse(0,14,36,10,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#8a5aa8';ctx.beginPath();ctx.moveTo(-20,12);ctx.quadraticCurveTo(-18,-16,0,-16);ctx.quadraticCurveTo(18,-16,20,12);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#ffd84a';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(10,-6);ctx.quadraticCurveTo(26,-26,38,-34);ctx.stroke();
+  },
+  hatTop(ctx){
+    ctx.fillStyle='#2a2a36';ctx.beginPath();ctx.ellipse(0,20,34,9,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#3a3a48';ctx.fillRect(-18,-30,36,50);
+    ctx.fillStyle='#a8443c';ctx.fillRect(-18,8,36,8);
+  },
+  cape(ctx){
+    ctx.fillStyle='#82302a';ctx.beginPath();ctx.moveTo(-14,-28);ctx.lineTo(14,-28);ctx.quadraticCurveTo(34,10,30,32);ctx.lineTo(-30,32);ctx.quadraticCurveTo(-34,10,-14,-28);ctx.fill();
+    ctx.fillStyle='#a8443c';ctx.beginPath();ctx.moveTo(-6,-26);ctx.lineTo(6,-26);ctx.lineTo(10,30);ctx.lineTo(-10,30);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#e0b45e';ctx.beginPath();ctx.arc(0,-26,6,0,Math.PI*2);ctx.fill();
+  },
+  mask(ctx){
+    ctx.fillStyle='#e9dcc0';ctx.beginPath();ctx.moveTo(-32,-10);ctx.quadraticCurveTo(0,-26,32,-10);ctx.quadraticCurveTo(30,14,0,12);ctx.quadraticCurveTo(-30,14,-32,-10);ctx.fill();
+    ctx.fillStyle='#16131c';ctx.beginPath();ctx.ellipse(-13,-4,8,5,-.2,0,Math.PI*2);ctx.ellipse(13,-4,8,5,.2,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#e0b45e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-32,-10);ctx.quadraticCurveTo(0,-26,32,-10);ctx.stroke();
+  },
+  mirror(ctx){
+    ctx.fillStyle='#e0b45e';ctx.beginPath();ctx.ellipse(0,-4,26,34,0,0,Math.PI*2);ctx.fill();
+    const g=ctx.createLinearGradient(-20,-30,20,26);g.addColorStop(0,'#e9f6ff');g.addColorStop(1,'#5a7a8e');
+    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,-4,20,28,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#ffffffcc';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-8,-18);ctx.lineTo(4,-26);ctx.stroke();
+    ctx.fillStyle='#a77a32';ctx.fillRect(-4,30,8,8);
   },
   droppedCoins(ctx){
     const g=ctx.createLinearGradient(0,20,0,-40);g.addColorStop(0,'#ffd27a88');g.addColorStop(1,'#ffd27a00');
