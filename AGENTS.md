@@ -59,27 +59,12 @@ Der neue Gebietsaufbau.
 ## Offen (in dieser Reihenfolge)
 
 ### 2. Bosszeiten auf Zielwert bringen
-- Kampagnenlauf messen, Kampfdauer pro Boss im Bericht ausgeben.
+- Kampagnenlauf messen, Kampfdauer pro Boss im Bericht ausgeben. Der erste vollständige Lauf auf der neuen Karte lag bei rund 24–53 s pro Boss. Der Furtplünderer erreichte nach der ersten Kalibrierung 62 s. Die übrigen Zielzeiten werden weiter geprüft.
 - Leben, Haltung, Schaden und Muster anpassen, bis die Zielzeiten aus BALANCING.md erreicht werden.
 
-### 3. Mehr Gründe, Taler auszugeben
-- Bar im Casino:
-  - Espresso (Ausdauer-Regeneration), Schnaps (Schaden, leichtes Torkeln), Whisky (Haltung), Absinth (Mana-Regeneration, grünliche Verzerrung), Zigarre (langsame Lebensregeneration).
-  - Jeweils 60–120 s, nur ein Bar-Buff gleichzeitig, Trinkanimation mit heldItem.
-- Casino:
-  - Losbude mit Rubbellosen (scratchKiosk).
-  - Wahrsagerin, die die Schwäche des nächsten Bosses oder ein Gebietsgeheimnis verrät (fortuneTeller).
+### 3. Weitere Taler-Ausgaben
 - Händler: Wurfmesser, Brandbomben, Waffenöle (Gift, Frost, Feuer, Licht), Feuer- und Frostpfeile, Futter für den Kohlenfuchs.
-- Schmied: Wetzstein (+8 % Schaden bis zur nächsten Rast), Rüstung färben in den sechs Farben.
-- Kesselstadt:
-  - Kartograf (cartographer)
-  - Wagenfahrt als Schnellreise (travelWagon)
-  - Talente zurücksetzen und Inventarplätze, mit steigendem Preis
-  - Trophäenzimmer (trophyStand)
-- Taler beim Tod:
-  - Sie fallen am Todesort zu Boden (droppedCoins).
-  - Erneut sterben, bevor man sie aufgesammelt hat, heißt sie verlieren.
-- Bank (bankCounter): Eingezahlte Taler sind beim Tod sicher, 5 % Gebühr.
+- Trophäenzimmer (trophyStand).
 - Preise in BALANCING.md, passend zu den Taler-Einnahmen pro Abschnitt.
 
 ### 4. Hüte und Umhänge für den Spieler (nur diese beiden Kategorien)
@@ -155,6 +140,10 @@ Der neue Gebietsaufbau.
 
 ## Erledigt
 
+- Casino-Bar mit fünf zeitlich begrenzten Effekten und den vorbereiteten Trinkmodellen (5de1791).
+- Bank, fünf Prozent Einzahlungsgebühr und wiederauffindbare Taler am Todesort (095099b).
+- Losbude, Wahrsagerei, Kartograf und Reisewagen (1e900c2).
+- Gildenangebote für Waffenplätze und Talentpunkte, Wetzstein und sechs Rüstungsfarben (5022578).
 - Neuer Gebietsaufbau nach der Weltkarte mit linearem Akt 1, Kesselstadt als Verteiler, drei Außenästen, Rückwegen und der Herzkammer als Finalarena. Die Kampagne erreicht den Epilog mit dem neuen Aufbau (000e302). Die neuen Händler und Einrichtungen bleiben unter den jeweiligen Punkten offen.
 - Progression, Beute-Obergrenzen, Schmied mit Materialien, Mana-Leiste und Manatränke.
 - Bögen mit Pfeilen, Haltung und Taumeln, Inventar mit 12 Plätzen (Doppelte werden zu Talern und Splittern).
