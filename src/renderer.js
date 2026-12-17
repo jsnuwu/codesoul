@@ -667,7 +667,7 @@ export class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.bank?this.cachedProp('bank-counter',site,()=>this.shopArt.bankCounter(site)):site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
+        draw:()=>site.service?this.cachedProp(site.service,site,()=>this.shopArt[site.service](site)):site.bank?this.cachedProp('bank-counter',site,()=>this.shopArt.bankCounter(site)):site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
       ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:14.1,draw:()=>{
         this.venue.casinoDoor({x:-8.6,y:14.25},{turn:-Math.PI/2});

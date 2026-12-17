@@ -4,7 +4,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { materials, weaponSlots, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { servicePrices, materials, weaponSlots, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -694,6 +694,40 @@ export class GameInterface {
     this.showMenu('merchant');
   }
 
+  openTownService(site){
+    this.townService=site;
+    this.serviceReceipt='';
+    this.showMenu('service');
+  }
+
+  drawTownService(){
+    const {game}=this,{profile,world}=game;
+    const site=this.townService,service=site.service,price=servicePrices[service];
+    this.menuTitle.textContent=site.name;
+    this.menuDetail.textContent=profile.coins+' Taler verfügbar';
+    const pay=(title,detail,action,argument,disabled=false)=>{
+      this.menuButton(title,detail,()=>{
+        if(world.useTownService(site,action,argument) && this.menuType==='service') this.showMenu('service');
+      },{disabled});
+    };
+    if(this.serviceReceipt) this.emptyMessage(this.menuContent,this.serviceReceipt);
+    if(service==='scratchKiosk'){
+      if(profile.scratchPrize!==null) pay('Los freirubbeln','Gekauftes Los öffnen','reveal');
+      else pay('Rubbellos kaufen',price+' Taler · Höchstgewinn 280 Taler','buy',null,profile.coins<price);
+      return;
+    }
+    if(service==='fortuneTeller'){
+      const hint=world.fortuneHint();
+      if(profile.fortuneHints.includes(hint.id)) this.emptyMessage(this.menuContent,hint.title+' · '+hint.text);
+      else pay('Hinweis erfragen',price+' Taler · '+hint.title,'buy',null,profile.coins<price);
+      return;
+    }
+    const destinations=world.serviceDestinations(service);
+    if(!destinations.length) this.emptyMessage(this.menuContent,'Aktiviere einen Rastschrein, um das Gebiet hier auszuwählen.');
+    for(const {area,index} of destinations)
+      pay(area.name,price+' Taler',service==='cartographer'?'map':'travel',index,profile.coins<price);
+  }
+
   openBank(site){
     this.bankSite=site;
     this.showMenu('bank');
@@ -1326,12 +1360,12 @@ export class GameInterface {
     ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',casino:'Casino',
-      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',bank:'Bank',restart:'Neuen Durchlauf starten?',
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',service:'Dienste',bank:'Bank',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
       playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',casino:'casino-menu',
-      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',bank:'merchant-menu',restart:'restart-confirmation',
+      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',service:'merchant-menu',bank:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
@@ -1381,6 +1415,8 @@ export class GameInterface {
       ui.drawMachine();
     } else if(type==='bag'){
       ui.drawInventory();
+    } else if(type==='service'){
+      ui.drawTownService();
     } else if(type==='bank'){
       ui.drawBank();
     } else if(type==='merchant'){

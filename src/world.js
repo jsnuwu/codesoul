@@ -1,7 +1,7 @@
-import { bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
-import { surveyTerrain } from "./cartography.js";
+import { chartSize, surveyTerrain } from "./cartography.js";
 import { EyeEncounter } from "./eye-encounter.js";
 
 export class World {
@@ -437,6 +437,10 @@ export class World {
     }
     const signals=game.area().sites.filter(place=>place.signal);
     const gateOpen=site.signal && signals.every(place=>game.profile.discoveries.includes(place.id));
+    if(site.service){
+      game.ui.openTownService(site);
+      return;
+    }
     if(site.bank){
       game.ui.openBank(site);
       return;
@@ -796,6 +800,65 @@ export class World {
     return true;
   }
 
+  fortuneHint(){
+    const defeated=this.game.profile.defeatedBosses;
+    const id=[...actOneBosses,...(endgameUnlocked(defeated)?[]:actTwoBosses),'eye-keeper']
+      .find(boss=>!defeated.includes(boss))??'loot';
+    return {id,title:bossIndex[id]?.foe.name??'Ein Fund im Gras',
+      text:bossHints[id]??'In der Mooswiese verbirgt sich ein Loch, das du nach dem Wurzelwächter betreten kannst.'};
+  }
+
+  serviceDestinations(service){
+    const {game}=this,{profile}=game;
+    return areas.map((area,index)=>({area,index})).filter(({area})=>profile.shrines.includes(area.id) &&
+      (service==='cartographer'? (profile.charted[area.id]?.length??0)<chartSize**2:
+        area!==game.area() && this.canAccessArea(area.id)));
+  }
+
+  useTownService(site,action,destination){
+    const {game}=this,{profile,ui}=game;
+    const service=site?.service;
+    if(!game.active || ui.menuType!=='service' || this.nearbySite()!==site ||
+       !Object.hasOwn(servicePrices,service)) return false;
+    const price=servicePrices[service];
+    if(service==='scratchKiosk' && action==='reveal'){
+      if(profile.scratchPrize===null) return false;
+      const prize=profile.scratchPrize;
+      this.credit(prize);
+      profile.scratchPrize=null;
+      ui.serviceReceipt=prize?prize+' Taler gewonnen.':'Das Los hat keinen Treffer.';
+      game.audio.play(prize?'win':'loss');
+    }else{
+      if(profile.coins<price) return false;
+      if(service==='scratchKiosk'){
+        if(action!=='buy' || profile.scratchPrize!==null) return false;
+        const roll=Math.random();
+        profile.scratchPrize=roll<.47?0:roll<.77?20:roll<.96?45:280;
+        ui.serviceReceipt='';
+      }else if(service==='fortuneTeller'){
+        const {id}=this.fortuneHint();
+        if(action!=='buy' || profile.fortuneHints.includes(id)) return false;
+        profile.fortuneHints.push(id);
+      }else{
+        const entry=this.serviceDestinations(service).find(({index})=>index===destination);
+        if(!entry) return false;
+        const {area,index}=entry;
+        if(service==='travelWagon'){
+          if(action!=='travel' || !this.shrineSafe()) return false;
+          profile.coins-=price;
+          return this.arriveAtShrine(index,'Mit dem Wagen angekommen');
+        }
+        if(action!=='map') return false;
+        profile.charted[area.id]=Array.from({length:chartSize**2},(_,cell)=>cell);
+        ui.serviceReceipt='Karte ergänzt · '+area.name;
+      }
+      profile.coins-=price;
+      game.audio.play('loot');
+    }
+    game.saveProfile();
+    return true;
+  }
+
   transferBank(site,amount,deposit){
     const {game}=this,{profile}=game;
     if(!game.active || game.ui.menuType!=='bank' || !site?.bank || this.nearbySite()!==site ||
@@ -1025,6 +1088,12 @@ export class World {
     if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() ||
        !destination || destination===game.area() || !this.canAccessArea(destination.id) ||
        !game.profile.shrines.includes(destination.id)) return false;
+    return this.arriveAtShrine(index,'Am Rastschrein angekommen');
+  }
+
+  arriveAtShrine(index,label){
+    const {game}=this;
+    const destination=areas[index];
     this.visited.set(game.area().id,game.foes);
     game.ui.showMenu('');
     this.enterArea(index,destination.shrine,0);
@@ -1032,7 +1101,7 @@ export class World {
     game.profile.bossRest=null;
     game.saveProfile();
     game.audio.play('shrineTravel');
-    game.ui.notify('Am Rastschrein angekommen · '+destination.name);
+    game.ui.notify(label+' · '+destination.name);
     return true;
   }
 

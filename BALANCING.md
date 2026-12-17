@@ -44,6 +44,15 @@ Die Bank in Kesselstadt zieht einmalig 5 % der Einzahlung ab, auf volle Taler au
 
 Jede Bestellung ersetzt den aktiven Bar-Effekt. Ein Effekt endet beim Tod oder beim Laden eines Spielstands.
 
+### Weitere Dienste
+
+| Dienst | Preis | Leistung |
+| --- | ---: | --- |
+| Rubbellos | 30 Taler | Gewinne 20, 45 oder 280 Taler. Ein offenes Los bleibt im Spielstand. |
+| Wahrsagerin | 28 Taler | Kampfhinweis für einen noch offenen Boss. |
+| Kartograf | 65 Taler | Vervollständigt die Karte eines Gebiets mit aktiviertem Rastschrein. |
+| Reisewagen | 35 Taler | Fahrt zu einem bereits aktivierten Rastschrein. |
+
 ## Schmied
 
 Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht mit +10 etwa 65 Grundschaden. Wucht erhöht den Haltungsschaden. Leichtbau verkürzt die Erholung. Die Wellen- und Blitzrune stehen gewöhnlichen Nahkampfwaffen offen und kosten je eine Rune und 28 Taler.

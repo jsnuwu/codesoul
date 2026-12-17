@@ -496,8 +496,10 @@ export const areas = [
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       smithYard,
       {id:'kessel-bank',name:'Bank',x:-2.3,y:-2.45,bank:true,text:'Einlagen sind sicher. Die Bank behält fünf Prozent der Einzahlung.'},
+      {id:'kessel-cartographer',name:'Kartograf',x:-6.4,y:-2.3,service:'cartographer'},
+      {id:'kessel-wagon',name:'Reisewagen',x:6.25,y:4.7,service:'travelWagon'},
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
-        text:'„Zum Schlackenkamm geht’s durchs Osttor. Beim Rastschrein führen Lampen nach Norden zum Schacht.“',
+        text:'„Im Norden liegt die Zisterne und im Süden das Polarlichtbecken. Nach Osten geht es über Aschenwacht zum Schlackenkamm.“',
         afterEye:'„Die Wege sind wieder sicher.“'}
     ],treasure:[],encounter:[]},
   {id:'slag',name:'Schlackenkamm',optional:true,entry:{x:-10.98,y:1.55},
@@ -561,7 +563,9 @@ export const areas = [
     {id:'casino-roulette-west',name:'Roulette',x:3.4,y:-6.6,casino:'roulette'},
     {id:'casino-roulette-east',name:'Roulette',x:10,y:-6.6,casino:'roulette'},
     {id:'casino-slots-east',name:'Spielautomat',x:3.6,y:6.4,casino:'slots'},
-    {id:'casino-bar',name:'Bar',x:0,y:-9.95,casino:'bar'}
+    {id:'casino-bar',name:'Bar',x:0,y:-9.95,casino:'bar'},
+    {id:'casino-scratch',name:'Losbude',x:-8.5,y:2.4,service:'scratchKiosk'},
+    {id:'casino-fortune',name:'Wahrsagerin',x:8.5,y:2.4,service:'fortuneTeller'}
   ],treasure:[],encounter:[]},
   {id:'webwood',name:'Spinnenhain',optional:true,underground:true,side:true,entry:{x:0,y:-12.9},
     shrine:{x:1.6,y:-11.2},sites:[
@@ -608,6 +612,17 @@ export const bossPacing={
   frostwing:{life:2.3,posture:365},
   reaper:{life:1.65,posture:405},
   'eye-keeper':{life:1.33,posture:185}
+};
+export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35};
+export const bossHints={
+  'ford-raider':'Weiche zur Seite aus, wenn die Waffe über dem Kopf steht. Danach bleibt der Plünderer kurz stehen.',
+  'archive-keeper':'Verlasse die markierten Bahnen früh. Nach den Speeren folgt manchmal noch ein Hieb.',
+  'root-watcher':'Rolle seitlich aus der Wurzelpeitsche. Nach dem Wurzelfeld liegt der Weg zum Wächter kurz frei.',
+  'sluice-warden':'Kämpfe von den Inseln aus. Greif an, sobald die Seeschlange ganz aus dem Wasser ragt.',
+  founder:'Beim Glockenring ist der Innenkreis sicher. Im Finale bleiben Lücken zwischen den Gussrinnen.',
+  frostwing:'Verlasse den Landekreis. Direkt nach der Landung ist Reifschwinge am Boden angreifbar.',
+  reaper:'Bei seinem Totenring ist der Innenkreis sicher. Nach dem Seelenschnitt lohnt sich der Konter.',
+  'eye-keeper':'Rolle durch den Armschlag und triff die goldene Hand am Boden. Erst danach kommen Augen und Kern.'
 };
 export const actOneBosses=['ford-raider','archive-keeper','root-watcher'];
 export const actTwoBosses=['sluice-warden','founder','frostwing','reaper'];
