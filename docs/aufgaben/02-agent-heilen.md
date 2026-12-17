@@ -24,3 +24,15 @@ Ursachen in `src/playtest-policy.js` (etwa Zeile 276–295 und 109):
 
 - Ein Kampagnenlauf zeigt deutlich weniger Tode pro Boss als vorher, ohne dass Bosswerte geändert wurden.
 - Die Zahlen vorher und nachher stehen im Commit.
+
+## Kampagnenvergleich
+
+Zwei Läufe ab neuem Spielstand mit Standard-Spielstil und demselben Todeslimit. Die Bosswerte waren identisch.
+
+| Boss | Tode vorher | Tode nachher |
+|---|---:|---:|
+| Furtplünderer | 0 | 0 |
+| Schilfwache | 0 | 0 |
+| Wurzelwächter | 15 | 0 |
+
+Der Vergleichslauf mit der bisherigen Logik endete am Wurzelwächter. Der neue Lauf besiegte ihn, kaufte in Kesselstadt Heiltränke bis zum Limit und bestellte vor den nächsten Bossen Espresso. Rastpunkte füllen aus dem vorhandenen Vorrat auf.

@@ -1,5 +1,8 @@
 # Erledigt
 
+- Der Spieltest-Agent trinkt im Bosskampf ab unter 55 % Leben in sicheren Fenstern, kauft bei Mara bis zum jeweiligen Tranklimit nach, nutzt Vorräte am Raststein und holt vor Ausflügen aus Kesselstadt einen Bar-Buff. Der Bericht erfasst Tode auch in offenen Bosskämpfen. Im Kampagnenvergleich besiegte er den Wurzelwächter mit 0 Toden. Der vorherige Lauf endete dort nach 15 Toden (0334ab1).
+- Tiefeneingang am Marktplatz der Aschenwacht. Leiter und freigeschalteter Wurzelaufzug führen dorthin zurück. Frühere Entdeckungen, Fortschritt in der Tiefe und Aufzug-Freischaltungen bleiben im Spielstand erhalten. Abstieg, beide Rückwege und Wiedereinstieg im Browser geprüft (4117b44).
+- Bewohner und Hühner bleiben in Kesselstadt. Der Betrunkene bleibt am Casino und die Wachen laufen am Dorfrand. Die Routen hielten in 720 Stichproben Häuserwände, Ladeneingänge und Übergänge frei (e9ed3b9).
 - Offene Bosskämpfe, Arenazugänge, Madenlandungen, Brandbomben und Todesgrenzen des Spieltests im Browser geprüft. Die Bossleiste blendet beim Rückzug aus einem offenen Kampf aus (e8c4c37).
 - Trophäenzimmer in Kesselstadt mit Ausstellungsstücken aus besiegten Bossen. Mara verkauft Wurfmesser, Brandbomben, vier Waffenöle, Feuer- und Frostpfeile sowie Kohlenfuchsfutter. Preise stehen in BALANCING.md (b1b1fee).
 - Hutmacher, Schneider, Garderobe und Vorschau für drei Hüte und drei Umhänge. Bewohner und Hühner beleben Kesselstadt und die Mooswiese (be09771).
