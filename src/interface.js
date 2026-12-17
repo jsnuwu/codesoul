@@ -200,8 +200,10 @@ export class GameInterface {
   }
 
   updateEncounterBar() {
-    const foe=this.game.foes.find(enemy=>enemy.boss && enemy.hp>0 && this.game.world.sameCombatSpace(enemy) &&
-      (enemy.alert || enemy.hp<enemy.maxHp));
+    const {foes,world}=this.game;
+    const enclosed=world.arena() || world.memory;
+    const foe=foes.find(enemy=>enemy.boss && enemy.hp>0 && world.sameCombatSpace(enemy) &&
+      (enclosed?enemy.alert || enemy.hp<enemy.maxHp:enemy.bossId===world.openFight));
     this.boss.parentElement.hidden=!foe;
     if(!foe) return;
     if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;

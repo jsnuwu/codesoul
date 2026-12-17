@@ -21,3 +21,12 @@ Diese Änderungen sind eingebaut, wurden aber noch nicht im Browser angesehen:
 ## Fertig, wenn
 
 Alle Punkte einmal im Browser gesehen sind und gefundene Fehler behoben oder als neue Aufgabe eingetragen sind.
+
+## Browserabnahme
+
+- Furtplünderer und Madenmutter kündigen sich an und zeigen im offenen Kampf ihre Lebensleiste. Die Kampfmusik wird beim Kontakt ein- und beim Rückzug ausgeblendet. Die Lebensleiste wird beim Rückzug jetzt ebenfalls ausgeblendet. In beiden Gebieten führt der Wiederbelebungsbutton zum aktivierten Schrein zurück.
+- Der Furtplünderer startet auf begehbarem Boden mit 620 Leben und 260 Haltung. Bei der Madenmutter landeten beide Hälften und sechs ausgespuckte Maden im Test am Hindernis auf begehbarem Boden. Die Belohnung wurde erst nach dem Sieg über beide Hälften vergeben.
+- Der Wegfinder erreicht die Eingänge der Schilfwache, des Todes und des Wurzelwächters. Beim Betreten startet der jeweilige Kampf. Die Bossstarts waren frei und weder Truhen noch Interaktionspunkte lagen in den Arenawänden.
+- Die Schilfwache lief in der Stichprobe heran und bewegte sich in der Erholung seitlich, ohne die Arenawand zu betreten. Für die beobachteten Angriffe gab es begehbare Ausweichpositionen.
+- Die Brandbombe ließ im Test in der Aschenwacht das Ziel hinter der Mauer unversehrt.
+- Der Spieltest-Runner protokollierte `stuck` beim sechsten Tod im selben Gebiet und beim fünfzehnten Tod insgesamt.
