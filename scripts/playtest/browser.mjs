@@ -39,7 +39,7 @@ async function serveGame(build) {
   return { server, url: 'http://127.0.0.1:' + server.address().port + '/game.html' };
 }
 
-export async function openBrowser({ width, height, binary, noSandbox, build = false, forceSoftwareWebGL = false, commandTimeout = 12000 }) {
+export async function openBrowser({ width, height, binary, noSandbox, build = false, forceSoftwareWebGL = false, commandTimeout = 25000 }) {
   const { server, url } = await serveGame(build);
   const profile = await mkdtemp(join(tmpdir(), 'codesoul-playtest-'));
   const flags = ['--headless', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
@@ -128,9 +128,14 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
   }
   return {
     async page({ search = '', disableWebGL = false } = {}) {
-      const { browserContextId } = await send('Target.createBrowserContext');
+      const context = await send('Target.createBrowserContext').catch(() => null);
+      const browserContextId = context?.browserContextId;
+      let targetId;
+      const dispose = () => browserContextId
+        ? send('Target.disposeBrowserContext', { browserContextId })
+        : targetId ? send('Target.closeTarget', { targetId }) : Promise.resolve();
       try {
-        const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId }));
         const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
         const call = (method, params) => send(method, params, sessionId);
         const errors = [];
@@ -145,6 +150,8 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
         };
         await call('Runtime.enable');
         await call('Page.enable');
+        if (!browserContextId)
+          await call('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'all' });
         await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
         if (disableWebGL) await call('Page.addScriptToEvaluateOnNewDocument', { source: `
           const getContext = HTMLCanvasElement.prototype.getContext;
@@ -198,11 +205,11 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
           },
           async close() {
             pages.delete(sessionId);
-            await send('Target.disposeBrowserContext', { browserContextId });
+            await dispose();
           }
         };
       } catch (error) {
-        await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+        await dispose().catch(() => {});
         throw error;
       }
     },
