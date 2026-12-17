@@ -97,6 +97,34 @@ Der neue Gebietsaufbau.
 - Danach animierte Figuren, Gegner, Bosse und Dorfbewohner. Hut und Umhang des Spielers bleiben animiert.
 - Aussehen beibehalten, Canvas2D-Fallback behalten. FPS vorher und nachher im Commit nennen.
 
+### 7. Das Loch (geheime Unterwelt)
+- **Eingang:**
+  - Ein kleines, unscheinbares Erdloch versteckt im hohen Gras der Mooswiese. Es lässt sich erst benutzen, wenn der Wurzelwächter besiegt ist, vorher steht „Zu eng“.
+  - Interaktion zeigt ein kleines Live-Bild (Bild im Bild) der Wiese ringsum mit dem Loch in der Mitte, Text „Loch“.
+  - Kurz darauf zoomt die Kamera ins Loch, als würde man hineingetreten (kurzer Ruck von hinten).
+  - Dann der Fall: dunkler Schacht, Erdbrocken und Wurzeln fliegen nach oben, harte Landung mit Staub.
+- **Unterwelt „Die Tiefe“:** eigene Ebene mit 4 Gebieten, linear:
+  1. Wurzelstollen
+  2. Pilzgrotte mit leuchtenden Pilzen als Lichtquelle
+  3. Knochengrube
+  4. Hallen des Hirten mit Boss
+- **Eigene Gegner, nur dort:**
+  - Gräber (taucht in den Boden ab und springt unter dem Spieler hoch)
+  - Pilzling (Sporenwolke, verlangsamt)
+  - Höhlenfledermäuse (Schwarm)
+  - Knochenkriecher (zerfällt und setzt sich wieder zusammen, wenn man ihn nicht schnell erledigt)
+- **Boss „Der Hirte der Tiefe“:**
+  - Beschwört selbst Diener, Phase 2 mit mehr Dienern.
+  - Droppt garantiert die „Beschwörerrobe“.
+- **Beschwörerrobe:**
+  - Neues Rüstungsteil (Körper), Rüstungsbonus „Beschwörer: +2 Begleiter“.
+  - Die Begleiter sind ein Irrlicht (Fernangriff) und ein Knochenhund (Nahkampf), zusätzlich zum Kohlenfuchs.
+  - Sie respawnen nach dem Tod an der nächsten Rast.
+- Rückweg: Wurzelaufzug am Ende von Gebiet 4 zurück zum Loch, danach Abkürzung zwischen Loch und Gebiet 4.
+- Fundstufe der Tiefe etwa wie Akt 2. Werte in BALANCING.md.
+- Playtest-Bot findet das Loch, spielt die Tiefe durch, besiegt den Hirten und rüstet die Robe aus.
+- Spielstand-Migration: neue Gebiete, Boss-Status, Robe.
+
 ## Absicherung bei jeder Änderung
 
 - Playtest-Bot:
@@ -121,4 +149,5 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Hirte der Tiefe, Beschwörerrobe (+2 Begleiter).
 - 2026-12-17: Hüte und Umhänge (wearables.js), Hut- und Umhangladen, Dorfbewohner, Shop-Waren, neue Weltkarte.
