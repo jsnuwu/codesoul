@@ -686,7 +686,7 @@ export const bossIndex=Object.fromEntries([
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
 export const bossPacing={
-  'ford-raider':{life:1.9,posture:295},
+  'ford-raider':{life:1.3,posture:260},
   'archive-keeper':{life:1.24,posture:280},
   'root-watcher':{life:1.3,posture:290,damage:.84},
   founder:{life:1.45,posture:310},

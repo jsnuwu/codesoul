@@ -57,13 +57,20 @@ export async function runPlaytestFrame(game,token,mode){
     await playKeys(['Escape'],60);
 
     let plan=createPlaytestPlan({mode}),state=observe(),deaths=0;
+    const deathsByArea={};
     event('start',{state});
     for(let turn=0;turn<9000;turn++){
       if(!state.active){
         state=await advance(850);
         if(!state.result || state.active) break;
         event('death',{state});
-        if(++deaths>=3) break;
+        deaths++;
+        const place=state.area??'unbekannt';
+        deathsByArea[place]=(deathsByArea[place]??0)+1;
+        if(deathsByArea[place]>=6 || deaths>=15){
+          event('stuck',{message:`${deathsByArea[place]} Tode hier, ${deaths} insgesamt`,reason:'Lauf nach zu vielen Toden beendet',region:state.region,state});
+          break;
+        }
         click('#result .primary');
         state=await advance(170);
         plan=createPlaytestPlan({mode,survey:plan.survey});

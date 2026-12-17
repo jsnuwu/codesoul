@@ -60,6 +60,10 @@ Der neue Gebietsaufbau.
 - Behoben, im Browser noch einmal gegenprüfen:
   - Madenmutter-Hälften und gespuckte Maden landen nur noch innerhalb der Arena (`splitPoint` und `safeLanding` in depth-combat.js).
   - Brandbomben explodieren vor der Wand statt darin und treffen nur Gegner mit freier Linie (`openLine` in combat.js).
+- Spieltest-Agent brach nach 3 Toden am Furtplünderer ab:
+  - Der Furtplünderer hatte durch Faktor 2.55 × 1.9 rund 900 Leben gegen Startausrüstung. bossPacing ist jetzt auf life 1.3 und posture 260 gesenkt.
+  - Der Agent bricht erst nach 6 Toden im selben Gebiet oder 15 insgesamt ab, mit „stuck“-Ereignis im Bericht.
+  - Bei der nächsten Messung prüfen, ob 60–90 s erreicht werden, ohne dass der Agent mehr als zweimal stirbt.
 - Der Lauf wurde wegen des Nutzungslimits abgebrochen. Die regulären Spielläufe danach erneut starten.
 
 ### Bosszeiten und vollständiger Playtest
