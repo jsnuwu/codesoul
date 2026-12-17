@@ -35,3 +35,9 @@ Empfohlen: mittleres Modell, Aufwand normal.
 ## Fertig, wenn
 
 Man in der Furt ahnungslos Richtung Schilfarchiv läuft, der Grashüpfer vor der Tür aus dem Boden bricht, beide Türen bis zum Sieg zu sind und der Agent den Kampf schafft.
+
+## Abnahme
+
+Im Browser geprüft wurden der Auslöser auf der Straße, beide kollidierenden Dornensperren, die sichere Auftauchphase, die Rast während des Überfalls, der Neustart am Furt-Schrein nach einem Tod und der offene Weg nach dem Sieg. Alte Spielstände mit besiegtem Furtplünderer lösen den Überfall nicht erneut aus. Die Karrenspur bleibt untersuchbar, und Maras Warenballen bleiben nach dem Sieg abholbar. Bei reduzierter Bewegung bleibt die Kamera ruhig.
+
+Der Spieltest-Agent hat den Überfall vom Spielstart aus ausgelöst, den Boss besiegt und ist weiter ins Schilfarchiv gelaufen. Mit leerem Heiltrankvorrat und niedrigem Leben wählte er im gezielten Browserfall den Rückzug zum Furt-Schrein.

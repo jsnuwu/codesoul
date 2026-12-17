@@ -254,7 +254,7 @@ export class TerrainRenderer {
     ctx.globalAlpha=alpha;
   }
 
-  outcrop(x, y, z, rx, ry, height, seed) {
+  outcrop(x, y, z, rx, ry, height, seed, palette) {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
     const count=height>.72?11:8;
@@ -269,8 +269,8 @@ export class TerrainRenderer {
     }
     const facets=[];
     const basalt=game.area().id==='gorge';
-    const shades=basalt?['#23272f','#30343c','#3d4149','#50545c','#64636b']:
-      ['#343b42','#444d53','#586267','#707875','#858884'];
+    const shades=palette??(basalt?['#23272f','#30343c','#3d4149','#50545c','#64636b']:
+      ['#343b42','#444d53','#586267','#707875','#858884']);
     for(let band=0;band<2;band++){
       for(let i=0;i<count;i++){
         const n=(i+1)%count;
@@ -681,6 +681,20 @@ export class TerrainRenderer {
       const spread=.17+lift*.2;
       sceneRenderer.glyph(echo.x+Math.cos(angle)*spread,echo.y+Math.sin(angle)*spread,
         z+.07+lift*.49,i+3,lift<.7?'#ffc9a2':'#9e655d',Math.max(9,sceneRenderer.scale*.2));
+    }
+  }
+
+  fordBramble(exit, height) {
+    if(height<=0) return;
+    const {sceneRenderer,world}=this.game;
+    const z=world.groundHeight(exit.x,exit.y);
+    for(let i=0;i<11;i++){
+      const side=(i-5)*.24;
+      const at=(u,depth,h)=>sceneRenderer.project(exit.x+depth*exit.dx,exit.y+u*exit.dx,z+h*height);
+      sceneRenderer.polygon([at(side-.19,-.25,0),at(side+.18,-.21,0),
+        at(side+.08,.08,1.05+i%3*.24),at(side-.08,.21,.65)],i%2?'#576747':'#45523b');
+      sceneRenderer.polygon([at(side-.11,-.25,.25),at(side+.12,-.20,.20),
+        at(side+(i%2?.28:-.3),-.16,.75),at(side+.03,-.21,.48)],i%2?'#85916a':'#6e7c56');
     }
   }
 

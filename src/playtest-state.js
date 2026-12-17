@@ -1,4 +1,4 @@
-import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, potionLimit, forgedWeapon, weapons, bossIndex, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, potionLimit, forgedWeapon, weapons, bossIndex, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordAmbushTiming, fordMillSluice } from './data.js';
 import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
@@ -149,6 +149,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     .map(foe=>Math.ceil(Math.round(foe.hp*1.26)/Math.max(1,effectiveDamage)));
   const room=world.arena();
   const bossId=world.arenaFight??world.openFight;
+  const fordApproach=world.fordApproach();
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
   const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
@@ -232,6 +233,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     bossFight:bossId?{id:bossId,boss:bossIndex[bossId]?.foe.name??bossId}:null,
+    fordApproach:fordApproach?{...target(fordApproach,.32),id:'ford-approach'}:null,
+    fordEmerging:Boolean(world.fordAmbush && game.time-world.fordAmbush.started<fordAmbushTiming.ready),
     finaleFading:game.combat.eyeFinale.stage==='fade',
     danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
@@ -242,7 +245,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       cooldown:game.combat.cooldowns[secret.ability]}:null,
     nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),
       bossRest:Boolean(world.nearbyRestStone()),echo:Boolean(world.nearbyEcho())},
-    foes:game.foes.filter(foe=>foe.hp>0 && world.sameCombatSpace(foe) && visible(foe,9))
+    foes:game.foes.filter(foe=>foe.hp>0 && !foe.emerging && world.sameCombatSpace(foe) && visible(foe,9))
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,

@@ -17,7 +17,7 @@ import { WorldScenery } from "./world-art.js";
 import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser, drawDragonIce } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
-import { trophyHallBounds, enemyMoves, mapRadius, areas, glyphs, fordReflection, casinoHall } from "./data.js";
+import { trophyHallBounds, enemyMoves, mapRadius, areas, glyphs, fordReflection, fordAmbushTiming, courierCaptain, casinoHall } from "./data.js";
 import { clamp, facing } from "./math.js";
 const quietScare=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 import { drawStoneShard, shardHeight } from "./debris-art.js";
@@ -270,7 +270,8 @@ export class SceneRenderer {
   project(x, y, z=0) {
     const sceneRenderer = this;
     const u=x-sceneRenderer.camera[0], v=y-sceneRenderer.camera[1];
-    return [sceneRenderer.width/2+(u-v)*sceneRenderer.scale*.866,sceneRenderer.height*.52+(u+v)*sceneRenderer.scale*.46-(z-sceneRenderer.cameraLift)*sceneRenderer.scale];
+    return [sceneRenderer.width/2+(u-v)*sceneRenderer.scale*.866+(sceneRenderer.fordShake??0),
+      sceneRenderer.height*.52+(u+v)*sceneRenderer.scale*.46-(z-sceneRenderer.cameraLift)*sceneRenderer.scale];
   }
 
   polygon(points, color) {
@@ -434,6 +435,42 @@ export class SceneRenderer {
     display.restore();
   }
 
+  drawFordBreach(age,quiet){
+    const {game,ctx,scale}=this;
+    const {x,y}=courierCaptain,{world,terrain}=game,{burst,land}=fordAmbushTiming;
+    const ground=world.groundHeight(x,y);
+    const mound=clamp(age/burst,0,1)*clamp(1-(age-burst)/.19,0,1);
+    if(mound>.02) terrain.outcrop(x,y,ground,.85,.67,.09+.49*mound,6,
+      ['#393129','#4c4031','#61513d','#786246','#98815c']);
+    if(age<burst) return;
+    const t=age-burst;
+    const visibility=this.worldReveal.visibility(x,y);
+    if(visibility<.025) return;
+    ctx.save();
+    ctx.globalAlpha=visibility*clamp(1-t/.96,0,1);
+    const drift=quiet?.38:t;
+    for(let i=0;i<(quiet?3:9);i++){
+      const direction=i*2.399;
+      const spread=.24+drift*(.72+(i%4)*.31);
+      const u=x+Math.cos(direction)*spread,v=y+Math.sin(direction)*spread;
+      const height=shardHeight(drift,.11,2+(i%4)*.54,10,.68);
+      drawStoneShard(this,u,v,world.groundHeight(u,v)+height+.06,.065+i%3*.045,direction+drift*4,drift*6,
+        ['#a48960','#806648','#533d2c']);
+    }
+    const dust=clamp((age-land)/.48,0,1);
+    if(dust>0 && dust<1){
+      const [px,py]=this.project(x,y,ground+.22);
+      const radius=scale*(quiet?1.18:.93+.73*dust);
+      const haze=ctx.createRadialGradient(px,py,0,px,py,radius);
+      haze.addColorStop(0,'#b0986a99');
+      haze.addColorStop(1,'#b0986a00');
+      ctx.globalAlpha=visibility*(1-dust);
+      ctx.fillStyle=haze;
+      ctx.fillRect(px-radius,py-radius,radius*2,radius*2);
+    }
+    ctx.restore();
+  }
+
   drawBossDeaths(){
     const {game,ctx,scale}=this;
     for(const death of game.combat.bossDeaths){
@@ -564,6 +601,10 @@ export class SceneRenderer {
     const world = game.world;
     const typography = game.typography;
     const ui = game.ui;
+    const fordAmbush=world.fordAmbush;
+    const fordAge=fordAmbush?game.time-fordAmbush.started:Infinity;
+    const quietFord=quietScare?.matches;
+    this.fordShake=quietFord?0:Math.sin(game.time*72)*5*clamp(1-fordAge/.65,0,1);
     const ratio=Math.min(devicePixelRatio||1,1.35,1440/width,980/height);
     const pixelWidth=Math.max(1,Math.round(width*ratio)),pixelHeight=Math.max(1,Math.round(height*ratio));
     sceneRenderer.width=width;
@@ -654,6 +695,7 @@ export class SceneRenderer {
     for(const guard of patrol) if(this.worldReveal.visibility(guard.x,guard.y)>.16)
       terrain.lampPool(guard.x,guard.y,1.26);
     if(!voided) terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
+    if(fordAge<1.44) this.drawFordBreach(fordAge,quietFord);
     for(const foe of shownFoes){
       if(foe.frostField) drawDragonIce(game,foe.frostField);
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
@@ -720,9 +762,16 @@ export class SceneRenderer {
         if(echo.xp) terrain.drawEcho(echo);
         if(echo.coins) this.shopArt.droppedCoins(echo,{amount:echo.coins});
       }}]:[]),
-      ...world.exits().filter(exit=>exit.shortcut||exit.gate||exit.finalGate).map(exit=>({...exit,
-        draw:()=>exit.shaft||exit.finalGate?this.landscapes.shaftHatch(exit):
-          exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
+      ...world.exits().filter(exit=>exit.shortcut||exit.gate||exit.finalGate||exit.fordAmbush).map(exit=>({...exit,
+        draw:()=>{
+          if(exit.shaft||exit.finalGate) this.landscapes.shaftHatch(exit);
+          else if(exit.eyeGate) drawEyeGate(game,exit);
+          else if(!exit.fordAmbush || exit.gate) terrain.sluice(exit,world.isShortcutLocked(exit) && !world.fordGateClosed(exit));
+          if(exit.fordAmbush && fordAmbush){
+            const height=fordAmbush.opened===null?clamp(fordAge/.28,0,1):clamp(1-(game.time-fordAmbush.opened)/.52,0,1);
+            terrain.fordBramble(exit,quietFord?Number(fordAmbush.opened===null):height);
+          }
+        }})),
       ...(!world.memory?[{...shrine,draw:()=>terrain.shrine(shrine,game.profile.shrines.includes(game.area().id))}]:[]),
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
@@ -784,6 +833,11 @@ export class SceneRenderer {
         drawWard(game,true);
       }
       else if(item.draw) item.draw();
+      else if(item.emerging){
+        const {burst,land}=fordAmbushTiming;
+        const lift=quietFord?0:Math.sin(Math.PI*clamp((fordAge-burst)/(land-burst),0,1))*1.28;
+        models.drawCrawler({...item,elevation:item.elevation+lift});
+      }
       else if(item.eyeFinale){}
       else if(isDepthFoe(item)) drawDepthFoe(this.depthArt,item);
       else if(item.ambush===true){}

@@ -334,7 +334,15 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(!dangerous && state.pet?.hp>0 && state.pet.hp<state.pet.maxHp*.62 && state.stock.heal>1 &&
      !healNeeded && playtestDistance(player,state.pet)<2.25)
     return playtestPress('Kohlenfuchs mit Heiltrank versorgen',['g'],350);
-  if(nearest && (threat || dangerous || gap<tuning.engage || arena?.inside || strategy==='kämpfen' && gap<5.2))
+  if(state.area==='ford' && state.bossFight && healNeeded && !state.stock.heal && !state.danger &&
+     !threat && shrine.navigation.reachable){
+    if(!state.nearby.shrine)
+      return playtestMove(state,shrine,plan,'Ohne Heiltrank zum Furt-Schrein zurückziehen',{keys:['Shift'],ms:200});
+    if(ranked.every(foe=>!foe.ready || playtestDistance(player,foe)>=3.2))
+      return playtestPress('Während des Überfalls am Furt-Schrein rasten',['e'],155,'shrine');
+  }
+  if(nearest && (threat || dangerous || gap<tuning.engage || arena?.inside || state.area==='ford' && state.bossFight ||
+     strategy==='kämpfen' && gap<5.2))
     return playtestCombat(state,plan,nearest,threat);
   if(state.points>0 && plan.skillsBlocked!==state.points) return playtestPress('Talentbaum öffnen',['k']);
   if((state.upgrades.armor.length || state.upgrades.weapon!==weapon.id || plan.mode==='explore' &&
@@ -396,6 +404,10 @@ export function chooseAction(state,plan,strategy='weiter'){
       chest?state.nearby.chest===candidate.id:state.nearby.site===candidate.id,chest?'loot':'talk');
     if(action) return action;
   }
+
+  if(state.fordEmerging) return playtestWaitAction('Den Bodenausbruch abwarten',130);
+  const fordApproach=playtestTarget(state,plan,state.fordApproach,'Straße zum Schilfarchiv folgen',false,'explore');
+  if(fordApproach) return fordApproach;
 
   if(arena && !arena.inside && state.bossRest && (!state.bossRest.active ||
     state.healingReserve>0 && state.stock.heal<state.healingLimit || player.hp<player.hpMax*.85 || state.pet?.hp===0)){

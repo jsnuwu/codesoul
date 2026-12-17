@@ -1,4 +1,4 @@
-import { trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, fordAmbushTiming, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -30,6 +30,7 @@ export class World {
     this.arenaFight=null;
     this.openFight=null;
     this.openSeen=new Set();
+    this.fordAmbush=null;
     this.arenaEntered=null;
     this.restKindled=null;
     this.game.lockedTarget=null;
@@ -106,7 +107,8 @@ export class World {
     const room=this.arena();
     if(this.memory) return;
     if(!room){
-      const near=game.foes.find(foe=>foe.boss && foe.hp>0 && foe.alert && distance(foe,game.player)<7);
+      const emerged=this.updateFordAmbush();
+      const near=emerged??game.foes.find(foe=>foe.boss && foe.hp>0 && foe.alert && distance(foe,game.player)<7);
       if(near && this.openFight!==near.bossId){
         this.openFight=near.bossId;
         if(!this.openSeen.has(near.bossId)){
@@ -206,7 +208,7 @@ export class World {
   isShortcutLocked(exit) {
     const {profile}=this.game;
     const opened=exit.shortcut && profile.shortcuts.includes(exit.shortcut);
-    return !this.canAccessArea(areas[exit.index].id) ||
+    return this.fordGateClosed(exit) || !this.canAccessArea(areas[exit.index].id) ||
       Boolean(exit.actTwoGate && !this.canAccessArea('sanctum') ||
         exit.boss && !opened && !profile.defeatedBosses.includes(exit.boss) ||
         exit.shortcut && !opened ||
@@ -214,10 +216,12 @@ export class World {
   }
 
   gateName(exit) {
+    if(this.fordGateClosed(exit)) return 'Versperrter Weg';
     return exit.gate||'Schleusentor';
   }
 
   exitPrompt(exit) {
+    if(this.fordGateClosed(exit)) return 'Der Weg ist versperrt';
     if(exit.actTwoGate && this.isShortcutLocked(exit) || !this.canAccessArea(areas[exit.index].id))
       return '[E] Siegel zum Spinnenhain prüfen';
     if(exit.door) return '[E] '+exit.label;
@@ -240,6 +244,10 @@ export class World {
       return;
     }
     const {game}=this;
+    if(this.fordGateClosed(exit)){
+      game.ui.notify('Der Weg ist versperrt · Besiege den Furtplünderer');
+      return;
+    }
     if(exit.actTwoGate || !this.canAccessArea(areas[exit.index].id)){
       const missing=this.eyePrerequisites();
       const detail=[
@@ -484,7 +492,6 @@ export class World {
     }
     if(site.delivery==='tracks' && profile.delivery==='search'){
       profile.delivery='trace';
-      this.spawnCourier();
       game.saveProfile();
     }
     if(site.delivery==='crate' && profile.delivery==='trace'){
@@ -622,12 +629,51 @@ export class World {
     game.foes.push(this.spawnFoe(foe,.85));
   }
 
-  spawnCourier(){
+  fordApproach(){
+    if(this.memory || this.game.area().id!=='ford' || this.fordAmbush ||
+       this.game.profile.defeatedBosses.includes(courierCaptain.bossId)) return null;
+    const gate=this.exits().find(exit=>exit.fordAmbush && exit.dx>0);
+    return {x:gate.x-9,y:gate.y,gate};
+  }
+
+  fordGateClosed(exit){
+    return Boolean(exit.fordAmbush && this.fordAmbush && this.fordAmbush.opened===null);
+  }
+
+  updateFordAmbush(){
     const {game}=this;
-    if(game.area().id!=='ford' ||
-       game.profile.defeatedBosses.includes(courierCaptain.bossId) ||
-       game.foes.some(foe=>foe.bossId===courierCaptain.bossId)) return;
-    game.foes.push(this.spawnFoe(courierCaptain,.85));
+    if(game.area().id!=='ford') return;
+    if(!this.fordAmbush){
+      const approach=this.fordApproach();
+      if(!approach || distance(game.player,approach.gate)>=10 ||
+         Math.abs(game.player.y-approach.y)>2.35) return;
+      this.fordAmbush={started:game.time,opened:null,foe:null};
+      game.profile.checkpoint='ford';
+      game.profile.bossRest=null;
+      game.saveProfile();
+      game.audio.play('arenaGate');
+      game.audio.playAt('rootCharge',courierCaptain,12);
+    }
+    const ambush=this.fordAmbush;
+    const age=game.time-ambush.started;
+    if(!ambush.foe && age>=fordAmbushTiming.burst){
+      ambush.foe=this.spawnFoe(courierCaptain,.64);
+      ambush.foe.emerging=true;
+      game.foes.push(ambush.foe);
+      game.audio.playAt('rootSlam',ambush.foe,12);
+    }
+    if(ambush.foe?.emerging && age>=fordAmbushTiming.ready){
+      ambush.foe.emerging=false;
+      ambush.foe.alert=true;
+      game.audio.playAt('rush',ambush.foe,12);
+      return ambush.foe;
+    }
+  }
+
+  openFordGates(){
+    if(!this.fordAmbush || this.fordAmbush.opened!==null) return;
+    this.fordAmbush.opened=this.game.time;
+    this.game.audio.play('arenaGateOpen');
   }
 
   deliver(action,site){
@@ -1029,7 +1075,6 @@ export class World {
     game.foes=world.visited.get(game.area().id)||
       encounter.filter(foe=>!foe.requiresDiscovery && (foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared))
         .map((foe,i)=>this.spawnFoe(foe,.75+i*.2));
-    this.spawnCourier();
     this.spawnReaper();
     ui.updateEncounterBar();
   }
@@ -1189,6 +1234,10 @@ export class World {
       game.ui.notify('Der Rastschrein ist erst außer Gefahr verfügbar');
       return;
     }
+    if(this.fordAmbush?.opened===null){
+      game.ui.notify('Die Schnellreise ist während des Überfalls versperrt');
+      return;
+    }
     if(!game.profile.shrines.includes(game.area().id)){
       game.ui.notify('Aktiviere diesen Rastschrein zuerst mit E');
       return;
@@ -1199,7 +1248,7 @@ export class World {
   shrineTravel(index){
     const {game}=this;
     const destination=areas[index];
-    if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() ||
+    if(game.ui.menuType!=='shrine' || !this.nearbyShrine() || !this.shrineSafe() || this.fordAmbush?.opened===null ||
        !destination || destination===game.area() || !this.canAccessArea(destination.id) ||
        !game.profile.shrines.includes(destination.id)) return false;
     return this.arriveAtShrine(index,'Am Rastschrein angekommen');
@@ -1224,7 +1273,7 @@ export class World {
     const original=bossIndex[id];
     const gear=profile.bossMemories[id];
     if(ui.menuType!=='shrine' || !original || !profile.defeatedBosses.includes(id) ||
-       !this.nearbyShrine() || !this.shrineSafe() || firstGear && !gear) return false;
+       !this.nearbyShrine() || !this.shrineSafe() || this.fordAmbush?.opened===null || firstGear && !gear) return false;
     game.saveProfile();
     const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
       eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,
@@ -1394,6 +1443,8 @@ export class World {
   blocked(x, y) {
     const game = this.game;
     const area=game.area();
+    if(this.fordAmbush?.opened===null && routes[game.profile.area].some(exit=>
+      exit.fordAmbush && Math.abs(x-exit.x)<.22 && Math.abs(y-exit.y)<1.32)) return true;
     if(game.combat?.eyeFinale?.covers()) return this.arenaWall(x,y);
     if(this.arenaWall(x,y)) return true;
     if(area.id==='trophyhall'){

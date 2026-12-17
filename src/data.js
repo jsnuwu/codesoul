@@ -311,7 +311,8 @@ export const endings={
   release:{name:'Die erste dunkle Nacht',duration:2.90,action:'Das Restlicht freigeben',
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
-export const courierCaptain={x:11.2,y:-11.0,hp:187,damage:20,speed:2.55,kind:'stalker',
+export const fordAmbushTiming={burst:.38,land:.96,ready:1.08};
+export const courierCaptain={x:9.15,y:1.8,hp:187,damage:20,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
 export const rollDuration = .46;
@@ -743,8 +744,8 @@ function connect(from,fromExit,to,toExit){
   routes[areas.findIndex(area=>area.id===from)].push(exitFor(to,...fromExit));
   routes[areas.findIndex(area=>area.id===to)].push(exitFor(from,...toExit));
 }
-connect('meadow',['east',.55],'ford',['west',.55]);
-connect('ford',['east',1.8,{boss:'ford-raider',gate:'Weg zum Schilfarchiv'}],'archive',['west',1.8]);
+connect('meadow',['east',.55],'ford',['west',.55,{fordAmbush:true}]);
+connect('ford',['east',1.8,{fordAmbush:true,boss:'ford-raider',gate:'Weg zum Schilfarchiv'}],'archive',['west',1.8]);
 connect('archive',['east',-1.6,{boss:'archive-keeper',gate:'Weg zum Wurzelgewölbe'}],'roots',['west',.42]);
 connect('roots',['east',-.6,{boss:'root-watcher',gate:'Weg nach Kesselstadt'}],'kessel',['west',.55]);
 connect('kessel',['north',.4,{shaft:true,label:'Zur Versunkenen Zisterne'}],'cistern',

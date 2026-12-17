@@ -490,7 +490,7 @@ export class Combat {
     const flight=actor.kind==='dragon' && actor.intent?.kind==='frostDive' && actor.intent.age/actor.intent.duration;
     if(flight>.06 && flight<.94) return;
     if(actor.kind==='sluicewarden' && (actor.rise??1)<.55) return;
-    if(actor.ambush || actor.eyeFinale && actor.hop) return;
+    if(actor.emerging || actor.ambush || actor.eyeFinale && actor.hop) return;
     if(actor.eyeFinale?.startsWith('hand') && !actor.opened){
       damage=Math.max(1,Math.round(damage*.48));
       color='#d5bc8c';
@@ -602,6 +602,7 @@ export class Combat {
         if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId) &&
            !game.foes.some(actor=>actor.bossId===foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
+          if(foe.bossId==='ford-raider') game.world.openFordGates();
           const timing=game.profile.runTiming;
           if(foe.bossId==='eye-keeper' && timing && timing.finish===null)
             timing.finish=Math.max(timing.start,Date.now());
@@ -635,7 +636,8 @@ export class Combat {
       })));
       ui.updateEncounterBar();
     }
-    if(!game.area().safe && !game.foes.length && !game.profile.runCleared.includes(game.area().id)){
+    if(!game.area().safe && !game.foes.length && !game.world.fordApproach() &&
+       game.world.fordAmbush?.opened!==null && !game.profile.runCleared.includes(game.area().id)){
       game.profile.runCleared.push(game.area().id);
       const firstClear=!game.profile.cleared.includes(game.area().id);
       if(firstClear){
@@ -819,7 +821,7 @@ export class Combat {
   updateFoe(foe, dt) {
     const game = this.game;
     const world = game.world;
-    if(!world.sameCombatSpace(foe)) return;
+    if(foe.emerging || !world.sameCombatSpace(foe)) return;
     if(foe.ambush===true){
       if(game.player.hp>0 && distance(foe,game.player)<2.7 && game.time-(game.lastScare??-99)>5){
         const a=facing(game.player,foe);
