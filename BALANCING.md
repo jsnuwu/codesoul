@@ -16,9 +16,9 @@ Schrein und Herzkammer sind eigene Gebiete. Der Schrein nutzt Silber als Funddec
 
 - Höchstens eine reguläre Waffentruhe je Gebiet. Andere Truhen enthalten Taler, Material, Vorräte oder Rüstung.
 - Normale Gegner hinterlassen Taler und gelegentlich Splitter. Elitegegner und Veteranen geben sicher Splitter und können eine Rune hinterlassen. Bossmaterial erhält man einmal je Boss.
-- Der Verkauf gibt 30 % des Kaufpreises, abgerundet. Duplikate ergeben denselben Talerwert und Splitter. Die zwölf Plätze gelten für neue Funde und Käufe. Ältere Spielstände behalten ihre unterschiedlichen Waffen, auch wenn sie bereits mehr als zwölf besitzen.
+- Der Verkauf gibt 30 % des Kaufpreises, abgerundet. Duplikate ergeben denselben Talerwert und Splitter. Bei zwölf belegten Plätzen werden neue Funde zurückgelegt. Nach Verkauf oder Zerlegen kann man sie aus dem Waffenmenü übernehmen. Käufe brauchen einen freien Platz. Ältere Spielstände behalten ihre unterschiedlichen Waffen, auch wenn sie bereits mehr als zwölf besitzen.
 - Beim Schmied lassen sich Waffen zerlegen. Ein Transfer verschiebt die Hälfte der Quellstufen für 25 Taler pro übertragener Stufe. Das aktuelle Aufwertungslimit gilt auch für die Zielwaffe.
-- Der Automat gibt Taler, Material oder Tränke. Erst nach dem Koloss können 2 % der Drehungen eine noch fehlende schwarze Standardwaffe abwerfen. Dafür muss ein Waffenplatz frei sein.
+- Der Automat gibt Taler, Material oder Tränke. Erst nach dem Koloss können 2 % der Drehungen eine noch fehlende schwarze Standardwaffe abwerfen.
 
 | Abschnitt | Angestrebte Einnahmen je Gebiet | Typische Ausgaben |
 | --- | ---: | --- |

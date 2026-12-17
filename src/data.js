@@ -493,7 +493,7 @@ export const areas = [
         text:'Mara handelt mit Reisebedarf und kauft gebrauchte Ausrüstung.',
         afterEye:'„Die roten Zeichen sind fort. Heute lasse ich die Fenster offen.“'},
       {id:'kessel-ivo',name:'Ivo · Schmiede',x:3.85,y:-1.85,npc:true,shop:'smith',
-        text:'„Bronze gibt’s bei mir. Silber liegt in Truhen. Alles Stärkere haben die Bosse.“',
+        text:'„Nach einem Bosskampf wächst mein Angebot. Splitter und Taler bringen auch deine jetzige Waffe weiter.“',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       smithYard,
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,

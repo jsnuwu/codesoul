@@ -671,10 +671,15 @@ export class World {
   grantItem(id,count){
     const {profile}=this.game;
     if(weapons[id]){
-      if(this.ownedCount(id) || profile.unlocked.length>=weaponSlots){
+      if(this.ownedCount(id) || profile.weaponOverflow.includes(id)){
         this.credit(weaponSaleValue(id)*count);
         profile.materials.shards+=weaponDismantleValue(id)*count;
         return [['coins',weaponSaleValue(id)*count],['shards',weaponDismantleValue(id)*count]];
+      }
+      if(profile.unlocked.length>=weaponSlots){
+        profile.weaponOverflow.push(id);
+        if(count>1) return [[id,1],...this.grantItem(id,count-1)];
+        return [[id,1]];
       }
       profile.unlocked.push(id);
       if(count>1) return [[id,1],...this.grantItem(id,count-1)];
@@ -688,6 +693,17 @@ export class World {
     else if(id==='sigil') profile.points+=count;
     else if(id==='coins') this.credit(count);
     return [[id,count]];
+  }
+
+  claimOverflowWeapon(id){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='bag' || profile.unlocked.length>=weaponSlots ||
+       !profile.weaponOverflow.includes(id)) return false;
+    profile.weaponOverflow=profile.weaponOverflow.filter(weapon=>weapon!==id);
+    this.grantItem(id,1);
+    game.saveProfile();
+    game.audio.play('loot');
+    return true;
   }
 
   claimBossWeapons(bossIds){
@@ -757,7 +773,7 @@ export class World {
       if(!goods || !Object.hasOwn(goods,id)) return false;
       const price=goods[id];
       if(game.profile.coins<price || (potions[id]?game.profile.stock[id]>=potionLimit(game.profile.armor):this.ownedCount(id)) ||
-         weapons[id] && game.profile.unlocked.length>=weaponSlots) return false;
+         weapons[id] && (game.profile.unlocked.length>=weaponSlots || game.profile.weaponOverflow.includes(id))) return false;
       game.profile.coins-=price;
       game.ui.revealLoot(this.grantItem(id,id==='arrows'?12:1));
       game.ui.notify(lootItemName(id)+' gekauft');
@@ -880,7 +896,7 @@ export class World {
 
   machinePrize(roll){
     const {profile}=this.game;
-    const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !this.ownedCount(id));
+    const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !this.ownedCount(id) && !profile.weaponOverflow.includes(id));
     if(profile.defeatedBosses.includes('eye-keeper') && black.length && roll>=.98)
       return {id:black[Math.floor(Math.random()*black.length)],count:1};
     return [{id:'coins',count:32},{id:'shards',count:2},{id:'heal',count:1},{id:'mana',count:1}][Math.floor(Math.random()*4)];

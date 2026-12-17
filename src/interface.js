@@ -162,7 +162,7 @@ export class GameInterface {
         const incoming=weaponDamage(forgedWeapon(id,profile.forged[id],profile.weaponLevels[id]));
         const current=weaponDamage(forgedWeapon(profile.weapon,profile.forged[profile.weapon],profile.weaponLevels[profile.weapon]));
         const compare=document.createElement('small');
-        compare.textContent=incoming+' Schaden · ausgerüstet '+current+(weapons[id].relic?' · '+weapons[id].relic.description:'');
+        compare.textContent=(this.game.profile.weaponOverflow.includes(id)?'Zurückgelegt · ':'')+incoming+' Schaden · ausgerüstet '+current+(weapons[id].relic?' · '+weapons[id].relic.description:'');
         label.append(document.createElement('br'),compare);
       }
       card.append(picture,label);
@@ -404,6 +404,23 @@ export class GameInterface {
     }
     this.menuContent.append(slots);
     const {invTab}=this;
+    if(invTab==='weapons' && profile.weaponOverflow.length){
+      const stored=document.createElement('details');
+      const label=document.createElement('summary');
+      label.textContent='Zurückgelegte Waffen · '+profile.weaponOverflow.length;
+      stored.append(label);
+      for(const id of profile.weaponOverflow){
+        const full=profile.unlocked.length>=weaponSlots;
+        const button=this.menuButton(lootItemName(id),full?'Mach zuerst einen Waffenplatz frei.':'Ins Inventar übernehmen',()=>{
+          if(world.claimOverflowWeapon(id)){
+            this.invItem=id;
+            this.showMenu('bag');
+          }
+        },{disabled:full,itemId:id});
+        stored.append(button);
+      }
+      this.menuContent.append(stored);
+    }
     if(invTab==='prints'){
       const prints=document.createElement('div');
       prints.className='inventory-prints';
@@ -707,9 +724,9 @@ export class GameInterface {
       const owned=world.ownedCount(id);
       const cost=selling?world.resale(id):goods[id];
       const status=selling?cost+' Taler erhalten':
-        !potions[id]&&owned?'Bereits im Gepäck':cost+' Taler';
+        !potions[id]&&owned?'Bereits im Gepäck':profile.weaponOverflow.includes(id)?'Bereits zurückgelegt':cost+' Taler';
       return {id,name:id==='arrows'?'12 Pfeile':lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
-        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(weapons[id] && profile.unlocked.length>=weaponSlots))};
+        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(weapons[id] && (profile.unlocked.length>=weaponSlots || profile.weaponOverflow.includes(id))))};
     });
     const trade=id=>{
       if(world.trade(merchant,id,selling)) queueMicrotask(()=>this.showMenu('merchant'));

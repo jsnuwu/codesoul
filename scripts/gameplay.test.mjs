@@ -126,6 +126,23 @@ test('Ältere Profile behalten unterschiedliche Waffen und rechnen Duplikate ein
   assert.equal(storage.read().coins,loaded.coins);
 });
 
+test('Ein volles Inventar legt eine neue Waffe zurück und zerlegt nur Duplikate',()=>{
+  const profile=defaultProfile();
+  profile.unlocked=Object.keys(weapons).filter(id=>id!=='fists').slice(0,12);
+  const world=Object.create(World.prototype);
+  world.game={profile,active:true,ui:{menuType:'bag'},audio:{play(){}},saveProfile(){}};
+  const id='reaperscythe';
+  world.grantItem(id,2);
+  assert.equal(profile.unlocked.length,12);
+  assert.deepEqual(profile.weaponOverflow,[id]);
+  assert.equal(profile.materials.shards,3);
+  assert.equal(world.claimOverflowWeapon(id),false);
+  profile.unlocked.pop();
+  assert.equal(world.claimOverflowWeapon(id),true);
+  assert.ok(profile.unlocked.includes(id));
+  assert.deepEqual(profile.weaponOverflow,[]);
+});
+
 test('Exkalibur und die Sense des Todes haben die höchsten Kampfwerte',()=>{
   const profile={...defaultProfile(),unlocked:Object.keys(weapons)};
   assert.deepEqual(playtestWeaponRanking(profile).slice(0,2).map(item=>item.id),['excalibur','reaperscythe']);

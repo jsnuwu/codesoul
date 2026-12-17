@@ -6,7 +6,7 @@ const defaultAudio={master:65,music:36,effects:75};
 export const defaultProfile = ()=>({
   playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
-  unlocked:['blade'],stock:{heal:1,focus:1,mana:0},talents:[],collected:[],cleared:[],
+  unlocked:['blade'],weaponOverflow:[],stock:{heal:1,focus:1,mana:0},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
@@ -84,7 +84,7 @@ function decodeProfile(stored){
           const value=saved.audio?.[id];
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
-        unlocked,
+        unlocked,weaponOverflow:validList(saved.weaponOverflow,weapons).filter(id=>id!=='fists' && !unlocked.includes(id)),
         stock,armor,reserve:Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.reserve?.[id],0)])),
         bossRest:Object.hasOwn(bossIndex,saved.bossRest) &&
           areas[bossIndex[saved.bossRest].index].id===saved.checkpoint?saved.bossRest:null,
