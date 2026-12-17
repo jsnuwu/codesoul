@@ -1,5 +1,5 @@
 import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
-import { foundryFooting, huntAttackHits, isHuntBoss } from './bestiary.js';
+import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -182,21 +182,19 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const founder=game.foes.find(foe=>foe.kind==='founder' && foe.hp>0 && world.sameCombatSpace(foe));
   const heated=founder?.foundryAge!==undefined;
   const banks=heated?foundryFooting(player).filter(point=>world.insideArena(point,room,.25)):[];
-  const hunter=game.foes.find(foe=>room && foe.hp>0 && isHuntBoss(foe) && world.sameCombatSpace(foe) &&
-    foe.intent && foe.intent.kind!=='frostDive' && foe.intent.duration-foe.intent.age<.90 &&
-    huntAttackHits(foe.intent,player,.18));
-  let huntDanger=null;
-  if(hunter && !banks.length){
-    const {intent}=hunter;
-    const safe=[1,1.65,2.35,3.05].flatMap(radius=>Array.from({length:12},(_,i)=>{
+  const intent=founder?.intent;
+  const remaining=intent?intent.duration-intent.age:0;
+  let founderDanger=null;
+  if(intent && remaining<.70 && !banks.length){
+    const hits=huntAttackHits(intent,player,.18);
+    const safe=hits?[1,1.65,2.35,3.05].flatMap(radius=>Array.from({length:12},(_,i)=>{
       const angle=Math.PI*i/6;
       return {x:player.x+Math.cos(angle)*radius,y:player.y+Math.sin(angle)*radius};
-    })).filter(point=>world.insideArena(point,room,.3) && !huntAttackHits(intent,point,.34) &&
-      (!heated || !foundryFooting(point).length)).slice(0,10);
-    if(safe.length) huntDanger={kind:'huntSwing',remaining:intent.duration-intent.age,
-      safe:safe.map(point=>target(point,.18)),name:intent.name};
+    })).filter(point=>world.insideArena(point,room,.3) && !huntAttackHits(intent,point,.23) &&
+      (!heated || !foundryFooting(point).length)).slice(0,8):[player];
+    if(safe.length) founderDanger={kind:'founderSwing',remaining,safe:safe.map(point=>target(point,.25))};
   }
-  const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:huntDanger;
+  const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:founderDanger;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
