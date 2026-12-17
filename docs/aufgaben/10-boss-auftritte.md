@@ -1,4 +1,4 @@
-# 9 · Eigene Auftritte für alle Bosse
+# 10 · Eigene Auftritte für alle Bosse
 
 Empfohlen: großes Modell, Aufwand normal. Pro Sitzung 2–3 Bosse, je ein Commit. Baut auf Aufgabe 5 auf, die den Furtplünderer schon so umsetzt.
 
@@ -21,6 +21,7 @@ Vor dem Auftritt macht der Boss etwas Eigenes (Leerlauf-Verhalten), damit er nic
 | Seeschlange | Wasser ruhig, nur Blasen und ein Schatten unter der Oberfläche | taucht mit großer Welle auf, richtet sich hoch auf, brüllt, Gischt fällt herab |
 | Reifschwinge | schläft eingerollt auf dem Horst, Atemwolken | hebt den Kopf, entfaltet die Flügel, steigt kurz auf und landet mit Frostwelle |
 | Der Tod | wird schon über das Grab gerufen | Hand bricht aus dem Grab, Nebel steigt auf, er zieht sich heraus und reißt die Sense hoch |
+| Spinnenkönigin | hängt unsichtbar oben im Blätterdach, nur ein wachsender Schatten am Boden | seilt sich am Faden ab und landet krachend vor dem Spieler (siehe Aufgabe 6) |
 | Madenmutter | liegt eingerollt im Madenhort, kleine Maden kriechen um sie herum | rollt sich auf, bäumt sich, reißt das Maul auf und spuckt die ersten Maden |
 | Hüter des Auges (Endboss) | Koloss reglos, Augen geschlossen | Augen öffnen sich nacheinander, die Klammerhände packen die Bühnenkante, der Koloss zieht sich hoch, Beben |
 

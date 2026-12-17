@@ -1,4 +1,4 @@
-# 8 · Neue Schlaganimationen für den Spieler
+# 9 · Neue Schlaganimationen für den Spieler
 
 Empfohlen: großes Modell, Aufwand normal. In 2–3 Sitzungen, je Waffengruppe ein Commit.
 

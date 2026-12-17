@@ -31,11 +31,12 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 3 | B · Aufbau festzurren | [Loch in die Aschenwacht verlegen](docs/aufgaben/03-loch-aschenwacht.md) | offen |
 | 4 | B · Aufbau festzurren | [Dorfbewohner nur im Dorfkern](docs/aufgaben/04-dorfbewohner.md) | offen |
 | 5 | B · Aufbau festzurren | [Furtplünderer bricht aus dem Boden, Türen zu](docs/aufgaben/05-furtpluenderer-ueberfall.md) | offen |
-| 6 | C · Balancing | [Bosszeiten messen und volle Kampagne](docs/aufgaben/06-bossmessung.md) | offen |
-| 7 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/07-pixi-statisch.md) | offen |
-| 8 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/08-schlaganimationen.md) | offen |
-| 9 | D · Optik | [Eigene Auftritte für alle Bosse](docs/aufgaben/09-boss-auftritte.md) | offen |
-| 10 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/10-pixi-animiert.md) | offen |
+| 6 | B · Aufbau festzurren | [Spinnenkönigin im Spinnenhain](docs/aufgaben/06-spinnenkoenigin.md) | offen |
+| 7 | C · Balancing | [Bosszeiten messen und volle Kampagne](docs/aufgaben/07-bossmessung.md) | offen |
+| 8 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/08-pixi-statisch.md) | offen |
+| 9 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/09-schlaganimationen.md) | offen |
+| 10 | D · Optik | [Eigene Auftritte für alle Bosse](docs/aufgaben/10-boss-auftritte.md) | offen |
+| 11 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/11-pixi-animiert.md) | offen |
 
 Neue Wünsche nach ihrer Phase einsortieren:
 - Neue Orte, Bosse und Mechaniken gehören in Phase B, also vor Balancing und Optik.
