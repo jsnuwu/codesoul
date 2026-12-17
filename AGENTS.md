@@ -55,6 +55,21 @@ Der neue Gebietsaufbau.
 
 ## Offen
 
+### Spieltest-Agent heilt sich im Bosskampf kaum
+
+- Letzter Bericht: 4 von 20 Gebieten, 2 von 7 Bossen. Die Bosse sind jetzt deutlich schwerer, das ist gewollt und bleibt so. Der Agent verliert aber vor allem, weil er sich kaum heilt.
+- Vermutete Ursachen in src/playtest-policy.js (um Zeile 276–295):
+  - Er trinkt nur, wenn kein `threat` vorliegt und entweder nichts gefährlich ist oder der Boss weiter als 2,65 weg ist und ein Konterfenster offen hat. Im Bosskampf ist fast immer etwas gefährlich, also trinkt er praktisch nie.
+  - Die Schwelle ist absolut (`hpMax - 27` bzw. `- 41`), nicht relativ. Gegen Bosstreffer von 34–47 Schaden kommt sie zu spät.
+  - Rückzug erst unter 50 % Leben, und nur einen Schritt vom Gegner weg. Schnelle Bosse holen ihn sofort ein.
+  - Er kauft Heiltränke nur nach, wenn er weniger als 2 hat (Zeile 109).
+- Gewünscht:
+  - Heilen nach Prozent (z. B. unter 55 % im Bosskampf).
+  - Gezielt in Erholungsphasen trinken, also nach einem Bossangriff in `recovery` oder per Ausweichrolle auf Abstand gehen und dann trinken.
+  - Vor jedem Boss Heiltränke bis zum Limit auffüllen und Bar-Buffs nutzen.
+  - Den Begleiter und die Rüstungs-Sets sinnvoll einsetzen.
+- Messen: Tode pro Boss vorher und nachher im Bericht ausgeben. Ziel: Er schafft die Kampagne mit wenigen Toden, ohne dass die Bosse leichter gemacht werden.
+
 ### Dorfbewohner nur im Dorf
 
 - Die Bewohner (src/village-life.js) sollen nur im Dorfkern von Kesselstadt zwischen den Häusern, am Marktplatz und vor den Läden herumlaufen, nicht quer über die ganze Karte.
@@ -128,6 +143,7 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Spieltest-Agent soll sich im Bosskampf richtig heilen (Bosse bleiben schwer).
 - 2026-12-17: Furtplünderer und Madenmutter kämpfen frei ohne Arena (bossRooms ford und depthGrubs entfernt). Neuer offener Kampf in world.js (`openFight`): Ankündigung beim ersten Kontakt, Kampfmusik solange der Boss in der Nähe ist. Im Browser prüfen: Ankündigung, Musik, Bossleiste, Teilung der Madenmutter im offenen Gelände, Agent findet und besiegt beide.
 - 2026-12-17: Arenen vergrößert: Tod 9 × 13,5 (Grab nach x 4.05 verlegt, Basaltfels aus der Arena), Wurzelwächter 10,8 × 11,2 (Käfer vor die Arena). Bossstarts mittig. Bei der nächsten Browserprüfung Wände, Tore und Agent-Navigation in den drei Arenen ansehen.
 - 2026-12-17: Dorfbewohner nur im Dorfkern von Kesselstadt, nicht über die ganze Karte und nicht in der Mooswiese.
