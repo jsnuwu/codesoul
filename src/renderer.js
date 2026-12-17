@@ -1,3 +1,4 @@
+import { drawDepthFoe, isDepthFoe } from "./depth-combat.js";
 import { villageLife } from "./village-life.js";
 import { ShopArt } from "./shop-art.js";
 import { activeBarBuff } from "./casino.js";
@@ -56,6 +57,7 @@ export class SceneRenderer {
     this.landscapes=new WorldScenery(game);
     this.venue=new VenueArt(game);
     this.shopArt=new ShopArt(game);
+    this.depthArt=new DepthArt(game);
     this.foeArt=new FoeArt(game);
     this.biome=new SpiderBiomeArt(game);
     this.basaltSprite=new Image();
@@ -565,7 +567,7 @@ export class SceneRenderer {
     const barBuff=activeBarBuff(game);
     const tipsy=quietScare?.matches?0:barBuff?.tipsy??0;
     const split=combat.riftWake;
-    let usePixi=Boolean(this.pixi && !tipsy && !split && !this.pixi.app.renderer.gl.isContextLost());
+    let usePixi=Boolean(this.pixi && !tipsy && !split && !world.holePassage && !world.holeCapture && !this.pixi.app.renderer.gl.isContextLost());
     const ground=usePixi && this.reveal()<=.12 && !combat.eyeFinale.covers()?{}:null;
     if(ground && game.area().venue) ground.shadows=[];
     this.nativeGround=ground;
@@ -580,7 +582,6 @@ export class SceneRenderer {
     }
     try {
       if(game.area().depth){
-        this.depthArt??=new DepthArt(game);
         this.depthArt.caveSky(this.ctx,width,height,{depth:game.area().depthLevel??0});
       }else{
         this.landscapes.drawSky();
@@ -649,7 +650,8 @@ export class SceneRenderer {
       }
       const tell=foe.intent??foe.burst;
       if(visibility>.12 || tell?.kind==='frostDive' && this.worldReveal.visibility(tell.x,tell.y)>.12){
-        if(isHuntBoss(foe)) drawHuntTell(game,foe);
+        if(isDepthFoe(foe) && foe.intent) this.ring(foe.intent,foe.intent.radius,'#e5a165',true);
+        else if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
     }
@@ -668,7 +670,9 @@ export class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.service && this.shopArt[site.service]?this.cachedProp(site.service,site,()=>this.shopArt[site.service](site)):site.bank?this.cachedProp('bank-counter',site,()=>this.shopArt.bankCounter(site)):site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
+        draw:()=>site.hole==='fall'?this.depthArt.holeEntrance(site,{locked:!game.profile.defeatedBosses.includes('root-watcher')}):
+          site.hole?this.cachedProp('root-lift',site,()=>this.depthArt.rootLift(site,{lift:1})):
+          site.service && this.shopArt[site.service]?this.cachedProp(site.service,site,()=>this.shopArt[site.service](site)):site.bank?this.cachedProp('bank-counter',site,()=>this.shopArt.bankCounter(site)):site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
       ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:14.1,draw:()=>{
         this.venue.casinoDoor({x:-8.6,y:14.25},{turn:-Math.PI/2});
@@ -676,6 +680,11 @@ export class SceneRenderer {
       }}]:[]),
       ...(game.area().venue?this.casinoScenery():[]),
       ...villageLife(this),
+      ...(game.area().depth?[[-5,-4],[1,5],[6,-4],[9,4],[-8,4]].map(([x,y],i)=>{
+        const spot={x,y};
+        const model=game.area().depthLevel===1?'glowShrooms':game.area().depthLevel===2?'bonePile':'stalagmite';
+        return {...spot,draw:()=>this.cachedProp(model+i,spot,()=>this.depthArt[model](spot))};
+      }):[]),
       ...(game.area().id==='webwood'?this.webScenery():[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},
         ...[{x:-3.5,y:-3.25},{x:7.7,y:-7.9},{x:8.9,y:5.7}].map(spot=>({...spot,draw:()=>{
@@ -706,6 +715,7 @@ export class SceneRenderer {
       ...(combat.companion.actor?[combat.companion.actor]:
         (game.area().sites||[]).filter(site=>!world.memory && site.companion && world.siteVisible(site)).map(site=>({...site,shadowRadius:.29,
           draw:()=>combat.companion.draw({...site,elevation:world.groundHeight(site.x,site.y)})}))),
+      ...combat.companion.summons.filter(actor=>actor.hp>0),
       ...terrain.regionalScenery(),
       this.landscapes.landmark(),
       ...this.landscapes.habitat(),
@@ -758,6 +768,7 @@ export class SceneRenderer {
       }
       else if(item.draw) item.draw();
       else if(item.eyeFinale){}
+      else if(isDepthFoe(item)) drawDepthFoe(this.depthArt,item);
       else if(item.ambush===true){}
       else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
       else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.big?1.6:1.15,
@@ -858,7 +869,8 @@ export class SceneRenderer {
         const tell=foe.intent?.kind==='frostDive'?foe.intent:foe;
         if(!world.sameCombatSpace(foe) || !this.windingUp(foe) || this.worldReveal.visibility(tell.x,tell.y)<.13) continue;
         this.ctx.globalAlpha=.72*codeWarning;
-        if(isHuntBoss(foe)) drawHuntTell(game,foe);
+        if(isDepthFoe(foe) && foe.intent) this.ring(foe.intent,foe.intent.radius,'#e5a165',true);
+        else if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
       this.ctx.globalAlpha=codeWarning;
@@ -938,6 +950,13 @@ export class SceneRenderer {
     combat.eyeEncounter.drawShelterLabels();
     sceneRenderer.drawPlayerName();
     drawPassageVeil(game);
+    if(world.holePassage){
+      const {age,duration,image}=world.holePassage;
+      const time=duration<1?age/duration*.75:age;
+      this.depthArt.holeIntro(this.display,width,height,time,{
+        paintScene:(ctx,radius)=>ctx.drawImage(image,-radius,-radius,radius*2,radius*2)
+      });
+    }
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);

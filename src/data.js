@@ -118,7 +118,7 @@ export function smithWeaponCap(defeated){
   return defeated.includes('ford-raider')?2:1;
 }
 
-export const areaWeaponCaps={meadow:1,ford:1,sanctum:5,archive:2,gorge:4,aurora:4,roots:2,kessel:2,slag:4,
+export const areaWeaponCaps={depthRoots:4,depthFungi:4,depthBones:4,depthGrubs:4,meadow:1,ford:1,sanctum:5,archive:2,gorge:4,aurora:4,roots:2,kessel:2,slag:4,
   cistern:4,sluiceworks:4,webwood:5,ashenwatch:4,heart:5,casino:5};
 
 const specialGrades={ember:2,rootmaul:4,frostfang:4,kesselrapier:2,rivethammer:2,watchshield:2,
@@ -190,6 +190,9 @@ export const weaponTiers = [
 ];
 
 export const armorItems = {
+  summonerRobe:{name:'Beschwörerrobe',slot:'body',guard:.25,colors:['#715197','#432d60','#211732'],set:'summoner'},
+  summonerHood:{name:'Beschwörerkapuze',slot:'head',guard:.15,colors:['#65448c','#3d275b','#1d142d'],set:'summoner'},
+
   starter:{name:'Flickwams',slot:'body',guard:.06,colors:['#787673','#4f4944','#35312f']},
   jackpot:{name:'Vergoldeter Schuppenpanzer',slot:'body',guard:.19,colors:['#c3a773','#887250','#5a4837']},
   woven:{set:'stamina',look:'light',name:'Wanderermantel',slot:'body',guard:.12,colors:['#68746c','#3c504b','#293b39']},
@@ -212,7 +215,8 @@ export const armorSets={
   life:{name:'Schutzwacht',bonus:'+25 maximale LP',color:'#f0b887'},
   stamina:{name:'Pfadläufer',bonus:'+30 maximale AP',color:'#a9e3b2'},
   damage:{name:'Schilfwacht',bonus:'+15 % Waffenschaden',color:'#f5a37d'},
-  stock:{name:'Feldsanität',bonus:'Bis zu 9 Tränke je Sorte',color:'#ffe2de'}
+  stock:{name:'Feldsanität',bonus:'Bis zu 9 Tränke je Sorte',color:'#ffe2de'},
+  summoner:{name:'Beschwörer',bonus:'Irrlicht und Knochenhund kämpfen an deiner Seite',color:'#cca1eb'}
 };
 
 export function activeArmorSet(armor){
@@ -344,8 +348,20 @@ export const mistBridge = {
   discovery:'gorge-mistbridge'
 };
 
+export const undergroundRegions=['depthRoots','depthFungi','depthBones','depthGrubs'];
+export const meadowHole={id:'meadow-hole',name:'Loch',x:-8.05,y:-7.9,hole:'fall'};
+export const depthLift={id:'depth-lift',name:'Wurzelaufzug',x:10.55,y:7.3,hole:'up',requiresBoss:'grub-mother'};
+const depthFoe=(kind,x,y,hp,damage,speed)=>({kind,x,y,hp,damage,speed});
+const depthArea=(id,name,depthLevel,encounter,sites=[])=>({
+  id,name,depth:true,depthLevel,underground:true,side:true,
+  entry:{x:-12.7,y:0},shrine:{x:-10,y:2.2},sites,
+  treasure:[{id:'pocket',x:-4.6,y:5.8,loot:{coins:65,shards:3,heal:1,emberstone:1}}],
+  encounter
+});
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
+    meadowHole,
+    {id:'meadow-lift',name:'Wurzelaufzug zur Tiefe',x:-9.75,y:-7.15,hole:'shortcut',requiresBoss:'grub-mother'},
     {id:'trail-sign',name:'Weg in die Versunkene Furt',x:7.95,y:.55,
       text:'Folge den Fackeln nach Osten.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
@@ -619,7 +635,22 @@ export const areas = [
       {x:5.25,y:-5.2,hp:108,damage:20,speed:1.82,kind:'shieldGuard',group:'chapel'},
       {x:8.2,y:-7.6,hp:85,damage:20,speed:1.88,kind:'archer',group:'chapel'},
       {x:-5.9,y:-9.4,hp:119,damage:23,speed:2.00,kind:'skeleton',veteran:true,elite:'armored'}
-    ]}
+    ]},
+  depthArea('depthRoots','Wurzelstollen',0,[
+    depthFoe('digger',-4,-2,130,24,2.4),depthFoe('worm',1,.8,150,28,2.1),
+    depthFoe('digger',5.4,3.8,137,24,2.45),depthFoe('batSwarm',7.9,-4.5,118,22,3.15)
+  ],[{id:'depth-entrance-return',name:'Wurzelleiter',x:-11.25,y:-2.75,hole:'return'}]),
+  depthArea('depthFungi','Pilzgrotte',1,[
+    depthFoe('sporeling',-5,1.3,143,23,1.7),depthFoe('sporeling',4,-3.3,150,24,1.75),
+    depthFoe('worm',-.3,3.8,161,29,2.12),depthFoe('batSwarm',7,2.5,126,24,3.15)
+  ]),
+  depthArea('depthBones','Knochengrube',2,[
+    depthFoe('boneCrawler',-5,2.6,155,28,2.06),depthFoe('boneCrawler',-1,-3.1,172,29,2.09),
+    depthFoe('digger',3.3,1.3,165,27,2.35),depthFoe('worm',8,-3.8,181,31,2.2)
+  ]),
+  depthArea('depthGrubs','Madenhort',3,[
+    {...depthFoe('grubMother',5.2,.4,595,42,1.65),boss:true,bossId:'grub-mother',name:'Die Madenmutter',sideBoss:true}
+  ],[depthLift])
 ];
 
 export const bossIndex=Object.fromEntries([
@@ -634,7 +665,8 @@ export const bossPacing={
   'sluice-warden':{life:1.48,posture:320},
   frostwing:{life:1.5,posture:320},
   reaper:{life:1.32,posture:355},
-  'eye-keeper':{life:1.33,posture:185}
+  'eye-keeper':{life:1.33,posture:185},
+  'grub-mother':{life:1.42,posture:380}
 };
 export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35,training:200,hatShop:150,capeShop:150};
 export const bossHints={
@@ -655,6 +687,7 @@ export const beforeEyeBosses=[...actOneBosses,...actTwoBosses];
 export const actTwoWins=defeated=>actTwoBosses.filter(id=>defeated.includes(id)).length;
 
 export const bossRooms={
+  depthGrubs:{boss:'grub-mother',name:'Madenhort',bounds:[-1.6,-7.2,12.6,6.1],side:'west',gate:0,ink:'#bb8bc5'},
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
   heart:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
   archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[4.25,1.30,11.85,10.45],side:'west',gate:5.67,ink:'#a7c7b1'},
@@ -702,6 +735,8 @@ connect('webwood',['east',1.1],'sanctum',['west',.55]);
 connect('sanctum',['east',-8.8,{x:11.5,y:-8.8,finalGate:true,gate:'Treppe zur Herzkammer',label:'Zur Herzkammer'}],
   'heart',['west',8.4,{x:-11.5,y:8.4,finalGate:true,label:'Zurück zum Schrein des Auges'}]);
 connect('kessel',['south',-8.6,{door:true,label:'Casino'}],'casino',['south',0,{x:0,y:12.3,door:true,label:'Nach Kesselstadt'}]);
+for(let i=1;i<undergroundRegions.length;i++)
+  connect(undergroundRegions[i-1],['east',0],undergroundRegions[i],['west',0]);
 for(const [branch,cityGate,branchGate,id,boss] of [
   ['sluiceworks',['north',6.55],['south',-6.2],'serpent-return','sluice-warden'],
   ['slag',['east',-10.2],['west',-6.94],'service-shaft','founder'],

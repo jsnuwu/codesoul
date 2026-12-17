@@ -118,13 +118,13 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
     locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate && !exit.door,dx:exit.dx,dy:exit.dy
   });
-  const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,bank:Boolean(site.bank),
-    quest:site.delivery,casino:site.casino,blocked:site.weaponBoss && (!profile.defeatedBosses.includes(site.weaponBoss) ||
+  const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,bank:Boolean(site.bank),service:site.service,hole:site.hole,
+    quest:site.delivery,casino:site.casino,blocked:site.hole==='fall' && !profile.defeatedBosses.includes('root-watcher') || site.weaponBoss && (!profile.defeatedBosses.includes(site.weaponBoss) ||
       weaponGrade(site.weaponReward)===6 && !endgameUnlocked(profile.defeatedBosses)) ||
       site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const choices=slot=>[null,...profile.armorOwned.filter(id=>armorItems[id].slot===slot)];
   const armorValue=armor=>(armorItems[armor.head]?.guard??0)+(armorItems[armor.body]?.guard??0)+
-    ({life:.16,stamina:.10,damage:.15,stock:.08}[activeArmorSet(armor)]??0);
+    ({life:.16,stamina:.10,damage:.15,stock:.08,summoner:.24}[activeArmorSet(armor)]??0);
   const preferredArmor=choices('head').flatMap(head=>choices('body').map(body=>({head,body})))
     .reduce((best,armor)=>armorValue(armor)>armorValue(best)?armor:best,profile.armor);
   const bestArmor=Object.entries(preferredArmor)
@@ -203,7 +203,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
     weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,damage:game.equipped().damage,totalDamage:weaponDamage(game.equipped()),grade:weaponGrade(profile.weapon),level,ranged:Boolean(game.equipped().ranged),
       shield:Boolean(game.equipped().block)},
-    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
+    armor:{...profile.armor},wardrobe:{...profile.wardrobe},wardrobeOwned:[...profile.wardrobeOwned],armorOwned:[...profile.armorOwned],upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
     estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
     coins:profile.coins,bankBalance:profile.bankBalance,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
@@ -221,7 +221,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
     sites:game.area().sites.filter(site=>world.siteVisible(site) && (site.casino || visible(site))).map(siteTarget),
     storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
-      (site.delivery || site.companion || site.npc || site.bank || site.finale || site.signal || site.reflection ||
+      (site.delivery || site.companion || site.npc || site.bank || site.hole || site.service || site.finale || site.signal || site.reflection ||
        ['cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp,coins:echo.coins??0}:null,
@@ -247,7 +247,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     })),
     menuOptions:{
       merchant:foyer?.id,loading:Boolean(document.querySelector('.merchant-catalog[data-loading]')),tabs:options('data-tab'),trades:options('data-trade-item'),
-      forge:options('data-forge'),bank:options('data-bank-action'),
+      forge:options('data-forge'),bank:options('data-bank-action'),wardrobeBuy:options('data-wardrobe-buy'),wardrobeEquip:options('data-wardrobe-equip'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       casino:options('data-casino-action'),casinoStakes:options('data-casino-stake'),quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),

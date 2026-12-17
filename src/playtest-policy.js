@@ -1,4 +1,4 @@
-import { abilitySpecs } from './data.js';
+import { abilitySpecs, undergroundRegions, wardrobeItems } from './data.js';
 
 const playtestDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const playtestAngleDelta=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
@@ -82,6 +82,10 @@ function playtestMenu(state,plan){
     const stake=['coins','focus','heal','mana'].find(id=>options.casinoStakes?.includes(id));
     if(stake) return playtestClick('Am Automaten spielen','[data-casino-stake="'+stake+'"]','casino','slots');
   }
+  if(menu==='service'){
+    const item=options.wardrobeBuy.find(id=>wardrobeItems[id].price<=state.coins);
+    if(item) return playtestClick('Für die Garderobe einkaufen','[data-wardrobe-buy="'+item+'"]','wardrobe',item);
+  }
   if(menu==='bank' && !plan.bankUsed){
     plan.bankUsed=true;
     const action=state.coins>=100 && options.bank.includes('deposit')?'deposit':
@@ -100,6 +104,7 @@ function playtestMenu(state,plan){
     if(options.tabs.includes('forge') && options.selectedTab!=='forge' && upgrades.canUpgrade)
       return tab('forge');
     const supplies=[...(weapon.ranged && state.arrows<12?['arrows']:[]),...upgrades.weaponOffers];
+    if(state.coins>=2500 && !state.armorOwned.includes('summonerHood')) supplies.push('summonerHood');
     if(state.stock.heal<2) supplies.push('heal');
     if(state.talents.includes('rift') && state.stock.mana<1) supplies.push('mana');
     if(options.selectedTab!=='buy' && options.tabs.includes('buy') && supplies.length)
@@ -110,6 +115,11 @@ function playtestMenu(state,plan){
       return tab('delivery');
   }
   if(menu==='bag'){
+    const outfit=state.wardrobeOwned.find(id=>!state.wardrobe[wardrobeItems[id].slot]);
+    if(plan.mode==='explore' && outfit)
+      return options.selectedTab==='wardrobe'
+        ?playtestClick('Kosmetik anlegen','[data-wardrobe-equip="'+outfit+'"]','wardrobe',outfit)
+        :tab('wardrobe');
     const armor=upgrades.armor[0];
     const id=armor??(upgrades.weapon!==weapon.id?upgrades.weapon:null);
     if(id){
@@ -290,7 +300,8 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(nearest && (threat || dangerous || gap<tuning.engage || arena?.inside || strategy==='kämpfen' && gap<5.2))
     return playtestCombat(state,plan,nearest,threat);
   if(state.points>0 && plan.skillsBlocked!==state.points) return playtestPress('Talentbaum öffnen',['k']);
-  if((state.upgrades.armor.length || state.upgrades.weapon!==weapon.id) && plan.bagBlocked!==JSON.stringify(state.upgrades)) return playtestPress('Ausrüstung vergleichen',['i']);
+  if((state.upgrades.armor.length || state.upgrades.weapon!==weapon.id || plan.mode==='explore' &&
+      state.wardrobeOwned.some(id=>!state.wardrobe[wardrobeItems[id].slot])) && plan.bagBlocked!==JSON.stringify(state.upgrades)) return playtestPress('Ausrüstung vergleichen',['i']);
 
   if(state.echo && playtestDistance(player,state.echo)<7){
     const recover=playtestTarget(state,plan,state.echo,'Verlorene Beute bergen',state.nearby.echo,'echo');
@@ -309,7 +320,7 @@ export function chooseAction(state,plan,strategy='weiter'){
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
   const destination=plan.mode==='explore' && !plan.casinoVisited &&
-    state.area==='kessel' && state.coins>=10?'casino':playtestExpedition(state);
+    state.area==='kessel' && state.coins>=10?'casino':playtestExpedition(state,plan);
   if(state.area==='casino') plan.casinoVisited=true;
   const solving=plan.mode==='explore'?playtestSolveSecret(state,plan):null;
   if(solving) return solving;
@@ -413,11 +424,17 @@ function playtestSolveSecret(state,plan){
     [secret.ability==='pulse'?'1':'2'],175,'secret',secret.id);
 }
 
-function playtestExpedition(state){
+function playtestExpedition(state,plan){
   const {defeated,discoveries,eyeGate}=state;
   if(!defeated.includes('ford-raider')) return 'ford';
   if(!defeated.includes('archive-keeper')) return 'archive';
   if(!defeated.includes('root-watcher')) return 'roots';
+  if(plan.mode==='explore'){
+    const depth=undergroundRegions.indexOf(state.area);
+    if(depth>=0) return undergroundRegions[Math.min(depth+1,undergroundRegions.length-1)];
+    if(!defeated.includes('grub-mother')) return 'meadow';
+    if(state.coins>=2500 && !state.armorOwned.includes('summonerHood')) return 'kessel';
+  }
   if(eyeGate.remaining && !defeated.includes('founder')) return 'slag';
   if(eyeGate.remaining && !defeated.includes('sluice-warden'))
     return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
@@ -427,6 +444,12 @@ function playtestExpedition(state){
 
 function playtestStorySite(state,site,destination,plan){
   if(site.companion) return true;
+  if(site.hole) return plan.mode==='explore' && !site.blocked &&
+    (site.hole==='fall' && !state.defeated.includes('grub-mother') ||
+     site.hole==='up' && state.defeated.includes('grub-mother'));
+  if(['hatShop','capeShop'].includes(site.service))
+    return plan.mode==='explore' && state.coins>=150 && !state.wardrobeOwned.some(id=>
+      wardrobeItems[id].slot===(site.service==='hatShop'?'hat':'cape'));
   if(site.bank) return plan.mode==='explore' && !plan.bankUsed && (state.coins>=100 || state.coins<30 && state.bankBalance>0);
   if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara' || site.shop==='smith' && state.upgrades.canUpgrade;
   if(site.quest==='tracks') return state.delivery==='search';

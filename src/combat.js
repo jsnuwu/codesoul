@@ -1,3 +1,4 @@
+import { hurtDepthFoe, isDepthFoe, updateDepthFoe } from "./depth-combat.js";
 import { activeBarBuff, barDrinks } from "./casino.js";
 import { bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
@@ -428,10 +429,12 @@ export class Combat {
       damage=Math.max(1,Math.round(damage*.48));
       color='#d5bc8c';
     }
+    if(actor.summon){this.companion.hitSummon(actor,damage);return;}
     if(actor===this.companion.actor){
       this.companion.hurt(damage);
       return;
     }
+    if(isDepthFoe(actor) && !hurtDepthFoe(game,actor,damage)) return;
     let shielded=false;
     if(actor===game.player){
       if(actor.hp<=0) return;
@@ -494,12 +497,13 @@ export class Combat {
     }
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
-    for(const foe of defeated) if(foe.bossId && !foe.eyeFinale) this.startBossDeath(foe);
+    for(const foe of defeated) if(foe.bossId && !foe.eyeFinale &&
+      !game.foes.some(actor=>actor.hp>0 && actor.bossId===foe.bossId)) this.startBossDeath(foe);
     if(defeated.some(foe=>foe.eyeFinale==='core')) this.eyeFinale.finish();
     game.foes=game.foes.filter(foe=>foe.hp>0);
     if(game.world.memory){
       const boss=defeated.find(foe=>foe.bossId===game.world.memory.id);
-      if(boss){
+      if(boss && !game.foes.some(foe=>foe.bossId===boss.bossId)){
         if(boss.bossId==='eye-keeper') this.eyeEncounter.defeat(boss);
         game.profile.defeatedBosses.push(boss.bossId);
         game.world.finishMemory(true);
@@ -529,7 +533,8 @@ export class Combat {
       const defeatedBosses=[];
       for(const foe of defeated){
         if(foe.bossId==='eye-keeper') this.eyeEncounter.defeat(foe);
-        if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId)){
+        if(foe.bossId && !game.profile.defeatedBosses.includes(foe.bossId) &&
+           !game.foes.some(actor=>actor.bossId===foe.bossId)){
           game.profile.defeatedBosses.push(foe.bossId);
           const timing=game.profile.runTiming;
           if(foe.bossId==='eye-keeper' && timing && timing.finish===null)
@@ -541,11 +546,13 @@ export class Combat {
       }
       if(cores){
         game.profile.forgeCores+=cores;
-        ui.revealLoot([['forgecore',cores],...game.world.claimBossWeapons(game.profile.defeatedBosses)]);
+        const robe=defeatedBosses.includes('grub-mother') && !game.profile.armorOwned.includes('summonerRobe')
+          ?game.world.grantItem('summonerRobe',1):[];
+        ui.revealLoot([['forgecore',cores],...robe,...game.world.claimBossWeapons(game.profile.defeatedBosses)]);
       }
       if(defeatedBosses.includes('eye-keeper')) game.world.completeRun();
       const advanced=game.gainExperience(xp);
-      const defeatedBoss=defeated.find(foe=>foe.bossId);
+      const defeatedBoss=defeated.find(foe=>defeatedBosses.includes(foe.bossId));
       if(defeatedBoss) ui.showEncounter('victory',defeatedBoss,'Besiegt');
       ui.notify(defeatedBoss?.bossId==='eye-keeper'?'Die Treppe am Meridian ist frei. In der Furt verstummt der Blick.':
         (advanced?'Lvl '+game.profile.level+' erreicht':'+'+xp+' XP')+' · +'+coins+' Taler'+Object.entries(drops).map(([id,count])=>' · +'+count+' '+materials[id]).join(''));
@@ -639,7 +646,7 @@ export class Combat {
 
   defenders(){
     const pet=this.companion.actor;
-    return pet?.hp>0?[this.game.player,pet]:[this.game.player];
+    return [this.game.player,...(pet?.hp>0?[pet]:[]),...this.companion.summons.filter(actor=>actor.hp>0)];
   }
 
   enemyTarget(foe){
@@ -650,7 +657,7 @@ export class Combat {
   }
 
   canHit(actor){
-    return actor.hp>0 && (actor===this.game.player?this.playerCanBeHit():actor===this.companion.actor);
+    return actor.hp>0 && (actor===this.game.player?this.playerCanBeHit():actor===this.companion.actor || Boolean(actor.summon));
   }
 
   enemyHit(actor,damage,color,direction,name){
@@ -785,6 +792,7 @@ export class Combat {
       foe.stagger=Math.max(0,foe.stagger-dt);
       return;
     }
+    if(isDepthFoe(foe)){updateDepthFoe(combat,foe,dt);return;}
     if(isHuntBoss(foe)){updateHuntBoss(combat,foe,dt);return;}
     if(foe.boss && !foe.phaseTwo && foe.hp<=foe.maxHp*.5){
       foe.phaseTwo=true;
@@ -938,7 +946,7 @@ export class Combat {
           }else{
             const previousHP=target.hp;
             this.hurt(target,shot.damage,shot.color,undefined,undefined,.30);
-            if(target.hp<previousHP) this.restoreManaFromHit();
+            if(target.hp<previousHP && !shot.summon) this.restoreManaFromHit();
             this.resolveDefeated();
           }
         }
@@ -1157,6 +1165,7 @@ export class Combat {
       return;
     }
     if(ui.menuType){this.weaponCharge=null;return;}
+    combat.sporeSlow=Math.max(0,(combat.sporeSlow??0)-dt);
     if(world.updatePassages(dt)) return;
     world.updateArena();
     if(world.memory) world.memory.elapsed+=dt;
@@ -1204,7 +1213,7 @@ export class Combat {
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
       const brokenGround=game.area().id==='heart' && combat.eyeEncounter.crossesFissure(x,y);
-      world.move(game.player,game.aim,dt*speed*(frozen?.68:wading?.74:brokenGround?.51:1));
+      world.move(game.player,game.aim,dt*speed*(combat.sporeSlow?.68:frozen?.68:wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=combat.weaponCharge?null:world.exitAlong(game.aim);
       if(exit) world.travel(exit);
@@ -1239,7 +1248,7 @@ export class Combat {
       combat.updateRelics(dt);
       if(game.player.hp>0) combat.eyeEncounter.update(dt);
       combat.eyeFinale.update(dt);
-      if(game.player.hp>0) combat.companion.update(dt);
+      if(game.player.hp>0){combat.companion.update(dt);combat.companion.updateSummons(dt);}
     }
     combat.manaDelay=Math.max(0,combat.manaDelay-dt);
     if(!combat.riftCast && !combat.manaDelay) game.mana=Math.min(game.maxMana(),game.mana+dt*(3.2+(barBuff?.mana??0)));

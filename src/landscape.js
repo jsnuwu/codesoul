@@ -162,6 +162,12 @@ export const landscapes={
       [[-7.5,.59],[-9.4,3],[-9.4,7.2],[-8.6,14.3]]
     ]
   },
+  ...Object.fromEntries(['depthRoots','depthFungi','depthBones','depthGrubs'].map((id,i)=>[id,{
+    sky:['#1b1721','#110e16','#060509'],haze:'#827090',ink:i===1?'#a4ced5':'#b29aaa',weather:'mist',
+    relief:[[-6,-8.5,4.7,3.6,.65],[4.4,9.3,5.4,3.4,.74]],
+    landmark:{x:0,y:-16,kind:'well',solid:0},rock:['#211825','#3e3044','#5b465d','#8a6981'],
+    trails:[[[-14,0],[-7,.2],[-1,0],[6,.2],[14,0]]]
+  }])),
   casino:{
     sky:['#28213b','#21172b','#11121d'],haze:'#d078a8',ink:'#dfb3d8',weather:'mist',
     relief:[],landmark:{x:0,y:-17,kind:'well',solid:0},rock:['#251927','#44344d','#795e79','#b891a1'],

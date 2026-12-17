@@ -1,0 +1,127 @@
+import { clamp, distance, facing } from './math.js';
+
+const moves={
+  digger:{name:'Aufbruch',reach:4.7,radius:1.55,windup:1.05,recovery:1.1},
+  worm:{name:'Wurmbiss',reach:3.3,radius:1.35,windup:.86,recovery:1.0},
+  sporeling:{name:'Sporenwolke',reach:3.5,radius:2.05,windup:1.15,recovery:1.75},
+  batSwarm:{name:'Schwarmstoß',reach:2.75,radius:1.05,windup:.62,recovery:.85},
+  boneCrawler:{name:'Knochenhieb',reach:2.0,radius:1.22,windup:.75,recovery:.9},
+  grubMother:{name:'Walze',reach:4.25,radius:2.15,windup:1.10,recovery:1.15},
+  maggot:{name:'Madenbiss',reach:1.44,radius:.8,windup:.43,recovery:.87}
+};
+
+export const isDepthFoe=foe=>Object.hasOwn(moves,foe.kind);
+
+function splitMother(combat,foe){
+  const {game}=combat,{world}=game;
+  const hp=Math.ceil(foe.hp/2),angle=facing(foe,game.player)+Math.PI/2;
+  for(const side of [-1,1]){
+    const x=foe.x+Math.cos(angle)*side*1.13,y=foe.y+Math.sin(angle)*side*1.13;
+    const point=world.blocked(x,y)?foe:{x,y};
+    game.foes.push({...foe,x:point.x,y:point.y,hp,maxHp:hp,rewardHp:foe.rewardHp*.5,half:true,tearTime:0,
+      speed:foe.speed*1.6,recovery:side<0?.35:.85,intent:null,hop:0,turn:facing(foe,game.player)});
+  }
+  game.foes=game.foes.filter(actor=>actor!==foe);
+  game.audio.play('rootSlam');
+  game.ui.notify('Die Madenmutter ist geteilt · Beide Hälften greifen an');
+}
+
+function spitMaggots(combat,foe,intent){
+  const {game}=combat,{world}=game;
+  const count=foe.half?3:2;
+  const existing=game.foes.filter(actor=>actor.kind==='maggot' && actor.hp>0).length;
+  for(let i=0;i<Math.min(count,12-existing);i++){
+    const angle=(i-1)*1.8;
+    const x=clamp(intent.x+Math.cos(angle)*(1+i*.36),-12,12);
+    const y=clamp(intent.y+Math.sin(angle)*(1+i*.36),-12,12);
+    const landing=world.blocked(x,y)?{x:intent.x,y:intent.y}:{x,y};
+    const maggot=world.spawnFoe({kind:'maggot',x:foe.x,y:foe.y,hp:39,damage:16,speed:2.7},.3);
+    maggot.air={x:foe.x,y:foe.y,landing,age:0};
+    maggot.hop=1;
+    game.foes.push(maggot);
+  }
+  game.audio.play('spit');
+}
+
+export function hurtDepthFoe(game,foe,damage){
+  if(foe.tearTime || foe.collapseTime || foe.air) return false;
+  if(foe.kind==='grubMother' && !foe.half && foe.hp-damage<=foe.maxHp*.5){
+    foe.hp=Math.ceil(foe.maxHp*.5);
+    foe.tearTime=1.2;
+    foe.intent=null;
+    foe.hop=1;
+    game.ui.notify('Die Madenmutter reißt auf');
+    return false;
+  }
+  if(foe.kind==='boneCrawler' && !foe.rebuilt && foe.hp<=damage){
+    foe.hp=1;foe.rebuilt=true;foe.collapseTime=1.65;foe.intent=null;
+    return false;
+  }
+  return true;
+}
+
+export function updateDepthFoe(combat,foe,dt){
+  const {game}=combat,{world}=game;
+  if(foe.collapseTime){
+    foe.collapseTime=Math.max(0,foe.collapseTime-dt);
+    if(!foe.collapseTime) foe.hp=Math.ceil(foe.maxHp*.42);
+    return;
+  }
+  if(foe.tearTime){
+    foe.tearTime=Math.max(0,foe.tearTime-dt);
+    if(!foe.tearTime) splitMother(combat,foe);
+    return;
+  }
+  if(foe.air){
+    const air=foe.air,t=clamp((air.age+=dt)/.59,0,1);
+    foe.x=air.x+(air.landing.x-air.x)*t;foe.y=air.y+(air.landing.y-air.y)*t;
+    foe.elevation=world.groundHeight(foe.x,foe.y);
+    if(t===1){foe.air=null;foe.hop=0;}
+    return;
+  }
+  const target=combat.enemyTarget(foe),spec=moves[foe.kind],gap=distance(foe,target);
+  if(gap<6.2) foe.alert=true;
+  if(!foe.alert) return;
+  foe.turn=facing(foe,target);
+  if(foe.intent){
+    const intent=foe.intent;
+    intent.age+=dt;
+    if(intent.age<intent.duration) return;
+    foe.intent=null;
+    foe.recovery=spec.recovery*(foe.half?.63:1);
+    foe.opening=foe.recovery+.15;
+    if(intent.spit){spitMaggots(combat,foe,intent);return;}
+    if(intent.emerge) world.move(foe,facing(foe,intent),Math.min(3.2,distance(foe,intent)));
+    for(const victim of combat.defenders()){
+      if(distance(victim,intent)>intent.radius) continue;
+      if(combat.enemyHit(victim,foe.damage,'#d7ad93',facing(victim,foe),intent.name) &&
+         foe.kind==='sporeling' && victim===game.player) combat.sporeSlow=3.25;
+    }
+    game.audio.play(foe.boss?'rootSlam':'land');
+    return;
+  }
+  if(foe.recovery>0){foe.recovery-=dt;return;}
+  if(gap>spec.reach){
+    world.move(foe,foe.turn,dt*foe.speed);
+    return;
+  }
+  foe.depthAttacks=(foe.depthAttacks??0)+1;
+  const spit=foe.boss && foe.depthAttacks%(foe.half?2:3)===0;
+  foe.intent={x:target.x,y:target.y,age:0,duration:spit?1.12:spec.windup*(foe.half?.78:1),
+    radius:spec.radius,name:spit?'Madenwurf':spec.name,spit,emerge:['digger','worm','grubMother'].includes(foe.kind)};
+  game.audio.play(foe.boss?'rootCharge':'rush',.55);
+}
+
+export function drawDepthFoe(art,actor){
+  const {intent,kind}=actor,turn=actor.turn??0;
+  const tell=intent?clamp(intent.age/intent.duration,0,1):0;
+  const pose=intent?'windup':actor.opening>0?'strike':'idle';
+  if(kind==='digger') art.digger(actor,{turn,burrow:intent?Math.sin(tell*Math.PI)*.8:0,pose});
+  if(kind==='worm') art.worm(actor,{turn,emerge:intent?tell:actor.opening>0?.55:0,bite:actor.opening>0?1:0});
+  if(kind==='sporeling') art.sporeling(actor,{turn,puff:intent?tell:actor.opening>0?.85:0});
+  if(kind==='batSwarm') art.batSwarm(actor,{count:7});
+  if(kind==='boneCrawler') art.boneCrawler(actor,{turn,collapse:actor.collapseTime?Math.min(1,actor.collapseTime):0});
+  if(kind==='maggot') art.maggot(actor,{turn,flying:actor.air?Math.sin(Math.PI*actor.air.age/.59):0});
+  if(kind==='grubMother') art.grubMother(actor,{turn,pose,phase2:actor.half,half:actor.half,
+    size:actor.half?1.35:1.9,spit:intent?.spit?tell:0,tear:actor.tearTime?1-actor.tearTime/1.2:0});
+}

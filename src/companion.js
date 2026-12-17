@@ -1,11 +1,12 @@
 import { figureBlend, figureKit, figureLocal, figureMotion, figureTurn } from "./characters.js";
 import { distance, facing } from "./math.js";
-import { companionMaxLife } from "./data.js";
+import { activeArmorSet, companionMaxLife } from "./data.js";
 
 export class CombatCompanion {
   constructor(game){
     this.game=game;
     this.actor=null;
+    this.summons=[];
   }
 
   join(at){
@@ -19,16 +20,65 @@ export class CombatCompanion {
   }
 
   rejoin(){
-    if(!this.game.profile.companion){this.actor=null;return;}
-    const {player,aim}=this.game;
-    this.join({x:player.x-Math.cos(aim)*.68,y:player.y-Math.sin(aim)*.68});
+    const {game}=this,{player,aim}=game;
+    if(game.profile.companion) this.join({x:player.x-Math.cos(aim)*.68,y:player.y-Math.sin(aim)*.68});
+    else this.actor=null;
+    this.summons=[];
+    this.updateSummons(0);
   }
 
   rest(){
     const {profile}=this.game;
+    profile.summonLife={wisp:58,boneHound:90};
+    for(const actor of this.summons) actor.hp=actor.maxHp;
     if(!profile.companion) return;
     profile.companionHp=companionMaxLife;
     if(this.actor) this.actor.hp=companionMaxLife;
+  }
+
+  hitSummon(actor,damage){
+    actor.hp=Math.max(0,actor.hp-Math.round(damage*.72));
+    this.game.profile.summonLife[actor.summon]=actor.hp;
+    this.game.world.chartDirty=true;
+  }
+
+  updateSummons(dt){
+    const {game}=this,{player,world,combat}=game;
+    if(activeArmorSet(game.profile.armor)!=='summoner' || world.memory){
+      this.summons=[];
+      return;
+    }
+    if(!this.summons.length){
+      this.summons=['wisp','boneHound'].map((summon,i)=>{
+        const actor={summon,x:player.x-.6,y:player.y+(i?-.65:.65),elevation:player.elevation,
+          maxHp:i?90:58,hp:game.profile.summonLife[summon],shadowRadius:.29,cooldown:1.2,turn:game.aim};
+        actor.draw=()=>game.sceneRenderer.depthArt[summon](actor,{turn:actor.turn,
+          pose:actor.moving?'run':'idle',step:actor.moving?game.time:0});
+        return actor;
+      });
+    }
+    for(const actor of this.summons){
+      if(!actor.hp) continue;
+      actor.cooldown=Math.max(0,actor.cooldown-dt);
+      const gap=distance(actor,player);
+      if(gap>6 || !world.sameCombatSpace(actor)) Object.assign(actor,{x:player.x,y:player.y,elevation:player.elevation});
+      const foes=game.foes.filter(foe=>foe.hp>0 && foe.alert && !foe.hop && world.sameCombatSpace(foe) && distance(foe,player)<7);
+      const enemy=foes.sort((a,b)=>distance(a,actor)-distance(b,actor))[0];
+      const ranged=actor.summon==='wisp';
+      const target=enemy??player,reach=enemy?(ranged?4.2:1.12):1.3;
+      actor.turn=facing(actor,target);
+      actor.moving=distance(actor,target)>reach;
+      if(actor.moving) world.move(actor,actor.turn,dt*(ranged?3.5:4.5));
+      else if(enemy && !actor.cooldown){
+        actor.cooldown=ranged?1.38:1.05;
+        if(ranged) combat.projectiles.push({x:actor.x,y:actor.y,direction:actor.turn,damage:13,speed:9,life:.56,
+          color:'#a1d9ff',region:game.area().id,arrow:true,summon:true});
+        else{
+          combat.hurt(enemy,17,'#e1c7ab',undefined,undefined,.40);
+          combat.resolveDefeated();
+        }
+      }
+    }
   }
 
   hurt(damage){

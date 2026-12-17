@@ -1,4 +1,4 @@
-import { wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { depthLift, meadowHole, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -35,6 +35,7 @@ export class World {
     this.bridgeFromEast=false;
     this.gateOpening=null;
     this.passage=null;
+    this.holePassage=null;
     this.endingAge=null;
     this.wagon=null;
     this.lastArrival=null;
@@ -256,6 +257,11 @@ export class World {
   }
 
   updatePassages(dt) {
+    if(this.holePassage){
+      this.holePassage.age+=dt;
+      if(this.holePassage.age>=this.holePassage.duration) this.enterDepthRegion(undergroundRegions[0]);
+      return true;
+    }
     if(this.endingAge!==null){
       this.endingAge+=dt;
       if(this.endingAge>=endings[this.game.profile.ending.choice].duration){
@@ -334,6 +340,7 @@ export class World {
   siteVisible(site) {
     const {profile}=this.game;
     if(site.requiresBoss && !profile.defeatedBosses.includes(site.requiresBoss)) return false;
+    if(site.hole==='shortcut' && !profile.shortcuts.includes('depth-lift')) return false;
     if(site.companion && profile.companion) return false;
     if(site.reflection) return this.fordWaterlineRevealed() && !profile.discoveries.includes(site.id);
     if(site.requiresDiscovery && !profile.discoveries.includes(site.requiresDiscovery)) return false;
@@ -346,9 +353,52 @@ export class World {
     return site.afterEye && this.game.profile.defeatedBosses.includes('eye-keeper')?site.afterEye:site.text;
   }
 
+  useHole(site){
+    const {game}=this,{profile,sceneRenderer}=game;
+    if(this.holePassage || !this.shrineSafe()) return;
+    if(!profile.defeatedBosses.includes('root-watcher')){game.ui.notify('Zu eng');return;}
+    if(site.hole==='shortcut' && !profile.shortcuts.includes('depth-lift')){
+      game.ui.notify('Öffne den Wurzelaufzug im Madenhort');
+      return;
+    }
+    if(!profile.discoveries.includes(site.id)) profile.discoveries.push(site.id);
+    if(site.hole==='up'){
+      if(!profile.defeatedBosses.includes('grub-mother')) return;
+      if(!profile.shortcuts.includes('depth-lift')) profile.shortcuts.push('depth-lift');
+      this.enterDepthRegion('meadow');
+    }else if(site.hole==='return') this.enterDepthRegion('meadow');
+    else if(site.hole==='shortcut') this.enterDepthRegion(undergroundRegions.at(-1),{x:depthLift.x-1.1,y:depthLift.y});
+    else{
+      this.holeCapture=true;
+      try{sceneRenderer.draw(0);}finally{this.holeCapture=false;}
+      const source=sceneRenderer.scene;
+      const image=document.createElement('canvas');
+      const [x,y]=sceneRenderer.project(site.x,site.y,this.groundHeight(site.x,site.y));
+      const ratio=source.width/sceneRenderer.width;
+      const radius=Math.min(source.width,source.height,sceneRenderer.scale*7*ratio)*.5;
+      image.width=image.height=Math.max(1,Math.round(radius*2));
+      image.getContext('2d').drawImage(source,x*ratio-radius,y*ratio-radius,radius*2,radius*2,0,0,image.width,image.height);
+      const quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      this.holePassage={age:0,duration:quiet?.45:3.2,image};
+      game.audio.play('fall');
+    }
+    game.saveProfile();
+  }
+
+  enterDepthRegion(id,entry){
+    const {game}=this,index=areas.findIndex(area=>area.id===id);
+    this.visited.set(game.area().id,game.foes);
+    const spawn=entry??(id==='meadow'?{x:meadowHole.x+.85,y:meadowHole.y}:areas[index].entry);
+    this.enterArea(index,spawn,0);
+    game.saveProfile();
+    game.audio.play('land');
+    game.ui.notify(areas[index].name);
+  }
+
   inspectSite(site) {
     const {game}=this;
     const {profile}=game;
+    if(site.hole){this.useHole(site);return;}
     if(site.casino){
       game.ui.openCasino(site);
       return;
@@ -591,7 +641,8 @@ export class World {
   }
 
   shopGoods(site){
-    const goods=shopCatalog[site.shop];
+    const goods=site.shop==='outfitter' && this.game.profile.defeatedBosses.includes('grub-mother')
+      ?{...shopCatalog.outfitter,summonerHood:2500}:shopCatalog[site.shop];
     if(site.shop==='smith'){
       const {defeatedBosses}=this.game.profile;
       const cap=smithWeaponCap(defeatedBosses);
@@ -1004,6 +1055,7 @@ export class World {
     combat.emptyCans=[];
     combat.pulseWave=combat.riftCast=combat.riftWake=null;
     combat.wardImpact=null;
+    combat.sporeSlow=0;
     combat.wardCharge=0;
     combat.hitStop=0;
     combat.riposteTime=0;
@@ -1416,7 +1468,7 @@ export class World {
     const game = this.game;
     const nextX=clamp(actor.x+Math.cos(angle)*amount,-mapLimit,mapLimit);
     const nextY=clamp(actor.y+Math.sin(angle)*amount,-mapLimit,mapLimit);
-    const solid=actor===game.player || actor===game.combat.companion.actor || game.foes.includes(actor);
+    const solid=actor===game.player || actor===game.combat.companion.actor || actor.summon || game.foes.includes(actor);
     if(!solid || !this.movementBlocked(actor,nextX,actor.y)) actor.x=nextX;
     if(!solid || !this.movementBlocked(actor,actor.x,nextY)) actor.y=nextY;
   }

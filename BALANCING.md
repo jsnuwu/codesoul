@@ -11,6 +11,8 @@ Die Fundstufe gilt für Truhen. Bossbelohnungen und die ausdrücklich durch Boss
 | Akt 2 · Süd | Polarlichtbecken, Nebelklamm | Violett (75) | Reifschwinge · Schwarzes Schwert, Der Tod · Sense des Todes | 150–240 s |
 | Finale | Spinnenhain, Schrein des Auges, Herzkammer | Rot (90) | Hüter und Koloss in der Herzkammer | 150–240 s |
 
+Die Tiefe hat vier optionale Gebiete auf Niveau Violett. Die Madenmutter trägt die Beschwörerrobe. Mara bietet die passende Kapuze nach dem Sieg für 2.500 Taler an. Das vollständige Set beschwört Irrlicht und Knochenhund.
+
 Kesselstadt öffnet nach den drei Bossen in Akt 1. Drei beliebige Siege aus Akt 2 öffnen den Spinnenhain und schalten rote Händlerware sowie offene schwarze Bossdrops frei. Die Wellenklinge liegt hinter dem Wasserfall und ist nach dem Furtplünderer erreichbar. Exkalibur lässt sich nach Reifschwinge aus dem Stein ziehen, sobald die drei Siege aus Akt 2 erreicht sind.
 
 ## Quellen und Wirtschaft
