@@ -1,4 +1,4 @@
-# 4 · Loch in die Aschenwacht verlegen
+# 5 · Loch in die Aschenwacht verlegen
 
 Empfohlen: mittleres Modell, Aufwand normal.
 
