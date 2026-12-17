@@ -83,7 +83,7 @@ export class BackgroundEye {
     const game = this.game;
     const sceneRenderer = game.sceneRenderer;
     const drift = Math.sin(game.time * 2 * Math.PI / 5.8) * .10;
-    const anchor=game.area().id==='sanctum'?sanctumEyeAnchor:eyeAnchor;
+    const anchor=game.area().id==='heart'?sanctumEyeAnchor:eyeAnchor;
     const [x,y]=sceneRenderer.project(anchor.x,anchor.y,anchor.z+drift);
     return {x,y,r:anchor.radius*sceneRenderer.scale};
   }
@@ -107,7 +107,7 @@ export class BackgroundEye {
     const {game}=this;
     if(!game.profile.defeatedBosses.includes('eye-keeper')) return 1;
     const death=game.combat.eyeEncounter.death;
-    return game.area().id==='sanctum' && death?1-clamp(death.age/1.55,0,1):0;
+    return game.area().id==='heart' && death?1-clamp(death.age/1.55,0,1):0;
   }
 
   drawHorizonLight(){
@@ -153,7 +153,7 @@ export class BackgroundEye {
     const backgroundEye = this;
     const sceneRenderer = game.sceneRenderer;
     const {x,y,r}=backgroundEye.eyeGeometry();
-    const death=game.area().id==='sanctum'?game.combat.eyeEncounter.death:null;
+    const death=game.area().id==='heart'?game.combat.eyeEncounter.death:null;
     if(game.profile.defeatedBosses.includes('eye-keeper') && (!death || death.age>=1.55)) return;
     const shutter=death?clamp(death.age/1.29,0,1):0;
     if(game.combat.eyeFinale?.covers()) return;

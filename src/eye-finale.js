@@ -41,7 +41,7 @@ export class EyeFinale {
   }
 
   covers(){
-    return this.stage!=='idle' && this.game.area().id==='sanctum';
+    return this.stage!=='idle' && this.game.area().id==='heart';
   }
 
   flatness(){
@@ -80,7 +80,7 @@ export class EyeFinale {
   part(id,hp,name,extra={}){
     const at=this.anchors[handIds[id]??id];
     return {x:at.x,y:at.y,elevation:this.floor,hp,maxHp:hp,rewardHp:60,boss:true,alert:true,eyeFinale:id,name,
-      region:'sanctum',speed:0,damage:36,flash:0,windup:0,recovery:0,posture:0,hop:1,opened:0,
+      region:'heart',speed:0,damage:36,flash:0,windup:0,recovery:0,posture:0,hop:1,opened:0,
       ...(this.hands[id]??{}),...extra};
   }
 
@@ -91,7 +91,7 @@ export class EyeFinale {
   update(dt){
     const {game}=this;
     if(this.stage==='idle') return;
-    if(game.area().id!=='sanctum'){this.reset();return;}
+    if(game.area().id!=='heart'){this.reset();return;}
     this.age+=dt;
     for(const burst of this.bursts) burst.age+=dt;
     this.bursts=this.bursts.filter(burst=>burst.age<1.1);

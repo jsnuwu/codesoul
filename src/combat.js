@@ -1200,7 +1200,7 @@ export class Combat {
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
-      const brokenGround=game.area().id==='sanctum' && combat.eyeEncounter.crossesFissure(x,y);
+      const brokenGround=game.area().id==='heart' && combat.eyeEncounter.crossesFissure(x,y);
       world.move(game.player,game.aim,dt*speed*(frozen?.68:wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=combat.weaponCharge?null:world.exitAlong(game.aim);

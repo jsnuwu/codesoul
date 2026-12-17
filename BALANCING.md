@@ -4,13 +4,14 @@ Die Fundstufe gilt für Truhen. Bossbelohnungen und die ausdrücklich durch Boss
 
 | Abschnitt | Gebiete | Fundstufe | Feste Bosswaffen | Zielzeit pro Boss |
 | --- | --- | --- | --- | ---: |
-| Anfang | Mooswiese, Versunkene Furt | Bronze (38) | Furtplünderer · Silberschwert | 60–90 s |
-| Frühe Mitte | Schilfarchiv, Nebelklamm | Silber (49) | Schilfwache · Silbersense | 60–90 s |
-| Mitte | Polarlichtbecken, Wurzelgewölbe, Kesselstadt, Schlackenkamm, Aschenwacht | Silber (49) | Wurzelwächter · Wurzelbrecher, Glockengießer · Glockenhaken | 90–150 s |
-| Spät | Zisterne, Schleusenwerk, Spinnenhain | Violett (75) | Seeschlange · Schwarzer Speer | 150–240 s |
-| Endgame | Reifschwinge, Der Tod, Schrein des Auges und Herzkammer | Rot (90) für Endgame-Funde | Reifschwinge · Schwarzes Schwert, Der Tod · Sense des Todes | 150–240 s |
+| Akt 1 | Mooswiese, Versunkene Furt | Bronze (38) | Furtplünderer · Silberschwert | 60–90 s |
+| Akt 1 | Schilfarchiv, Wurzelgewölbe | Silber (49) | Schilfwache · Silbersense, Wurzelwächter · Wurzelbrecher | 60–90 s / 90–150 s |
+| Akt 2 · Nord | Zisterne, Alter Schleusengang | Violett (75) | Seeschlange · Schwarzer Speer | 150–240 s |
+| Akt 2 · Ost | Aschenwacht, Schlackenkamm | Violett (75) | Glockengießer · Glockenhaken | 90–150 s |
+| Akt 2 · Süd | Polarlichtbecken, Nebelklamm | Violett (75) | Reifschwinge · Schwarzes Schwert, Der Tod · Sense des Todes | 150–240 s |
+| Finale | Spinnenhain, Schrein des Auges, Herzkammer | Rot (90) | Hüter und Koloss in der Herzkammer | 150–240 s |
 
-Schrein und Herzkammer sind eigene Gebiete. Der Schrein nutzt Silber als Funddeckel, die Herzkammer Rot. Wer einen schwarzen Bossdrop früh erspielt, erhält ihn nach den Siegen über Glockengießer, Schilfwache und Wurzelwächter. In Kesselstadt werden dann auch rote Waffen verfügbar. Reifschwinge und Der Tod sind späte Bosse in Gebieten mit Silber als Funddeckel. Die Wellenklinge liegt hinter dem Wasserfall und ist nach dem Furtplünderer erreichbar. Exkalibur lässt sich nach Reifschwinge aus dem Stein ziehen.
+Kesselstadt öffnet nach den drei Bossen in Akt 1. Drei beliebige Siege aus Akt 2 öffnen den Spinnenhain und schalten rote Händlerware sowie offene schwarze Bossdrops frei. Die Wellenklinge liegt hinter dem Wasserfall und ist nach dem Furtplünderer erreichbar. Exkalibur lässt sich nach Reifschwinge aus dem Stein ziehen.
 
 ## Quellen und Wirtschaft
 
@@ -36,8 +37,8 @@ Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht 
 | +1 / +2 | 2 / 3 Splitter | 15 / 25 | Anfang |
 | +3 / +4 | je 4 Splitter | 35 / 45 | Furtplünderer |
 | +5 / +6 | je 3 Glutstein | 60 / 80 | Schilfwache oder Wurzelwächter |
-| +7 / +8 | je 2 Sternstahl | 110 / 140 | Glockengießer |
-| +9 / +10 | je 1 Kernsplitter | 200 / 200 | Reifschwinge, Der Tod oder Seeschlange nach den drei mittleren Bossen |
+| +7 / +8 | je 2 Sternstahl | 110 / 140 | Ein Boss aus Akt 2 |
+| +9 / +10 | je 1 Kernsplitter | 200 / 200 | Drei Bosse aus Akt 2 |
 
 ## Kampf und Spieltest
 
@@ -56,6 +57,6 @@ Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht 
 | Schildträger in Aschenwacht | 123–136 | 18–20 |
 | Elite-Skelette in Aschenwacht | 140–150 | 23 |
 
-Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden und einmalig einen LP Heilung pro Anwendung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. Nahkampftreffer auf eine offene Hand bekommen 24 % Bonus.
+Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden ohne Heilung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. Nahkampftreffer auf eine offene Hand bekommen 24 % Bonus.
 
 Der Spieltest protokolliert die gemessene Kampfdauer ab Betreten der Arena, Trankverbrauch und Tode. Pro Gebiet gibt er Waffenstufe, Aufwertung, Grundschaden, Waffenanzahl, Taler und geschätzte Grundangriffe auf normale und Elitegegner aus. Zielgrößen sind 3–5 Angriffe auf reguläre Gegner, 7–10 auf Elitegegner, höchstens drei Waffen beim ersten Boss und höchstens der 1,4-fache Startschaden am Ende des zweiten Gebiets.

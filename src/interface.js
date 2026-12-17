@@ -939,13 +939,13 @@ export class GameInterface {
       const title=document.createElement('h3');
       const detail=document.createElement('p');
       title.textContent='Das Siegel am Schrein des Auges';
-      detail.textContent=game.world.canAccessArea('sanctum')?'Das Tor am Ostufer der Versunkenen Furt steht offen.':
-        'Das Siegel öffnet sich, sobald du die übrigen Gebiete vor dem Schrein erkundet und ihre Bosse besiegt hast.';
+      detail.textContent=game.world.canAccessArea('sanctum')?'Das Osttor in Kesselstadt zum Spinnenhain steht offen.':
+        'Das Osttor zum Spinnenhain öffnet sich nach drei Siegen über die Bosse in den Außenbezirken.';
       entry.append(title,detail);
       if(missing.areas.length || missing.bosses.length){
         const open=document.createElement('p');
         open.textContent=[
-          missing.areas.length?missing.areas.length+' Gebiete fehlen':'',
+          missing.remaining?missing.remaining+' Siege in den Außenbezirken fehlen':'',
           missing.bosses.length?'Offene Bosse · '+missing.bosses.map(id=>bossIndex[id].foe.name).join(', '):''
         ].filter(Boolean).join(' · ');
         entry.append(open);

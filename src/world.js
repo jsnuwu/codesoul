@@ -1,4 +1,4 @@
-import { areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
+import { areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -142,22 +142,23 @@ export class World {
   exits(region=this.game.area().id) {
     if(this.memory) return [];
     const index=areas.findIndex(area=>area.id===region);
-    return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit));
+    const {defeatedBosses}=this.game.profile;
+    return routes[index].filter(exit=>!exit.hiddenUntilOpen || !this.isShortcutLocked(exit) ||
+      exit.canUnlock && defeatedBosses.includes(exit.boss));
   }
 
   eyePrerequisites(){
-    const {profile}=this.game;
-    if(profile.defeatedBosses.includes('eye-keeper')) return {areas:[],bosses:[]};
-    return {
-      areas:beforeEyeAreas.filter(id=>!profile.charted[id]?.length),
-      bosses:beforeEyeBosses.filter(id=>!profile.defeatedBosses.includes(id))
-    };
+    const defeated=this.game.profile.defeatedBosses;
+    if(defeated.includes('eye-keeper')) return {areas:[],bosses:[],remaining:0};
+    const early=actOneBosses.filter(id=>!defeated.includes(id));
+    const remaining=Math.max(0,actTwoRequired-actTwoWins(defeated));
+    return {areas:[],bosses:[...early,...(remaining?actTwoBosses.filter(id=>!defeated.includes(id)):[])],remaining};
   }
 
   canAccessArea(id){
-    if(id!=='sanctum') return true;
-    const missing=this.eyePrerequisites();
-    return !missing.areas.length && !missing.bosses.length;
+    if(id!=='sanctum' && id!=='heart') return true;
+    const {bosses,remaining}=this.eyePrerequisites();
+    return !remaining && !bosses.length;
   }
 
   fordWaterlineRevealed(){
@@ -188,9 +189,12 @@ export class World {
 
   isShortcutLocked(exit) {
     const {profile}=this.game;
-    return !this.canAccessArea(areas[exit.index].id) || Boolean((exit.finalGate || exit.hiddenUntilOpen) && exit.boss && !profile.defeatedBosses.includes(exit.boss) ||
-      exit.shortcut && !profile.shortcuts.includes(exit.shortcut) ||
-      exit.requires?.some(id=>!profile.discoveries.includes(id)));
+    const opened=exit.shortcut && profile.shortcuts.includes(exit.shortcut);
+    return !this.canAccessArea(areas[exit.index].id) ||
+      Boolean(exit.actTwoGate && !this.canAccessArea('sanctum') ||
+        exit.boss && !opened && !profile.defeatedBosses.includes(exit.boss) ||
+        exit.shortcut && !opened ||
+        exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
 
   gateName(exit) {
@@ -198,7 +202,8 @@ export class World {
   }
 
   exitPrompt(exit) {
-    if(!this.canAccessArea(areas[exit.index].id)) return '[E] Siegel zum Schrein prüfen';
+    if(exit.actTwoGate && this.isShortcutLocked(exit) || !this.canAccessArea(areas[exit.index].id))
+      return '[E] Siegel zum Spinnenhain prüfen';
     if(exit.door) return '[E] '+exit.label;
     if(exit.finalGate) return this.isShortcutLocked(exit)?'[E] Versiegelte Treppe prüfen':'[E] '+(exit.label??exit.gate);
     if(exit.eyeGate){
@@ -219,17 +224,17 @@ export class World {
       return;
     }
     const {game}=this;
-    if(!this.canAccessArea(areas[exit.index].id)){
+    if(exit.actTwoGate || !this.canAccessArea(areas[exit.index].id)){
       const missing=this.eyePrerequisites();
       const detail=[
-        missing.areas.length?missing.areas.length+' Gebiete fehlen':'',
+        missing.remaining?missing.remaining+' Siege in den Außenbezirken fehlen':'',
         missing.bosses.length?'Offene Bosse: '+missing.bosses.map(id=>bossIndex[id].foe.name).join(', '):''
       ].filter(Boolean).join(' · ');
-      game.ui.notify('Der Schrein des Auges öffnet sich zuletzt · '+detail);
+      game.ui.notify('Siegel zum Spinnenhain · '+detail);
       return;
     }
     if(exit.boss && !game.profile.defeatedBosses.includes(exit.boss)){
-      game.ui.notify(exit.finalGate?'Die Treppe öffnet sich erst nach dem Sieg über das Auge':'Das Augentor ist an den Hüter gebunden');
+      game.ui.notify('Der Weg öffnet sich nach dem Sieg über '+bossIndex[exit.boss].foe.name);
       return;
     }
     if(exit.requires){
@@ -432,14 +437,14 @@ export class World {
       game.ui.openMerchant(site);
       return;
     }
-    game.ui.notify(gateOpen?'Beide Signale leuchten · Das Osttor ist offen':this.siteText(site));
+    game.ui.notify(gateOpen?'Beide Signalsteine leuchten':this.siteText(site));
   }
 
   returnToFord(){
     const {game}=this;
     if(!game.active || this.memory || !game.profile.ending || game.ui.menuType!=='epilogue' || game.area().id!=='heart') return false;
     const index=areas.findIndex(area=>area.id==='ford');
-    const exit=routes[index].find(route=>areas[route.index].id==='sanctum');
+    const exit=routes[index].find(route=>route.shortcut==='ford-city-return');
     this.visited.set(game.area().id,game.foes);
     game.ui.showMenu('');
     this.enterArea(index,{x:exit.x-exit.dx*1.65,y:exit.y-exit.dy*1.65},Math.PI*.67);
@@ -580,7 +585,7 @@ export class World {
       const cap=smithWeaponCap(defeatedBosses);
       const stock=Object.fromEntries(Object.entries(goods).filter(([id])=>
         (!weapons[id] || weaponGrade(id)<=cap) &&
-        (!['glasssabre','ironbow','starsteel'].includes(id) || defeatedBosses.includes('founder')) &&
+        (!['glasssabre','ironbow','starsteel'].includes(id) || actTwoWins(defeatedBosses)>0) &&
         (id!=='emberstone' || defeatedBosses.some(boss=>['archive-keeper','root-watcher'].includes(boss)))));
       for(const [id,price] of Object.entries(smithTierOffers))
         if(weaponGrade(id)<=cap) stock[id]=price;
@@ -1338,7 +1343,7 @@ export class World {
 
   groundHeight(x,y,region=this.game.area().id) {
     const height=reliefHeight(region,x,y);
-    const finale=region==='sanctum'?this.game.combat?.eyeFinale:null;
+    const finale=region==='heart'?this.game.combat?.eyeFinale:null;
     const flat=finale?.flatness()??0;
     if(flat>0) return height+(finale.floor-height)*flat;
     if(region!=='meadow') return height;

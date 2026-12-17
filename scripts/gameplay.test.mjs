@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeArmorSet, areaWeaponCaps, areas, beforeEyeAreas, beforeEyeBosses, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/data.js';
+import { activeArmorSet, actOneBosses, actTwoBosses, areaWeaponCaps, areas, beforeEyeAreas, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/data.js';
 import { blackjackResult, blackjackValue, casinoDeck, rouletteColor } from '../src/casino.js';
 import { EyeFinale } from '../src/eye-finale.js';
 import { playtestNavigation } from '../src/playtest-navigation.js';
@@ -14,27 +14,33 @@ test('Weltwege sind beidseitig und der Start hat genau einen Ausgang',()=>{
   for(const [index,exits] of routes.entries()){
     for(const exit of exits) assert.ok(routes[exit.index].some(link=>link.index===index));
   }
-  assert.ok(!beforeEyeAreas.includes('casino')&&!beforeEyeBosses.includes('reaper'));
+  assert.ok(!beforeEyeAreas.includes('casino'));
+  for(const [from,to] of [['ford','archive'],['archive','roots'],['roots','kessel']]){
+    const doors=routes[areas.findIndex(area=>area.id===from)].filter(exit=>!exit.shortcut);
+    assert.equal(doors.length,2);
+    assert.equal(doors.find(exit=>exit.dx===1).index,areas.findIndex(area=>area.id===to));
+  }
 });
 
-test('Weg zur Herzkammer beginnt auf der richtigen Seite der Arenawand',()=>{
-  const room=bossRooms.sanctum;
-  const world={
-    game:{profile:{discoveries:[],shortcuts:[]},combat:{eyeFinale:{covers:()=>false}}},
-    arena:()=>room,
-    blocked(x,y){return World.prototype.arenaWall.call(this,x,y);}
-  };
-  const navigate=playtestNavigation(world,{x:-2.03,y:-2.83});
-  const route=navigate({x:-1.7,y:-8.81},.84);
-  assert.ok(route.reachable);
-  assert.ok(route.step.x>room.bounds[0],JSON.stringify(route.step));
+test('Das Tor zum Finale akzeptiert jede Auswahl von drei Außenbossen',()=>{
+  const world=Object.create(World.prototype);
+  const gate=routes[areas.findIndex(area=>area.id==='kessel')].find(exit=>exit.actTwoGate);
+  const profile=defaultProfile();
+  world.game={profile};
+  profile.defeatedBosses=[...actOneBosses,...actTwoBosses.slice(0,2)];
+  assert.ok(world.isShortcutLocked(gate));
+  for(const boss of actTwoBosses){
+    profile.defeatedBosses=[...actOneBosses,...actTwoBosses.filter(id=>id!==boss)];
+    assert.equal(world.isShortcutLocked(gate),false);
+  }
+  assert.equal(bossRooms.heart.boss,'eye-keeper');
 });
 
 test('Das Kolossfinale setzt Spieler und Begleiter aus wiederkehrenden Hindernissen',()=>{
-  const room=bossRooms.sanctum;
+  const room=bossRooms.heart;
   const player={x:4.06,y:-3.5,elevation:0};
   const companion={x:1.71,y:-4.41,elevation:0};
-  const game={player,combat:{companion:{actor:companion}},area:()=>({id:'sanctum'})};
+  const game={player,combat:{companion:{actor:companion}},area:()=>({id:'heart'})};
   game.world={
     arena:()=>room,
     insideArena:World.prototype.insideArena,
@@ -56,8 +62,8 @@ test('Aschenwacht hat einen Rückweg und zählt nicht zu den Pflichtgebieten',()
   const city=areas.findIndex(area=>area.id==='ashenwatch');
   const town=areas.findIndex(area=>area.id==='kessel');
   assert.ok(city>0);
-  assert.ok(routes[town].some(exit=>exit.index===city && exit.dy===-1));
-  assert.ok(routes[city].some(exit=>exit.index===town && exit.dy===1));
+  assert.ok(routes[town].some(exit=>exit.index===city && exit.dx===1));
+  assert.ok(routes[city].some(exit=>exit.index===town && exit.dx===-1));
   assert.ok(!beforeEyeAreas.includes('ashenwatch'));
   for(const kind of ['skeleton','archer','shieldGuard']) assert.ok(areas[city].encounter.some(foe=>foe.kind===kind));
 });
@@ -104,9 +110,9 @@ test('Waffentruhen folgen dem Funddeckel und der Schmied folgt den Bossmeilenste
   assert.equal(forgedWeapon('axe',null,10).damage,65);
   assert.equal(forgedWeapon('axe','wave',3).relic.kind,'wave');
   assert.equal(forgedWeapon('reaperscythe','wave',3).relic.kind,'drain');
-  for(const [boss,cap] of [[null,2],['ford-raider',4],['archive-keeper',6],['founder',8],['frostwing',2]])
+  for(const [boss,cap] of [[null,2],['ford-raider',4],['archive-keeper',6],['founder',8],['frostwing',8]])
     assert.equal(smithUpgradeCap(boss?[boss]:[]),cap);
-  assert.equal(smithUpgradeCap(['founder','archive-keeper','root-watcher','frostwing']),10);
+  assert.equal(smithUpgradeCap(['founder','frostwing','sluice-warden']),10);
 
 });
 

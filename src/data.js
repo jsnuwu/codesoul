@@ -84,22 +84,22 @@ export const upgradePrices=[
   [60,'emberstone',3],[80,'emberstone',3],[110,'starsteel',2],[140,'starsteel',2],
   [200,'coreShard',1],[200,'coreShard',1]
 ];
-export const endgameUnlocked=defeated=>['founder','archive-keeper','root-watcher'].every(id=>defeated.includes(id));
+export const endgameUnlocked=defeated=>actTwoWins(defeated)>=actTwoRequired;
 export function smithUpgradeCap(defeated){
-  if(endgameUnlocked(defeated) && defeated.some(id=>['frostwing','reaper','sluice-warden'].includes(id))) return 10;
-  if(defeated.includes('founder')) return 8;
+  if(endgameUnlocked(defeated)) return 10;
+  if(actTwoWins(defeated)>0) return 8;
   if(defeated.some(id=>['archive-keeper','root-watcher'].includes(id))) return 6;
   return defeated.includes('ford-raider')?4:2;
 }
 
 export function smithWeaponCap(defeated){
   if(endgameUnlocked(defeated)) return 5;
-  if(defeated.some(id=>['founder','archive-keeper','root-watcher'].includes(id))) return 4;
+  if(actTwoWins(defeated)>0) return 4;
   return defeated.includes('ford-raider')?2:1;
 }
 
-export const areaWeaponCaps={meadow:1,ford:1,sanctum:2,archive:2,gorge:2,aurora:2,roots:2,kessel:2,slag:2,
-  cistern:4,sluiceworks:4,webwood:4,ashenwatch:2,heart:5,casino:5};
+export const areaWeaponCaps={meadow:1,ford:1,sanctum:5,archive:2,gorge:4,aurora:4,roots:2,kessel:2,slag:4,
+  cistern:4,sluiceworks:4,webwood:5,ashenwatch:4,heart:5,casino:5};
 
 const specialGrades={ember:2,rootmaul:4,frostfang:4,kesselrapier:2,rivethammer:2,watchshield:2,
   floodshield:4,glasssabre:2,bellhook:4,mistblade:2,ironbow:2};
@@ -256,7 +256,7 @@ export const returnLamps=[{x:7.65,y:2.55},{x:8.81,y:6.62},{x:7.05,y:10.45}];
 export const fordMillSluice={latch:'ford-mill-latch',wheel:'ford-mill-wheel',west:-2.75,east:7.3,y:5.46,halfWidth:.64};
 export const reaperGrave='gorge-reaper-grave';
 export const fordReflection={id:'ford-waterline',x:.36,y:-7.60,reflection:true,name:'Schimmernde Wasserlinie',
-  text:'Unter dem Spiegelbild zeichnet sich eine Treppe ab. Du ziehst den Riegel hoch.'};
+  text:'Unter dem Spiegelbild liegen Reste eines alten Durchgangs. Die Zisterne ist von Kesselstadt aus zugänglich.'};
 export const smithYard={id:'kessel-yard',name:'Ivos Probefläche',x:.10,y:-4.08,workshop:true,
   text:'Hier kannst du Waffen gegen die Puppe testen und mit Schilden einen Übungshieb abfangen.'};
 export const drainValve='cistern-drain';
@@ -356,7 +356,7 @@ export const areas = [
     {id:fordMillSluice.wheel,name:'Ablaufrad der Mühle',x:6.18,y:5.72,sluiceValve:'↓',
       text:'Wasser abgelassen. Weg und Truhe liegen frei.'},
     {id:'ford-level',name:'Hochwassermarke',x:1.15,y:-2.75,
-      text:'Besiege den Glockengießer und prüfe danach den Nordteich.'},
+      text:'Unter dem Nordteich schimmert eine versunkene Treppe.'},
     fordReflection,
     {id:'ford-delivery-tracks',name:'Spuren von Maras Karren',x:8.05,y:1.48,delivery:'tracks',
       text:'Folge dem Ostufer zur roten Laterne.'},
@@ -380,12 +380,11 @@ export const areas = [
   ]},
   {id:'sanctum',name:'Schrein des Auges',shrine:{x:-7.15,y:1.7},sites:[
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
-      text:'Die Treppe öffnet sich nach dem Sieg über das Auge.'}
+      text:'Am Ostufer führt die Treppe in die Herzkammer.'}
   ],treasure:[
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:-5.5,y:2.35,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
-    {x:4.15,y:.08,hp:332,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
@@ -523,10 +522,12 @@ export const areas = [
       {x:3.25,y:-5.91,hp:56,damage:14,speed:2.34,kind:'newt'},
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
     ]},
-  {id:'heart',name:'Herzkammer',optional:true,safe:true,underground:true,entry:{x:0,y:8.9},
+  {id:'heart',name:'Herzkammer',underground:true,entry:{x:-10.7,y:8.4},
     shrine:{x:-2.8,y:6.25},sites:[
-      {id:'heart-focus',name:'Ergebnis',x:.02,y:-2.56,finale:true,text:'Durchlauf abgeschlossen.'}
-    ],treasure:[],encounter:[]},
+      {id:'heart-focus',name:'Ergebnis',x:.02,y:-2.56,finale:true,requiresBoss:'eye-keeper',text:'Durchlauf abgeschlossen.'}
+    ],treasure:[],encounter:[
+    {x:4.15,y:.08,hp:332,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
+    ]},
   {id:'cistern',name:'Versunkene Zisterne',optional:true,safe:true,underground:true,entry:{x:0,y:8.68},
     shrine:{x:-2.85,y:4.9},sites:[
       {id:'cistern-ledger',name:'Tafel der Furtwache',x:-2.7,y:-2.66,
@@ -597,12 +598,16 @@ export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
-export const beforeEyeAreas=areas.filter(area=>area.id!=='sanctum' && area.id!=='heart' && !area.venue && !area.side).map(area=>area.id);
-export const beforeEyeBosses=Object.keys(bossIndex).filter(id=>id!=='eye-keeper' && !bossIndex[id].foe.sideBoss);
+export const actOneBosses=['ford-raider','archive-keeper','root-watcher'];
+export const actTwoBosses=['sluice-warden','founder','frostwing','reaper'];
+export const actTwoRequired=3;
+export const beforeEyeAreas=['meadow','ford','archive','roots','kessel','webwood'];
+export const beforeEyeBosses=[...actOneBosses,...actTwoBosses];
+export const actTwoWins=defeated=>actTwoBosses.filter(id=>defeated.includes(id)).length;
 
 export const bossRooms={
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
-  sanctum:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
+  heart:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
   archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[4.25,1.30,11.85,10.45],side:'west',gate:5.67,ink:'#a7c7b1'},
   gorge:{boss:'reaper',name:'Hof der Gebeine',bounds:[7.2,-.25,13.7,7.6],side:'west',gate:2.40,ink:'#b489d4'},
   aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[.55,-6.45,13.50,6.85],side:'west',gate:.73,ink:'#b7e7ed'},
@@ -619,50 +624,44 @@ export function bossEquipment(profile){
     weaponLevels:Object.fromEntries([weapon,offhand].filter(Boolean).map(id=>[id,profile.weaponLevels?.[id]??0]))};
 }
 
-const east=mapLimit-.25;
-const west=-east;
-export const routes=[
-  [{index:1,x:east,y:.55,dx:1,dy:0,label:'Zur Versunkenen Furt'}],
-  [{index:0,x:west,y:.55,dx:-1,dy:0},{index:2,x:east,y:.55,dx:1,dy:0,gate:'Tor zum Schrein des Auges'},
-    {index:3,x:1.55,y:east,dx:0,dy:1},
-    {index:4,x:-7.40,y:east,dx:0,dy:1},
-    {index:7,x:7.35,y:east,dx:0,dy:1},
-    {index:10,x:fordReflection.x,y:fordReflection.y,dx:0,dy:-1,shaft:true,hiddenUntilOpen:true,
-      requires:[fordReflection.id],label:'Treppe zur Versunkenen Zisterne'}],
-  [{index:1,x:west,y:.55,dx:-1,dy:0},
-    {index:3,x:8.45,y:.3,dx:1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
-      boss:'eye-keeper',canUnlock:true},
-    {index:9,x:-1.70,y:-8.81,dx:0,dy:-1,boss:'eye-keeper',finalGate:true,gate:'Treppe zur Herzkammer'}],
-  [{index:1,x:1.55,y:west,dx:0,dy:-1},
-    {index:2,x:west,y:.55,dx:-1,dy:0,shortcut:'eye-gate',gate:'Augentor',eyeGate:true,
-      boss:'eye-keeper',opensFrom:'Schrein des Auges'},
-    {index:5,x:west,y:5.8,dx:-1,dy:0,shortcut:'steps',gate:'Spiegelgitter',opensFrom:'Polarlichtbecken'},
-    {index:6,x:-6.85,y:east,dx:0,dy:1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true}],
-  [{index:5,x:east,y:-3.4,dx:1,dy:0,gate:'Signaltor',requires:['gorge-low','gorge-high']},
-    {index:1,x:3.85,y:west,dx:0,dy:-1},
-    {index:8,x:9.85,y:east,dx:0,dy:1,shortcut:'slag-pass',gate:'Hüttengitter',opensFrom:'Schlackenkamm'}],
-  [{index:4,x:west,y:-3.4,dx:-1,dy:0},
-    {index:3,x:east,y:7.85,dx:1,dy:0,shortcut:'steps',canUnlock:true,gate:'Spiegelgitter'}],
-  [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true},
-    {index:13,x:-6.5,y:east,dx:0,dy:1,label:'Spinnenhain'}],
-  [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:-8.6,y:east,dx:0,dy:1,door:true,label:'Casino'},
-    {index:14,x:4.7,y:west,dx:0,dy:-1,label:'Aschenwacht'},
-    {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
-      gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
-  [{index:7,x:west,y:1.55,dx:-1,dy:0},
-    {index:4,x:2.77,y:west,dx:0,dy:-1,shortcut:'slag-pass',gate:'Hüttengitter',canUnlock:true},
-    {index:7,x:-3.94,y:-6.94,dx:0,dy:1,shaft:true,shortcut:'service-shaft',canUnlock:true,
-      gate:'Wartungsschacht',label:'Wartungsschacht nach Kesselstadt'}],
-  [{index:2,x:0,y:9.78,dx:0,dy:1,finalGate:true,label:'Zurück zum Schrein des Auges'}],
-  [{index:1,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Treppe zur Versunkenen Furt'},
-    {index:11,x:-.28,y:-8.27,dx:0,dy:-1,shaft:true,gate:'Schott zum Wartungsgang',
-      requires:[drainValve],requiredText:'Wasserdruck hält das Schott zu. Auf der Tafel der Furtwache steht, welche Schleuse du öffnen musst.',
-      label:'In den Alten Schleusengang'}],
-  [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}],
-  [{index:7,x:0,y:12.3,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}],
-  [{index:6,x:0,y:west,dx:0,dy:-1,label:'Zurück ins Wurzelgewölbe'}],
-  [{index:7,x:0,y:east,dx:0,dy:1,label:'Nach Kesselstadt'}]
-];
+const boundary=mapLimit-.25;
+const directions={east:[1,0],west:[-1,0],north:[0,-1],south:[0,1]};
+const exitFor=(id,direction,lane,options={})=>{
+  const [dx,dy]=directions[direction];
+  return {index:areas.findIndex(area=>area.id===id),x:dx?dx*boundary:lane,y:dy?dy*boundary:lane,dx,dy,...options};
+};
+export const routes=areas.map(()=>[]);
+function connect(from,fromExit,to,toExit){
+  routes[areas.findIndex(area=>area.id===from)].push(exitFor(to,...fromExit));
+  routes[areas.findIndex(area=>area.id===to)].push(exitFor(from,...toExit));
+}
+connect('meadow',['east',.55],'ford',['west',.55]);
+connect('ford',['east',1.8,{boss:'ford-raider',gate:'Weg zum Schilfarchiv'}],'archive',['west',1.8]);
+connect('archive',['east',-1.6,{boss:'archive-keeper',gate:'Weg zum Wurzelgewölbe'}],'roots',['west',.42]);
+connect('roots',['east',-.6,{boss:'root-watcher',gate:'Weg nach Kesselstadt'}],'kessel',['west',.55]);
+connect('kessel',['north',.4,{shaft:true,label:'Zur Versunkenen Zisterne'}],'cistern',
+  ['south',0,{x:0,y:9.52,shaft:true,label:'Treppe nach Kesselstadt'}]);
+connect('cistern',['north',-.28,{x:-.28,y:-8.27,shaft:true,gate:'Schott zum Wartungsgang',requires:[drainValve],
+  requiredText:'Dreh das Ablaufventil mit ▼, um das Schott zu öffnen.',label:'In den Alten Schleusengang'}],
+  'sluiceworks',['south',0,{x:0,y:9.52,shaft:true,label:'Zurück zur Versunkenen Zisterne'}]);
+connect('kessel',['east',-6.2],'ashenwatch',['west',-.7]);
+connect('ashenwatch',['east',.8],'slag',['west',1.55]);
+connect('kessel',['south',.5],'aurora',['north',-5.8]);
+connect('aurora',['south',-.3,{boss:'frostwing',gate:'Weg in die Nebelklamm'}],'gorge',['north',-3.85]);
+connect('kessel',['east',5.75,{actTwoGate:true,gate:'Siegel zum Spinnenhain'}],'webwood',['west',1.1]);
+connect('webwood',['east',1.1],'sanctum',['west',.55]);
+connect('sanctum',['east',-8.8,{x:11.5,y:-8.8,finalGate:true,gate:'Treppe zur Herzkammer',label:'Zur Herzkammer'}],
+  'heart',['west',8.4,{x:-11.5,y:8.4,finalGate:true,label:'Zurück zum Schrein des Auges'}]);
+connect('kessel',['south',-8.6,{door:true,label:'Casino'}],'casino',['south',0,{x:0,y:12.3,door:true,label:'Nach Kesselstadt'}]);
+for(const [branch,cityGate,branchGate,id,boss] of [
+  ['sluiceworks',['north',6.55],['south',-6.2],'serpent-return','sluice-warden'],
+  ['slag',['east',-10.2],['west',-6.94],'service-shaft','founder'],
+  ['gorge',['south',7.1],['north',6.5],'reaper-return','reaper'],
+  ['ford',['west',7.1],['east',-7.6],'ford-city-return','root-watcher']
+]){
+  connect('kessel',[...cityGate,{shaft:true,shortcut:id,hiddenUntilOpen:true,opensFrom:areas.find(area=>area.id===branch).name}],
+    branch,[...branchGate,{shaft:true,shortcut:id,boss,hiddenUntilOpen:true,canUnlock:true,label:'Abkürzung nach Kesselstadt'}]);
+}
 
 export const enemyMoves = {
   archer:{range:6.4,windup:1.05,spread:[0],recovery:1.22,height:1.45},

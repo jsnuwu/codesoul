@@ -36,7 +36,7 @@ export class EyeEncounter {
 
   drawDeath(){
     const {game,death}=this;
-    if(game.area().id!=='sanctum' || !death || death.age>1.65) return;
+    if(game.area().id!=='heart' || !death || death.age>1.65) return;
     const r=game.sceneRenderer,{ctx,scale}=r;
     const {x,y,z,age}=death;
     const fade=1-clamp(age/1.65,0,1);
@@ -85,7 +85,7 @@ export class EyeEncounter {
 
   update(dt){
     const {game}=this;
-    if(game.area().id!=='sanctum') return;
+    if(game.area().id!=='heart') return;
     for(const fault of this.fissures) fault.age=Math.min(fault.age+dt,12);
     if(this.sealBurst){
       this.sealBurst.age+=dt;
@@ -242,7 +242,7 @@ export class EyeEncounter {
 
   drawGround(){
     const {game}=this;
-    if(game.area().id!=='sanctum') return;
+    if(game.area().id!=='heart') return;
     const r=game.sceneRenderer;
     const {ctx,scale}=r;
     const project=(fault,p,offset=0,height=.035)=>{
@@ -444,7 +444,7 @@ export class EyeEncounter {
 
   drawDebris(){
     const {game}=this;
-    if(game.area().id!=='sanctum' || gentleEyeMotion?.matches) return;
+    if(game.area().id!=='heart' || gentleEyeMotion?.matches) return;
     const r=game.sceneRenderer;
     const {ctx,scale}=r;
     ctx.save();
@@ -488,7 +488,7 @@ export class EyeEncounter {
 
   drawGaze(){
     const {game}=this;
-    if(game.area().id!=='sanctum') return;
+    if(game.area().id!=='heart') return;
     const fault=this.tell||this.sealBurst||this.fissures.at(-1);
     if(!fault || !this.tell && fault.age>.21) return;
     const r=game.sceneRenderer;

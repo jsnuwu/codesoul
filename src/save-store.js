@@ -77,6 +77,10 @@ function decodeProfile(stored){
       const goodRoll=roll && ['lost','kept','won'].includes(roll.outcome) && knownItem(roll.stake) &&
         (roll.outcome!=='won' || knownItem(roll.prize?.id));
 
+      const shortcuts=Array.isArray(saved.shortcuts)?saved.shortcuts:[];
+      const migratedShortcuts=[...new Set(shortcuts.flatMap(id=>id==='sluice'?['eye-gate']:
+        id==='slag-pass'?[id,'service-shaft']:[id]))];
+      const checkpoint=saved.bossRest==='eye-keeper' && saved.checkpoint==='sanctum'?'heart':saved.checkpoint;
       const profile=normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
@@ -87,7 +91,7 @@ function decodeProfile(stored){
         unlocked,weaponOverflow:validList(saved.weaponOverflow,weapons).filter(id=>id!=='fists' && !unlocked.includes(id)),
         stock,armor,reserve:Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.reserve?.[id],0)])),
         bossRest:Object.hasOwn(bossIndex,saved.bossRest) &&
-          areas[bossIndex[saved.bossRest].index].id===saved.checkpoint?saved.bossRest:null,
+          areas[bossIndex[saved.bossRest].index].id===checkpoint?saved.bossRest:null,
         talents:validList(saved.talents,talents),talismanOwned,
         talisman:talismanOwned.includes(saved.talisman)?saved.talisman:null,
         potion:Object.hasOwn(potions,saved.potion)?saved.potion:'heal',
@@ -99,7 +103,7 @@ function decodeProfile(stored){
           Number.isFinite(echo.xp) && echo.xp>0?echo:null,
         discoveries,
         charted:loadChart(saved.charted,saved.chartVersion??1),chartVersion:2,
-        shortcuts:Array.isArray(saved.shortcuts)?[...new Set(saved.shortcuts.map(id=>id==='sluice'?'eye-gate':id))]:[],
+        shortcuts:migratedShortcuts,
         companion:saved.companion===true,
         companionHp:Number.isFinite(saved.companionHp)?Math.max(0,Math.min(companionMaxLife,saved.companionHp)):companionMaxLife,
         coins:Math.min(Number.MAX_SAFE_INTEGER,safeInt(saved.coins,0,Number.MAX_SAFE_INTEGER)+duplicates.reduce((sum,id)=>sum+weaponSaleValue(id),0)),
@@ -115,7 +119,7 @@ function decodeProfile(stored){
         homecoming:validEnding && home?{started:home.started===true,wagon:safeInt(home.wagon,0,3),
           moving:home.moving===true,lamps:Array.isArray(home.lamps)?[...new Set(home.lamps.filter(id=>[0,1,2].includes(id)))]:[],
           completed:home.completed===true}:defaultProfile().homecoming,
-        shrines:areas.map(area=>area.id).filter(id=>id===saved.checkpoint ||
+        shrines:areas.map(area=>area.id).filter(id=>id===checkpoint ||
           Array.isArray(saved.shrines) && saved.shrines.includes(id)),
         bossMemories:Object.fromEntries(unlockedMemories.map(id=>[id,loadBossEquipment(saved.bossMemories?.[id])])
           .filter(([,gear])=>gear)),
@@ -129,7 +133,7 @@ function decodeProfile(stored){
         pinnedHints:Array.isArray(saved.pinnedHints)?[...new Set(saved.pinnedHints.filter(id=>discoveries.includes(id)))]:[],
         mapNotes:loadMapNotes(saved.mapNotes),
         area:Number.isInteger(saved.area) && areas[saved.area]?saved.area:0,
-        checkpoint:areas.some(area=>area.id===saved.checkpoint)?saved.checkpoint:null,
+        checkpoint:areas.some(area=>area.id===checkpoint)?checkpoint:null,
         cleared:Array.isArray(saved.cleared)?saved.cleared:[],
         runCleared:Array.isArray(saved.defeatedBosses)?clears:clears.filter(id=>id!=='archive'),
         claimedLoot:Array.isArray(saved.claimedLoot)?saved.claimedLoot:
