@@ -55,6 +55,12 @@ Der neue Gebietsaufbau.
 
 ## Offen
 
+### Bestätigte Fehler aus dem Browser-Test (17.12.)
+
+- Madenmutter: Beim Teilen kann eine Hälfte außerhalb der geschlossenen Arena landen. Spawnpunkte der Hälften auf die begehbare Arena begrenzen.
+- Brandbomben verursachen durch manche Stadtmauern hindurch Schaden. Explosion nur mit Sichtlinie bzw. nicht durch Wände wirken lassen.
+- Der Lauf wurde wegen des Nutzungslimits abgebrochen. Die regulären Spielläufe danach erneut starten.
+
 ### Bosszeiten und vollständiger Playtest
 
 - Die gezielte Kalibrierung ist eingebaut. Leben, Haltung, Angriffe und Konterfenster wurden angepasst (b8a8151, b06e2e3, 11d6123).
