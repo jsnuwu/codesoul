@@ -55,6 +55,13 @@ Der neue Gebietsaufbau.
 
 ## Offen
 
+### Dorfbewohner nur im Dorf
+
+- Die Bewohner (src/village-life.js) sollen nur im Dorfkern von Kesselstadt zwischen den Häusern, am Marktplatz und vor den Läden herumlaufen, nicht quer über die ganze Karte.
+- `townRoutes` auf den Bereich um `cityBuildings` begrenzen. Lange Routen an den Kartenrand und in Richtung der Ausgänge entfernen, z. B. bis y 11.9 oder x 11.3.
+- Keine Bewohner mehr in der Mooswiese (`meadowRoutes` und die Wiesen-Hühner entfernen). Die Hühner bleiben im Dorf.
+- Der Betrunkene bleibt vor dem Casino, die Wache patrouilliert nur am Dorfrand innerhalb des Dorfes.
+
 ### Loch verlegen: von der Mooswiese in die Aschenwacht
 
 - Das Loch soll nicht im ersten Gebiet liegen, sondern später: im verlassenen Dorf der Aschenwacht (Ost-Ast, Akt 2), versteckt im Gras zwischen den Ruinen am Rand des Marktplatzes.
@@ -121,6 +128,7 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Dorfbewohner nur im Dorfkern von Kesselstadt, nicht über die ganze Karte und nicht in der Mooswiese.
 - 2026-12-17: Schilfwache-Arena vergrößert (bounds 2.85/1.30 bis 12.85/11.85, Tor y 6.3), die zwei Säulen und der Felsen in der Arena entfernt, Boss mittiger. Bei der nächsten Messung Kampfzeit und Agent-Navigation dort prüfen.
 - 2026-12-17: Loch von der Mooswiese ins verlassene Dorf der Aschenwacht verlegen.
 - 2026-12-17: Madenmutter teilt sich bei halbem Leben in zwei kleinere, schnellere Hälften (Modell mit tear/half fertig).
