@@ -63,8 +63,8 @@ function playtestMenu(state,plan){
   }
   if(menu==='machine' && !plan.casinoPlayed?.has('casino-slots')){
     (plan.casinoPlayed??=new Set()).add('casino-slots');
-    if(options.casinoStakes?.includes('focus')) return playtestClick('Mit einem Ausdauertrank slotten',
-      '[data-casino-stake="focus"]','casino','slots');
+    const stake=['coins','focus','heal','mana'].find(id=>options.casinoStakes?.includes(id));
+    if(stake) return playtestClick('Am Automaten spielen','[data-casino-stake="'+stake+'"]','casino','slots');
   }
   if(menu==='merchant'){
     if(options.confirm || options.loading) return playtestWaitAction();
@@ -76,9 +76,12 @@ function playtestMenu(state,plan){
       return playtestClick('Waffe am Schmied aufwerten','[data-forge="upgrade"]','forge','upgrade');
     if(options.tabs.includes('forge') && options.selectedTab!=='forge' && upgrades.canUpgrade)
       return tab('forge');
-    const order=[...(weapon.ranged && state.arrows<12?['arrows']:[]),...upgrades.weaponOffers,'heal'];
-
-    const item=order.find(id=>options.trades.includes(id) && (id!=='heal' || state.stock.heal<2));
+    const supplies=[...(weapon.ranged && state.arrows<12?['arrows']:[]),...upgrades.weaponOffers];
+    if(state.stock.heal<2) supplies.push('heal');
+    if(state.talents.includes('rift') && state.stock.mana<1) supplies.push('mana');
+    if(options.selectedTab!=='buy' && options.tabs.includes('buy') && supplies.length)
+      return tab('buy');
+    const item=supplies.find(id=>options.trades.includes(id));
     if(item) return playtestClick('Beim Händler kaufen','[data-trade-item="'+item+'"]','shop',item);
     if(options.merchant==='kessel-mara' && ['idle','found'].includes(state.delivery) && options.selectedTab!=='delivery')
       return tab('delivery');

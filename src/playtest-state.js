@@ -268,7 +268,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
 export function playtestConsequences(before,after,action){
   const events=[];
   const describe=(type,message,detail={})=>events.push({type,message,...detail});
-  for(const [id,title] of [['heal','Heiltrank'],['focus','Ausdauertrank']]){
+  for(const [id,title] of [['heal','Heiltrank'],['focus','Ausdauertrank'],['mana','Manatrank']]){
     if(before.stock[id]>after.stock[id] && before.area===after.area && !action.click){
       const life=Math.max(0,Math.round(after.player.hp-before.player.hp));
       const companion=before.player.recipient==='companion';
@@ -290,6 +290,10 @@ export function playtestConsequences(before,after,action){
   if(action.interaction==='casino') describe('casino',action.name,{coins:after.coins});
   if(action.interaction==='boss-rest' && after.bossRest?.active && !before.bossRest?.active)
     describe('rest','Boss-Raststein aktiviert',{boss:after.bossRest.id});
+  if(action.interaction==='forge' && after.weapon.level>before.weapon.level)
+    describe('forge',after.weapon.name+' auf +'+after.weapon.level+' aufgewertet',{level:after.weapon.level,price:before.coins-after.coins});
+  if(before.arrows>after.arrows && action.keys.includes('j'))
+    describe('ranged','Pfeil abgefeuert',{arrows:after.arrows});
   if(action.interaction==='shop' && after.coins<before.coins)
     describe('purchase',lootItemName(action.target)+' gekauft',{price:before.coins-after.coins});
   if(after.delivery!==before.delivery){
