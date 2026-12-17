@@ -601,10 +601,10 @@ export const bossIndex=Object.fromEntries([
 export const bossPacing={
   'ford-raider':{life:1.9,posture:295},
   'archive-keeper':{life:1.24,posture:280},
-  'root-watcher':{life:1.8,posture:320},
+  'root-watcher':{life:1.55,posture:320,damage:.84},
   founder:{life:2.05,posture:350},
-  'sluice-warden':{life:2.45,posture:370},
-  frostwing:{life:2.65,posture:365},
+  'sluice-warden':{life:2.25,posture:370},
+  frostwing:{life:2.3,posture:365},
   reaper:{life:1.65,posture:405},
   'eye-keeper':{life:1.33,posture:185}
 };

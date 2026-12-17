@@ -1,3 +1,4 @@
+import { bossPacing } from "./data.js";
 import { angleDelta, clamp, distance, facing } from "./math.js";
 import { sluiceLanes } from "./data.js";
 import { figureKit, figureLocal, figureMotion, figureTurn } from "./characters.js";
@@ -171,7 +172,8 @@ export function updateHuntBoss(combat,foe,dt){
     if(foe.phaseThree) centers.push({x:target.x+Math.sin(angle)*bump,y:target.y-Math.cos(angle)*bump});
   }
   const duration=next.timing==='held'?next.time:next.time*(molten?.84:foe.phaseTwo?.77:1);
-  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration};
+  foe.intent={...next,x:foe.x,y:foe.y,angle,centers,age:0,duration,
+    damage:Math.round(next.damage*(bossPacing[foe.bossId]?.damage??1))};
   if(molten) foe.hotPattern++;
   else foe.patternCount=cycle+1;
   if((foe.kind==='reedwarden'||foe.kind==='rootwarden') && foe.phaseTwo && next.kind==='lane') foe.followUp=true;
