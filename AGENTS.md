@@ -45,7 +45,7 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](docs/vorschau).
     - `batSwarm({count})`: Fledermäuse
     - `boneCrawler({collapse 0–1})`: Knochenkriecher, zerfällt und setzt sich wieder zusammen
     - `worm({emerge 0–1, bite 0–1})`: Höhlenwurm. emerge > 0 steigt aus dem Boden mit Erdring und Zahnmaul, emerge 0 kriecht über den Boden.
-  - Boss: `grubMother({pose, phase2, spit 0–1})`, die Madenmutter: eine riesige Made mit Ringsegmenten, Stummelbeinen, Schleim und rundem Zahnmaul. Bei spit bäumt sich der Kopf auf und das Maul öffnet sich. Phase 2 rötlich.
+  - Boss: `grubMother({pose, phase2, spit 0–1, tear 0–1, half, size})`, die Madenmutter: eine riesige Made mit Ringsegmenten, Stummelbeinen, Schleim und rundem Zahnmaul. Bei spit bäumt sich der Kopf auf und das Maul öffnet sich. Phase 2 rötlich. `tear` schnürt die Mitte mit roter Wunde ein (Teilungsanimation), `half: true` zeichnet eine Hälfte mit Wundstumpf am Ende. Vorschau: [madenmutter-teilung.png](docs/vorschau/madenmutter-teilung.png)
   - `maggot({step, flying 0–1})`: kleine Made, die die Madenmutter ausspuckt (flying während des Flugs) und die danach selbst angreift.
   - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
 - `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
@@ -141,6 +141,9 @@ Der neue Gebietsaufbau.
 - **Boss „Die Madenmutter“:**
   - Eine riesige Made (grubMother).
   - Spuckt kleine Maden (maggot), die landen und den Spieler selbst angreifen. In Phase 2 spuckt sie mehr und öfter, ist rötlich und walzt sich nach vorne.
+  - Bei halbem Leben teilt sie sich: Die Mitte reißt auf (tear 0 → 1 über ca. 1,2 s, kurz unverwundbar), dann werden daraus zwei Hälften (`half: true`, size ca. 1.35).
+  - Die Hälften sind kleiner, aber deutlich schneller (ca. 1,6-fache Laufgeschwindigkeit, kürzere Pausen), haben je die Hälfte des Restlebens, spucken weiter Maden und greifen von zwei Seiten an.
+  - Der Kampf ist gewonnen, wenn beide Hälften tot sind. Die Robe droppt bei der zweiten.
   - Droppt garantiert die „Beschwörerrobe“.
 - **Beschwörer-Set aus 2 Teilen:**
   - Beschwörerrobe (Körper): garantierter Drop von der Madenmutter.
@@ -177,6 +180,7 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Madenmutter teilt sich bei halbem Leben in zwei kleinere, schnellere Hälften (Modell mit tear/half fertig).
 - 2026-12-17: Loch detaillierter (zerklüftet mit Wiese), Höhlenwürmer neu, Boss ist jetzt die Madenmutter (riesige Made, spuckt kleine Maden, die angreifen) statt des Hirten.
 - 2026-12-17: Modelle für das Loch fertig (depth-art.js): Loch, Fall-Sequenz, Höhlenhintergrund ohne Auge, 4 Gegner, Hirte, Irrlicht, Knochenhund, Beschwörer-Set. Vorschaubilder in docs/vorschau.
 - 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Madenmutter, Beschwörer-Set (Robe vom Boss, Kapuze teuer beim Händler, +2 Begleiter).

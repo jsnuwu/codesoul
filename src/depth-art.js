@@ -304,7 +304,7 @@ export class DepthArt {
     if(collapse>.3&&collapse<.99) this.glow(this.place(spot,turn,size)(0,0,.2),.5,'#7dff6a',.25*Math.sin(collapse*Math.PI));
   }
 
-  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9}={}){
+  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9,tear=0,half=false}={}){
     const time=this.time(),kit=this.kit(spot,turn,55,size);
     const pale=phase2?['#f6e2d2','#e0b8a4','#b07e6e','#5e3a32']:['#fbf3dc','#e6d6ae','#b4a078','#5e5238'];
     const crease=phase2?'#9a4a3a':'#a8946a';
@@ -316,17 +316,25 @@ export class DepthArt {
       const lift=s>.62?(s-.62)/.38:0;
       const u=-1.25+s*2.2-lift*lift*rear*.5;
       const h=.42+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95;
-      const rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0);
+      let rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0);
+      if(half) rad=s<.12?.3+s*1.6:rad;
+      rad*=1-tear*.75*Math.exp(-(((s-.48)/.09)**2));
       segs.push({u,v:wave,h:Math.max(h,rad*.85),rad,s});
     }
     for(const {u,v,h,rad,s} of segs){
-      kit.blob([u,v,h],rad*.62,rad,rad*.92,pale,{seg:12});
+      if(tear>.98&&Math.abs(s-.48)<.06) continue;
+      const wound=tear>0&&Math.abs(s-.48)<.12;
+      kit.blob([u,v,h],rad*.62,rad,rad*.92,wound?['#e8907a','#b8524a','#7a2a28','#3a0e0e']:pale,{seg:12});
       if(s>.05&&s<.96) kit.line(Array.from({length:7},(_,k)=>{const a=-Math.PI/2+(k-3)*.45;return [u+rad*.02,v+Math.cos(a+Math.PI/2)*rad*1.01,h+Math.sin(a+Math.PI/2)*rad*.95];}),crease,.012,{halo:false});
       if(s>.15&&s<.8) for(const side of [-1,1]) kit.blob([u,v+side*rad*.75,.07],.05,.05,.06,pale,{seg:6});
     }
     for(let i=1;i<count-2;i++){
       const a=segs[i],b=segs[i+1];
       kit.line([[a.u,a.v,a.h+a.rad*.88],[b.u,b.v,b.h+b.rad*.88]],phase2?'#c8544488':'#8a7a4e66',.05,{halo:false});
+    }
+    if(half){
+      const tail=segs[0];
+      kit.blob([tail.u-tail.rad*.5,tail.v,tail.h],.04,tail.rad*.8,tail.rad*.75,['#e8907a','#b8524a','#7a2a28','#3a0e0e'],{seg:10});
     }
     const head=segs[count-1];
     const open=.06+spit*.12+(pose==='attack'?.05:0);
