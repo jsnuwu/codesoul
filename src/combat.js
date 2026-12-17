@@ -460,7 +460,7 @@ export class Combat {
     if(actor!==game.player && actor.hp>0 && postureBonus>0){
       actor.alert=true;
       actor.postureDelay=1.4;
-      const limit=actor.bossId==='reaper'?275:actor.boss?actor.bossId==='eye-keeper'?138:210:actor.small?50:actor.kind?62:70;
+      const limit=actor.bossId==='reaper'?330:actor.boss?actor.bossId==='eye-keeper'?165:255:actor.small?50:actor.kind?62:70;
       const braced=actor.eyeFinale || actor.braced>0;
       if(!braced && this.addPosture(actor,damage*.66*postureBonus,limit)){
         actor.braced=actor.boss?5.4:2.2;
@@ -1013,7 +1013,7 @@ export class Combat {
       game.audio.play('wardCounter');
     }else if(relic.kind==='drain'){
       for(const foe of targets) if(foe.hp && foe.soulDrain?.visit!==world.areaVisit)
-        foe.soulDrain={wait:.24,ticks:3,damage:foe.boss?2:relic.damage,healing:foe.boss?1:relic.healing,visit:world.areaVisit};
+        foe.soulDrain={wait:.24,ticks:3,damage:foe.boss?2:relic.damage,healing:foe.boss?0:relic.healing,visit:world.areaVisit};
     }else if(relic.kind==='echo' && this.echoCounter>0 && targets.length){
       this.echoCounter=0;
       const foe=targets[0];

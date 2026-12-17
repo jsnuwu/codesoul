@@ -274,7 +274,7 @@ export const endings={
   release:{name:'Die erste dunkle Nacht',duration:2.90,action:'Das Restlicht freigeben',
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
-export const courierCaptain={x:7.85,y:-8.05,hp:144,damage:20,speed:2.55,kind:'stalker',
+export const courierCaptain={x:7.85,y:-8.05,hp:187,damage:20,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
 export const rollDuration = .46;
@@ -385,7 +385,7 @@ export const areas = [
     {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
     {id:'ember',x:-5.5,y:2.35,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
-    {x:4.15,y:.08,hp:266,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
+    {x:4.15,y:.08,hp:332,damage:42,speed:2.48,boss:true,bossId:'eye-keeper',name:'Hüter des Auges'},
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
     {x:-2.75,y:-2.85,hp:91,damage:20,speed:2.5,small:true,variant:1},
     {x:4.9,y:2.8,hp:101,damage:22,speed:2.4,small:true,variant:0},
@@ -411,7 +411,7 @@ export const areas = [
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
-      {x:8.4,y:5.05,hp:340,damage:34,speed:2.18,kind:'reedwarden',boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
+      {x:8.4,y:5.05,hp:442,damage:34,speed:2.18,kind:'reedwarden',boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
       {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'},
       {x:-2.6,y:1.85,hp:42,damage:10,speed:2.45,kind:'newt'},
       {x:7.3,y:-5.15,hp:46,damage:11,speed:2.38,kind:'newt'}
@@ -436,7 +436,7 @@ export const areas = [
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
       {id:'silver-sword',x:-7.1,y:-8.0,loot:{coins:24,shards:3}}
     ],encounter:[
-      {x:10.55,y:4.14,hp:665,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
+      {x:10.55,y:4.14,hp:864,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
         name:'Der Tod',requiresDiscovery:reaperGrave},
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
@@ -464,7 +464,7 @@ export const areas = [
       {x:3.9,y:-.8,hp:87,damage:17,speed:2.72,kind:'stalker'},
       {x:6.4,y:-6.7,hp:98,damage:19,speed:2.14,small:true,variant:1},
       {x:8.25,y:5.55,hp:91,damage:18,speed:1.87,kind:'spider'},
-      {x:7.8,y:.55,hp:382,damage:37,speed:2.08,kind:'dragon',boss:true,bossId:'frostwing',name:'Reifschwinge'},
+      {x:7.8,y:.55,hp:497,damage:37,speed:2.08,kind:'dragon',boss:true,bossId:'frostwing',name:'Reifschwinge'},
       {x:-1.55,y:5.80,hp:44,damage:11,speed:2.4,kind:'newt'}
     ]},
   {id:'roots',name:'Wurzelgewölbe',optional:true,underground:true,entry:{x:-4.25,y:-10.98},
@@ -483,7 +483,7 @@ export const areas = [
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
       {x:3.65,y:4.55,hp:106,damage:20,speed:1.61,kind:'beetle'},
       {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'},
-      {x:6.5,y:8.65,hp:360,damage:34,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
+      {x:6.5,y:8.65,hp:468,damage:34,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
       {x:-2.55,y:.10,hp:35,damage:8,speed:2.58,kind:'mite'},
       {x:4.25,y:6.8,hp:44,damage:10,speed:2.45,kind:'newt'}
     ]},
@@ -518,7 +518,7 @@ export const areas = [
       {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}},
       {id:'echo-thorn',x:-6.75,y:8.88,requiresDiscovery:'slag-coolant',loot:{echothorn:1}}
     ],encounter:[
-      {x:6.25,y:-.83,hp:433,damage:38,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
+      {x:6.25,y:-.83,hp:563,damage:38,speed:2.05,kind:'founder',boss:true,bossId:'founder',name:'Der Glockengießer'},
       {x:-3.83,y:3.54,hp:52,damage:13,speed:2.75,kind:'mite'},
       {x:3.25,y:-5.91,hp:56,damage:14,speed:2.34,kind:'newt'},
       {x:6.35,y:6.33,hp:105,damage:20,speed:1.85,kind:'beetle'}
@@ -547,7 +547,7 @@ export const areas = [
     ],treasure:[
       {id:'watch-coat',x:3.0,y:8.0,requiresBoss:'sluice-warden',loot:{sluicecoat:1,coins:21}}
     ],encounter:[
-      {x:1.75,y:-2.85,hp:398,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
+      {x:1.75,y:-2.85,hp:517,damage:37,speed:2.08,kind:'sluicewarden',boss:true,
         bossId:'sluice-warden',name:'Die Seeschlange'}
     ]},
   {id:'casino',name:'Casino',safe:true,venue:true,entry:{x:0,y:10.9},shrine:{x:3.4,y:10.4},sites:[
