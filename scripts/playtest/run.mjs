@@ -107,7 +107,7 @@ try {
         if (!state.result || state.active) break;
         deaths++;
         areaDeaths[fallen.region] = (areaDeaths[fallen.region] ?? 0) + 1;
-        if (fallen.arena?.inside && fights[fallen.arena.id]) fights[fallen.arena.id].deaths++;
+        if (fallen.bossFight && fights[fallen.bossFight.id]) fights[fallen.bossFight.id].deaths++;
         log('death', { state, screenshot: deaths === 1 ? await screenshot(page, 'tod.png') : null });
         if (deaths > maxDeaths) break;
         await page.click('#result .primary');
@@ -150,7 +150,7 @@ try {
       damage += lost;
       potions += drunk;
       areaTime[previous.region] = (areaTime[previous.region] ?? 0) + Math.max(0, state.ms - previous.ms);
-      const activeBoss = previous.arena?.inside ? previous.arena : state.arena?.inside ? state.arena : null;
+      const activeBoss = previous.bossFight ?? state.bossFight;
       if (activeBoss) {
         const fight = fights[activeBoss.id] ??= { name: activeBoss.boss, area: previous.region, start: previous.ms,
           end: null, duration: 0, damage: 0, deaths: 0, potions: 0, weaponCount: previous.weaponCount };

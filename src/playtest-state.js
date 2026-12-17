@@ -1,4 +1,4 @@
-import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, potionLimit, forgedWeapon, weapons, bossIndex, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
@@ -28,7 +28,7 @@ export function playtestCoverage(game){
     .filter(chest=>!profile.collected.includes(chest.id) &&
       (!chest.requiresBoss || profile.defeatedBosses.includes(chest.requiresBoss)) &&
       (!chest.requiresDiscovery || profile.discoveries.includes(chest.requiresDiscovery))).map(chest=>chest.id));
-  const bosses=Object.values(bossRooms).map(room=>room.boss).filter(id=>!bossIndex[id].foe.sideBoss);
+  const bosses=Object.keys(bossIndex).filter(id=>!bossIndex[id].foe.sideBoss);
   return {areas:playable.filter(area=>profile.charted[area.id]?.length).length,areasTotal:playable.length,
     bosses:bosses.filter(id=>profile.defeatedBosses.includes(id)).length,bossesTotal:bosses.length,open,loot,
     missing:playable.filter(area=>!profile.charted[area.id]?.length).map(area=>area.id)};
@@ -119,12 +119,13 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate && !exit.door,dx:exit.dx,dy:exit.dy
   });
   const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,bank:Boolean(site.bank),service:site.service,hole:site.hole,
-    quest:site.delivery,casino:site.casino,blocked:site.hole==='fall' && !profile.defeatedBosses.includes('root-watcher') || site.weaponBoss && (!profile.defeatedBosses.includes(site.weaponBoss) ||
+    quest:site.delivery,casino:site.casino,healPrice:site.shop==='outfitter'?world.shopGoods(site)?.heal:undefined,
+    blocked:site.weaponBoss && (!profile.defeatedBosses.includes(site.weaponBoss) ||
       weaponGrade(site.weaponReward)===6 && !endgameUnlocked(profile.defeatedBosses)) ||
       site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const choices=slot=>[null,...profile.armorOwned.filter(id=>armorItems[id].slot===slot)];
   const armorValue=armor=>(armorItems[armor.head]?.guard??0)+(armorItems[armor.body]?.guard??0)+
-    ({life:.16,stamina:.10,damage:.15,stock:.08,summoner:.24}[activeArmorSet(armor)]??0);
+    ({life:.22,stamina:.13,damage:.15,stock:profile.stock.heal+profile.reserve.heal>6?.19:.05,summoner:.24}[activeArmorSet(armor)]??0);
   const preferredArmor=choices('head').flatMap(head=>choices('body').map(body=>({head,body})))
     .reduce((best,armor)=>armorValue(armor)>armorValue(best)?armor:best,profile.armor);
   const bestArmor=Object.entries(preferredArmor)
@@ -147,6 +148,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const hitsFor=veteran=>game.area().encounter.filter(foe=>!foe.boss && Boolean(foe.veteran || foe.elite)===veteran)
     .map(foe=>Math.ceil(Math.round(foe.hp*1.26)/Math.max(1,effectiveDamage)));
   const room=world.arena();
+  const bossId=world.arenaFight??world.openFight;
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
   const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
@@ -207,6 +209,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
     coins:profile.coins,bankBalance:profile.bankBalance,materials:{...profile.materials},arrows:game.combat.availableArrows(),weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
+    healingLimit:potionLimit(profile.armor),healingReserve:profile.reserve.heal,
+    barTime:Math.max(0,(game.barBuff?.until??0)-game.time),
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
     exits:world.exits().filter(exit=>playtestPassable(world,exit) && seen(exit)).map(exitTarget),
@@ -227,6 +231,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp,coins:echo.coins??0}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
+    bossFight:bossId?{id:bossId,boss:bossIndex[bossId]?.foe.name??bossId}:null,
     finaleFading:game.combat.eyeFinale.stage==='fade',
     danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
@@ -241,7 +246,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,
-        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge),hand:foe.eyeFinale?.startsWith('hand')??false,shielded:Boolean(foe.eyeFinale && foe.hop)})),
+        opening:playtestRound(foe.opening??0),recovery:playtestRound(Math.max(0,foe.recovery??0)),
+        lunge:Boolean(foe.lunge),hand:foe.eyeFinale?.startsWith('hand')??false,shielded:Boolean(foe.eyeFinale && foe.hop)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),
@@ -318,7 +324,7 @@ export function playtestConsequences(before,after,action){
 
 export function playtestLogState(state){
   const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arena}=state;
+    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,bossFight}=state;
   return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arenaBoss:arena?.inside?arena.boss:null};
+    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arenaBoss:bossFight?.boss??null,bossFight};
 }

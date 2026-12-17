@@ -1,4 +1,4 @@
-import { abilitySpecs, undergroundRegions, wardrobeItems } from './data.js';
+import { abilitySpecs, potions, depthSurface, undergroundRegions, wardrobeItems } from './data.js';
 
 const playtestDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const playtestAngleDelta=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
@@ -8,10 +8,10 @@ const playtestClick=(name,click,interaction,target)=>({name,click,keys:[],ms:115
 const playtestWaitAction=(name='Animation abwarten',ms=130)=>playtestPress(name,[],ms);
 
 export const playtestStyles={
-  entdecker:{name:'Entdecker',heal:27,healDanger:41,rest:.62,engage:2.35,rush:false},
-  vorsichtig:{name:'Vorsichtig',heal:44,healDanger:60,rest:.82,engage:1.85,rush:false},
-  aggressiv:{name:'Aggressiv',heal:12,healDanger:22,rest:.34,engage:4.6,rush:false},
-  speedrun:{name:'Speedrun',heal:27,healDanger:41,rest:.5,engage:2.0,rush:true}
+  entdecker:{name:'Entdecker',rest:.62,engage:2.35,rush:false},
+  vorsichtig:{name:'Vorsichtig',rest:.82,engage:1.85,rush:false},
+  aggressiv:{name:'Aggressiv',rest:.34,engage:4.6,rush:false},
+  speedrun:{name:'Speedrun',rest:.5,engage:2.0,rush:true}
 };
 export const playtestEndings=['share','release'];
 export const playtestModes=['campaign','explore'];
@@ -62,6 +62,17 @@ function playtestMenu(state,plan){
   const {menu,menuOptions:options,upgrades,weapon}=state;
   const tab=id=>playtestClick('Register '+id+' öffnen','[data-tab="'+id+'"]');
   const select=id=>playtestClick('Gegenstand ansehen','[data-inventory-item="'+id+'"]');
+  if(menu==='casino' && plan.barFor && state.nearby.site==='casino-bar'){
+    if(state.barTime>0) plan.preparedFor=plan.barFor;
+    else if(options.casino?.includes('espresso'))
+      return playtestClick('Espresso vor dem Bosskampf bestellen','[data-casino-action="espresso"]','casino','espresso');
+    else if(!options.casino?.length && (plan.casinoWaiting??0)<15){
+      plan.casinoWaiting=(plan.casinoWaiting??0)+1;
+      return playtestWaitAction('Auf die Bar warten',160);
+    }
+    if(!options.casino?.includes('espresso')) plan.preparedFor=plan.barFor;
+    return playtestPress('Bar verlassen',['Escape'],100);
+  }
   if(menu==='casino'){
     const table=state.sites.find(site=>site.id===state.nearby.site)?.casino;
     if(!plan.casinoPlayed?.has(table)){
@@ -104,9 +115,11 @@ function playtestMenu(state,plan){
       return playtestClick('Waffe am Schmied aufwerten','[data-forge="upgrade"]','forge','upgrade');
     if(options.tabs.includes('forge') && options.selectedTab!=='forge' && upgrades.canUpgrade)
       return tab('forge');
-    const supplies=[...(weapon.ranged && state.arrows<12?['arrows']:[]),...upgrades.weaponOffers];
+    const supplies=[];
+    if(state.stock.heal+state.healingReserve<state.healingLimit && options.merchant==='kessel-mara') supplies.push('heal');
+    if(weapon.ranged && state.arrows<12) supplies.push('arrows');
+    supplies.push(...upgrades.weaponOffers);
     if(state.coins>=2500 && !state.armorOwned.includes('summonerHood')) supplies.push('summonerHood');
-    if(state.stock.heal<2) supplies.push('heal');
     if(state.talents.includes('rift') && state.stock.mana<1) supplies.push('mana');
     if(options.selectedTab!=='buy' && options.tabs.includes('buy') && supplies.length)
       return tab('buy');
@@ -279,18 +292,40 @@ export function chooseAction(state,plan,strategy='weiter'){
     (foe.lunge || foe.windup>0 && foe.windup<.29));
   const dangerous=Boolean(nearest && gap<3.8 && (nearest.ready||nearest.windup));
   const {tuning}=plan;
-  const healNeeded=player.hp<player.hpMax-(dangerous?tuning.healDanger:tuning.heal);
-  if(!dangerous && state.stock.mana && player.mana<21){
-    if(state.potion!=='mana') return playtestPress('Manatrank in den Schnellslot wechseln',['f'],130);
-    return playtestPress('Manatrank trinken',['x'],350);
-  }
-  if(healNeeded && state.stock.heal && !threat){
-    if(!dangerous || gap>2.65 && nearest.opening>.50){
+  const bossCombat=Boolean(state.bossFight || ranked.some(foe=>foe.boss && foe.ready));
+  const healNeeded=player.hp<player.hpMax*(bossCombat?.55:.45);
+  if(healNeeded && state.stock.heal){
+    const readyIn=state.potion==='heal'?0:.13;
+    const commit=potions.heal.commit+readyIn;
+    const safe=ranked.every(foe=>{
+      if(!foe.ready && !foe.windup) return true;
+      const range=playtestDistance(foe,player);
+      if(foe.lunge) return range>7;
+      if(foe.windup>0) return foe.windup>commit+.08 || range>(foe.boss?7:4);
+      return Math.max(foe.recovery,foe.opening??0)-.12>commit || range>(foe.boss?4.6:3.1) ||
+        range>3.4 && foe.boss && state.ms-(plan.healRollAt??-Infinity)<700;
+    });
+    if(safe && !state.danger){
       if(state.potion!=='heal') return playtestPress('Heiltrank in den Schnellslot wechseln',['f'],130);
       return playtestPress('Heiltrank trinken',['x'],350);
     }
-    if(player.hp<player.hpMax*.5)
-      return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Zum Heilen aus dem Nahkampf lösen');
+    if(nearest && !state.danger){
+      const away=Math.atan2(player.y-nearest.y,player.x-nearest.x);
+      const retreat={x:player.x+Math.cos(away)*2,y:player.y+Math.sin(away)*2};
+      const rollCost=state.talents.includes('tumble')?20:27;
+      if((threat || gap<2.8) && player.stamina>=rollCost && state.ms-(plan.healRollAt??-Infinity)>820){
+        const action=playtestMove(state,retreat,plan,'Zum Heilen aus dem Nahkampf rollen',{keys:[' '],ms:390,precise:true});
+        if(action.keys.includes(' ')){
+          plan.healRollAt=state.ms;
+          return action;
+        }
+      }
+      if(!threat) return playtestMove(state,retreat,plan,'Abstand zum Heilen gewinnen',{ms:240,keys:['Shift'],precise:true});
+    }
+  }
+  if(!dangerous && state.stock.mana && player.mana<21){
+    if(state.potion!=='mana') return playtestPress('Manatrank in den Schnellslot wechseln',['f'],130);
+    return playtestPress('Manatrank trinken',['x'],350);
   }
   if(!dangerous && state.stock.focus && player.stamina<player.staminaMax*.35){
     if(state.potion!=='focus') return playtestPress('Ausdauertrank in den Schnellslot wechseln',['f'],130);
@@ -310,7 +345,8 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(recover) return recover;
   }
 
-  if(!arena?.inside && (!shrine.active || !shrine.checkpoint || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
+  if(!arena?.inside && (!shrine.active || !shrine.checkpoint || state.healingReserve>0 && state.stock.heal<state.healingLimit ||
+     state.pet?.hp===0 || player.hp<player.hpMax*(strategy==='rasten'?.78:tuning.rest) &&
      (playtestDistance(shrine,player)<6.5 || !state.stock.heal))){
     const rest=playtestTarget(state,plan,shrine,'Am Rastschrein rasten',state.nearby.shrine,'shrine');
     if(rest) return rest;
@@ -321,13 +357,23 @@ export function chooseAction(state,plan,strategy='weiter'){
     plan.progress=progress;
     plan.spent.clear();plan.stuck.clear();plan.attempts.clear();
   }
-  const destination=plan.mode==='explore' && !plan.casinoVisited &&
-    state.area==='kessel' && state.coins>=10?'casino':playtestExpedition(state,plan);
+  const expedition=playtestExpedition(state,plan);
+  const barStop=plan.mode==='campaign' && ['kessel','casino'].includes(state.area) && expedition!==state.area &&
+    state.barTime<=0 && state.coins>=18 && plan.preparedFor!==expedition;
+  if(barStop) plan.barFor=expedition;
+  const destination=barStop || plan.mode==='explore' && !plan.casinoVisited &&
+    state.area==='kessel' && state.coins>=10?'casino':expedition;
   if(state.area==='casino') plan.casinoVisited=true;
   const solving=plan.mode==='explore'?playtestSolveSecret(state,plan):null;
   if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination,plan));
-  if(state.area==='casino'){
+  if(state.area==='casino' && barStop){
+    const bar=state.sites.find(site=>site.casino==='bar');
+    const order=playtestTarget(state,plan,bar,'Zur Bar vor dem Bosskampf',bar?.id===state.nearby.site,'talk');
+    if(order) return order;
+    plan.preparedFor=expedition;
+  }
+  if(plan.mode==='explore' && state.area==='casino'){
     const tables=state.sites.filter(site=>site.casino && !plan.casinoPlayed?.has(site.casino) &&
       (site.casino==='bar'?state.coins>=18:state.coins>=10 || site.casino==='slots'));
     essential.unshift(...tables);
@@ -351,7 +397,8 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(action) return action;
   }
 
-  if(arena && !arena.inside && state.bossRest && !state.bossRest.active){
+  if(arena && !arena.inside && state.bossRest && (!state.bossRest.active ||
+    state.healingReserve>0 && state.stock.heal<state.healingLimit || player.hp<player.hpMax*.85 || state.pet?.hp===0)){
     const rest=playtestTarget(state,plan,state.bossRest,'Am Boss-Raststein rasten',state.nearby.bossRest,'boss-rest');
     if(rest) return rest;
   }
@@ -434,7 +481,7 @@ function playtestExpedition(state,plan){
   if(plan.mode==='explore'){
     const depth=undergroundRegions.indexOf(state.area);
     if(depth>=0) return undergroundRegions[Math.min(depth+1,undergroundRegions.length-1)];
-    if(!defeated.includes('grub-mother')) return 'meadow';
+    if(!defeated.includes('grub-mother')) return depthSurface;
     if(state.coins>=2500 && !state.armorOwned.includes('summonerHood')) return 'kessel';
   }
   if(eyeGate.remaining && !defeated.includes('founder')) return 'slag';
@@ -453,7 +500,9 @@ function playtestStorySite(state,site,destination,plan){
     return plan.mode==='explore' && state.coins>=150 && !state.wardrobeOwned.some(id=>
       wardrobeItems[id].slot===(site.service==='hatShop'?'hat':'cape'));
   if(site.bank) return plan.mode==='explore' && !plan.bankUsed && (state.coins>=100 || state.coins<30 && state.bankBalance>0);
-  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara' || site.shop==='smith' && state.upgrades.canUpgrade;
+  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara' ||
+    site.shop==='outfitter' && site.healPrice<=state.coins && state.stock.heal+state.healingReserve<state.healingLimit ||
+    site.shop==='smith' && state.upgrades.canUpgrade;
   if(site.quest==='tracks') return state.delivery==='search';
   if(site.quest==='crate') return state.delivery==='trace' && state.defeated.includes('ford-raider');
   if(site.finale) return !site.known;
