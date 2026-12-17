@@ -1,5 +1,6 @@
 # Erledigt
 
+- Der Furtplünderer bricht auf der Straße zum Schilfarchiv aus dem Boden. Dornensperren halten beide Ausgänge bis zum Sieg geschlossen. Nach einem Tod beginnt der nächste Versuch am Furt-Schrein. Der Spieltest-Agent hat den Überfall ausgelöst, den Boss besiegt und das Schilfarchiv erreicht (67aa074).
 - Der Spieltest-Agent trinkt im Bosskampf ab unter 55 % Leben in sicheren Fenstern, kauft bei Mara bis zum jeweiligen Tranklimit nach, nutzt Vorräte am Raststein und holt vor Ausflügen aus Kesselstadt einen Bar-Buff. Der Bericht erfasst Tode auch in offenen Bosskämpfen. Im Kampagnenvergleich besiegte er den Wurzelwächter mit 0 Toden. Der vorherige Lauf endete dort nach 15 Toden (0334ab1).
 - Tiefeneingang am Marktplatz der Aschenwacht. Leiter und freigeschalteter Wurzelaufzug führen dorthin zurück. Frühere Entdeckungen, Fortschritt in der Tiefe und Aufzug-Freischaltungen bleiben im Spielstand erhalten. Abstieg, beide Rückwege und Wiedereinstieg im Browser geprüft (4117b44).
 - Bewohner und Hühner bleiben in Kesselstadt. Der Betrunkene bleibt am Casino und die Wachen laufen am Dorfrand. Die Routen hielten in 720 Stichproben Häuserwände, Ladeneingänge und Übergänge frei (e9ed3b9).

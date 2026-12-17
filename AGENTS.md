@@ -30,7 +30,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 2 | A · Fehler und Testbarkeit | [Spieltest-Agent heilt sich im Bosskampf](docs/aufgaben/02-agent-heilen.md) | erledigt (0334ab1) |
 | 3 | B · Aufbau festzurren | [Loch in die Aschenwacht verlegen](docs/aufgaben/03-loch-aschenwacht.md) | erledigt (4117b44) |
 | 4 | B · Aufbau festzurren | [Dorfbewohner nur im Dorfkern](docs/aufgaben/04-dorfbewohner.md) | erledigt (e9ed3b9) |
-| 5 | B · Aufbau festzurren | [Furtplünderer bricht aus dem Boden, Türen zu](docs/aufgaben/05-furtpluenderer-ueberfall.md) | offen |
+| 5 | B · Aufbau festzurren | [Furtplünderer bricht aus dem Boden, Türen zu](docs/aufgaben/05-furtpluenderer-ueberfall.md) | erledigt (67aa074) |
 | 6 | B · Aufbau festzurren | [Spinnenkönigin im Spinnenhain](docs/aufgaben/06-spinnenkoenigin.md) | offen |
 | 7 | C · Balancing | [Bosszeiten messen und volle Kampagne](docs/aufgaben/07-bossmessung.md) | offen |
 | 8 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/08-pixi-statisch.md) | offen |
