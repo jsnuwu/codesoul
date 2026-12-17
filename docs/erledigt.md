@@ -19,6 +19,8 @@
 
 ## Verlauf
 
+- 2026-12-17: Schilfwache bewegt sich: läuft bis auf etwa 3,4 heran statt aus 6,8 Entfernung zu werfen, umkreist den Spieler in den Erholungsphasen und hat jetzt eine Laufanimation. Dadurch sieht man sie auch von vorne und von der Seite.
+
 - 2026-12-17: Spieltest-Agent soll sich im Bosskampf richtig heilen (Bosse bleiben schwer).
 - 2026-12-17: Furtplünderer und Madenmutter kämpfen frei ohne Arena (bossRooms ford und depthGrubs entfernt). Neuer offener Kampf in world.js (`openFight`): Ankündigung beim ersten Kontakt, Kampfmusik solange der Boss in der Nähe ist. Im Browser prüfen: Ankündigung, Musik, Bossleiste, Teilung der Madenmutter im offenen Gelände, Agent findet und besiegt beide.
 - 2026-12-17: Arenen vergrößert: Tod 9 × 13,5 (Grab nach x 4.05 verlegt, Basaltfels aus der Arena), Wurzelwächter 10,8 × 11,2 (Käfer vor die Arena). Bossstarts mittig. Bei der nächsten Browserprüfung Wände, Tore und Agent-Navigation in den drei Arenen ansehen.

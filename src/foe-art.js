@@ -273,15 +273,19 @@ export class FoeArt {
     if(phase2) this.halo(spot,1.0*size,1.4*size,'#ff4b38',.25+.08*Math.sin(time*4));
   }
 
-  reedWarden(spot,{turn=0,pose='idle',phase2=false,size=1.5}={}){
+  reedWarden(spot,{turn=0,pose='idle',phase2=false,size=1.5,walk=null}={}){
     const time=this.time(),p=this.poseOf(pose);
-    const kit=this.kit(spot,turn,80,size);
+    const bob=walk===null?0:Math.abs(Math.sin(walk))*.04;
+    const kit=this.kit({...spot,elevation:(spot.elevation??this.game.world.groundHeight(spot.x,spot.y))+bob*size},turn,80,size);
     const reed=phase2?['#a8e0d0','#6fb3a0','#447a6a','#20423a']:['#c9d68a','#97a85e','#66773a','#36421f'];
     const body=['#6f8a7a','#4e6658','#34473c','#1b261f'];
     this.game.sceneRenderer.ring(spot,.38*size,'#090f1460');
     for(const side of [-1,1]){
-      kit.limb([0,side*.1,.6],[.05+p.lunge*(side>0?1:-.4),side*.14,.3],.06,.055,body,{seg:7});
-      kit.limb([.05+p.lunge*(side>0?1:-.4),side*.14,.3],[p.lunge*(side>0?1:-.4),side*.14,.03],.055,.05,body,{seg:7});
+      const stride=walk===null?0:Math.sin(walk+(side>0?0:Math.PI))*.2;
+      const lift=walk===null?0:Math.max(0,Math.sin(walk+(side>0?0:Math.PI)))*.07;
+      const foot=p.lunge*(side>0?1:-.4)+stride;
+      kit.limb([0,side*.1,.6],[.05+foot*.6,side*.14,.3+lift],.06,.055,body,{seg:7});
+      kit.limb([.05+foot*.6,side*.14,.3+lift],[foot,side*.14,.03+lift],.055,.05,body,{seg:7});
     }
     for(let i=0;i<14;i++){
       const a=i/14*Math.PI*2,sway=Math.sin(time*2.2+i*.7)*.05;

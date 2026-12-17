@@ -14,6 +14,7 @@ Diese Änderungen sind eingebaut, wurden aber noch nicht im Browser angesehen:
   - Wurzelwächter 10,8 × 11,2, Käfer vor die Arena.
   - Prüfen: Nichts steckt in Wänden, die Tore sind erreichbar, die Bosse starten mittig, der Agent findet hinein.
 - **Furtplünderer:** bossPacing life 1.3, posture 260 (vorher rund 900 Leben gegen Startausrüstung). Startpunkt weiter weg von Maras Warenballen.
+- **Schilfwache bewegt sich** (`updateHuntBoss` in bestiary.js, `reedWarden` mit `walk`): Sie läuft heran, umkreist in den Erholungsphasen und hat eine Laufanimation. Prüfen: Sie läuft nicht in Wände und bleibt gut ausweichbar.
 - **Brandbombe** explodiert vor der Wand und trifft nur Gegner mit freier Linie (`openLine` in combat.js).
 - **Spieltest-Runner** bricht erst nach 6 Toden im selben Gebiet oder 15 insgesamt ab, mit „stuck“-Ereignis.
 

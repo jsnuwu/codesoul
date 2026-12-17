@@ -134,14 +134,24 @@ export function updateHuntBoss(combat,foe,dt){
     game.audio.play(foe.kind==='dragon'?'iceBlast':foe.kind==='founder'?'bellSlam':'rootSlam');
     return;
   }
-  if(foe.recovery>0){foe.recovery=Math.max(0,foe.recovery-dt);return;}
+  if(foe.recovery>0){
+    foe.recovery=Math.max(0,foe.recovery-dt);
+    if(foe.kind==='reedwarden' && foe.recovery<foe.opening-.3){
+      foe.strafe??=1;
+      if(Math.random()<dt*.35) foe.strafe*=-1;
+      const around=facing(foe,target)+foe.strafe*Math.PI/2+(gap<2.2?foe.strafe*.6:gap>4?-foe.strafe*.5:0);
+      world.move(foe,around,dt*foe.speed*.55);
+      foe.step=1;
+    }
+    return;
+  }
   if(foe.kind==='dragon' && (foe.frostDivePending || (foe.patternCount??0)%4===2)){
     foe.patternCount=(foe.patternCount??0)+1;
     foe.hop=1;
     dragonDive(game,foe,game.player);
     return;
   }
-  if(gap>(foe.kind==='reaper'?3.85:6.8)){
+  if(gap>(foe.kind==='reaper'?3.85:foe.kind==='reedwarden'?3.4:6.8)){
     world.move(foe,facing(foe,target),dt*foe.speed*(foe.phaseTwo?1.14:1));
     foe.step=1;
     return;
@@ -589,7 +599,8 @@ export function drawHuntBoss(game,foe){
   if(foe.kind==='reedwarden'){
     const pose=foe.intent?'windup':foe.burst?'strike':'idle';
     if(foe.phaseTwo) r.encounters.phaseAura(foe,{kind:'water',height:2.4,radius:1.5});
-    r.foeArt.reedWarden(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:Boolean(foe.phaseTwo),size:1.55});
+    r.foeArt.reedWarden(foe,{turn:foe.intent?.angle??facing(foe,game.player),pose,phase2:Boolean(foe.phaseTwo),size:1.55,
+      walk:foe.step>.25 && !foe.intent?game.time*7:null});
     return;
   }
   if(foe.kind==='rootwarden' && foe.phaseTwo) r.encounters.phaseAura(foe,{kind:'overgrown',height:2.2,radius:1.5});
