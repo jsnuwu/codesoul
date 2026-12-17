@@ -28,7 +28,7 @@ export function createPlaytestPlan({style='entdecker',ending='share',mode='campa
     style,ending,tuning};
 }
 
-function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
+function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false,crossExit=false}={}){
   const {player}=state;
   const point=target.navigation?.step??target;
   const angle=Math.atan2(point.y-player.y,point.x-player.x);
@@ -37,7 +37,20 @@ function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
     const y=Math.round(player.y+Math.sin(direction.angle)*.8);
     return Math.min(.95,(plan.visits.get(state.area+'/'+x+'/'+y)??0)*.13);
   };
-  const ranked=state.directions.filter(direction=>direction.free).map(direction=>({
+  const walkingExits=crossExit?[]:[...state.exits,...state.bearings].filter(exit=>exit.walk && !exit.locked);
+  const stepLength=keys.includes(' ')?2.4:ms*(keys.includes('Shift')?.006:.004);
+  const withinRegion=direction=>{
+    const dx=Math.cos(direction.angle)*stepLength,dy=Math.sin(direction.angle)*stepLength;
+    return !walkingExits.some(exit=>{
+      const outward=dx*exit.dx+dy*exit.dy;
+      if(outward<=0) return false;
+      const intoGate=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
+      if(intoGate+outward<=.10) return false;
+      const crossing=Math.max(0,(.10-intoGate)/outward);
+      return Math.abs((player.x+dx*crossing-exit.x)*exit.dy-(player.y+dy*crossing-exit.y)*exit.dx)<1.17;
+    });
+  };
+  const ranked=state.directions.filter(direction=>direction.free && withinRegion(direction)).map(direction=>({
     direction,cost:playtestAngleDelta(direction.angle,angle)+(precise||target.navigation?.step?0:penalty(direction))
   })).sort((a,b)=>a.cost-b.cost);
   const chosen=ranked[0]?.direction;
@@ -349,7 +362,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
   if(next?.walk && !next.locked && playtestDistance(player,next)<.92)
-    return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true});
+    return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true,crossExit:true});
   const travel=playtestTarget(state,plan,next,'Übergang nach '+(next?.label??'außen'),next && playtestDistance(player,next)<.92,'travel');
   if(travel) return travel;
   const bearing=state.bearings.find(exit=>exit.destination===hop && exit.navigation.reachable);
