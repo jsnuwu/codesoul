@@ -1,5 +1,6 @@
 # Erledigt
 
+- Offene Bosskämpfe, Arenazugänge, Madenlandungen, Brandbomben und Todesgrenzen des Spieltests im Browser geprüft. Die Bossleiste blendet beim Rückzug aus einem offenen Kampf aus (e8c4c37).
 - Trophäenzimmer in Kesselstadt mit Ausstellungsstücken aus besiegten Bossen. Mara verkauft Wurfmesser, Brandbomben, vier Waffenöle, Feuer- und Frostpfeile sowie Kohlenfuchsfutter. Preise stehen in BALANCING.md (b1b1fee).
 - Hutmacher, Schneider, Garderobe und Vorschau für drei Hüte und drei Umhänge. Bewohner und Hühner beleben Kesselstadt und die Mooswiese (be09771).
 - Loch mit Bildausschnitt aus der Spielszene, vier Höhlen, Madenmutter mit Teilungsphase, garantierte Robe, käufliche Kapuze, zwei Beschwörungen und Wurzelaufzug. Start- und Beleuchtungsfehler behoben (cc9ac68, b1b1fee).
