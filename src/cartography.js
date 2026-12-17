@@ -182,7 +182,7 @@ export function drawAreaMap(game,container,area=game.area()){
       locked?'#dda990':'#b8d7dc');
   }
   const echo=profile.echo;
-  if(echo?.area===area.id) marker(echo,'◇',echo.xp+' XP-Echo','#ff9b82');
+  if(echo?.area===area.id) marker(echo,'◇',[echo.xp?echo.xp+' XP':'',echo.coins?echo.coins+' Taler':''].filter(Boolean).join(' · '),'#ff9b82');
   if(area.id==='ford' && profile.ending){
     if(profile.ending?.choice==='share'){
       const position=here && game.world.wagon || wagonRoute[profile.homecoming.wagon];

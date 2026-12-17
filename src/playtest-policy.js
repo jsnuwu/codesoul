@@ -82,6 +82,13 @@ function playtestMenu(state,plan){
     const stake=['coins','focus','heal','mana'].find(id=>options.casinoStakes?.includes(id));
     if(stake) return playtestClick('Am Automaten spielen','[data-casino-stake="'+stake+'"]','casino','slots');
   }
+  if(menu==='bank' && !plan.bankUsed){
+    plan.bankUsed=true;
+    const action=state.coins>=100 && options.bank.includes('deposit')?'deposit':
+      state.coins<30 && options.bank.includes('withdraw')?'withdraw':null;
+    if(action) return playtestClick(action==='deposit'?'Taler bei der Bank einzahlen':'Taler von der Bank abheben',
+      '[data-bank-action="'+action+'"]','bank',action);
+  }
   if(menu==='merchant'){
     if(options.confirm || options.loading) return playtestWaitAction();
     if(options.quests.includes('start'))
@@ -284,7 +291,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   if((state.upgrades.armor.length || state.upgrades.weapon!==weapon.id) && plan.bagBlocked!==JSON.stringify(state.upgrades)) return playtestPress('Ausrüstung vergleichen',['i']);
 
   if(state.echo && playtestDistance(player,state.echo)<7){
-    const recover=playtestTarget(state,plan,state.echo,'XP-Echo bergen',state.nearby.echo,'echo');
+    const recover=playtestTarget(state,plan,state.echo,'Verlorene Beute bergen',state.nearby.echo,'echo');
     if(recover) return recover;
   }
 
@@ -304,7 +311,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(state.area==='casino') plan.casinoVisited=true;
   const solving=plan.mode==='explore'?playtestSolveSecret(state,plan):null;
   if(solving) return solving;
-  const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
+  const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination,plan));
   if(state.area==='casino'){
     const tables=state.sites.filter(site=>site.casino && !plan.casinoPlayed?.has(site.casino) &&
       (site.casino==='bar'?state.coins>=18:state.coins>=10 || site.casino==='slots'));
@@ -416,8 +423,9 @@ function playtestExpedition(state){
   return 'heart';
 }
 
-function playtestStorySite(state,site,destination){
+function playtestStorySite(state,site,destination,plan){
   if(site.companion) return true;
+  if(site.bank) return plan.mode==='explore' && !plan.bankUsed && (state.coins>=100 || state.coins<30 && state.bankBalance>0);
   if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara' || site.shop==='smith' && state.upgrades.canUpgrade;
   if(site.quest==='tracks') return state.delivery==='search';
   if(site.quest==='crate') return state.delivery==='trace' && state.defeated.includes('ford-raider');

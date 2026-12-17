@@ -118,7 +118,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     ...target(exit,.84),destination:areas[exit.index].id,label:exit.label??areas[exit.index].name,
     locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate && !exit.door,dx:exit.dx,dy:exit.dy
   });
-  const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
+  const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,bank:Boolean(site.bank),
     quest:site.delivery,casino:site.casino,blocked:site.weaponBoss && (!profile.defeatedBosses.includes(site.weaponBoss) ||
       weaponGrade(site.weaponReward)===6 && !endgameUnlocked(profile.defeatedBosses)) ||
       site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
@@ -207,7 +207,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       shield:Boolean(game.equipped().block)},
     armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
     estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
-    coins:profile.coins,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
+    coins:profile.coins,bankBalance:profile.bankBalance,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
@@ -223,10 +223,10 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       .map(chest=>({...target({x:chest.x+.52,y:chest.y+.37},1.20),id:chest.id,state:chest.state})),
     sites:game.area().sites.filter(site=>world.siteVisible(site) && (site.casino || visible(site))).map(siteTarget),
     storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
-      (site.delivery || site.companion || site.npc || site.finale || site.signal || site.reflection ||
+      (site.delivery || site.companion || site.npc || site.bank || site.finale || site.signal || site.reflection ||
        ['cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
-    echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
+    echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp,coins:echo.coins??0}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     finaleFading:game.combat.eyeFinale.stage==='fade',
@@ -249,7 +249,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     })),
     menuOptions:{
       merchant:foyer?.id,loading:Boolean(document.querySelector('.merchant-catalog[data-loading]')),tabs:options('data-tab'),trades:options('data-trade-item'),
-      forge:options('data-forge'),
+      forge:options('data-forge'),bank:options('data-bank-action'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       casino:options('data-casino-action'),casinoStakes:options('data-casino-stake'),quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),
@@ -278,7 +278,7 @@ export function playtestConsequences(before,after,action){
       describe('potion',title+(companion?' für den Kohlenfuchs':'')+' verbraucht',{item:id,life,stock:after.stock[id],recipient:companion?'companion':'player'});
     }
   }
-  if(before.echo && !after.echo && action.interaction==='echo') describe('loot',before.echo.xp+' XP aus dem Echo geborgen');
+  if(before.echo && !after.echo && action.interaction==='echo') describe('loot',[before.echo.xp?before.echo.xp+' XP':'',before.echo.coins?before.echo.coins+' Taler':''].filter(Boolean).join(' und ')+' geborgen');
   if(!before.pet && after.pet) describe('companion','Kohlenfuchs hat sich dem Agenten angeschlossen');
   if(action.interaction==='shrine' && after.player.hp>before.player.hp)
     describe('rest','Am Rastschrein geheilt',{life:Math.round(after.player.hp-before.player.hp)});
@@ -297,6 +297,8 @@ export function playtestConsequences(before,after,action){
     describe('forge',after.weapon.name+' auf +'+after.weapon.level+' aufgewertet',{level:after.weapon.level,price:before.coins-after.coins});
   if(before.arrows>after.arrows && action.keys.includes('j'))
     describe('ranged','Pfeil abgefeuert',{arrows:after.arrows});
+  if(action.interaction==='bank' && before.bankBalance!==after.bankBalance)
+    describe('bank',action.name,{coins:after.coins,balance:after.bankBalance});
   if(action.interaction==='shop' && after.coins<before.coins)
     describe('purchase',lootItemName(action.target)+' gekauft',{price:before.coins-after.coins});
   if(after.delivery!==before.delivery){

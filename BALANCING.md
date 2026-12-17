@@ -28,6 +28,10 @@ Kesselstadt öffnet nach den drei Bossen in Akt 1. Drei beliebige Siege aus Akt 
 | Mitte | 160–220 Taler | +5/+6, violette Waffen |
 | Spät | 250–320 Taler | +7/+8, rote Waffen |
 
+### Bank und Tod
+
+Die Bank in Kesselstadt zieht einmalig 5 % der Einzahlung ab, auf volle Taler aufgerundet. Abhebungen sind kostenlos. Beim Tod fallen die mitgeführten Taler neben dem XP-Echo zu Boden. Der nächste Tod ersetzt die alte Fundstelle. Einlagen bleiben erhalten.
+
 ### Casino-Bar
 
 | Angebot | Taler | Dauer | Wirkung |

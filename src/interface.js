@@ -142,8 +142,10 @@ export class GameInterface {
     this.deathCause.textContent=attack?'Letzter Treffer · '+attack+(tip?' · '+tip:''):'';
     this.deathCause.hidden=!attack;
     this.result.querySelector('h2').textContent='Du bist gefallen';
-    this.resultNote.textContent=lost>0
-      ?'Dein Echo mit '+lost+' XP wartet am Todesort. Der Fundort ist auf der Karte markiert. Birg es mit '+game.input.label('interact')+'.'
+    const coins=game.profile.echo?.coins??0;
+    const dropped=[lost?lost+' XP':'',coins?coins+' Taler':''].filter(Boolean).join(' und ');
+    this.resultNote.textContent=dropped
+      ?dropped+' warten am Todesort. Der Fundort ist auf der Karte markiert. Birg die Beute mit '+game.input.label('interact')+'.'
       :'Du hast kein ungesichertes Echo zurückgelassen.';
     this.resultButton.textContent=game.profile.bossRest?'Am Raststein erwachen':checkpoint?'Am Rastschrein erwachen':'Am Gebietseingang erwachen';
     this.resultButton.dataset.wake='yes';
@@ -690,6 +692,32 @@ export class GameInterface {
     this.tradeMode=site.id==='kessel-mara' && ['idle','found'].includes(this.game.profile.delivery)?'delivery':'buy';
     this.forgeItem=null;
     this.showMenu('merchant');
+  }
+
+  openBank(site){
+    this.bankSite=site;
+    this.showMenu('bank');
+  }
+
+  drawBank(){
+    const {game}=this,{profile,world}=game;
+    this.menuDetail.textContent=profile.coins+' Taler im Gepäck · '+profile.bankBalance+' Taler auf der Bank';
+    const label=document.createElement('label');
+    label.textContent='Betrag';
+    const amount=document.createElement('input');
+    amount.type='number';
+    amount.min='1';
+    amount.max=String(Math.max(profile.coins,profile.bankBalance,1));
+    amount.value=String(Math.max(1,Math.min(profile.coins||profile.bankBalance,Math.ceil(Math.max(profile.coins,profile.bankBalance)/4))));
+    label.append(amount);
+    this.menuContent.append(label);
+    for(const [id,title,detail] of [['deposit','Einzahlen','5 % Gebühr'],['withdraw','Abheben','Gebührenfrei']]){
+      const button=this.menuButton(title,detail,()=>{
+        if(world.transferBank(this.bankSite,amount.valueAsNumber,id==='deposit')) this.showMenu('bank');
+        else this.menuDetail.textContent='Dieser Betrag ist nicht verfügbar.';
+      },{disabled:id==='deposit'?profile.coins<2:!profile.bankBalance});
+      button.dataset.bankAction=id;
+    }
   }
 
   drawMerchant(){
@@ -1298,12 +1326,12 @@ export class GameInterface {
     ui.closeMenu.textContent=type==='pause'?'Weiter':type==='restart'?'Abbrechen':
       type==='memory-result'?'Zum Rastschrein':'Schließen';
     ui.menuTitle.textContent={wheel:'Ausrüstungsrad',bag:'Inventar',skills:'Skilltree',machine:'Spielautomat',casino:'Casino',
-      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',restart:'Neuen Durchlauf starten?',
+      pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',bank:'Bank',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
       playtest:'Spielagent',homecoming:'Rückkehr'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',casino:'casino-menu',
-      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',restart:'restart-confirmation',
+      pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',bank:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
       playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
@@ -1353,6 +1381,8 @@ export class GameInterface {
       ui.drawMachine();
     } else if(type==='bag'){
       ui.drawInventory();
+    } else if(type==='bank'){
+      ui.drawBank();
     } else if(type==='merchant'){
       ui.drawMerchant();
     } else if(type==='skills'){
@@ -1442,7 +1472,7 @@ export class GameInterface {
     const shrine=roaming && world.nearbyShrine();
     const sealed=chest?.requiresBoss && !game.profile.defeatedBosses.includes(chest.requiresBoss);
     const stone=roaming?world.nearbyRestStone():null;
-    const prompt=combat.workshop?'':echo?'[E] '+echo.xp+' XP bergen':
+    const prompt=combat.workshop?'':echo?'[E] '+(echo.coins?(echo.xp?echo.xp+' XP und ':'')+echo.coins+' Taler':echo.xp+' XP')+' bergen':
       returning?(returning.type==='wagon'?'[E] Karren anfahren':'[E] Laterne entzünden'):
       stone?'[E] Am Raststein rasten':
       machine?'[E] Spielautomaten':
@@ -1468,7 +1498,7 @@ export class GameInterface {
     const region=game.area().id;
     let goal='';
     if(roaming){
-      if(profile.echo?.area===region) goal='XP-Echo · Karte mit '+key('map')+' öffnen';
+      if(profile.echo?.area===region) goal='Verlorene Beute · Karte mit '+key('map')+' öffnen';
       else if(region==='meadow' && !profile.charted.ford?.length) goal='Zur Furt · Folge dem Weg nach Osten';
       else if(region==='ford' && !profile.charted.kessel?.length) goal='Kesselstadt · Dem Weg zum Südausgang folgen';
       else if(region==='ford' && profile.homecoming.started && !profile.homecoming.completed)

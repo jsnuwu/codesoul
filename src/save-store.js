@@ -10,7 +10,7 @@ export const defaultProfile = ()=>({
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
-  companionHp:companionMaxLife,prints:[],coins:0,effectStrength:80,
+  companionHp:companionMaxLife,prints:[],coins:0,bankBalance:0,effectStrength:80,
   delivery:'idle',forgeCores:0,forged:{},weaponLevels:{},materials:Object.fromEntries(Object.keys(materials).map(id=>[id,0])),mana:maxMana,arrows:0,mapNotes:{},pinnedHints:[],
   shrines:[],bossMemories:{},memoryTimes:{},ending:null,runTiming:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
@@ -100,7 +100,9 @@ function decodeProfile(stored){
         machineRoll:goodRoll?roll:null,
         echo:echo && areas.some(area=>area.id===echo.area) &&
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
-          Number.isFinite(echo.xp) && echo.xp>0?echo:null,
+          (safeInt(echo.xp,0)>0 || safeInt(echo.coins,0,Number.MAX_SAFE_INTEGER)>0)
+          ?{area:echo.area,x:echo.x,y:echo.y,xp:safeInt(echo.xp,0),coins:safeInt(echo.coins,0,Number.MAX_SAFE_INTEGER)}:null,
+        bankBalance:safeInt(saved.bankBalance,0,Number.MAX_SAFE_INTEGER),
         discoveries,
         charted:loadChart(saved.charted,saved.chartVersion??1),chartVersion:2,
         shortcuts:migratedShortcuts,

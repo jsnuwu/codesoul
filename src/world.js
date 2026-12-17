@@ -437,6 +437,10 @@ export class World {
     }
     const signals=game.area().sites.filter(place=>place.signal);
     const gateOpen=site.signal && signals.every(place=>game.profile.discoveries.includes(place.id));
+    if(site.bank){
+      game.ui.openBank(site);
+      return;
+    }
     if(site.shop){
       game.ui.openMerchant(site);
       return;
@@ -792,6 +796,26 @@ export class World {
     return true;
   }
 
+  transferBank(site,amount,deposit){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='bank' || !site?.bank || this.nearbySite()!==site ||
+       !Number.isSafeInteger(amount) || amount<=0) return false;
+    const available=deposit?profile.coins:profile.bankBalance;
+    const fee=deposit?Math.ceil(amount/20):0;
+    const receiving=deposit?profile.bankBalance:profile.coins;
+    if(amount>available || amount<=fee || receiving>Number.MAX_SAFE_INTEGER-(amount-fee)) return false;
+    if(deposit){
+      profile.coins-=amount;
+      profile.bankBalance+=amount-fee;
+    }else{
+      profile.bankBalance-=amount;
+      this.credit(amount);
+    }
+    game.saveProfile();
+    game.audio.play('loot');
+    return true;
+  }
+
   nearbyEcho() {
     const {profile,player}=this.game;
     const echo=profile.echo;
@@ -799,10 +823,14 @@ export class World {
   }
 
   recoverEcho(echo) {
-    this.game.profile.echo=null;
-    const leveled=this.game.gainExperience(echo.xp);
-    this.game.ui.notify(echo.xp+' XP geborgen'+(leveled?' · Lvl '+this.game.profile.level:''));
-    this.game.ui.revealLoot([['echo',echo.xp]]);
+    const {game}=this;
+    game.profile.echo=null;
+    this.credit(echo.coins??0);
+    const leveled=game.gainExperience(echo.xp);
+    const rewards=[...(echo.xp?[['echo',echo.xp]]:[]),...(echo.coins?[['coins',echo.coins]]:[])];
+    game.ui.notify(rewards.map(([id,count])=>count+' '+(id==='echo'?'XP':'Taler')).join(' · ')+' geborgen'+
+      (leveled?' · Lvl '+game.profile.level:''));
+    game.ui.revealLoot(rewards);
   }
 
   prepareArea() {

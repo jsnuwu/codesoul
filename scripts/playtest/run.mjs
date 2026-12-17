@@ -200,7 +200,7 @@ try {
         'Der Lauf endete im Startgebiet. Das ist eine Beobachtung des Agenten und allein kein Beleg für einen blockierten Weg.',
       refs: [travelEvent || last.id] });
     for (const [type,title] of [['loot','Beutefunde'],['potion','Benutzte Tränke'],['rest','Heilung am Rastschrein'],
-      ['purchase','Einkäufe'],['forge','Aufwertungen'],['ranged','Bogenschüsse'],['equip','Ausrüstung gewechselt'],['talent','Talente gelernt'],['boss','Bosse besiegt']]) {
+      ['purchase','Einkäufe'],['bank','Bankbesuche'],['forge','Aufwertungen'],['ranged','Bogenschüsse'],['equip','Ausrüstung gewechselt'],['talent','Talente gelernt'],['boss','Bosse besiegt']]) {
       const matching=events.filter(event=>event.type===type);
       if(matching.length) observations.push({title,text:matching.map(event=>event.message).join(' · '),
         refs:matching.map(event=>event.id)});

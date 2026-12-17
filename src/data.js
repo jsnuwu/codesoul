@@ -495,6 +495,7 @@ export const areas = [
         text:'„Nach einem Bosskampf wächst mein Angebot. Splitter und Taler bringen auch deine jetzige Waffe weiter.“',
         afterEye:'„Seit das Auge fort ist, glüht die Esse wieder in ihrer eigenen Farbe.“'},
       smithYard,
+      {id:'kessel-bank',name:'Bank',x:-2.3,y:-2.45,bank:true,text:'Einlagen sind sicher. Die Bank behält fünf Prozent der Einzahlung.'},
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Zum Schlackenkamm geht’s durchs Osttor. Beim Rastschrein führen Lampen nach Norden zum Schacht.“',
         afterEye:'„Die Wege sind wieder sicher.“'}

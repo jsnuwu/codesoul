@@ -1261,7 +1261,10 @@ export class Combat {
       game.attack=game.roll=0;
       combat.riftCast=null;
       combat.clearTechniques();
-      game.profile.echo=lost>0?{area:game.area().id,x:game.player.x,y:game.player.y,xp:lost}:null;
+      const droppedCoins=game.profile.coins;
+      game.profile.echo=lost>0 || droppedCoins>0
+        ?{area:game.area().id,x:game.player.x,y:game.player.y,xp:lost,coins:droppedCoins}:null;
+      game.profile.coins=0;
       game.profile.xp=0;
       game.saveProfile();
     }

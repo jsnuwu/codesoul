@@ -667,7 +667,7 @@ export class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
+        draw:()=>site.bank?this.cachedProp('bank-counter',site,()=>this.shopArt.bankCounter(site)):site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
       ...(game.area().id==='kessel'?[this.landscapes.workshopProp(),{x:-8.6,y:14.1,draw:()=>{
         this.venue.casinoDoor({x:-8.6,y:14.25},{turn:-Math.PI/2});
@@ -688,7 +688,10 @@ export class SceneRenderer {
         if(world.restKindled!==null) this.encounters.restKindle(stone,{age:game.time-world.restKindled});
       }}]:[]),
       ...(game.profile.area===0?[5,9,13].map(x=>({x,y:.55,draw:()=>this.encounters.guideTorch({x,y:.55})})):[]),
-      ...(echo?.area===game.area().id?[{...echo,draw:()=>terrain.drawEcho(echo)}]:[]),
+      ...(echo?.area===game.area().id?[{...echo,draw:()=>{
+        if(echo.xp) terrain.drawEcho(echo);
+        if(echo.coins) this.shopArt.droppedCoins(echo,{amount:echo.coins});
+      }}]:[]),
       ...world.exits().filter(exit=>exit.shortcut||exit.gate||exit.finalGate).map(exit=>({...exit,
         draw:()=>exit.shaft||exit.finalGate?this.landscapes.shaftHatch(exit):
           exit.eyeGate?drawEyeGate(game,exit):terrain.sluice(exit,world.isShortcutLocked(exit))})),
