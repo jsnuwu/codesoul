@@ -1,0 +1,46 @@
+# Vorbereitete Bausteine
+
+Nutzen, nicht neu bauen.
+
+Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
+
+### [src/wearables.js](../src/wearables.js) · Vorschau: [huete-und-umhaenge.png](vorschau/huete-und-umhaenge.png)
+- `capeLooks`: wanderer, royal, starry. `hatLooks`: feather, wizard, tricorn.
+- `drawCape(kit, id, pose)`, `drawHat(kit, id, pose)`.
+- `characters.js` zeichnet beides schon am Spieler, sobald `profile.wardrobe = {hat, cape}` gesetzt ist, inklusive Wehen beim Laufen, Sprinten und Schlagen.
+
+### [src/shop-art.js](../src/shop-art.js) · Vorschau: [shop-modelle.png](vorschau/shop-modelle.png), [hut-und-umhangladen.png](vorschau/hut-und-umhangladen.png), [dorfbewohner.png](vorschau/dorfbewohner.png), [symbole.png](vorschau/symbole.png)
+- `ShopArt`:
+  - fortuneTeller, cartographer, bankCounter, scratchKiosk, travelWagon
+  - trophyStand(kind: bell, fang, horn, mask, crown, helm, eye), droppedCoins
+- `hatShop` (Hutmacher-Stand), `capeShop` (Schneider-Stand mit Puppen).
+- `villager(spot, {turn, kind, seed, step})` mit Laufanimation. kind: farmer, maid, elder, merchant, guard, drunk, bard.
+- `chicken(spot, {turn, seed})`.
+- `heldItem(kit, hand, kind, lift)` für espresso, schnaps, whisky, absinth, cigar, dazu `heldSmoke`.
+- `throwingKnife`, `fireBomb` (explode 0–1), `elementArrow` (fire, frost).
+- `drawShopIcon(ctx, x, y, size, id)` und `shopIconIds` für Inventar und Läden.
+
+### [src/depth-art.js](../src/depth-art.js) – Das Loch und die Tiefe · Vorschau: [loch-eingang.png](vorschau/loch-eingang.png), [loch-ablauf.png](vorschau/loch-ablauf.png), [tiefe-gegner-und-props.png](vorschau/tiefe-gegner-und-props.png), [tiefe-boss-und-begleiter.png](vorschau/tiefe-boss-und-begleiter.png), [beschwoerer-set.png](vorschau/beschwoerer-set.png)
+- `DepthArt`:
+  - `holeEntrance(spot, {radius, locked, seed})`: zerklüftetes Erdloch mit grauem Felsrand, Rissen, Erdring, Kieseln und dichtem Gras ringsum, violetter Schimmer, wenn benutzbar. Dieselbe Zeichnung (`drawHole`) steckt im Live-Bild der Sequenz.
+  - `holeIntro(ctx, width, height, t, {paintScene})`: komplette Sequenz über t = 0–3.2 s. Bild im Bild mit Text „Loch“ (0–1.15), Tritt und Zoom ins Loch (1.15–1.6), Fall durch den Schacht (1.6–2.9), Staubblitz bei der Landung. `paintScene(ctx, radius)` zeichnet das echte Live-Bild der Umgebung in den Kreis. Ohne den Parameter wird ein gemaltes Ersatzbild genutzt.
+  - `caveSky(ctx, width, height, {depth: 0–3})`: Höhlenhintergrund statt Himmel und Auge, mit Stalaktiten, Leuchtpunkten, Tropfen, Staub und Nebel. Farbstimmung je Gebiet: 0 Wurzelstollen, 1 Pilzgrotte, 2 Knochengrube, 3 Madenhort.
+  - Props: `stalagmite`, `glowShrooms({spore})`, `bonePile`, `rootLift({lift 0–1})` (Wurzelaufzug).
+  - Gegner:
+    - `digger({burrow 0–1, pose})`: Gräber
+    - `sporeling({puff 0–1})`: Pilzling mit Sporenwolke
+    - `batSwarm({count})`: Fledermäuse
+    - `boneCrawler({collapse 0–1})`: Knochenkriecher, zerfällt und setzt sich wieder zusammen
+    - `worm({emerge 0–1, bite 0–1})`: Höhlenwurm. emerge > 0 steigt aus dem Boden mit Erdring und Zahnmaul, emerge 0 kriecht über den Boden.
+  - Boss: `grubMother({pose, phase2, spit 0–1, tear 0–1, half, size})`, die Madenmutter: eine riesige Made mit Ringsegmenten, Stummelbeinen, Schleim und rundem Zahnmaul. Bei spit bäumt sich der Kopf auf und das Maul öffnet sich. Phase 2 rötlich. `tear` schnürt die Mitte mit roter Wunde ein (Teilungsanimation), `half: true` zeichnet eine Hälfte mit Wundstumpf am Ende. Vorschau: [madenmutter-teilung.png](vorschau/madenmutter-teilung.png)
+  - `maggot({step, flying 0–1})`: kleine Made, die die Madenmutter ausspuckt (flying während des Flugs) und die danach selbst angreift.
+  - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
+- `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
+
+### [docs/weltkarte-neu.png](weltkarte-neu.png)
+Der neue Gebietsaufbau.
+
+### Schon angeschlossen
+
+- `characters.js` zeichnet Hut und Umhang (`profile.wardrobe`) sowie Beschwörerrobe und -kapuze (`armor.body === 'summonerRobe'`, `armor.head === 'summonerHood'`).
+- `renderer.js` zeichnet `caveSky` statt Himmel und Auge in Gebieten mit `depth: true`.

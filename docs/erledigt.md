@@ -1,0 +1,32 @@
+# Erledigt
+
+- Trophäenzimmer in Kesselstadt mit Ausstellungsstücken aus besiegten Bossen. Mara verkauft Wurfmesser, Brandbomben, vier Waffenöle, Feuer- und Frostpfeile sowie Kohlenfuchsfutter. Preise stehen in BALANCING.md (b1b1fee).
+- Hutmacher, Schneider, Garderobe und Vorschau für drei Hüte und drei Umhänge. Bewohner und Hühner beleben Kesselstadt und die Mooswiese (be09771).
+- Loch mit Bildausschnitt aus der Spielszene, vier Höhlen, Madenmutter mit Teilungsphase, garantierte Robe, käufliche Kapuze, zwei Beschwörungen und Wurzelaufzug. Start- und Beleuchtungsfehler behoben (cc9ac68, b1b1fee).
+- Gezielte Browserprüfungen für den Abstieg, alle vier Höhlen, Boss-Teilung, Beute, Rückweg und Beschwörer-Set sowie für Händlerwaren, Kampfbedarf, Garderobe und Trophäenzimmer. Build, Unit-Tests und Startprüfung an Desktop- und Handybreite erfolgreich (b1b1fee).
+- Casino-Bar mit fünf zeitlich begrenzten Effekten und den vorbereiteten Trinkmodellen (5de1791).
+- Bank, fünf Prozent Einzahlungsgebühr und wiederauffindbare Taler am Todesort (095099b).
+- Losbude, Wahrsagerei, Kartograf und Reisewagen (1e900c2).
+- Gildenangebote für Waffenplätze und Talentpunkte, Wetzstein und sechs Rüstungsfarben (5022578).
+- Neuer Gebietsaufbau nach der Weltkarte mit linearem Akt 1, Kesselstadt als Verteiler, drei Außenästen, Rückwegen und der Herzkammer als Finalarena. Die Kampagne erreicht den Epilog mit dem neuen Aufbau (000e302).
+- Progression, Beute-Obergrenzen, Schmied mit Materialien, Mana-Leiste und Manatränke.
+- Bögen mit Pfeilen, Haltung und Taumeln, Inventar mit 12 Plätzen (Doppelte werden zu Talern und Splittern).
+- Koloss-Hände als Angriffe, Aschenwacht, teilweise Pixi (Boden, Teppich, Schatten, Licht, Nebel, Zeichenebene).
+- Bosse rund 30 % mehr Leben und höhere Haltung (901a85b).
+- Sense des Todes heilt an Bossen nicht.
+- Modelle für Shop-Waren, Dorfbewohner, Hüte, Umhänge und Läden (356f298, f71d7c6, 6a210b9).
+- Modelle für das Loch und die Tiefe (depth-art.js).
+
+## Verlauf
+
+- 2026-12-17: Spieltest-Agent soll sich im Bosskampf richtig heilen (Bosse bleiben schwer).
+- 2026-12-17: Furtplünderer und Madenmutter kämpfen frei ohne Arena (bossRooms ford und depthGrubs entfernt). Neuer offener Kampf in world.js (`openFight`): Ankündigung beim ersten Kontakt, Kampfmusik solange der Boss in der Nähe ist. Im Browser prüfen: Ankündigung, Musik, Bossleiste, Teilung der Madenmutter im offenen Gelände, Agent findet und besiegt beide.
+- 2026-12-17: Arenen vergrößert: Tod 9 × 13,5 (Grab nach x 4.05 verlegt, Basaltfels aus der Arena), Wurzelwächter 10,8 × 11,2 (Käfer vor die Arena). Bossstarts mittig. Bei der nächsten Browserprüfung Wände, Tore und Agent-Navigation in den drei Arenen ansehen.
+- 2026-12-17: Dorfbewohner nur im Dorfkern von Kesselstadt, nicht über die ganze Karte und nicht in der Mooswiese.
+- 2026-12-17: Schilfwache-Arena vergrößert (bounds 2.85/1.30 bis 12.85/11.85, Tor y 6.3), die zwei Säulen und der Felsen in der Arena entfernt, Boss mittiger. Bei der nächsten Messung Kampfzeit und Agent-Navigation dort prüfen.
+- 2026-12-17: Loch von der Mooswiese ins verlassene Dorf der Aschenwacht verlegen.
+- 2026-12-17: Madenmutter teilt sich bei halbem Leben in zwei kleinere, schnellere Hälften (Modell mit tear/half fertig).
+- 2026-12-17: Loch detaillierter (zerklüftet mit Wiese), Höhlenwürmer neu, Boss ist jetzt die Madenmutter (riesige Made, spuckt kleine Maden, die angreifen) statt des Hirten.
+- 2026-12-17: Modelle für das Loch fertig (depth-art.js): Loch, Fall-Sequenz, Höhlenhintergrund ohne Auge, 4 Gegner, Hirte, Irrlicht, Knochenhund, Beschwörer-Set. Vorschaubilder in docs/vorschau.
+- 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Madenmutter, Beschwörer-Set (Robe vom Boss, Kapuze teuer beim Händler, +2 Begleiter).
+- 2026-12-17: Hüte und Umhänge (wearables.js), Hut- und Umhangladen, Dorfbewohner, Shop-Waren, neue Weltkarte.
