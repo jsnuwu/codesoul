@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeArmorSet, areas, beforeEyeAreas, beforeEyeBosses, bossRooms, limitPotionStock, routes, weapons } from '../src/data.js';
+import { activeArmorSet, areaWeaponCaps, areas, beforeEyeAreas, beforeEyeBosses, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/data.js';
 import { blackjackResult, blackjackValue, casinoDeck, rouletteColor } from '../src/casino.js';
 import { EyeFinale } from '../src/eye-finale.js';
 import { playtestNavigation } from '../src/playtest-navigation.js';
@@ -92,6 +92,36 @@ test('Spielstand von früher behält Kartenzellen, Raststein und überschüssige
   limitPotionStock(loaded);
   assert.deepEqual(loaded.stock,{heal:6,focus:6,mana:0});
   assert.deepEqual(loaded.reserve,{heal:5,focus:1,mana:0});
+});
+
+test('Waffentruhen folgen dem Funddeckel und der Schmied folgt den Bossmeilensteinen',()=>{
+  for(const area of areas){
+    const finds=area.treasure.flatMap(chest=>Object.keys(chest.loot).filter(id=>Object.hasOwn(weapons,id)));
+    assert.ok(finds.length<=1,area.id);
+    for(const id of finds) assert.ok(weaponGrade(id)<=areaWeaponCaps[area.id],area.id+'/'+id);
+  }
+  assert.equal(weapons.axe.damage,38);
+  assert.equal(forgedWeapon('axe',null,10).damage,65);
+  assert.equal(forgedWeapon('axe','wave',3).relic.kind,'wave');
+  assert.equal(forgedWeapon('reaperscythe','wave',3).relic.kind,'drain');
+  for(const [boss,cap] of [[null,2],['ford-raider',4],['archive-keeper',6],['founder',8],['frostwing',10]])
+    assert.equal(smithUpgradeCap(boss?[boss]:[]),cap);
+});
+
+test('Ältere Profile behalten unterschiedliche Waffen und rechnen Duplikate einmal ab',()=>{
+  const values=new Map();
+  const storage=new SaveStore({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});
+  const unique=Object.keys(weapons).filter(id=>id!=='fists').slice(0,20);
+  assert.ok(unique.includes('ashbow'));
+  storage.write({...defaultProfile(),unlocked:[...unique,'axe','axe'],mana:undefined,arrows:undefined,coins:20});
+  const loaded=storage.read();
+  assert.deepEqual(loaded.unlocked,unique);
+  assert.equal(loaded.coins,20+2*weaponSaleValue('axe'));
+  assert.equal(loaded.materials.shards,2);
+  assert.equal(loaded.arrows,18);
+  assert.equal(loaded.mana,80);
+  storage.write(loaded);
+  assert.equal(storage.read().coins,loaded.coins);
 });
 
 test('Exkalibur und die Sense des Todes haben die höchsten Kampfwerte',()=>{

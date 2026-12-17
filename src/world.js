@@ -1,4 +1,4 @@
-import { areaWeaponCaps, bossMaterials, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
+import { areaWeaponCaps, bossMaterials, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -582,7 +582,7 @@ export class World {
         (!weapons[id] || weaponGrade(id)<=cap) &&
         (!['glasssabre','ironbow','starsteel'].includes(id) || defeatedBosses.includes('founder')) &&
         (id!=='emberstone' || defeatedBosses.some(boss=>['archive-keeper','root-watcher'].includes(boss)))));
-      for(const [id,price] of [['sword-2',43],['spear-2',49],['sword-4',90],['scythe-4',107],['sword-5',140]])
+      for(const [id,price] of Object.entries(smithTierOffers))
         if(weaponGrade(id)<=cap) stock[id]=price;
       return stock;
     }
@@ -600,6 +600,8 @@ export class World {
     if(!game.active || game.ui.menuType!=='merchant' || site.shop!=='smith' || this.nearbySite()!==site ||
        !Object.hasOwn(forgePaths,path) || !profile.unlocked.includes(id) || id==='fists' ||
        profile.forged[id] || (profile.materials.rune<1 && profile.forgeCores<1) || profile.coins<forgeCost) return false;
+    if(forgePaths[path].runeOnly && (!profile.materials.rune || weapons[id].relic || weapons[id].ranged || weapons[id].block))
+      return false;
     if(profile.materials.rune>0) profile.materials.rune--;
     else profile.forgeCores--;
     profile.coins-=forgeCost;
@@ -875,10 +877,10 @@ export class World {
     return [...(coins>=10?['coins']:[]),...Object.keys(potions).filter(id=>stock[id]>0)];
   }
 
-  machinePrize(){
+  machinePrize(roll){
     const {profile}=this.game;
     const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !this.ownedCount(id));
-    if(profile.defeatedBosses.includes('eye-keeper') && black.length && Math.random()<.02)
+    if(profile.defeatedBosses.includes('eye-keeper') && black.length && roll>=.98)
       return {id:black[Math.floor(Math.random()*black.length)],count:1};
     return [{id:'coins',count:32},{id:'shards',count:2},{id:'heal',count:1},{id:'mana',count:1}][Math.floor(Math.random()*4)];
   }
@@ -890,7 +892,7 @@ export class World {
        this.machineUntil>game.time || !this.machineStakes().includes(id)) return;
     const roll=Math.random();
     const outcome=roll<armorMachine.loss?'lost':roll<armorMachine.loss+armorMachine.keep?'kept':'won';
-    const prize=outcome==='won'?this.machinePrize():null;
+    const prize=outcome==='won'?this.machinePrize(roll):null;
     if(outcome==='lost'){
       if(id==='coins') profile.coins-=10;
       else if(id in potions){
@@ -903,7 +905,9 @@ export class World {
     }
     limitPotionStock(profile);
     if(prize){
-      game.ui.revealLoot(this.grantItem(prize.id,prize.count));
+      const loot=this.grantItem(prize.id,prize.count);
+      if(id==='coins' && prize.id!=='coins') loot.push(...this.grantItem('coins',32));
+      game.ui.revealLoot(loot);
     }
     profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;

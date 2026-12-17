@@ -91,7 +91,7 @@ export function playtestWeaponValue(profile,id){
 }
 
 export function playtestWeaponRanking(profile){
-  return profile.unlocked.filter(id=>id!=='fists' && weapons[id])
+  return profile.unlocked.filter(id=>id!=='fists' && weapons[id] && (!weapons[id].ranged || profile.arrows>0))
     .map(id=>({id,value:playtestWeaponValue(profile,id)}))
     .sort((a,b)=>b.value-a.value);
 }
@@ -130,7 +130,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     .filter(([slot,id])=>id && profile.armor[slot]!==id).map(([,id])=>id);
   const ranking=playtestWeaponRanking(profile);
   const current=playtestWeaponValue(profile,profile.weapon);
-  const bestWeapon=ranking[0] && ranking[0].value>current?ranking[0].id:profile.weapon;
+  const bestWeapon=ranking[0] && (ranking[0].value>current || game.equipped().ranged && !profile.arrows)
+    ?ranking[0].id:profile.weapon;
   const goods=game.ui.menuType==='merchant' && game.ui.merchant?world.shopGoods(game.ui.merchant)??{}:{};
   const weaponOffers=Object.keys(goods).filter(id=>weapons[id] && !profile.unlocked.includes(id))
     .map(id=>({id,price:goods[id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
@@ -140,6 +141,10 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const price=upgradePrices[level];
   const canUpgrade=level<smithUpgradeCap(profile.defeatedBosses) && price &&
     profile.coins>=price[0] && profile.materials[price[1]]>=price[2];
+  const effectiveDamage=weaponDamage(game.equipped())*(profile.talents.includes('edge')?1.2:1)*
+    (activeArmorSet(profile.armor)==='damage'?1.15:1);
+  const hitsFor=veteran=>game.area().encounter.filter(foe=>!foe.boss && Boolean(foe.veteran || foe.elite)===veteran)
+    .map(foe=>Math.ceil(Math.round(foe.hp*1.26)/Math.max(1,effectiveDamage)));
   const room=world.arena();
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
@@ -198,6 +203,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,damage:game.equipped().damage,totalDamage:weaponDamage(game.equipped()),grade:weaponGrade(profile.weapon),level,ranged:Boolean(game.equipped().ranged),
       shield:Boolean(game.equipped().block)},
     armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
+    estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
     coins:profile.coins,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),

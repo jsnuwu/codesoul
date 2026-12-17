@@ -839,10 +839,12 @@ export class GameInterface {
     },{disabled:profile.unlocked.length<=1});
     if(profile.forged[id]) return;
     this.menuContent.append(this.forgeComparison(id));
-    for(const [path,{name,detail}] of Object.entries(forgePaths)){
-      const action=this.menuButton(name+' schmieden',detail+' · 1 Rune oder Bosskern · '+forgeCost+' Taler',()=>{
+    for(const [path,{name,detail,runeOnly}] of Object.entries(forgePaths)){
+      if(runeOnly && (weapons[id].relic || weapons[id].ranged || weapons[id].block)) continue;
+      const material=runeOnly?'1 Rune':'1 Rune oder Bosskern';
+      const action=this.menuButton(name+' schmieden',detail+' · '+material+' · '+forgeCost+' Taler',()=>{
         if(world.forgeWeapon(merchant,id,path)) this.showMenu('merchant');
-      },{disabled:!profile.materials.rune && !profile.forgeCores || profile.coins<forgeCost});
+      },{disabled:!profile.materials.rune && (runeOnly || !profile.forgeCores) || profile.coins<forgeCost});
       action.dataset.forge=path;
     }
   }

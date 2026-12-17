@@ -92,7 +92,7 @@ try {
     const explored = new Set([before.area]);
     const planning = { style: values.style, ending: values.ending, mode: values.mode };
     let plan = createPlaytestPlan(planning);
-    const areaTime = {}, areaDeaths = {}, fights = {};
+    const areaTime = {}, areaDeaths = {}, fights = {}, progression = {};
     let potions = 0;
     const map = await page.keys(['m'], 50);
     const mapShot = map.menu === 'map' ? await screenshot(page, 'karte.png') : null;
@@ -162,6 +162,7 @@ try {
         log(type, effect);
       }
       if (!previous.shrine.active && state.shrine.active && previous.area === state.area) shrineEvent ||= event.id;
+      progression[previous.region] = progressionSample(previous);
       if (previous.area !== state.area) {
         explored.add(state.area);
         travelEvent ||= event.id;
@@ -169,6 +170,7 @@ try {
       }
       if (state.ending && state.menu === 'epilogue') break;
     }
+    progression[state.region] = progressionSample(state);
     const stuck = events.filter(event => event.type === 'stuck');
     for (const [region, entries] of Object.entries(Object.groupBy(stuck, event => event.region)))
       observations.push({ title: 'Hänger in ' + region,
@@ -184,7 +186,7 @@ try {
       screenshot: last.screenshot
     });
     summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage, potions,
-      ending: state.ending ?? null, complete: Boolean(state.ending && state.menu === 'epilogue'), coverage: state.coverage, survey: playtestExplorationReport(state, plan), balancing: { areaTime, areaDeaths, fights } };
+      ending: state.ending ?? null, complete: Boolean(state.ending && state.menu === 'epilogue'), coverage: state.coverage, survey: playtestExplorationReport(state, plan), balancing: { areaTime, areaDeaths, fights, progression } };
     for (const death of events.filter(event=>event.type==='death' && event.state.fatalAttack))
       observations.push({ title: 'Tödlicher Treffer in ' + death.state.region, text: death.state.fatalAttack, refs:[death.id] });
     if (mapEvent.success) observations.push({ title: 'Karte erreichbar',
@@ -219,13 +221,25 @@ try {
   await browser?.close().catch(error => { failure ??= error; });
 }
 
-function balancingSection({ balancing: { areaTime, areaDeaths, fights }, potions, ending }) {
+function progressionSample(state) {
+  return { weapon: state.weapon.name, damage: state.weapon.totalDamage, grade: state.weapon.grade,
+    level: state.weapon.level, weapons: state.weaponCount, coins: state.coins, hits: state.estimatedHits };
+}
+
+function balancingSection({ balancing: { areaTime, areaDeaths, fights, progression }, potions, ending }) {
   const seconds = ms => (ms / 1000).toFixed(1) + ' s';
-  const areas = Object.entries(areaTime).sort((a, b) => b[1] - a[1]);
+  const areas = Object.entries(areaTime);
+  const hitRange = hits => !hits.length ? '—' : Math.min(...hits) + '–' + Math.max(...hits);
   return ['## Balancing', '',
     'Ende erreicht: ' + (ending ?? 'nein') + ' · Heiltränke getrunken: ' + potions, '',
     '| Gebiet | Spielzeit | Tode |', '|---|---:|---:|',
     ...areas.map(([area, ms]) => '| ' + area + ' | ' + seconds(ms) + ' | ' + (areaDeaths[area] ?? 0) + ' |'), '',
+    'Waffenstand beim letzten Besuch. Die Trefferzahl schätzt saubere Grundangriffe ohne Konter, Rüstungsschutz und Waffeneffekt.', '',
+    '| Gebiet | Waffe | Stufe / Aufwertung | Grundschaden | Waffen | Taler | Treffer normal | Treffer Elite |',
+    '|---|---|---:|---:|---:|---:|---:|---:|',
+    ...Object.entries(progression).map(([area, sample]) => '| ' + area + ' | ' + sample.weapon + ' | ' +
+      sample.grade + ' / +' + sample.level + ' | ' + sample.damage + ' | ' + sample.weapons + ' | ' + sample.coins +
+      ' | ' + hitRange(sample.hits.normal) + ' | ' + hitRange(sample.hits.elite) + ' |'), '',
     '| Boss | Gebiet | Kampfdauer | Schaden erlitten | Tode | Heiltränke |', '|---|---|---:|---:|---:|---:|',
     ...Object.values(fights).map(fight => '| ' + fight.name + ' | ' + fight.area + ' | ' +
       (fight.end === null ? 'nicht besiegt' : seconds(fight.duration)) + ' | ' + Math.round(fight.damage) + ' | ' +

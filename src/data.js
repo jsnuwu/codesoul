@@ -109,14 +109,17 @@ export const weaponFamily=id=>{
   return ({bow:'Fernkampf',greatsword:'Großschwert',spear:'Speer',scythe:'Sense',axe:'Axt',sword:'Schwert'})[
     weapon?.model??({maul:'greatsword',pike:'spear',hook:'scythe'})[weapon?.style]??(id==='axe'?'axe':id==='spear'?'spear':'sword')];
 };
-export const weaponSaleValue=id=>Math.floor((shopCatalog.smith[id]??shopCatalog.outfitter[id]??weapons[id]?.price??
+export const smithTierOffers={'sword-2':43,'spear-2':49,'sword-4':90,'scythe-4':107,'sword-5':140};
+export const weaponSaleValue=id=>Math.floor((shopCatalog.smith[id]??shopCatalog.outfitter[id]??smithTierOffers[id]??weapons[id]?.price??
   (20+weaponGrade(id)*12))*.30);
 export const weaponDismantleValue=id=>Math.max(1,Math.floor(weaponGrade(id)/2));
 export const weaponDamage=weapon=>weapon.strikes?.reduce((sum,strike)=>sum+strike.damage,0)??weapon.damage;
 
 export const forgePaths={
   impact:{name:'Wucht',detail:'+35 % Haltungsschaden'},
-  recovery:{name:'Leichtbau',detail:'−30 % Erholungszeit nach dem letzten Treffer'}
+  recovery:{name:'Leichtbau',detail:'−30 % Erholungszeit nach dem letzten Treffer'},
+  wave:{name:'Wellenrune',detail:'Schickt eine kurze Welle mit 6 Schaden voraus',runeOnly:true},
+  storm:{name:'Blitzrune',detail:'Ein Treffer ruft einen Blitz mit 10 Schaden',runeOnly:true}
 };
 
 const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
@@ -125,7 +128,12 @@ const forgedSpecs=Object.fromEntries(Object.entries(weapons).map(([id,base])=>{
   const recovery={...base,duration:base.duration-removed};
   if(base.strikes) recovery.strikes=base.strikes.map(strike=>({...strike,impact:strike.impact-removed}));
   else recovery.impact=base.impact-removed;
-  return [id,{impact:{...base,postureBonus:(base.postureBonus??1)*1.35},recovery}];
+  const specs={impact:{...base,postureBonus:(base.postureBonus??1)*1.35},recovery};
+  if(!base.relic && !base.ranged && !base.block){
+    for(const [kind,damage] of [['wave',6],['storm',10]])
+      specs[kind]={...base,relic:{kind,damage,description:forgePaths[kind].detail}};
+  }
+  return [id,specs];
 }));
 
 const upgradedSpecs=new Map();

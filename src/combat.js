@@ -45,7 +45,7 @@ export class Combat {
     const path=this.workshop?this.workshop.path:this.game.profile.forged[id];
     const recovery=path==='recovery'?move.impact*.30:0;
     return {...weapon,...move,name:weapon.name,strikes:null,technique:name,
-      duration:move.duration-recovery,impact:move.impact-recovery,
+      duration:move.duration-recovery,impact:move.impact-recovery,damage:Math.round(move.damage*(1+.07*(weapon.level??0))),
       postureBonus:(weapon.postureBonus??1)*(postureBonus??1)};
   }
 
