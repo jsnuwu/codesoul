@@ -58,19 +58,6 @@ Der neue Gebietsaufbau.
 
 ## Offen (in dieser Reihenfolge)
 
-### 1. Neuer Gebietsaufbau nach docs/weltkarte-neu.png
-- Akt 1 linear nach Osten: Mooswiese -> Versunkene Furt -> Schilfarchiv -> Wurzelgewölbe -> Kesselstadt. Pro Gebiet nur ein Ausgang nach vorne plus der Weg zurück.
-- Kesselstadt kommt erst nach diesen drei Bossen. Sie ist der Hub mit Händler, Schmied, Hutmacher, Schneider, Bank, Kartograf, Wagen und der Casino-Tür.
-- Akt 2, drei Äste in beliebiger Reihenfolge:
-  - Nord: Zisterne -> Alter Schleusengang (Seeschlange)
-  - Ost: Aschenwacht -> Schlackenkamm (Glockengießer)
-  - Süd: Polarlichtbecken (Reifschwinge) -> Nebelklamm (Der Tod)
-- Finale: Tor von Kesselstadt, das nach 3 Bossen aus Akt 2 öffnet -> Spinnenhain -> Schrein des Auges -> Herzkammer (Endboss).
-- Abkürzungen zurück nach Kesselstadt vom Ende von Nord-, Ost- und Süd-Ast.
-- Jeder Ausgang zeigt in die Himmelsrichtung seines Ziels und hat genau ein Ziel.
-- Fundstufen, Händlersortiment und Schmiedefreischaltung an die neue Reihenfolge anpassen.
-- Spielstand-Migration: Freigeschaltete Abkürzungen und besiegte Bosse bleiben erhalten.
-
 ### 2. Bosszeiten auf Zielwert bringen
 - Kampagnenlauf messen, Kampfdauer pro Boss im Bericht ausgeben.
 - Leben, Haltung, Schaden und Muster anpassen, bis die Zielzeiten aus BALANCING.md erreicht werden.
@@ -168,6 +155,7 @@ Der neue Gebietsaufbau.
 
 ## Erledigt
 
+- Neuer Gebietsaufbau nach der Weltkarte mit linearem Akt 1, Kesselstadt als Verteiler, drei Außenästen, Rückwegen und der Herzkammer als Finalarena. Die Kampagne erreicht den Epilog mit dem neuen Aufbau (000e302). Die neuen Händler und Einrichtungen bleiben unter den jeweiligen Punkten offen.
 - Progression, Beute-Obergrenzen, Schmied mit Materialien, Mana-Leiste und Manatränke.
 - Bögen mit Pfeilen, Haltung und Taumeln, Inventar mit 12 Plätzen (Doppelte werden zu Talern und Splittern).
 - Koloss-Hände als Angriffe, Aschenwacht, teilweise Pixi (Boden, Teppich, Schatten, Licht, Nebel, Zeichenebene).
