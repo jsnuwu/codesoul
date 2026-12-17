@@ -65,10 +65,10 @@ function playtestMenu(state,plan){
   if(menu==='casino'){
     const table=state.sites.find(site=>site.id===state.nearby.site)?.casino;
     if(!plan.casinoPlayed?.has(table)){
-      const action=['stand','deal','red'].find(choice=>options.casino?.includes(choice));
+      const action=['stand','deal','red','espresso'].find(choice=>options.casino?.includes(choice));
       if(action){
         if(action!=='deal') (plan.casinoPlayed??=new Set()).add(table);
-        return playtestClick(action==='red'?'Beim Roulette auf Rot setzen':'Blackjack spielen',
+        return playtestClick(action==='espresso'?'Espresso an der Bar bestellen':action==='red'?'Beim Roulette auf Rot setzen':'Blackjack spielen',
           '[data-casino-action="'+action+'"]','casino',action);
       }
       if(!options.casino?.length && (plan.casinoWaiting??0)<15){
@@ -306,8 +306,8 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
   if(state.area==='casino'){
-    const tables=state.sites.filter(site=>site.casino && site.casino!=='bar' && !plan.casinoPlayed?.has(site.casino) &&
-      (state.coins>=10 || site.casino==='slots'));
+    const tables=state.sites.filter(site=>site.casino && !plan.casinoPlayed?.has(site.casino) &&
+      (site.casino==='bar'?state.coins>=18:state.coins>=10 || site.casino==='slots'));
     essential.unshift(...tables);
   }
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));

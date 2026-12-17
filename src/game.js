@@ -121,6 +121,7 @@ export class Game {
     combat.projectiles=[];
     combat.sprinting=false;
     combat.usingItem=null;
+    this.barBuff=null;
     combat.smokeTime=0;
     combat.emptyCans=[];
     combat.sprintDelay=0;

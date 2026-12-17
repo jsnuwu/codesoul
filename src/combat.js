@@ -1,4 +1,4 @@
-import { barDrinks } from "./casino.js";
+import { activeBarBuff, barDrinks } from "./casino.js";
 import { bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
@@ -245,11 +245,9 @@ export class Combat {
         }
       }else if(use.drink){
         const drink=barDrinks[use.drink];
-        game.stamina=Math.min(game.maxEnergy(),game.stamina+drink.stamina);
-        const left=Math.max(0,(game.drunk?.until??0)-game.time);
-        game.drunk={until:game.time+Math.min(60,left+drink.drunk),start:game.time};
-        game.audio.play('drink');
-        game.ui.notify(drink.name+' · Prost!');
+        game.barBuff={id:use.drink,until:game.time+drink.duration};
+        game.audio.play(use.drink==='cigar'?'light':'drink');
+        game.ui.notify(drink.name+' · '+drink.detail+' · '+drink.duration+' s');
         return;
       }else if(use.id==='heal'){
         game.player.hp=Math.min(game.maxLife(),game.player.hp+amount);
@@ -462,7 +460,7 @@ export class Combat {
       actor.postureDelay=1.4;
       const limit=bossPacing[actor.bossId]?.posture??(actor.boss?255:actor.small?50:actor.kind?62:70);
       const braced=actor.eyeFinale || actor.braced>0;
-      if(!braced && this.addPosture(actor,damage*.66*postureBonus,limit)){
+      if(!braced && this.addPosture(actor,damage*.66*postureBonus*(activeBarBuff(game)?.posture??1),limit)){
         actor.braced=actor.boss?5.4:2.2;
         actor.stagger=actor.boss?.72:.46;
         actor.windup=actor.lunge=0;
@@ -1027,7 +1025,7 @@ export class Combat {
     const {game}=this;
     const workshop=this.workshop;
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1)*
-      (activeArmorSet(game.profile.armor)==='damage'?1.15:1));
+      (activeArmorSet(game.profile.armor)==='damage'?1.15:1)*(activeBarBuff(game)?.damage??1));
     if(weapon.ranged){
       if(!workshop && game.profile.arrows<1) return;
       if(!workshop){game.profile.arrows--;game.saveProfile();}
@@ -1184,6 +1182,7 @@ export class Combat {
       combat.wardImpact.age+=dt;
       if(combat.wardTime===0 || combat.wardImpact.age>=.3) combat.wardImpact=null;
     }
+    const barBuff=activeBarBuff(game);
     const [dx,dy]=game.input.movement();
     combat.sprintDelay=Math.max(0,combat.sprintDelay-dt);
     const guarding=combat.guarding;
@@ -1195,7 +1194,7 @@ export class Combat {
     const ice=game.foes.find(foe=>foe.frostField)?.frostField;
     const frozen=ice && frostFieldAt(ice,game.player.x,game.player.y);
     if((dx || dy) && !game.attack && !game.roll && !combat.riftCast){
-      const tipsy=game.drunk && game.drunk.until>game.time?Math.min(1,(game.drunk.until-game.time)/10):0;
+      const tipsy=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:barBuff?.tipsy??0;
       game.aim=Math.atan2(dy,dx)-Math.PI/4+tipsy*.45*Math.sin(game.time*1.7)*Math.sin(game.time*.63+1);
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
@@ -1239,11 +1238,13 @@ export class Combat {
       if(game.player.hp>0) combat.companion.update(dt);
     }
     combat.manaDelay=Math.max(0,combat.manaDelay-dt);
-    if(!combat.riftCast && !combat.manaDelay) game.mana=Math.min(game.maxMana(),game.mana+dt*3.2);
+    if(!combat.riftCast && !combat.manaDelay) game.mana=Math.min(game.maxMana(),game.mana+dt*(3.2+(barBuff?.mana??0)));
     combat.lifeDelay=Math.max(0,combat.lifeDelay-dt);
-    if(!combat.workshop && game.player.hp>0 && combat.lifeDelay===0 && game.profile.talents.includes('mending'))
-      game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*3);
-    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?35.1:27));
+    if(!combat.workshop && game.player.hp>0){
+      const recovery=Number(combat.lifeDelay===0 && game.profile.talents.includes('mending'))*3+(barBuff?.life??0);
+      if(recovery) game.player.hp=Math.min(game.maxLife(),game.player.hp+dt*recovery);
+    }
+    if(!game.attack && !game.roll && !combat.usingItem && !combat.sprinting && !guarding && combat.sprintDelay===0) game.stamina = Math.min(game.maxEnergy(),game.stamina+dt*(game.profile.talents.includes('renewal')?35.1:27)*(barBuff?.energy??1));
     if(!game.player.hp){
       if(world.memory){
         combat.eyeEncounter.cancel();

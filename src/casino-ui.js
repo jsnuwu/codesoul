@@ -78,9 +78,9 @@ function CasinoTable({site,world,coins,play}){
   const winText=payout=>payout?('Auszahlung: '+payout+' Taler'):'Einsatz verloren';
   if(site.casino==='roulette') return h(RouletteTable,{world,coins,tableButton,colorNames,winText});
   if(site.casino==='bar') return h('section',{className:'casino-table bar-menu','aria-label':'Bar'},
-    h('p',null,'Ein Drink füllt Ausdauer auf. Danach dreht sich die Welt ein bisschen.'),
+    h('p',null,'Ein neuer Bar-Effekt ersetzt den bisherigen.'),
     h('div',{className:'casino-actions'},Object.entries(barDrinks).map(([id,drink])=>
-      tableButton(id,drink.name+' · '+drink.price+' Taler · +'+drink.stamina+' AP',coins<drink.price))));
+      tableButton(id,drink.name+' · '+drink.price+' Taler · '+drink.duration+' s · '+drink.detail,coins<drink.price))));
   const hand=(name,cards,hidden=false)=>h('div',{className:'casino-hand'},
     h('strong',null,name+(hidden?'':' · '+blackjackValue(cards))),
     h('div',{className:'casino-cards'},cards.map((entry,i)=>h('span',{

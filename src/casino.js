@@ -31,9 +31,13 @@ export function blackjackResult(round){
 }
 
 export const barDrinks={
-  beer:{name:'Bier',price:6,stamina:30,drunk:12},
-  cocktail:{name:'Cocktail',price:11,stamina:45,drunk:22}
+  espresso:{name:'Espresso',price:18,duration:90,detail:'+25 % Ausdauerregeneration',energy:1.25},
+  schnaps:{name:'Schnaps',price:30,duration:75,detail:'+12 % Waffenschaden, leichtes Torkeln',damage:1.12,tipsy:.42},
+  whisky:{name:'Whisky',price:36,duration:90,detail:'+35 % Haltungsschaden',posture:1.35},
+  absinth:{name:'Absinth',price:42,duration:90,detail:'+2,6 Mana pro Sekunde, grüner Schimmer',mana:2.6,tipsy:.24,tint:true},
+  cigar:{name:'Zigarre',price:48,duration:110,detail:'+0,65 Leben pro Sekunde',life:.65}
 };
+export const activeBarBuff=game=>game.barBuff?.until>game.time?barDrinks[game.barBuff.id]:null;
 
 export function rouletteBet(action){
   if(['red','black'].includes(action)) return {label:action==='red'?'Rot':'Schwarz',pays:2,wins:n=>rouletteColor(n)===action};

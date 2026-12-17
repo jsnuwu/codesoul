@@ -1,3 +1,4 @@
+import { activeBarBuff } from "./casino.js";
 import { paintItemImage } from "./item-art.js";
 import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
@@ -30,6 +31,7 @@ export class GameInterface {
     this.energy = document.querySelector('#energy');
     this.mana = document.querySelector('#mana');
     this.manaText = document.querySelector('#manaText');
+    this.barBuff = document.querySelector('#barBuff');
     this.coinText=document.querySelector('#coinText');
     this.companionStatus=document.querySelector('#companionStatus');
     this.companionLife=document.querySelector('#companionLife');
@@ -1425,6 +1427,10 @@ export class GameInterface {
     const ui = this;
     ui.updateRunTimer();
     ui.updateEncounterTitle();
+    const drink=activeBarBuff(game);
+    ui.barBuff.hidden=!drink;
+    const buffLabel=drink?drink.name+' · '+Math.ceil(game.barBuff.until-game.time)+' s':'';
+    if(ui.barBuff.textContent!==buffLabel) ui.barBuff.textContent=buffLabel;
     const roaming=game.active && !ui.menuType && !world.memory && world.endingAge===null;
     const echo=roaming && world.nearbyEcho();
     const returning=roaming && world.nearbyHomecoming();

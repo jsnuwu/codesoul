@@ -1,3 +1,5 @@
+import { ShopArt } from "./shop-art.js";
+import { activeBarBuff } from "./casino.js";
 import { DepthArt } from "./depth-art.js";
 import basaltSpriteUrl from '../assets/furt-basalt.png?url';
 import { FoeArt } from './foe-art.js';
@@ -52,6 +54,7 @@ export class SceneRenderer {
     this.surface = new TerrainSurface(game);
     this.landscapes=new WorldScenery(game);
     this.venue=new VenueArt(game);
+    this.shopArt=new ShopArt(game);
     this.foeArt=new FoeArt(game);
     this.biome=new SpiderBiomeArt(game);
     this.basaltSprite=new Image();
@@ -558,7 +561,8 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.pixelRatio=ratio;
-    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
+    const barBuff=activeBarBuff(game);
+    const tipsy=quietScare?.matches?0:barBuff?.tipsy??0;
     const split=combat.riftWake;
     let usePixi=Boolean(this.pixi && !tipsy && !split && !this.pixi.app.renderer.gl.isContextLost());
     const ground=usePixi && this.reveal()<=.12 && !combat.eyeFinale.covers()?{}:null;
@@ -898,6 +902,12 @@ export class SceneRenderer {
         display.drawImage(sceneRenderer.scene,Math.sin(t*2.1)*16*tipsy,Math.cos(t*1.7)*7*tipsy);
         display.restore();
       }else display.drawImage(sceneRenderer.scene,0,0);
+      if(barBuff?.tint){
+        display.save();
+        display.fillStyle='#488c4316';
+        display.fillRect(0,0,pixelWidth,pixelHeight);
+        display.restore();
+      }
     }
     if(this.gpuEffects && game.profile.effectStrength>0 && !quietBossFall?.matches){
       try{this.gpuEffects.draw(this,dt,ratio);}catch{this.gpuEffects.destroy();this.gpuEffects=null;}

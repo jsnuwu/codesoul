@@ -28,6 +28,18 @@ Kesselstadt öffnet nach den drei Bossen in Akt 1. Drei beliebige Siege aus Akt 
 | Mitte | 160–220 Taler | +5/+6, violette Waffen |
 | Spät | 250–320 Taler | +7/+8, rote Waffen |
 
+### Casino-Bar
+
+| Angebot | Taler | Dauer | Wirkung |
+| --- | ---: | ---: | --- |
+| Espresso | 18 | 90 s | +25 % Ausdauerregeneration |
+| Schnaps | 30 | 75 s | +12 % Waffenschaden, leichtes Torkeln |
+| Whisky | 36 | 90 s | +35 % Haltungsschaden |
+| Absinth | 42 | 90 s | +2,6 Mana pro Sekunde, grüner Schimmer |
+| Zigarre | 48 | 110 s | +0,65 Leben pro Sekunde |
+
+Jede Bestellung ersetzt den aktiven Bar-Effekt. Ein Effekt endet beim Tod oder beim Laden eines Spielstands.
+
 ## Schmied
 
 Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht mit +10 etwa 65 Grundschaden. Wucht erhöht den Haltungsschaden. Leichtbau verkürzt die Erholung. Die Wellen- und Blitzrune stehen gewöhnlichen Nahkampfwaffen offen und kosten je eine Rune und 28 Taler.
