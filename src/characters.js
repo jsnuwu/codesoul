@@ -1,6 +1,7 @@
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
 import { swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
+import { drawCape, drawHat, capeLooks, hatLooks } from './wearables.js';
 
 const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
@@ -342,6 +343,8 @@ export class CharacterRenderer {
     const sceneRenderer = game.sceneRenderer;
     const use=combat.usingItem;
     const {body,head}=game.profile.armor;
+    const capeId=capeLooks[game.profile.wardrobe?.cape]?game.profile.wardrobe.cape:null;
+    const hatId=hatLooks[game.profile.wardrobe?.hat]?game.profile.wardrobe.hat:null;
     const longCoat=body==='citycoat'||body==='woven';
     const foundryVisor=head==='forgemask';
     const unarmed=game.equipped()===weapons.fists;
@@ -442,7 +445,9 @@ export class CharacterRenderer {
       kit.blob([foot+.06,leg*.12,.065+raise],.14,.08,.066,plate,{seg:9});
       kit.line([[foot+.02,leg*.12,.13+raise],[foot+.16,leg*.12,.09+raise]],plate[0],.009,{halo:false});
     }
-    {
+    if(capeId) drawCape(kit,capeId,{time:game.time,pace,stride,front:drift.front,side:drift.side,
+      drag:(clothPose?.twist??0)*combat.swingSide,sprinting:combat.sprinting,seed:a.x*.9+a.y*.7});
+    else {
       const wind=.028*Math.sin(game.time*2.35+a.x*.9+a.y*.7);
       const trail=.03+(combat.sprinting?.26:.12)*pace+Math.max(0,-drift.front)*.75;
       const lift=Math.max(0,-drift.front)*.32;
@@ -618,7 +623,7 @@ export class CharacterRenderer {
     kit.lathe([-.03,0,.9],[-.04,0,1.0],[[0,.27],[.6,.22],[1,.15]],hood,{seg:14,ratio:1.12,arc:[-Math.PI/2+.62,Math.PI*1.5-.62]});
     const peak=head==='reedhood'?.03:.07;
     kit.blob([-.035,0,1.1],.13,.13,.14,hood,{seg:12,shape:[[0,.55],[.25,.92],[.55,1],[.8,.85],[1,.4]]});
-    kit.lathe([-.07,0,1.19],[-.15-peak,0,1.27+peak],[[0,.09],[.6,.05],[1,0]],hood,{seg:6});
+    if(!hatId) kit.lathe([-.07,0,1.19],[-.15-peak,0,1.27+peak],[[0,.09],[.6,.05],[1,0]],hood,{seg:6});
     kit.blob([.045,0,1.08],.075,.086,.088,['#141218','#0d0c10','#08070a','#040305'],{seg:10});
     const eyes=foundryVisor?['#fff4d2','#ffc873','#d78f4f','#6b3a22']:glow;
     if(heavy){
@@ -657,6 +662,7 @@ export class CharacterRenderer {
       kit.line([[.08,-.12,.99],[.1,-.11,1.1],[.07,-.05,1.19],[.04,0,1.22],[.07,.05,1.19],[.1,.11,1.1],[.08,.12,.99]],'#f6f3ec',.016,{halo:false});
       if(facingViewer && !game.roll) glowSpots.push([point(0,.22,.82),'#ff3b3b',.11]);
     }
+    if(hatId) drawHat(kit,hatId,{time:game.time,pace,front:drift.front,side:drift.side,seed:a.x+a.y,base:heavy?1.3:1.2});
     if(head==='reedhood') for(let i=0;i<5;i++) kit.line([[.06,(i-2)*.05,1.25-Math.abs(i-2)*.03],[.12,(i-2)*.06,1.16-Math.abs(i-2)*.04]],'#a49974',.008,{halo:false});
     function drawWeapon(id,weapon,side){
       const grade=weapon.grade??legacyWeaponGrades[id]??1;
