@@ -1,4 +1,4 @@
-# 2 · Änderungen vom 17.12. im Browser prüfen
+# 1 · Änderungen vom 17.12. im Browser prüfen
 
 Empfohlen: mittleres Modell, Aufwand niedrig. Nur gezielt prüfen und kleine Fehler beheben.
 

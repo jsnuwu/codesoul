@@ -1,4 +1,4 @@
-# 3 · Furtplünderer bricht aus dem Boden
+# 5 · Furtplünderer bricht aus dem Boden
 
 Empfohlen: mittleres Modell, Aufwand normal.
 

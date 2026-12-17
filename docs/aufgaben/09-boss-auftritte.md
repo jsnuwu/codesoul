@@ -1,6 +1,6 @@
-# 4 · Eigene Auftritte für alle Bosse
+# 9 · Eigene Auftritte für alle Bosse
 
-Empfohlen: großes Modell, Aufwand normal. Pro Sitzung 2–3 Bosse, je ein Commit. Baut auf Aufgabe 3 auf, die den Furtplünderer schon so umsetzt.
+Empfohlen: großes Modell, Aufwand normal. Pro Sitzung 2–3 Bosse, je ein Commit. Baut auf Aufgabe 5 auf, die den Furtplünderer schon so umsetzt.
 
 ## Problem
 
@@ -14,7 +14,7 @@ Vor dem Auftritt macht der Boss etwas Eigenes (Leerlauf-Verhalten), damit er nic
 
 | Boss | Leerlauf vorher | Auftritt |
 |---|---|---|
-| Furtplünderer | unsichtbar unter der Erde | bricht aus dem Boden (siehe Aufgabe 3) |
+| Furtplünderer | unsichtbar unter der Erde | bricht aus dem Boden (siehe Aufgabe 5) |
 | Schilfwache | kniet halb im Wasser, Schilf wiegt sich, nur der Kopfbusch schaut heraus | steigt aus dem Wasser, Schilfmantel richtet sich auf, Augen leuchten, Speer wird aus dem Schilf gezogen |
 | Wurzelwächter | nicht da, nur ein Wurzelknäuel am Boden, das leicht pulsiert | Wurzeln schießen aus dem Boden und flechten sich zu seinem Körper zusammen, Erde rieselt ab |
 | Glockengießer | hämmert mit dem Rücken zum Spieler an einer Glocke, Funken fliegen | dreht sich um, schlägt die Glocke einmal an, Druckwelle und Glockenton, dann die Kampfhaltung |

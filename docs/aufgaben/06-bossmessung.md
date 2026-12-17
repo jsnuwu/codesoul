@@ -1,6 +1,6 @@
-# 7 · Bosszeiten messen und volle Kampagne
+# 6 · Bosszeiten messen und volle Kampagne
 
-Empfohlen: mittleres Modell. Erst nach den Aufgaben 1 bis 4.
+Empfohlen: mittleres Modell. Erst nach den Aufgaben 1 bis 5. Danach steht der Inhalt fest, und die Werte gelten für den endgültigen Aufbau.
 
 - Die Kalibrierung ist eingebaut (b8a8151, b06e2e3, 11d6123). Seitdem kamen dazu: Tiefe, größere Arenen, offene Kämpfe, Furtplünderer entschärft.
 - Einen vollständigen Kampagnenlauf inklusive Tiefe machen. Kampfdauer und Tode pro Boss ausgeben.

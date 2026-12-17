@@ -1,4 +1,4 @@
-# 1 · Spieltest-Agent heilt sich im Bosskampf
+# 2 · Spieltest-Agent heilt sich im Bosskampf
 
 Empfohlen: mittleres Modell, Aufwand normal.
 
