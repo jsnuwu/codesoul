@@ -30,6 +30,28 @@ test('Weg zur Herzkammer beginnt auf der richtigen Seite der Arenawand',()=>{
   assert.ok(route.step.x>room.bounds[0],JSON.stringify(route.step));
 });
 
+test('Das Kolossfinale setzt Spieler und Begleiter aus wiederkehrenden Hindernissen',()=>{
+  const room=bossRooms.sanctum;
+  const player={x:4.06,y:-3.5,elevation:0};
+  const companion={x:1.71,y:-4.41,elevation:0};
+  const game={player,combat:{companion:{actor:companion}},area:()=>({id:'sanctum'})};
+  game.world={
+    arena:()=>room,
+    insideArena:World.prototype.insideArena,
+    blocked(x,y){return finale.covers()?false:x>1.46 && x<6.64 && y>-6.74 && y<-3.21;},
+    groundHeight:()=>.4
+  };
+  const finale=new EyeFinale(game);
+  finale.stage='fade';
+  finale.update(2.5);
+  for(const actor of [player,companion]){
+    assert.equal(game.world.blocked(actor.x,actor.y),false);
+    assert.equal(game.world.insideArena(actor),true);
+    assert.equal(actor.elevation,.4);
+  }
+  assert.equal(finale.stage,'idle');
+});
+
 test('Truhen stehen außerhalb der Arenen',()=>{
   for(const area of areas){
     const room=bossRooms[area.id]??null;

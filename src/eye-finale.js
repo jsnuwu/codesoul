@@ -95,7 +95,7 @@ export class EyeFinale {
     for(const beam of this.beams) beam.age+=dt;
     this.beams=this.beams.filter(beam=>beam.age<.32);
     if(this.stage==='fade'){
-      if(this.age>=fadeTime) this.reset();
+      if(this.age>=fadeTime) this.restoreArena();
       return;
     }
     if(this.stage==='rise'){
@@ -276,6 +276,29 @@ export class EyeFinale {
     this.age=0;
     this.lasers=[];
     this.armSweep=null;
+  }
+
+  restoreArena(){
+    const {game}=this,{world}=game;
+    this.reset();
+    const room=world.arena();
+    for(const actor of [game.player,game.combat.companion?.actor]){
+      if(!actor || !world.blocked(actor.x,actor.y)) continue;
+      const inside=world.insideArena(actor,room);
+      const clear=(x,y)=>world.insideArena({x,y},room)===inside &&
+        [[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]].every(([dx,dy])=>!world.blocked(x+dx,y+dy));
+      let spot;
+      for(let radius=.28;radius<=4 && !spot;radius+=.24){
+        for(let i=0;i<16;i++){
+          const angle=i*Math.PI/8;
+          const x=actor.x+Math.cos(angle)*radius,y=actor.y+Math.sin(angle)*radius;
+          if(!clear(x,y)) continue;
+          spot={x,y};
+          break;
+        }
+      }
+      if(spot) Object.assign(actor,{...spot,elevation:world.groundHeight(spot.x,spot.y)});
+    }
   }
 
   visual(id){
