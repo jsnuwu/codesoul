@@ -116,14 +116,15 @@ Der neue Gebietsaufbau.
 - **Boss „Der Hirte der Tiefe“:**
   - Beschwört selbst Diener, Phase 2 mit mehr Dienern.
   - Droppt garantiert die „Beschwörerrobe“.
-- **Beschwörerrobe:**
-  - Neues Rüstungsteil (Körper), Rüstungsbonus „Beschwörer: +2 Begleiter“.
-  - Die Begleiter sind ein Irrlicht (Fernangriff) und ein Knochenhund (Nahkampf), zusätzlich zum Kohlenfuchs.
-  - Sie respawnen nach dem Tod an der nächsten Rast.
+- **Beschwörer-Set aus 2 Teilen:**
+  - Beschwörerrobe (Körper): garantierter Drop vom Hirten der Tiefe.
+  - Beschwörerkapuze (Kopf): nur beim Händler in Kesselstadt kaufbar, sehr teuer (Richtwert 2500 Taler, in BALANCING.md festlegen). Erscheint im Sortiment erst, wenn der Hirte besiegt ist.
+  - Set-Bonus mit beiden Teilen: „Beschwörer: +2 Begleiter“, ein Irrlicht (Fernangriff) und ein Knochenhund (Nahkampf), zusätzlich zum Kohlenfuchs. Sie respawnen nach dem Tod an der nächsten Rast.
+  - Einzeln haben die Teile nur normale Rüstungswerte.
 - Rückweg: Wurzelaufzug am Ende von Gebiet 4 zurück zum Loch, danach Abkürzung zwischen Loch und Gebiet 4.
 - Fundstufe der Tiefe etwa wie Akt 2. Werte in BALANCING.md.
-- Playtest-Bot findet das Loch, spielt die Tiefe durch, besiegt den Hirten und rüstet die Robe aus.
-- Spielstand-Migration: neue Gebiete, Boss-Status, Robe.
+- Playtest-Bot findet das Loch, spielt die Tiefe durch, besiegt den Hirten, kauft die Kapuze und rüstet das Set aus.
+- Spielstand-Migration: neue Gebiete, Boss-Status, beide Set-Teile.
 
 ## Absicherung bei jeder Änderung
 
@@ -149,5 +150,5 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
-- 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Hirte der Tiefe, Beschwörerrobe (+2 Begleiter).
+- 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Hirte der Tiefe, Beschwörer-Set (Robe vom Boss, Kapuze teuer beim Händler, +2 Begleiter).
 - 2026-12-17: Hüte und Umhänge (wearables.js), Hut- und Umhangladen, Dorfbewohner, Shop-Waren, neue Weltkarte.
