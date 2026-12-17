@@ -293,18 +293,22 @@ export class GlyphRenderer {
       this.game.sceneRenderer.ctx.drawImage(this.surfaceLayer,0,0);
   }
 
-  renderGlyphs(){
+  renderGlyphs(asTexture=false){
     if(!this.grid) return;
     const {game}=this;
     const {ctx,width,height}=game.sceneRenderer;
     const {columns,rows,blend,cellWidth,cellHeight,colOffset,rowOffset,x0,y0}=this.grid;
+    const present=(x,y)=>{
+      const width=columns*cellWidth,height=rows*cellHeight;
+      if(asTexture) return {canvas:this.glyphLayer,x,y,width,height,revision:this.glyphRevision};
+      ctx.drawImage(this.glyphLayer,x,y,width,height);
+    };
     const kept=this.kept;
     this.glyphTick=(this.glyphTick??0)+1;
     const slow=(game.sceneRenderer.frameCost??0)>9;
     if(blend<.05 && kept && this.glyphTick%(slow?3:2) && kept.columns===columns && kept.rows===rows &&
        Math.abs(kept.cellWidth-cellWidth)<.001 && Math.abs(kept.colOffset-colOffset)<3 && Math.abs(kept.rowOffset-rowOffset)<3){
-      ctx.drawImage(this.glyphLayer,x0+(colOffset-kept.colOffset)*cellWidth,y0+(rowOffset-kept.rowOffset)*cellHeight,columns*cellWidth,rows*cellHeight);
-      return;
+      return present(x0+(colOffset-kept.colOffset)*cellWidth,y0+(rowOffset-kept.rowOffset)*cellHeight);
     }
     this.kept={columns,rows,cellWidth,colOffset,rowOffset};
     const pixels=this.sampleScene();
@@ -394,6 +398,7 @@ export class GlyphRenderer {
     }
     ctx.globalAlpha=1;
     this.layerContext.putImageData(this.glyphBuffer,0,0);
-    ctx.drawImage(this.glyphLayer,x0,y0,columns*cellWidth,rows*cellHeight);
+    this.glyphRevision=(this.glyphRevision??0)+1;
+    return present(x0,y0);
   }
 }

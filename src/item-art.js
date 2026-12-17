@@ -15,7 +15,7 @@ function drawItemImage(id){
   if(id==='foundryprint') return drawFoundryPrint();
   if(id==='namesprint' || id==='valveprint') return drawDiscoveryPrint(id);
   if(keepsakes[id]) return drawRootPrint();
-  if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment','fogknot','emberband'].includes(id)) return drawTokenImage(id);
+  if(id.startsWith('talent:') || ['coins','sigil','echo','forgecore','shipment','fogknot','emberband','shards','emberstone','starsteel','coreShard','rune','arrows'].includes(id)) return drawTokenImage(id);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   const ctx=canvas.getContext('2d');
@@ -61,7 +61,7 @@ function drawItemImage(id){
     ctx.moveTo(51,-4);
     ctx.bezierCurveTo(45,-10,62,-13,54,-23);
     ctx.stroke();
-  } else if(id==='focus'){
+  } else if(id==='focus' || id==='mana'){
     ctx.translate(26,9);
     ctx.rotate(.18);
     rect(-4,3,23,42,metal('#99d2bb','#366f58'));
@@ -190,7 +190,7 @@ function drawTokenImage(id){
   const ctx=image.getContext('2d');
   const key=id.split(':').at(-1);
   const [ink,design]=id==='fogknot'?['#afdcdc','knot']:id==='emberband'?['#f5a782','band']:
-    id==='forgecore'?['#ffa270','core']:id==='shipment'?['#d7c19a','parcel']:
+    ['forgecore','shards','emberstone','starsteel','coreShard','rune','arrows'].includes(id)?[({shards:'#bcb4a8',emberstone:'#f18d65',starsteel:'#a9c5ed',coreShard:'#e8be64',rune:'#c2a0ef',arrows:'#e3c697'})[id]??'#ffa270','core']:id==='shipment'?['#d7c19a','parcel']:
     id==='coins'?['#f5d490','coin']:id==='sigil'?['#ebd6a0','ward']:
     id==='echo'?['#f0a58e','flame']:talents[key]?(skillInk[key]??['#c8dbba','pulse']):['#c8dbba','pulse'];
   const glow=ctx.createRadialGradient(49,45,2,49,44,55);

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeArmorSet, areas, beforeEyeAreas, beforeEyeBosses, bossRooms, limitPotionStock, routes, weapons } from '../src/data.js';
+import { activeArmorSet, areaWeaponCaps, areas, beforeEyeAreas, beforeEyeBosses, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/data.js';
 import { blackjackResult, blackjackValue, casinoDeck, rouletteColor } from '../src/casino.js';
 import { EyeFinale } from '../src/eye-finale.js';
+import { playtestNavigation } from '../src/playtest-navigation.js';
 import { playtestWeaponRanking } from '../src/playtest-state.js';
 import { defaultProfile, SaveStore } from '../src/save-store.js';
 import { World } from '../src/world.js';
@@ -14,6 +15,51 @@ test('Weltwege sind beidseitig und der Start hat genau einen Ausgang',()=>{
     for(const exit of exits) assert.ok(routes[exit.index].some(link=>link.index===index));
   }
   assert.ok(!beforeEyeAreas.includes('casino')&&!beforeEyeBosses.includes('reaper'));
+});
+
+test('Weg zur Herzkammer beginnt auf der richtigen Seite der Arenawand',()=>{
+  const room=bossRooms.sanctum;
+  const world={
+    game:{profile:{discoveries:[],shortcuts:[]},combat:{eyeFinale:{covers:()=>false}}},
+    arena:()=>room,
+    blocked(x,y){return World.prototype.arenaWall.call(this,x,y);}
+  };
+  const navigate=playtestNavigation(world,{x:-2.03,y:-2.83});
+  const route=navigate({x:-1.7,y:-8.81},.84);
+  assert.ok(route.reachable);
+  assert.ok(route.step.x>room.bounds[0],JSON.stringify(route.step));
+});
+
+test('Das Kolossfinale setzt Spieler und Begleiter aus wiederkehrenden Hindernissen',()=>{
+  const room=bossRooms.sanctum;
+  const player={x:4.06,y:-3.5,elevation:0};
+  const companion={x:1.71,y:-4.41,elevation:0};
+  const game={player,combat:{companion:{actor:companion}},area:()=>({id:'sanctum'})};
+  game.world={
+    arena:()=>room,
+    insideArena:World.prototype.insideArena,
+    blocked(x,y){return finale.covers()?false:x>1.46 && x<6.64 && y>-6.74 && y<-3.21;},
+    groundHeight:()=>.4
+  };
+  const finale=new EyeFinale(game);
+  finale.stage='fade';
+  finale.update(2.5);
+  for(const actor of [player,companion]){
+    assert.equal(game.world.blocked(actor.x,actor.y),false);
+    assert.equal(game.world.insideArena(actor),true);
+    assert.equal(actor.elevation,.4);
+  }
+  assert.equal(finale.stage,'idle');
+});
+
+test('Aschenwacht hat einen Rückweg und zählt nicht zu den Pflichtgebieten',()=>{
+  const city=areas.findIndex(area=>area.id==='ashenwatch');
+  const town=areas.findIndex(area=>area.id==='kessel');
+  assert.ok(city>0);
+  assert.ok(routes[town].some(exit=>exit.index===city && exit.dy===-1));
+  assert.ok(routes[city].some(exit=>exit.index===town && exit.dy===1));
+  assert.ok(!beforeEyeAreas.includes('ashenwatch'));
+  for(const kind of ['skeleton','archer','shieldGuard']) assert.ok(areas[city].encounter.some(foe=>foe.kind===kind));
 });
 
 test('Truhen stehen außerhalb der Arenen',()=>{
@@ -35,17 +81,66 @@ test('Spielstand von früher behält Kartenzellen, Raststein und überschüssige
   const loaded=storage.read();
   assert.deepEqual(loaded.charted.meadow,[16,112,208]);
   assert.equal(loaded.bossRest,'ford-raider');
-  assert.deepEqual(loaded.stock,{heal:6,focus:6});
-  assert.deepEqual(loaded.reserve,{heal:5,focus:1});
+  assert.deepEqual(loaded.stock,{heal:6,focus:6,mana:0});
+  assert.deepEqual(loaded.reserve,{heal:5,focus:1,mana:0});
   loaded.armor={head:'forgemask',body:'citycoat'};
   assert.equal(activeArmorSet(loaded.armor),'stock');
   limitPotionStock(loaded,true);
-  assert.deepEqual(loaded.stock,{heal:9,focus:7});
+  assert.deepEqual(loaded.stock,{heal:9,focus:7,mana:0});
   loaded.armor.body='guard';
   assert.equal(activeArmorSet(loaded.armor),null);
   limitPotionStock(loaded);
-  assert.deepEqual(loaded.stock,{heal:6,focus:6});
-  assert.deepEqual(loaded.reserve,{heal:5,focus:1});
+  assert.deepEqual(loaded.stock,{heal:6,focus:6,mana:0});
+  assert.deepEqual(loaded.reserve,{heal:5,focus:1,mana:0});
+});
+
+test('Waffentruhen folgen dem Funddeckel und der Schmied folgt den Bossmeilensteinen',()=>{
+  for(const area of areas){
+    const finds=area.treasure.flatMap(chest=>Object.keys(chest.loot).filter(id=>Object.hasOwn(weapons,id)));
+    assert.ok(finds.length<=1,area.id);
+    for(const id of finds) assert.ok(weaponGrade(id)<=areaWeaponCaps[area.id],area.id+'/'+id);
+  }
+  assert.equal(weapons.axe.damage,38);
+  assert.equal(forgedWeapon('axe',null,10).damage,65);
+  assert.equal(forgedWeapon('axe','wave',3).relic.kind,'wave');
+  assert.equal(forgedWeapon('reaperscythe','wave',3).relic.kind,'drain');
+  for(const [boss,cap] of [[null,2],['ford-raider',4],['archive-keeper',6],['founder',8],['frostwing',2]])
+    assert.equal(smithUpgradeCap(boss?[boss]:[]),cap);
+  assert.equal(smithUpgradeCap(['founder','archive-keeper','root-watcher','frostwing']),10);
+
+});
+
+test('Ältere Profile behalten unterschiedliche Waffen und rechnen Duplikate einmal ab',()=>{
+  const values=new Map();
+  const storage=new SaveStore({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});
+  const unique=Object.keys(weapons).filter(id=>id!=='fists').slice(0,20);
+  assert.ok(unique.includes('ashbow'));
+  storage.write({...defaultProfile(),unlocked:[...unique,'axe','axe'],mana:undefined,arrows:undefined,coins:20});
+  const loaded=storage.read();
+  assert.deepEqual(loaded.unlocked,unique);
+  assert.equal(loaded.coins,20+2*weaponSaleValue('axe'));
+  assert.equal(loaded.materials.shards,2);
+  assert.equal(loaded.arrows,18);
+  assert.equal(loaded.mana,80);
+  storage.write(loaded);
+  assert.equal(storage.read().coins,loaded.coins);
+});
+
+test('Ein volles Inventar legt eine neue Waffe zurück und zerlegt nur Duplikate',()=>{
+  const profile=defaultProfile();
+  profile.unlocked=Object.keys(weapons).filter(id=>id!=='fists').slice(0,12);
+  const world=Object.create(World.prototype);
+  world.game={profile,active:true,ui:{menuType:'bag'},audio:{play(){}},saveProfile(){}};
+  const id='reaperscythe';
+  world.grantItem(id,2);
+  assert.equal(profile.unlocked.length,12);
+  assert.deepEqual(profile.weaponOverflow,[id]);
+  assert.equal(profile.materials.shards,3);
+  assert.equal(world.claimOverflowWeapon(id),false);
+  profile.unlocked.pop();
+  assert.equal(world.claimOverflowWeapon(id),true);
+  assert.ok(profile.unlocked.includes(id));
+  assert.deepEqual(profile.weaponOverflow,[]);
 });
 
 test('Exkalibur und die Sense des Todes haben die höchsten Kampfwerte',()=>{

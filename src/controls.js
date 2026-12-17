@@ -251,7 +251,7 @@ export class GameInput {
     const item=this.touchButtons.get('item');
     item.disabled=Boolean(game.combat.workshop);
     this.touchButtons.get('map').disabled=Boolean(game.combat.workshop);
-    const label=game.profile.potion==='heal'?'Heilen':'Ausdauer';
+    const label=game.profile.potion==='heal'?'Heilen':game.profile.potion==='mana'?'Mana':'Ausdauer';
     if(item.textContent!==label) item.textContent=label;
   }
 

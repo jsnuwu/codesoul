@@ -39,15 +39,17 @@ async function serveGame(build) {
   return { server, url: 'http://127.0.0.1:' + server.address().port + '/game.html' };
 }
 
-export async function openBrowser({ width, height, binary, noSandbox, build = false }) {
+export async function openBrowser({ width, height, binary, noSandbox, build = false, forceSoftwareWebGL = false, commandTimeout = 25000 }) {
   const { server, url } = await serveGame(build);
   const profile = await mkdtemp(join(tmpdir(), 'codesoul-playtest-'));
-  const flags = ['--headless', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
-    '--disable-background-timer-throttling', '--remote-debugging-pipe', '--user-data-dir=' + profile];
+  const flags = ['--headless', '--no-first-run', '--no-default-browser-check', '--disable-dev-shm-usage', '--no-proxy-server', '--mute-audio',
+    '--disable-background-timer-throttling', '--remote-debugging-port=0', '--user-data-dir=' + profile];
   if (noSandbox) flags.push('--no-sandbox');
-  const browser = spawn(binary, flags, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  if (forceSoftwareWebGL) flags.push('--enable-unsafe-swiftshader', '--use-angle=swiftshader-webgl');
+  else flags.push('--disable-gpu');
+  const browser = spawn(binary, flags, { stdio: ['ignore', 'ignore', 'pipe'] });
   const pending = new Map(), pages = new Map();
-  let nextId = 0, buffer = '', stderr = '', failure;
+  let nextId = 0, stderr = '', failure, socket;
   function failed(error) {
     failure = error;
     for (const { reject, timer } of pending.values()) {
@@ -57,26 +59,59 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
     pending.clear();
   }
   browser.once('error', failed);
-  browser.stdio[3].on('error', failed);
   browser.once('exit', code => failed(new Error('Chromium beendet (' + code + ') ' + stderr.trim())));
   browser.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-1800); });
-  browser.stdio[4].setEncoding('utf8');
-  browser.stdio[4].on('data', chunk => {
-    buffer += chunk;
-    let end;
-    while ((end = buffer.indexOf('\0')) !== -1) {
-      const message = JSON.parse(buffer.slice(0, end));
-      buffer = buffer.slice(end + 1);
-      const waiting = pending.get(message.id);
-      if (waiting) {
-        clearTimeout(waiting.timer);
-        pending.delete(message.id);
-        if (message.error) waiting.reject(new Error(message.error.message));
-        else waiting.resolve(message.result);
-      } else if (message.method === 'Runtime.exceptionThrown') {
-        const detail = message.params.exceptionDetails;
-        pages.get(message.sessionId)?.push((detail.exception?.description ?? detail.text).split('\n')[0]);
-      }
+  async function close() {
+    socket?.close();
+    if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
+      const exited = once(browser, 'exit').catch(() => {});
+      browser.kill('SIGTERM');
+      const timer = setTimeout(() => browser.kill('SIGKILL'), 1500);
+      await exited;
+      clearTimeout(timer);
+    }
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+  try {
+    let endpoint;
+    const deadline = Date.now() + Math.max(commandTimeout, 45000);
+    while (!failure && !endpoint && Date.now() < deadline) {
+      const activePort = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+        return '';
+      });
+      const [port, path] = activePort.trim().split('\n');
+      if (/^\d+$/.test(port) && path?.startsWith('/devtools/browser/')) endpoint = 'ws://127.0.0.1:' + port + path;
+      else await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    if (!endpoint) throw failure ?? new Error('Chromium meldet keinen lokalen Debug-Port. ' + stderr.trim());
+    socket = new WebSocket(endpoint);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Chromium öffnet keine Debug-Verbindung.')), commandTimeout);
+      socket.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
+      socket.addEventListener('error', () => {
+        clearTimeout(timer);
+        reject(new Error('Chromium lehnt die Debug-Verbindung ab. ' + stderr.trim()));
+      }, { once: true });
+    });
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  socket.addEventListener('close', () => failed(new Error('Chromium hat die Debug-Verbindung geschlossen. ' + stderr.trim())));
+  socket.addEventListener('message', ({ data }) => {
+    const message = JSON.parse(data);
+    const waiting = pending.get(message.id);
+    if (waiting) {
+      clearTimeout(waiting.timer);
+      pending.delete(message.id);
+      if (message.error) waiting.reject(new Error(message.error.message));
+      else waiting.resolve(message.result);
+    } else if (message.method === 'Runtime.exceptionThrown') {
+      const detail = message.params.exceptionDetails;
+      pages.get(message.sessionId)?.push((detail.exception?.description ?? detail.text).split('\n')[0]);
     }
   });
   function send(method, params = {}, sessionId) {
@@ -86,16 +121,21 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error('Chromium antwortet nicht auf ' + method));
-      }, 12000);
+      }, commandTimeout);
       pending.set(id, { resolve, reject, timer });
-      browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
+      socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
   }
   return {
-    async page() {
-      const { browserContextId } = await send('Target.createBrowserContext');
+    async page({ search = '', disableWebGL = false } = {}) {
+      const context = await send('Target.createBrowserContext').catch(() => null);
+      const browserContextId = context?.browserContextId;
+      let targetId;
+      const dispose = () => browserContextId
+        ? send('Target.disposeBrowserContext', { browserContextId })
+        : targetId ? send('Target.closeTarget', { targetId }) : Promise.resolve();
       try {
-        const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId }));
         const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
         const call = (method, params) => send(method, params, sessionId);
         const errors = [];
@@ -110,8 +150,17 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
         };
         await call('Runtime.enable');
         await call('Page.enable');
+        if (!browserContextId)
+          await call('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'all' });
         await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-        await call('Page.navigate', { url });
+        if (disableWebGL) await call('Page.addScriptToEvaluateOnNewDocument', { source: `
+          const getContext = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function(type, ...options) {
+            return type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl'
+              ? null : getContext.call(this, type, ...options);
+          };
+        ` });
+        await call('Page.navigate', { url: url + search });
         let ready = false;
         for (let attempt = 0; attempt < 75 && !ready; attempt++) {
           ready = await evaluate(build ? () => Boolean(document.querySelector('#result:not([hidden]) .primary[data-wake]')) :
@@ -156,25 +205,14 @@ export async function openBrowser({ width, height, binary, noSandbox, build = fa
           },
           async close() {
             pages.delete(sessionId);
-            await send('Target.disposeBrowserContext', { browserContextId });
+            await dispose();
           }
         };
       } catch (error) {
-        await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+        await dispose().catch(() => {});
         throw error;
       }
     },
-    async close() {
-      if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
-        const exited = once(browser, 'exit').catch(() => {});
-        browser.kill('SIGTERM');
-        const timer = setTimeout(() => browser.kill('SIGKILL'), 1500);
-        await exited;
-        clearTimeout(timer);
-      }
-      server.closeAllConnections();
-      await new Promise(resolve => server.close(resolve));
-      await rm(profile, { recursive: true, force: true, maxRetries: 3 });
-    }
+    close
   };
 }

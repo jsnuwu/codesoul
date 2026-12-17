@@ -556,6 +556,7 @@ export class CharacterRenderer {
         return [.24+bash*.48-hit*.15,(raised?.05:.37)-.06,(raised?.99:.65)+bash*.12-buckled*.22];
       }
       const swinging=game.attack && combat.swingSide===side;
+      if(weapon.ranged) return [.25+(swinging?.29:0),swinging?.12:.29,swinging?.88:.63];
       if(swinging && attackPose) return [.22+attackPose.front,side*(.335+.07*attackPose.load-.14*attackPose.drive),.61+attackPose.lift];
       const glaive=Boolean(weapon.strikes || weapon.technique==='Nebelsichel');
       const thrust=(glaive||weapon.style==='rapier'||weapon.model==='spear') && swinging?gleveThrust:0;
@@ -564,7 +565,7 @@ export class CharacterRenderer {
       return [.22+thrust*.56,side*(.335-thrust*.19),.61+thrust*.13+raising*.38+driving*.44];
     };
     const mainWeapon=game.attack&&combat.swingSide===1?activeWeapon:game.equipped();
-    const offWeapon=!combat.workshop && game.profile.offhand && !game.equipped().block && use?.id!=='heal'?
+    const offWeapon=!combat.workshop && game.profile.offhand && !game.equipped().block && !game.equipped().ranged && use?.id!=='heal'?
       (game.attack&&combat.swingSide===-1?activeWeapon:weapons[game.profile.offhand]):null;
     for(const side of [-1,1]){
       const shoulder=[0,side*.215,.86];
@@ -577,6 +578,8 @@ export class CharacterRenderer {
         hand=[.24+.57*punch,side*.27*(1-.45*punch),.73+.14*punch-.06];
       }else if(side===1 && !use){
         hand=gripFor(mainWeapon,1);
+      }else if(side===-1 && mainWeapon.ranged && game.attack && !use){
+        hand=[.22-.22*(attackPose?.load??0),.10,.88];
       }else if(side===-1 && offWeapon){
         hand=gripFor(offWeapon,-1);
       }else{
@@ -691,6 +694,7 @@ export class CharacterRenderer {
       const raising=charging?.side===side?Math.min(1,charging.age/.42):0;
       swing-=side*(raising*.92+driving*.73);
       if(swinging && attackPose) swing=side*(attackPose.angle-.28);
+      if(weapon.ranged && swinging) swing=0;
       const [front,across,height]=gripFor(weapon,side);
       const grip=point(across,front,height);
       const angle=direction+swing+(game.roll?Math.sin(rollPhase*Math.PI)*side*.85:0);
@@ -699,7 +703,7 @@ export class CharacterRenderer {
         id==='spear'||weapon.style==='pike'?'spear':
         glaive||weapon.style==='hook'?'scythe':'sword');
       const broad=weapon.model==='greatsword'||weapon.model==='scythe';
-      const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.model?.08:0;
+      const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.ranged?0:weapon.model?.08:0;
       const grow=model==='greatsword'||model==='sword'||model==='axe'?1.28:1.15;
       const pos=(u,v,z=0)=>[grip[0]+(alongX*u-alongY*v)*grow,grip[1]+(alongY*u+alongX*v)*grow,grip[2]+z+u*pitch*grow];
       if(id==='ember'){
@@ -715,8 +719,12 @@ export class CharacterRenderer {
         }
       }
       const {faces,cuttingEdge}=weaponGeometry(weapon,model,finish);
-      for(const {points,color} of faces) face(points.map(point=>pos(...point)),color);
-      if(auraStrength>0){
+      for(const {points,color} of faces){
+        if(!weapon.ranged || !swinging || color!=='#e4dbcb') face(points.map(point=>pos(...point)),color);
+      }
+      if(weapon.ranged && swinging)
+        bladeLight.push({points:[pos(-.34,0,-.67),point(.10,.22-.22*(attackPose?.load??0),.88),pos(-.34,0,.67)],color:'#e4dbcb',size:.013,halo:false});
+      if(auraStrength>0 && !weapon.ranged){
         const aura=weaponAura(grade,weapon.aura??shine,edge,cuttingEdge,pos,quietBladeAura?.matches?0:game.time,auraStrength,side);
         bladeLight.push(...aura.lines);
         bladeHighlights.push(aura.highlight);
@@ -903,6 +911,17 @@ export class CharacterRenderer {
     if(foe.kind){
       if(foe.windup<=0) return;
       const move=enemyMoves[foe.kind];
+      if(move.arc){
+        const z=foe.elevation+.034;
+        const points=[sceneRenderer.project(foe.x,foe.y,z)];
+        for(let i=0;i<=10;i++){
+          const a=foe.attackDirection+move.arc*(i/5-1);
+          points.push(sceneRenderer.project(foe.x+Math.cos(a)*move.reach,foe.y+Math.sin(a)*move.reach,z));
+        }
+        sceneRenderer.polygon(points,'#f195644f');
+        sceneRenderer.threatStroke('#ffd6aa',Math.max(1,sceneRenderer.scale*.027));
+        return;
+      }
       const reach=move.lunge?move.lunge*move.speed+.28:move.range+1;
       const charge=1-foe.windup/foe.windupLength;
       const color=foe.kind==='spider'?'#adc991':foe.kind==='wisp'?'#d87bba':'#e49c5e';

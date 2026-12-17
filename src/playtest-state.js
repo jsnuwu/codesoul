@@ -1,4 +1,5 @@
-import { areas, armorItems, activeArmorSet, forgedWeapon, shopCatalog, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
 
@@ -66,7 +67,7 @@ export function playtestExplorationReport(state,plan){
 }
 
 export function playtestWeaponValue(profile,id){
-  const weapon=forgedWeapon(id,profile.forged?.[id]);
+  const weapon=forgedWeapon(id,profile.forged?.[id],profile.weaponLevels?.[id]);
   if(!weapon) return 0;
   const strikes=weapon.strikes??[weapon];
   const edge=profile.talents.includes('edge')?1.2:1;
@@ -90,7 +91,7 @@ export function playtestWeaponValue(profile,id){
 }
 
 export function playtestWeaponRanking(profile){
-  return profile.unlocked.filter(id=>id!=='fists' && weapons[id])
+  return profile.unlocked.filter(id=>id!=='fists' && weapons[id] && (!weapons[id].ranged || profile.arrows>0))
     .map(id=>({id,value:playtestWeaponValue(profile,id)}))
     .sort((a,b)=>b.value-a.value);
 }
@@ -129,12 +130,21 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     .filter(([slot,id])=>id && profile.armor[slot]!==id).map(([,id])=>id);
   const ranking=playtestWeaponRanking(profile);
   const current=playtestWeaponValue(profile,profile.weapon);
-  const bestWeapon=ranking[0] && ranking[0].value>current?ranking[0].id:profile.weapon;
-  const merchantStock=game.ui.menuType==='merchant'?Object.keys(shopCatalog[game.ui.merchant?.shop]??{}):[];
-  const weaponOffers=merchantStock.filter(id=>weapons[id] && !profile.unlocked.includes(id))
-    .map(id=>({id,price:shopCatalog[game.ui.merchant.shop][id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
+  const bestWeapon=ranking[0] && (ranking[0].value>current || game.equipped().ranged && !profile.arrows)
+    ?ranking[0].id:profile.weapon;
+  const goods=game.ui.menuType==='merchant' && game.ui.merchant?world.shopGoods(game.ui.merchant)??{}:{};
+  const weaponOffers=Object.keys(goods).filter(id=>weapons[id] && !profile.unlocked.includes(id))
+    .map(id=>({id,price:goods[id],value:playtestWeaponValue({...profile,unlocked:[...profile.unlocked,id]},id)}))
     .filter(offer=>offer.price<=profile.coins && offer.value>Math.max(current,ranking[0]?.value??0)*1.08)
     .sort((a,b)=>b.value-a.value);
+  const level=profile.weaponLevels[profile.weapon]??0;
+  const price=upgradePrices[level];
+  const canUpgrade=level<smithUpgradeCap(profile.defeatedBosses) && price &&
+    profile.coins>=price[0] && profile.materials[price[1]]>=price[2];
+  const effectiveDamage=weaponDamage(game.equipped())*(profile.talents.includes('edge')?1.2:1)*
+    (activeArmorSet(profile.armor)==='damage'?1.15:1);
+  const hitsFor=veteran=>game.area().encounter.filter(foe=>!foe.boss && Boolean(foe.veteran || foe.elite)===veteran)
+    .map(foe=>Math.ceil(Math.round(foe.hp*1.26)/Math.max(1,effectiveDamage)));
   const room=world.arena();
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
@@ -168,16 +178,33 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       return {x:dive.x+Math.cos(angle)*radius,y:dive.y+Math.sin(angle)*radius};
     }).filter(point=>world.insideArena(point,room,.36)).map(point=>target(point,.40))
   }:null;
+  const founder=game.foes.find(foe=>foe.kind==='founder' && foe.hp>0 && world.sameCombatSpace(foe));
+  const heated=founder?.foundryAge!==undefined;
+  const banks=heated?foundryFooting(player).filter(point=>world.insideArena(point,room,.25)):[];
+  const intent=founder?.intent;
+  const remaining=intent?intent.duration-intent.age:0;
+  let founderDanger=null;
+  if(intent && remaining<.70 && !banks.length){
+    const hits=huntAttackHits(intent,player,.18);
+    const safe=hits?[1,1.65,2.35,3.05].flatMap(radius=>Array.from({length:12},(_,i)=>{
+      const angle=Math.PI*i/6;
+      return {x:player.x+Math.cos(angle)*radius,y:player.y+Math.sin(angle)*radius};
+    })).filter(point=>world.insideArena(point,room,.3) && !huntAttackHits(intent,point,.23) &&
+      (!heated || !foundryFooting(point).length)).slice(0,8):[player];
+    if(safe.length) founderDanger={kind:'founderSwing',remaining,safe:safe.map(point=>target(point,.25))};
+  }
+  const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:founderDanger;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
-      staminaMax:game.maxEnergy(),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
+      staminaMax:game.maxEnergy(),mana:playtestRound(game.mana),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
       potion:Boolean(game.combat.usingItem),recipient:game.combat.usingItem?.recipient},
-    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,
+    weapon:{id:profile.weapon,name:game.equipped().name,reach:game.equipped().reach,cost:game.equipped().cost,damage:game.equipped().damage,totalDamage:weaponDamage(game.equipped()),grade:weaponGrade(profile.weapon),level,ranged:Boolean(game.equipped().ranged),
       shield:Boolean(game.equipped().block)},
-    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id)},
-    coins:profile.coins,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
+    armor:{...profile.armor},upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
+    estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
+    coins:profile.coins,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},
@@ -199,7 +226,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
-    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger,
+    finaleFading:game.combat.eyeFinale.stage==='fade',
+    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
       ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
@@ -212,12 +240,13 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,
-        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge),shielded:Boolean(foe.eyeFinale && foe.hop)})),
+        opening:playtestRound(foe.opening??0),lunge:Boolean(foe.lunge),hand:foe.eyeFinale?.startsWith('hand')??false,shielded:Boolean(foe.eyeFinale && foe.hop)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))
     })),
     menuOptions:{
       merchant:foyer?.id,loading:Boolean(document.querySelector('.merchant-catalog[data-loading]')),tabs:options('data-tab'),trades:options('data-trade-item'),
+      forge:options('data-forge'),
       selectedTab:document.querySelector('#menuContent [data-tab][aria-pressed=true]')?.dataset.tab,
       casino:options('data-casino-action'),casinoStakes:options('data-casino-stake'),quests:options('data-delivery-action'),items:options('data-inventory-item'),skills:options('data-skill'),
       equip:Boolean(enabled('#menuContent [data-action="equip"]').length),
@@ -239,7 +268,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
 export function playtestConsequences(before,after,action){
   const events=[];
   const describe=(type,message,detail={})=>events.push({type,message,...detail});
-  for(const [id,title] of [['heal','Heiltrank'],['focus','Ausdauertrank']]){
+  for(const [id,title] of [['heal','Heiltrank'],['focus','Ausdauertrank'],['mana','Manatrank']]){
     if(before.stock[id]>after.stock[id] && before.area===after.area && !action.click){
       const life=Math.max(0,Math.round(after.player.hp-before.player.hp));
       const companion=before.player.recipient==='companion';
@@ -261,6 +290,10 @@ export function playtestConsequences(before,after,action){
   if(action.interaction==='casino') describe('casino',action.name,{coins:after.coins});
   if(action.interaction==='boss-rest' && after.bossRest?.active && !before.bossRest?.active)
     describe('rest','Boss-Raststein aktiviert',{boss:after.bossRest.id});
+  if(action.interaction==='forge' && after.weapon.level>before.weapon.level)
+    describe('forge',after.weapon.name+' auf +'+after.weapon.level+' aufgewertet',{level:after.weapon.level,price:before.coins-after.coins});
+  if(before.arrows>after.arrows && action.keys.includes('j'))
+    describe('ranged','Pfeil abgefeuert',{arrows:after.arrows});
   if(action.interaction==='shop' && after.coins<before.coins)
     describe('purchase',lootItemName(action.target)+' gekauft',{price:before.coins-after.coins});
   if(after.delivery!==before.delivery){

@@ -1,6 +1,6 @@
-import { casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
+import { areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
-import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
+import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
 import { EyeEncounter } from "./eye-encounter.js";
 
@@ -358,10 +358,10 @@ export class World {
         return;
       }
       profile.discoveries.push(site.id);
-      this.grantItem(site.weaponReward,1);
+      const loot=this.grantItem(site.weaponReward,1);
       game.saveProfile();
       game.audio.play('loot');
-      game.ui.revealLoot([[site.weaponReward,1]]);
+      game.ui.revealLoot(loot);
       game.ui.notify(site.text);
       return;
     }
@@ -575,6 +575,17 @@ export class World {
 
   shopGoods(site){
     const goods=shopCatalog[site.shop];
+    if(site.shop==='smith'){
+      const {defeatedBosses}=this.game.profile;
+      const cap=smithWeaponCap(defeatedBosses);
+      const stock=Object.fromEntries(Object.entries(goods).filter(([id])=>
+        (!weapons[id] || weaponGrade(id)<=cap) &&
+        (!['glasssabre','ironbow','starsteel'].includes(id) || defeatedBosses.includes('founder')) &&
+        (id!=='emberstone' || defeatedBosses.some(boss=>['archive-keeper','root-watcher'].includes(boss)))));
+      for(const [id,price] of Object.entries(smithTierOffers))
+        if(weaponGrade(id)<=cap) stock[id]=price;
+      return stock;
+    }
     if(site.shop!=='outfitter') return goods;
     if(this.game.profile.delivery==='returned') return {...goods,heal:20,focus:15,reed:74};
     if(this.game.profile.delivery==='kept'){
@@ -588,13 +599,58 @@ export class World {
     const {game}=this,{profile}=game;
     if(!game.active || game.ui.menuType!=='merchant' || site.shop!=='smith' || this.nearbySite()!==site ||
        !Object.hasOwn(forgePaths,path) || !profile.unlocked.includes(id) || id==='fists' ||
-       profile.forged[id] || profile.forgeCores<1 || profile.coins<forgeCost) return false;
-    profile.forgeCores--;
+       profile.forged[id] || (profile.materials.rune<1 && profile.forgeCores<1) || profile.coins<forgeCost) return false;
+    if(forgePaths[path].runeOnly && (!profile.materials.rune || weapons[id].relic || weapons[id].ranged || weapons[id].block))
+      return false;
+    if(profile.materials.rune>0) profile.materials.rune--;
+    else profile.forgeCores--;
     profile.coins-=forgeCost;
     profile.forged[id]=path;
     game.saveProfile();
     game.audio.play('hammerHit');
     game.ui.notify(weapons[id].name+' veredelt · '+forgePaths[path].name);
+    return true;
+  }
+
+  smithing(merchant,id){
+    const {game}=this;
+    return game.active && game.ui.menuType==='merchant' && merchant?.shop==='smith' &&
+      this.nearbySite()===merchant && game.profile.unlocked.includes(id);
+  }
+
+  upgradeWeapon(merchant,id){
+    if(!this.smithing(merchant,id)) return false;
+    const {game}=this,{profile}=game;
+    const level=profile.weaponLevels[id]??0;
+    if(level>=smithUpgradeCap(profile.defeatedBosses)) return false;
+    const [price,material,count]=upgradePrices[level];
+    if(profile.coins<price || profile.materials[material]<count) return false;
+    profile.coins-=price;
+    profile.materials[material]-=count;
+    profile.weaponLevels[id]=level+1;
+    game.saveProfile();
+    game.audio.play('hammerHit');
+    return true;
+  }
+
+  transferWeaponLevels(merchant,from,to){
+    if(from===to || !this.smithing(merchant,from) || !this.smithing(merchant,to)) return false;
+    const {game}=this,{profile}=game;
+    const amount=Math.min(Math.floor((profile.weaponLevels[from]??0)/2),
+      smithUpgradeCap(profile.defeatedBosses)-(profile.weaponLevels[to]??0));
+    if(amount<1 || profile.coins<amount*25) return false;
+    profile.coins-=amount*25;
+    profile.weaponLevels[from]-=amount;
+    profile.weaponLevels[to]=(profile.weaponLevels[to]??0)+amount;
+    game.saveProfile();
+    return true;
+  }
+
+  dismantleWeapon(merchant,id){
+    if(!this.smithing(merchant,id) || this.game.profile.unlocked.length<=1) return false;
+    this.removeOwned(id);
+    this.game.profile.materials.shards+=weaponDismantleValue(id);
+    this.game.saveProfile();
     return true;
   }
 
@@ -614,27 +670,58 @@ export class World {
 
   grantItem(id,count){
     const {profile}=this.game;
-    if(weapons[id]) profile.unlocked.push(id);
+    if(weapons[id]){
+      if(this.ownedCount(id) || profile.weaponOverflow.includes(id)){
+        this.credit(weaponSaleValue(id)*count);
+        profile.materials.shards+=weaponDismantleValue(id)*count;
+        return [['coins',weaponSaleValue(id)*count],['shards',weaponDismantleValue(id)*count]];
+      }
+      if(profile.unlocked.length>=weaponSlots){
+        profile.weaponOverflow.push(id);
+        if(count>1) return [[id,1],...this.grantItem(id,count-1)];
+        return [[id,1]];
+      }
+      profile.unlocked.push(id);
+      if(count>1) return [[id,1],...this.grantItem(id,count-1)];
+    }
     else if(armorItems[id]) profile.armorOwned.push(id);
     else if(keepsakes[id]) profile.prints.push(id);
     else if(talismans[id]) profile.talismanOwned.push(id);
     else if(potions[id]){profile.stock[id]+=count;limitPotionStock(profile);}
+    else if(Object.hasOwn(materials,id)) profile.materials[id]+=count;
+    else if(id==='arrows') profile.arrows=Math.min(999,profile.arrows+count);
     else if(id==='sigil') profile.points+=count;
     else if(id==='coins') this.credit(count);
+    return [[id,count]];
+  }
+
+  claimOverflowWeapon(id){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='bag' || profile.unlocked.length>=weaponSlots ||
+       !profile.weaponOverflow.includes(id)) return false;
+    profile.weaponOverflow=profile.weaponOverflow.filter(weapon=>weapon!==id);
+    this.grantItem(id,1);
+    game.saveProfile();
+    game.audio.play('loot');
+    return true;
   }
 
   claimBossWeapons(bossIds){
     const {profile}=this.game;
     const rewards=[];
+    const endgame=endgameUnlocked(profile.defeatedBosses);
     for(const boss of bossIds){
       const key='boss-weapons:'+boss;
-      if(!Object.hasOwn(bossWeaponLoot,boss) || !profile.defeatedBosses.includes(boss) || profile.claimedLoot.includes(key)) continue;
-      profile.claimedLoot.push(key);
-      const choices=bossWeaponLoot[boss].filter(id=>!this.ownedCount(id));
-      if(!choices.length) continue;
-      const id=choices[Math.floor(Math.random()*choices.length)];
-      this.grantItem(id,1);
-      rewards.push([id,1]);
+      if(!profile.defeatedBosses.includes(boss)) continue;
+      const material=bossMaterials[boss];
+      if(material && !profile.claimedLoot.includes('boss-material:'+boss)){
+        profile.claimedLoot.push('boss-material:'+boss);
+        rewards.push(...this.grantItem(...material));
+      }
+      if(!profile.claimedLoot.includes(key) && (weaponGrade(bossWeaponLoot[boss])<6 || endgame)){
+        profile.claimedLoot.push(key);
+        if(bossWeaponLoot[boss]) rewards.push(...this.grantItem(bossWeaponLoot[boss],1));
+      }
     }
     return rewards;
   }
@@ -645,6 +732,7 @@ export class World {
     if(weapons[id]){
       profile.unlocked=profile.unlocked.filter(weapon=>weapon!==id);
       delete profile.forged[id];
+      delete profile.weaponLevels[id];
       if(profile.offhand===id) profile.offhand=null;
     }else if(armorItems[id]){
       profile.armorOwned=profile.armorOwned.filter(armor=>armor!==id);
@@ -667,9 +755,7 @@ export class World {
 
   resale(id){
     if(potions[id]) return id==='heal'?8:6;
-    if(weapons[id]?.relic) return 32+weapons[id].grade*6;
-    if(weapons[id]?.grade) return Math.floor(weapons[id].price*.4);
-    if(weapons[id] && id!=='fists') return [8,17,28][weapons[id].tier];
+    if(weapons[id] && id!=='fists') return weaponSaleValue(id);
     if(armorItems[id]) return Math.max(5,Math.round(armorItems[id].guard*86));
     return 0;
   }
@@ -686,10 +772,10 @@ export class World {
       const goods=this.shopGoods(merchant);
       if(!goods || !Object.hasOwn(goods,id)) return false;
       const price=goods[id];
-      if(game.profile.coins<price || (potions[id]?game.profile.stock[id]>=potionLimit(game.profile.armor):this.ownedCount(id))) return false;
+      if(game.profile.coins<price || (potions[id]?game.profile.stock[id]>=potionLimit(game.profile.armor):this.ownedCount(id)) ||
+         weapons[id] && (game.profile.unlocked.length>=weaponSlots || game.profile.weaponOverflow.includes(id))) return false;
       game.profile.coins-=price;
-      this.grantItem(id,1);
-      game.ui.revealLoot([[id,1]]);
+      game.ui.revealLoot(this.grantItem(id,id==='arrows'?12:1));
       game.ui.notify(lootItemName(id)+' gekauft');
     }
     game.audio.play('loot');
@@ -804,26 +890,16 @@ export class World {
   }
 
   machineStakes() {
-    const {stock,unlocked,armorOwned}=this.game.profile;
-    return [
-      ...Object.keys(potions).filter(id=>stock[id]>0),
-      ...unlocked,
-      ...armorOwned
-    ];
+    const {stock,coins}=this.game.profile;
+    return [...(coins>=10?['coins']:[]),...Object.keys(potions).filter(id=>stock[id]>0)];
   }
 
-  machinePrize() {
-    const {unlocked,armorOwned}=this.game.profile;
-    const pools=[
-      Object.keys(potions),
-      Object.keys(weapons).filter(id=>id!=='fists' && !weapons[id].hiddenUntilFound && !unlocked.includes(id)),
-      Object.keys(armorItems).filter(id=>id!=='starter' && !armorItems[id].hiddenUntilFound && !armorOwned.includes(id))
-    ].filter(pool=>pool.length);
-    const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !unlocked.includes(id));
-    if(black.length && Math.random()<.08) return {id:black[Math.floor(Math.random()*black.length)],count:1,keepStake:true};
-    const pool=pools[Math.floor(Math.random()*pools.length)];
-    const id=pool[Math.floor(Math.random()*pool.length)];
-    return {id,count:1,keepStake:true};
+  machinePrize(roll){
+    const {profile}=this.game;
+    const black=Object.keys(weapons).filter(id=>weapons[id].grade===6 && !weapons[id].relic && !this.ownedCount(id) && !profile.weaponOverflow.includes(id));
+    if(profile.defeatedBosses.includes('eye-keeper') && black.length && roll>=.98)
+      return {id:black[Math.floor(Math.random()*black.length)],count:1};
+    return [{id:'coins',count:32},{id:'shards',count:2},{id:'heal',count:1},{id:'mana',count:1}][Math.floor(Math.random()*4)];
   }
 
   spinArmorMachine(id) {
@@ -833,9 +909,10 @@ export class World {
        this.machineUntil>game.time || !this.machineStakes().includes(id)) return;
     const roll=Math.random();
     const outcome=roll<armorMachine.loss?'lost':roll<armorMachine.loss+armorMachine.keep?'kept':'won';
-    const prize=outcome==='won'?this.machinePrize():null;
+    const prize=outcome==='won'?this.machinePrize(roll):null;
     if(outcome==='lost'){
-      if(id in potions){
+      if(id==='coins') profile.coins-=10;
+      else if(id in potions){
         profile.stock[id]--;
       } else if(id in armorItems){
         profile.armorOwned=profile.armorOwned.filter(owned=>owned!==id);
@@ -845,8 +922,9 @@ export class World {
     }
     limitPotionStock(profile);
     if(prize){
-      this.grantItem(prize.id,prize.count);
-      game.ui.revealLoot([[prize.id,prize.count]]);
+      const loot=this.grantItem(prize.id,prize.count);
+      if(id==='coins' && prize.id!=='coins') loot.push(...this.grantItem('coins',32));
+      game.ui.revealLoot(loot);
     }
     profile.machineRoll={outcome,stake:id,prize};
     this.machineUntil=game.time+1.35;
@@ -931,7 +1009,7 @@ export class World {
     const state={cooldowns:combat.cooldowns,wardTime:combat.wardTime,lifeDelay:combat.lifeDelay,
       eyeEncounter:combat.eyeEncounter,nextSide:combat.nextSide,smokeTime:combat.smokeTime,
       guardBreak:combat.guardBreak,talismanCharge:combat.talismanCharge};
-    this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,state,elapsed:0};
+    this.memory={id,profile,origin:{...game.player},aim:game.aim,stamina:game.stamina,mana:game.mana,manaDelay:game.combat.manaDelay,state,elapsed:0};
     this.visited.set(game.area().id,game.foes);
     const duel=structuredClone(profile);
     if(firstGear){
@@ -958,6 +1036,8 @@ export class World {
     combat.nextSide=1;
     game.player={...spawn,hp:game.maxLife(),flash:0};
     game.stamina=game.maxEnergy();
+    game.mana=game.maxMana();
+    game.combat.manaDelay=0;
     ui.showMenu('');
     this.enterArea(index,spawn,facing(spawn,foe));
     combat.companion.rest();
@@ -996,6 +1076,8 @@ export class World {
     this.memory=null;
     game.player=memory.origin;
     game.stamina=memory.stamina;
+    game.mana=memory.mana;
+    game.combat.manaDelay=memory.manaDelay;
     game.combat.playerDeath=null;
     game.combat.fatalAttack=null;
     game.combat.resetAbilities();
@@ -1023,6 +1105,8 @@ export class World {
     limitPotionStock(game.profile,true);
     game.player.hp=game.maxLife();
     game.stamina=game.maxEnergy();
+    game.mana=game.maxMana();
+    game.combat.manaDelay=0;
     game.combat.companion.rest();
     game.combat.resetAbilities();
     game.combat.projectiles=[];
@@ -1067,9 +1151,12 @@ export class World {
       return;
     }
     const freshReward=!game.profile.claimedLoot.includes(chest.id);
-    const collectedNow=Object.entries(chest.loot).filter(([id])=>
-      id==='sigil'?freshReward:!this.ownedCount(id)||Object.hasOwn(potions,id));
-    for(const [id,count] of collectedNow) this.grantItem(id,count);
+    const collectedNow=Object.entries(chest.loot)
+      .filter(([id])=>id==='sigil'?freshReward:
+        Object.hasOwn(weapons,id) || !this.ownedCount(id) || Object.hasOwn(potions,id))
+      .flatMap(([id,count])=>Object.hasOwn(weapons,id) && weaponGrade(id)>(areaWeaponCaps[game.area().id]??5)
+        ?[...this.grantItem('coins',weaponSaleValue(id)*count),...this.grantItem('shards',weaponDismantleValue(id)*count)]
+        :this.grantItem(id,count));
     chest.state='empty';
     game.profile.collected.push(chest.id);
     if(freshReward) game.profile.claimedLoot.push(chest.id);
@@ -1099,6 +1186,10 @@ export class World {
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
     if(Math.hypot(x-landmark.x,y-landmark.y)<landmark.solid) return true;
+    if(area.id==='ashenwatch'){
+      const covers=structure=>Math.abs(x-structure.x)<structure.w/2 && Math.abs(y-structure.y)<structure.d/2;
+      if(ashenwatchWalls.some(covers) || ashenwatchHouses.some(covers)) return true;
+    }
     if(area.id==='kessel' && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
       return true;
     const pocket=area.id==='archive'?hollowWall:area.id==='slag'?hotPassage:null;

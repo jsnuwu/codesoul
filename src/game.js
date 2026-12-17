@@ -1,4 +1,4 @@
-import { weapons, mapLimit, areas, activeArmorSet, limitPotionStock, normalizeWeaponLoadout } from "./data.js";
+import { maxMana, forgedWeapon, mapLimit, areas, activeArmorSet, limitPotionStock, normalizeWeaponLoadout } from "./data.js";
 import { clamp, facing } from "./math.js";
 import { World } from "./world.js";
 import { Combat } from "./combat.js";
@@ -47,8 +47,14 @@ export class Game {
     return 115+(this.profile.talents.includes('breath')?20:0)+(this.profile.talents.includes('endurance')?30:0)+(activeArmorSet(this.profile.armor)==='stamina'?30:0);
   }
 
+  maxMana() {
+    return maxMana;
+  }
+
   equipped() {
-    return weapons[this.combat?.workshop?.id??this.profile.weapon];
+    const workshop=this.combat?.workshop;
+    const id=workshop?.id??this.profile.weapon;
+    return forgedWeapon(id,workshop?workshop.path:this.profile.forged[id],this.profile.weaponLevels?.[id]);
   }
 
   xpNeeded() {
@@ -72,13 +78,14 @@ export class Game {
     const ui = this.ui;
     normalizeWeaponLoadout(this.profile);
     if(this.world.memory){ui.refreshStatus();return;}
+    this.profile.mana=this.mana??this.maxMana();
     this.saveStore.write(this.profile);
     this.world.chartDirty=false;
     this.world.chartSinceSave=0;
     ui.refreshStatus();
   }
 
-  reset({wake=false,beginRun=true}={}) {
+  reset({wake=false,beginRun=true,restoreMana=false}={}) {
     const ui = this.ui;
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
@@ -107,6 +114,8 @@ export class Game {
     combat.eyeEncounter.reset();
     combat.eyeFinale.reset();
     this.stamina=this.maxEnergy();
+    this.mana=restoreMana?(this.profile.mana??this.maxMana()):this.maxMana();
+    combat.manaDelay=0;
     ui.refreshStatus();
     this.particles=[];
     combat.projectiles=[];
@@ -143,8 +152,8 @@ export class Game {
       this.freshRun=false;
     }
     const claimed=this.profile.claimedLoot.length;
-    const weapons=world.claimBossWeapons(this.profile.defeatedBosses);
-    if(weapons.length) ui.notify('Waffenbeute für bereits besiegte Bosse erhalten');
+    const rewards=world.claimBossWeapons(this.profile.defeatedBosses);
+    if(rewards.length) ui.notify('Beute für bereits besiegte Bosse erhalten');
     if(startTimer || wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
   }
 
@@ -193,7 +202,7 @@ export class Game {
     this.ui.invItem=null;
     this.ui.mapArea=null;
     this.ui.journalTab='notes';
-    this.reset({wake:Boolean(this.profile.checkpoint)});
+    this.reset({wake:Boolean(this.profile.checkpoint),restoreMana:true});
     this.audio.refresh();
     this.ui.notify('Spielstand '+slot+' geladen');
     return true;
@@ -287,7 +296,10 @@ export class Game {
     window.addEventListener('keyup',event=>input.release(event.key));
     window.addEventListener('blur',()=>{input.clearHeld();combat.weaponCharge=null;});
     window.addEventListener('pagehide',()=>{
-      if(world.chartDirty && !world.memory) this.saveStore.write(this.profile);
+      if(!world.memory && (world.chartDirty || this.profile.mana!==this.mana)){
+        this.profile.mana=this.mana;
+        this.saveStore.write(this.profile);
+      }
     });
     sceneRenderer.canvas.addEventListener('pointerdown',event=>{
       if(event.button===0 && event.pointerType!=='touch' && world.endingAge===null) combat.strike();
@@ -303,7 +315,7 @@ export class Game {
     this.bindInput();
     this.ui.bindControls();
     this.input.refreshLabels();
-    this.reset({beginRun:false});
+    this.reset({beginRun:false,restoreMana:true});
     this.active = false;
     this.ui.showWelcome(Boolean(this.profile.ending));
     if(schedule) requestAnimationFrame(this.frame);

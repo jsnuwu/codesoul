@@ -95,7 +95,7 @@ export class EyeEncounter {
       this.sanctuaryBurst.age+=dt;
       if(this.sanctuaryBurst.age>.30) this.sanctuaryBurst=null;
     }
-    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper' && game.world.sameCombatSpace(foe));
+    const keeper=game.foes.find(foe=>foe.bossId==='eye-keeper' && !foe.eyeFinale && game.world.sameCombatSpace(foe));
     if(!keeper?.phaseTwo || !keeper.hp){
       if(this.tell) this.cancel();
       return;

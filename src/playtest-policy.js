@@ -1,3 +1,5 @@
+import { abilitySpecs } from './data.js';
+
 const playtestDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const playtestAngleDelta=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 
@@ -14,16 +16,19 @@ export const playtestStyles={
 export const playtestEndings=['share','release'];
 export const playtestModes=['campaign','explore'];
 
-export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey}={}){
+export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey,retries=0}={}){
   if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
   if(!playtestModes.includes(mode)) throw new Error('Unbekannter Testmodus: '+mode);
+  const tuning=style==='speedrun' && retries>0
+    ?{...playtestStyles.speedrun,rush:false,rest:.68}
+    :playtestStyles[style];
   return {mode,survey:survey??{seen:new Set(),attempted:new Set(),spent:new Map()},visits:new Map(),attempts:new Map(),goal:null,focus:0,
     spent:new Map(),progress:'',stuck:new Set(),events:[],
-    style,ending,tuning:playtestStyles[style]};
+    style,ending,tuning};
 }
 
-function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
+function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false,crossExit=false}={}){
   const {player}=state;
   const point=target.navigation?.step??target;
   const angle=Math.atan2(point.y-player.y,point.x-player.x);
@@ -32,7 +37,20 @@ function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
     const y=Math.round(player.y+Math.sin(direction.angle)*.8);
     return Math.min(.95,(plan.visits.get(state.area+'/'+x+'/'+y)??0)*.13);
   };
-  const ranked=state.directions.filter(direction=>direction.free).map(direction=>({
+  const walkingExits=crossExit?[]:[...state.exits,...state.bearings].filter(exit=>exit.walk && !exit.locked);
+  const stepLength=keys.includes(' ')?2.4:ms*(keys.includes('Shift')?.006:.004);
+  const withinRegion=direction=>{
+    const dx=Math.cos(direction.angle)*stepLength,dy=Math.sin(direction.angle)*stepLength;
+    return !walkingExits.some(exit=>{
+      const outward=dx*exit.dx+dy*exit.dy;
+      if(outward<=0) return false;
+      const intoGate=(player.x-exit.x)*exit.dx+(player.y-exit.y)*exit.dy;
+      if(intoGate+outward<=.10) return false;
+      const crossing=Math.max(0,(.10-intoGate)/outward);
+      return Math.abs((player.x+dx*crossing-exit.x)*exit.dy-(player.y+dy*crossing-exit.y)*exit.dx)<1.17;
+    });
+  };
+  const ranked=state.directions.filter(direction=>direction.free && withinRegion(direction)).map(direction=>({
     direction,cost:playtestAngleDelta(direction.angle,angle)+(precise||target.navigation?.step?0:penalty(direction))
   })).sort((a,b)=>a.cost-b.cost);
   const chosen=ranked[0]?.direction;
@@ -45,11 +63,11 @@ function playtestMenu(state,plan){
   const tab=id=>playtestClick('Register '+id+' öffnen','[data-tab="'+id+'"]');
   const select=id=>playtestClick('Gegenstand ansehen','[data-inventory-item="'+id+'"]');
   if(menu==='casino'){
-    const table=state.nearby.site;
+    const table=state.sites.find(site=>site.id===state.nearby.site)?.casino;
     if(!plan.casinoPlayed?.has(table)){
       const action=['stand','deal','red'].find(choice=>options.casino?.includes(choice));
       if(action){
-        if(action!=='deal' || state.coins<20) (plan.casinoPlayed??=new Set()).add(table);
+        if(action!=='deal') (plan.casinoPlayed??=new Set()).add(table);
         return playtestClick(action==='red'?'Beim Roulette auf Rot setzen':'Blackjack spielen',
           '[data-casino-action="'+action+'"]','casino',action);
       }
@@ -59,10 +77,10 @@ function playtestMenu(state,plan){
       }
     }
   }
-  if(menu==='machine' && !plan.casinoPlayed?.has('casino-slots')){
-    (plan.casinoPlayed??=new Set()).add('casino-slots');
-    if(options.casinoStakes?.includes('focus')) return playtestClick('Mit einem Ausdauertrank slotten',
-      '[data-casino-stake="focus"]','casino','slots');
+  if(menu==='machine' && !plan.casinoPlayed?.has('slots')){
+    (plan.casinoPlayed??=new Set()).add('slots');
+    const stake=['coins','focus','heal','mana'].find(id=>options.casinoStakes?.includes(id));
+    if(stake) return playtestClick('Am Automaten spielen','[data-casino-stake="'+stake+'"]','casino','slots');
   }
   if(menu==='merchant'){
     if(options.confirm || options.loading) return playtestWaitAction();
@@ -70,8 +88,16 @@ function playtestMenu(state,plan){
       return playtestClick('Mara Hilfe anbieten','[data-delivery-action="start"]','quest','start');
     if(options.quests.includes('return'))
       return playtestClick('Maras Lieferung zurückgeben','[data-delivery-action="return"]','quest','return');
-    const order=[...upgrades.weaponOffers,'heal'];
-    const item=order.find(id=>options.trades.includes(id) && (id!=='heal' || state.stock.heal<2));
+    if(options.selectedTab==='forge' && options.forge.includes('upgrade'))
+      return playtestClick('Waffe am Schmied aufwerten','[data-forge="upgrade"]','forge','upgrade');
+    if(options.tabs.includes('forge') && options.selectedTab!=='forge' && upgrades.canUpgrade)
+      return tab('forge');
+    const supplies=[...(weapon.ranged && state.arrows<12?['arrows']:[]),...upgrades.weaponOffers];
+    if(state.stock.heal<2) supplies.push('heal');
+    if(state.talents.includes('rift') && state.stock.mana<1) supplies.push('mana');
+    if(options.selectedTab!=='buy' && options.tabs.includes('buy') && supplies.length)
+      return tab('buy');
+    const item=supplies.find(id=>options.trades.includes(id));
     if(item) return playtestClick('Beim Händler kaufen','[data-trade-item="'+item+'"]','shop',item);
     if(options.merchant==='kessel-mara' && ['idle','found'].includes(state.delivery) && options.selectedTab!=='delivery')
       return tab('delivery');
@@ -102,7 +128,7 @@ function playtestCombat(state,plan,nearest,threat){
   const gap=playtestDistance(nearest,player);
   const planned=nearest.boss?'Boss':'Gegner';
   const face=Math.atan2(nearest.y-player.y,nearest.x-player.x);
-  const faced=playtestAngleDelta(face,player.aim)<.70;
+  const faced=playtestAngleDelta(face,player.aim)<(weapon.ranged?.405:.70);
   const rollCost=talents.includes('tumble')?20:27;
   if(threat){
     const toward=Math.atan2(threat.y-player.y,threat.x-player.x);
@@ -117,18 +143,24 @@ function playtestCombat(state,plan,nearest,threat){
     return playtestMove(state,{x:2*player.x-threat.x,y:2*player.y-threat.y},plan,'Abstand gewinnen und Ausdauer erholen');
   }
   if(talents.includes('ward') && !state.ward && abilities.ward===0 && player.hp<player.hpMax*.57 &&
-     player.stamina>=42 && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
-  if(talents.includes('rift') && abilities.rift===0 && player.stamina>=56 && (gap>3.1 || nearest.opening>.73) &&
+     player.mana>=abilitySpecs.ward.cost && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
+  if(talents.includes('rift') && abilities.rift===0 && player.mana>=abilitySpecs.rift.cost && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
      (nearest.boss || state.foes.filter(foe=>foe.ready).length>=2))
-    return playtestPress('Glutriss bis zum Auslösen halten',['3'],610);
-  if(talents.includes('pulse') && abilities.pulse===0 && player.stamina>=50 && gap<2.6 &&
+    return playtestPress('Glutriss bis zum Auslösen halten',['3'],Math.ceil(abilitySpecs.rift.charge*1000)+35);
+  if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=abilitySpecs.pulse.cost && gap<2.6 &&
      state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
     return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
-  const reserve=nearest.windup||nearest.boss?rollCost:12;
-  if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+(nearest.opening>0?0:reserve))
-    return playtestPress(nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],150);
-  if(player.stamina<weapon.cost+reserve && gap<3.1)
+  const finishingHit=!weapon.ranged && nearest.hp<=weapon.damage && !nearest.shielded;
+  const reserve=nearest.opening>0 || finishingHit?0:nearest.windup||nearest.boss?rollCost:12;
+  if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+reserve)
+    return playtestPress(weapon.ranged?'Bogen spannen':nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],weapon.ranged?650:150);
+  if(player.stamina<weapon.cost+reserve && gap<3.1){
+    if(plan.tuning.rush && (nearest.opening>.24 || gap>weapon.reach+.45))
+      return playtestWaitAction('Ausdauer im sicheren Abstand erholen',160);
     return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Ausdauer mit Abstand erholen');
+  }
+  if(weapon.ranged && gap<2.1)
+    return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Abstand für den nächsten Pfeil gewinnen',{ms:180,precise:true});
   return playtestMove(state,nearest,plan,planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
 }
 
@@ -188,6 +220,17 @@ export function chooseAction(state,plan,strategy='weiter'){
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
   if(player.potion || player.recovery>0) return playtestWaitAction();
+  if(plan.mode==='campaign' && state.area==='sanctum' && state.defeated.includes('eye-keeper')){
+    if(state.finaleFading) return playtestWaitAction('Auf die Treppe zur Herzkammer warten',160);
+    const stair=[...exits,...state.bearings].find(exit=>exit.destination==='heart' && !exit.locked);
+    if(stair?.navigation?.reachable){
+      const label='Übergang nach '+stair.label;
+      if(playtestDistance(player,stair)<.88)
+        return playtestPress(label,['e'],340,'travel',stair.destination);
+      const distance=playtestDistance(player,stair.navigation.step??stair);
+      return playtestMove(state,stair,plan,label,{ms:Math.min(135,Math.max(45,distance/.0041)),precise:true});
+    }
+  }
   if(state.danger?.kind==='armSweep' && state.danger.remaining<=.26 && player.stamina>=27){
     const angle=state.danger.angle+Math.PI*.5;
     return playtestMove(state,{x:player.x+Math.cos(angle)*2,y:player.y+Math.sin(angle)*2},plan,
@@ -195,7 +238,17 @@ export function chooseAction(state,plan,strategy='weiter'){
   }
   if(state.danger?.kind==='armSweep' && state.danger.remaining<.60)
     return playtestWaitAction('Auf den Armschlag warten',85);
-  if(state.danger && state.danger.kind!=='armSweep'){
+  if(['foundry','founderSwing'].includes(state.danger?.kind)){
+    const bank=state.danger.safe.filter(point=>point.navigation.reachable)
+      .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
+    if(bank){
+      const swing=state.danger.kind==='founderSwing';
+      if(swing && playtestDistance(player,bank)<.22) return playtestWaitAction('Glockenschlag außerhalb der Trefferzone abwarten',100);
+      return playtestMove(state,bank,plan,swing?'Aus der markierten Trefferzone treten':'Von der glühenden Gussrinne wegtreten',
+        {ms:140,keys:swing?['Shift']:[],precise:true});
+    }
+  }
+  if(state.danger && !['armSweep','foundry','founderSwing'].includes(state.danger.kind)){
     if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
@@ -217,6 +270,10 @@ export function chooseAction(state,plan,strategy='weiter'){
   const dangerous=Boolean(nearest && gap<3.8 && (nearest.ready||nearest.windup));
   const {tuning}=plan;
   const healNeeded=player.hp<player.hpMax-(dangerous?tuning.healDanger:tuning.heal);
+  if(!dangerous && state.stock.mana && player.mana<21){
+    if(state.potion!=='mana') return playtestPress('Manatrank in den Schnellslot wechseln',['f'],130);
+    return playtestPress('Manatrank trinken',['x'],350);
+  }
   if(healNeeded && state.stock.heal && !threat){
     if(!dangerous || gap>2.65 && nearest.opening>.50){
       if(state.potion!=='heal') return playtestPress('Heiltrank in den Schnellslot wechseln',['f'],130);
@@ -260,13 +317,16 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
   if(state.area==='casino'){
-    const tables=state.sites.filter(site=>site.casino && !plan.casinoPlayed?.has(site.id) &&
+    const tables=state.sites.filter(site=>site.casino && site.casino!=='bar' && !plan.casinoPlayed?.has(site.casino) &&
       (state.coins>=10 || site.casino==='slots'));
     essential.unshift(...tables);
   }
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
-  const optional=tuning.rush?[]:[...chests,...sites.filter(site=>!site.known &&
-    !essential.some(goal=>goal.id===site.id) && !site.casino && !site.finale && !site.quest && !site.blocked)]
+  const nearbySupplies=chests.filter(chest=>chest.id===state.nearby.chest ||
+    (state.stock.heal<2 && playtestDistance(player,chest)<3.2) ||
+    (state.defeated.length===0 && state.weapon.grade===1 && playtestDistance(player,chest)<4.4));
+  const optional=(tuning.rush?nearbySupplies:[...chests,...sites.filter(site=>!site.known &&
+    !essential.some(goal=>goal.id===site.id) && !site.casino && !site.finale && !site.quest && !site.blocked)])
     .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const candidates=plan.mode==='explore'
@@ -302,7 +362,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   const next=exits.filter(exit=>exit.destination===hop && exit.navigation?.reachable!==false)
     .sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b))[0];
   if(next?.walk && !next.locked && playtestDistance(player,next)<.92)
-    return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true});
+    return playtestMove(state,{x:next.x+next.dx,y:next.y+next.dy},plan,'Übergang nach '+next.label,{ms:220,precise:true,crossExit:true});
   const travel=playtestTarget(state,plan,next,'Übergang nach '+(next?.label??'außen'),next && playtestDistance(player,next)<.92,'travel');
   if(travel) return travel;
   const bearing=state.bearings.find(exit=>exit.destination===hop && exit.navigation.reachable);
@@ -346,7 +406,7 @@ function playtestSolveSecret(state,plan){
     if(secret.navigation?.reachable===false) return null;
     return playtestTarget(state,plan,{...secret,id:secret.id+'-ansatz'},'Hinweis prüfen · '+secret.name,false,'explore');
   }
-  if(secret.cooldown>0 || player.stamina<35) return playtestWaitAction('Zur Kraft sammeln · '+secret.name,200);
+  if(secret.cooldown>0 || player.mana<(abilitySpecs[secret.ability]?.cost??0)) return playtestWaitAction('Mana sammeln · '+secret.name,200);
   plan.survey.attempted.add(secret.id);
   const attempts=(plan.attempts.get(id)??0)+1;
   plan.attempts.set(id,attempts);
@@ -371,7 +431,7 @@ function playtestExpedition(state){
 
 function playtestStorySite(state,site,destination){
   if(site.companion) return true;
-  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara';
+  if(site.npc) return !site.known || state.delivery==='found' && site.id==='kessel-mara' || site.shop==='smith' && state.upgrades.canUpgrade;
   if(site.quest==='tracks') return state.delivery==='search';
   if(site.quest==='crate') return state.delivery==='trace' && state.defeated.includes('ford-raider');
   if(site.finale) return !site.known;

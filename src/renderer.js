@@ -38,9 +38,9 @@ export class SceneRenderer {
   constructor(game, canvas) {
     this.game = game;
     this.canvas = canvas;
-    this.display = canvas.getContext("2d", {alpha: false});
+    this.display = canvas.getContext("2d");
     this.scene = document.createElement("canvas");
-    this.ctx = this.scene.getContext("2d", {alpha: false});
+    this.ctx = this.scene.getContext("2d");
     this.zoom = 1;
     this.targetZoom = 1;
     this.camera = [0, 0];
@@ -57,6 +57,28 @@ export class SceneRenderer {
     this.basaltSprite.src=basaltSpriteUrl;
     this.encounters=new EncounterArt(game);
     this.lastDraw = -Infinity;
+  }
+
+  async enablePixi() {
+    if (this.pixi) return;
+    try {
+      const { PixiScene } = await import('./pixi-scene.js');
+      this.pixi ??= new PixiScene(this.canvas, this.scene, () => {
+        this.pixi?.hide();
+        this.draw(0);
+        // Release Pixi after its own context-loss handler has finished.
+        queueMicrotask(() => this.disablePixi());
+      });
+    } catch {
+      this.disablePixi();
+    }
+  }
+
+  disablePixi() {
+    const pixi = this.pixi;
+    this.pixi = null;
+    pixi?.destroy();
+    delete this.canvas.dataset.renderer;
   }
 
   webScenery(){
@@ -170,8 +192,14 @@ export class SceneRenderer {
     }
     const z=this.game.world.groundHeight((west+east)/2,(north+south)/2)+.01;
     const [ox,oy]=this.project(0,0,z),[xx,xy]=this.project(1,0,z),[yx,yy]=this.project(0,1,z);
+    const matrix=[xx-ox,xy-oy,yx-ox,yy-oy,ox,oy];
+    if(this.nativeGround && !this.landscapes.terrainPanels(this.game.area().id).length){
+      this.nativeGround.carpet=[this.carpet,matrix,west,north,east-west,south-north];
+      this.nativeGround.carpetRevision=this.carpet;
+      return;
+    }
     this.ctx.save();
-    this.ctx.transform(xx-ox,xy-oy,yx-ox,yy-oy,ox,oy);
+    this.ctx.transform(...matrix);
     this.ctx.drawImage(this.carpet,west,north,east-west,south-north);
     this.ctx.restore();
   }
@@ -529,14 +557,27 @@ export class SceneRenderer {
     }
     sceneRenderer.ctx.setTransform(ratio,0,0,ratio,0,0);
     sceneRenderer.pixelRatio=ratio;
+    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
+    const split=combat.riftWake;
+    let usePixi=Boolean(this.pixi && !tipsy && !split && !this.pixi.app.renderer.gl.isContextLost());
+    const ground=usePixi && this.reveal()<=.12 && !combat.eyeFinale.covers()?{}:null;
+    if(ground && game.area().venue) ground.shadows=[];
+    this.nativeGround=ground;
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
     sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom*(combat.eyeFinale.covers()?1-.3*combat.eyeFinale.bodyFade():1);
     this.worldReveal.full=Boolean(game.area().venue);
     this.worldReveal.update(game.player,dt);
-    this.landscapes.drawSky();
-    backgroundEye.drawHorizonLight();
-    backgroundEye.updateGaze(dt);
-    backgroundEye.drawEye();
+    const sceneContext=this.ctx;
+    if(ground){
+      sceneContext.clearRect(0,0,pixelWidth/ratio,pixelHeight/ratio);
+      this.ctx=this.pixi.skyLayer(pixelWidth,pixelHeight,ratio);
+    }
+    try {
+      this.landscapes.drawSky();
+      backgroundEye.drawHorizonLight();
+      backgroundEye.updateGaze(dt);
+      backgroundEye.drawEye();
+    } finally { this.ctx=sceneContext; }
     const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
     const maxX=Math.min(mapRadius,Math.ceil(game.player.x+revealRadius));
     const minY=Math.max(-mapRadius,Math.floor(game.player.y-revealRadius));
@@ -603,7 +644,7 @@ export class SceneRenderer {
     }
     const swing=combat.swingSpec;
     if(swing.model) this.drawWeaponTrail(swing);
-    else if(game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
+    else if(!swing.ranged && game.attack>0 && combat.swingWeapon!=='fists' && !swing.strikes && Math.abs(game.attack-swing.impact)<.095){
       for(let i=0;i<13;i++){
         const thrust=swing.style==='rapier';
         const a=game.aim+(i-6)*(thrust?.023:swing.technique?(swing.arc??.9)/6:.15);
@@ -695,8 +736,6 @@ export class SceneRenderer {
         const height=enemyMoves[item.kind]?.height??(item.boss?2.16:item.small?.98:1.55);
         typography.markActor(item,height,item.boss?1.22:.73);
       }
-      const drained=item.soulDrain?.visit===world.areaVisit;
-      if(drained){this.ctx.save();this.ctx.filter='brightness(.26) saturate(.38)';}
       if(item===game.player){
         drawWard(game,false);
         bladeHighlights=models.actor(item);
@@ -708,12 +747,21 @@ export class SceneRenderer {
       else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
       else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.big?1.6:1.15,
         pose:item.windup>0?'windup':item.lunge>0?'strike':'idle',scuttle:item.step?game.time*12:0});
+      else if(['skeleton','archer','shieldGuard'].includes(item.kind)){
+        const turning=item.windup>0 || item.impact>0;
+        const turn=turning?item.attackDirection:item.guardDirection??facing(item,game.player);
+        const pose=item.windup>0?'windup':item.impact>0?'strike':'idle';
+        if(item.kind==='archer') this.foeArt.archer(item,{turn,draw:item.windup>0?1-item.windup/item.windupLength:0});
+        else if(item.kind==='shieldGuard')
+          this.foeArt.shieldGuard(item,{turn,pose,guard:!item.windup && !item.opening && !item.stagger});
+        else this.foeArt.skeletonWarrior(item,{turn,pose,size:item.veteran?1.17:1});
+        if(item.elite) this.foeArt.elite(item,{style:item.elite});
+      }
       else if(isHuntBoss(item)) drawHuntBoss(game,item);
       else if(isLesser(item)) drawLesserFoe(game,item);
       else if(item.kind==='wisp') models.drawWisp(item);
       else if(item.kind) models.drawCrawler(item);
       else models.golem(item);
-      if(drained) this.ctx.restore();
     }
     this.ctx.globalAlpha=1;
     drawPulse(game,true);
@@ -734,9 +782,10 @@ export class SceneRenderer {
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
-      const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*.48,shot.y-Math.sin(shot.direction)*.48,z);
+      const trail=(shot.arrow || shot.enemyArrow)?.76:.48;
+      const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*trail,shot.y-Math.sin(shot.direction)*trail,z);
       sceneRenderer.ctx.strokeStyle=shot.color||'#e99cc3';
-      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*.045);
+      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*((shot.arrow || shot.enemyArrow)?.03:.045));
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(tailX,tailY);sceneRenderer.ctx.lineTo(x,y);sceneRenderer.ctx.stroke();
       sceneRenderer.ctx.fillStyle='#ffefea';
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1.5,sceneRenderer.scale*.057),0,Math.PI*2);sceneRenderer.ctx.fill();
@@ -764,9 +813,11 @@ export class SceneRenderer {
     this.captureSurface=false;
     this.drawBossDeaths();
     this.lighting.finish(game.area().id,game.time);
-    typography.renderGlyphs();
+    // Full conversion samples the CPU scene. Its glyphs stay in that scene so all
+    // foreground code highlights and relic effects keep their original ordering.
+    const glyph=typography.renderGlyphs(usePixi && !ground && typography.grid?.blend===0);
     typography.finishSurfaceInk();
-    drawRelicEffects(game);
+    if (!glyph) drawRelicEffects(game);
     const codeWarning=clamp((this.reveal()-.62)/.33,0,1);
     if(codeWarning){
       if(swing.model) this.drawWeaponTrail(swing,codeWarning*.72);
@@ -800,8 +851,35 @@ export class SceneRenderer {
       combat.eyeFinale.drawLasers();
       this.ctx.globalAlpha=1;
     }
-    const tipsy=game.drunk && game.drunk.until>game.time && !quietScare?.matches?Math.min(1,(game.drunk.until-game.time)/10):0;
-    if(!this.riftSplit.draw(combat.riftWake,ratio)){
+    if (usePixi) {
+      try { usePixi=this.pixi.draw(this.scene,glyph,ratio,ground); }
+      catch { this.disablePixi(); usePixi=false; }
+    }
+    this.nativeGround=null;
+    if (!usePixi && ground) {
+      this.disablePixi();
+      this.draw(0);
+      return;
+    }
+    if (usePixi) {
+      this.canvas.dataset.renderer='webgl';
+      this.display.clearRect(0,0,pixelWidth,pixelHeight);
+      if (glyph) {
+        const raster=this.ctx;
+        this.ctx=this.display;
+        this.ctx.setTransform(ratio,0,0,ratio,0,0);
+        try { drawRelicEffects(game); }
+        finally { this.ctx=raster; this.display.setTransform(1,0,0,1,0,0); }
+      }
+    } else {
+      delete this.canvas.dataset.renderer;
+      this.pixi?.hide();
+      if (glyph) {
+        this.ctx.drawImage(glyph.canvas,glyph.x,glyph.y,glyph.width,glyph.height);
+        drawRelicEffects(game);
+      }
+    }
+    if(!usePixi && !this.riftSplit.draw(split,ratio)){
       const display=sceneRenderer.display;
       if(tipsy>0){
         const {width:cw,height:ch}=sceneRenderer.scene,t=game.time;
@@ -832,6 +910,7 @@ export class SceneRenderer {
       sceneRenderer.display.fillStyle='#e7c994';
       sceneRenderer.display.fillText(label,x,y+1);
     }
+    combat.eyeFinale.drawHandTargets();
     sceneRenderer.drawEnemyBars();
     sceneRenderer.drawEnemyWarnings();
     sceneRenderer.drawArenaName();
@@ -841,6 +920,7 @@ export class SceneRenderer {
     sceneRenderer.display.setTransform(1,0,0,1,0,0);
     ui.updateMeter(ui.life,ui.lifeText,game.player.hp);
     ui.updateMeter(ui.energy,ui.energyText,game.stamina);
+    ui.updateMeter(ui.mana,ui.manaText,game.mana);
     ui.updateCompanionMeter();
     ui.energy.toggleAttribute('data-sprint',combat.sprinting);
     ui.updateEncounterBar();

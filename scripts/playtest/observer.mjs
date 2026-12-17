@@ -2,9 +2,15 @@ import { Game } from '../../src/game.js';
 import { readPlaytestState } from '../../src/playtest-state.js';
 
 let clock = 0;
-let callback;
+let nextFrame = 0;
+const frames = new Map();
 Object.defineProperty(performance, 'now', { value: () => clock });
-window.requestAnimationFrame = (draw) => { callback = draw; return 1; };
+window.requestAnimationFrame = draw => {
+  const id = ++nextFrame;
+  frames.set(id, draw);
+  return id;
+};
+window.cancelAnimationFrame = id => frames.delete(id);
 
 const game = new Game(document.querySelector('canvas'));
 game.start();
@@ -18,7 +24,11 @@ window.playtest = Object.freeze({
       const step = Math.min(20, ms);
       clock += step;
       ms -= step;
-      callback?.(clock);
+      for (const id of [...frames.keys()]) {
+        const callback = frames.get(id);
+        frames.delete(id);
+        callback?.(clock);
+      }
     }
     draw(clock, .02);
     return readPlaytestState(game, clock);

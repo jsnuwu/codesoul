@@ -20,7 +20,24 @@ export function playtestNavigation(world,player) {
     pathTerrain.set(world,terrain);
   }
   const {walls}=terrain;
-  const start=pathCell(player.y)*pathSide+pathCell(player.x);
+  const column=pathCell(player.x),row=pathCell(player.y);
+  let start=row*pathSide+column;
+  if(walls[start]){
+    let nearest=Infinity;
+    for(let y=Math.max(0,row-1);y<=Math.min(pathSide-1,row+1);y++){
+      for(let x=Math.max(0,column-1);x<=Math.min(pathSide-1,column+1);x++){
+        const cell=y*pathSide+x;
+        if(walls[cell]) continue;
+        const point=pathPoint(cell);
+        const dx=point.x-player.x,dy=point.y-player.y;
+        const gap=Math.hypot(dx,dy);
+        if(gap>=nearest || [.25,.5,.75].some(t=>world.blocked(player.x+dx*t,player.y+dy*t))) continue;
+        start=cell;
+        nearest=gap;
+      }
+    }
+    if(!Number.isFinite(nearest)) return ()=>({reachable:false});
+  }
   const links=new Int32Array(walls.length).fill(-1);
   const cost=new Int32Array(walls.length).fill(-1);
   const queue=new Int32Array(walls.length);

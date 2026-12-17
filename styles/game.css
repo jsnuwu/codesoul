@@ -1,7 +1,8 @@
 :root{color-scheme:dark;--ink:#f0ecdf;--muted:#a9b5b0;--gold:#dcc18c;--line:#465552;--deep:#10191c;--life:#e38274;--energy:#90c4a4}
 *{box-sizing:border-box}
 body{margin:0;background:#080e11;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:hidden}
-#gameCanvas{display:block;width:100%;height:100vh;height:100dvh;touch-action:none}
+#gameCanvas{position:relative;display:block;width:100%;height:100vh;height:100dvh;touch-action:none}
+.pixi-scene,.pixi-sky,.pixi-foreground{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;pointer-events:none}
 [hidden]{display:none!important}
 button{color:inherit;font:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -20,7 +21,7 @@ progress::-webkit-progress-value{background:var(--bar,var(--gold))}
 progress::-moz-progress-bar{background:var(--bar,var(--gold))}
 #playerXp{height:3px;margin:4px 0 8px}
 #energy[data-sprint]{--bar:#d2c68d}
-#life{--bar:var(--life)}#energy{--bar:var(--energy)}
+#mana{--bar:#9eb8ff}#life{--bar:var(--life)}#energy{--bar:var(--energy)}
 .boss{left:50%;bottom:122px;transform:translateX(-50%);width:min(410px,58vw);text-align:center}
 .boss-label{font:15px Georgia,serif;letter-spacing:.12em;color:#e9dfcb;text-shadow:0 2px 6px #000;margin-bottom:8px}
 .boss progress{height:5px;--bar:#d87964;box-shadow:0 2px 12px #080c10}

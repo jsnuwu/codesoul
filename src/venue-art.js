@@ -1,5 +1,8 @@
 import { clamp } from "./math.js";
 import { figureKit } from "./characters.js";
+import { radialLight } from './light-sprites.js';
+
+const fogTones=['#9aa7b0','#7d8a94','#b6c0c6'];
 
 const quietVenue=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const feltGreen=['#3f8a5c','#2c6a45','#1d4a31','#10291b'];
@@ -33,13 +36,12 @@ export class VenueArt {
     const {ctx,scale}=this.game.sceneRenderer;
     const [sx,sy]=this.game.sceneRenderer.project(x,y,z);
     const size=Math.max(1,scale*radius);
-    const halo=ctx.createRadialGradient(sx,sy,0,sx,sy,size);
-    halo.addColorStop(0,color+Math.round(clamp(alpha,0,1)*255).toString(16).padStart(2,'0'));
-    halo.addColorStop(1,color+'00');
+    this.halos ??= new Map();
+    if(!this.halos.has(color)) this.halos.set(color,radialLight([[0,color],[1,color+'00']]));
     ctx.save();
     ctx.globalCompositeOperation='lighter';
-    ctx.fillStyle=halo;
-    ctx.fillRect(sx-size,sy-size,size*2,size*2);
+    ctx.globalAlpha*=Math.round(clamp(alpha,0,1)*255)/255;
+    ctx.drawImage(this.halos.get(color),sx-size,sy-size,size*2,size*2);
     ctx.restore();
   }
 
@@ -129,20 +131,15 @@ export class VenueArt {
     ctx.fillStyle='#4d5862';
     ctx.fill();
     const count=Math.ceil((r.width<600 || quietVenue?.matches?18:48)*Math.max(.4,game.profile.effectStrength/100));
+    this.fogPuffs ??= fogTones.map(tone=>radialLight([[0,tone+'b0'],[.6,tone+'50'],[1,tone+'00']]));
+    ctx.globalAlpha=strength*.85;
     for(let i=0;i<count;i++){
       const hash=Math.sin(i*12.9898+seed*78.233)*43758.5453,u=hash-Math.floor(hash);
       const hash2=Math.sin(i*39.346+seed*11.135)*24634.6345,v=hash2-Math.floor(hash2);
       const x=west-.4+(east-west+.8)*((u+time*.01*(i%3+1))%1),y=north-.4+(south-north+.8)*v;
       const [sx,sy]=r.project(x,y,z+.5+Math.sin(time*.5+i)*.25);
       const size=scale*(1.1+u*1.5);
-      const puff=ctx.createRadialGradient(sx,sy,0,sx,sy,size);
-      const tone=['#9aa7b0','#7d8a94','#b6c0c6'][i%3];
-      puff.addColorStop(0,tone+'b0');
-      puff.addColorStop(.6,tone+'50');
-      puff.addColorStop(1,tone+'00');
-      ctx.globalAlpha=strength*.85;
-      ctx.fillStyle=puff;
-      ctx.fillRect(sx-size,sy-size,size*2,size*2);
+      ctx.drawImage(this.fogPuffs[i%3],sx-size,sy-size,size*2,size*2);
     }
     ctx.restore();
   }

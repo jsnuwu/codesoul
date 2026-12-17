@@ -92,7 +92,7 @@ try {
     const explored = new Set([before.area]);
     const planning = { style: values.style, ending: values.ending, mode: values.mode };
     let plan = createPlaytestPlan(planning);
-    const areaTime = {}, areaDeaths = {}, fights = {};
+    const areaTime = {}, areaDeaths = {}, fights = {}, progression = {};
     let potions = 0;
     const map = await page.keys(['m'], 50);
     const mapShot = map.menu === 'map' ? await screenshot(page, 'karte.png') : null;
@@ -112,7 +112,9 @@ try {
         if (deaths > maxDeaths) break;
         await page.click('#result .primary');
         state = await page.advance(50);
-        plan = createPlaytestPlan({ ...planning, survey: plan.survey });
+        plan = createPlaytestPlan({ ...planning, survey: plan.survey, retries: deaths });
+        if(values.style==='speedrun' && deaths===1)
+          log('strategy', { strategy: 'Vor dem nächsten Versuch Ausrüstung und Rastplätze sichern' });
         continue;
       }
       if (values.model && turn % 24 === 0 && modelRequests < 3) {
@@ -151,7 +153,7 @@ try {
       const activeBoss = previous.arena?.inside ? previous.arena : state.arena?.inside ? state.arena : null;
       if (activeBoss) {
         const fight = fights[activeBoss.id] ??= { name: activeBoss.boss, area: previous.region, start: previous.ms,
-          end: null, duration: 0, damage: 0, deaths: 0, potions: 0 };
+          end: null, duration: 0, damage: 0, deaths: 0, potions: 0, weaponCount: previous.weaponCount };
         if(fight.end===null) fight.duration+=Math.max(0,state.ms-previous.ms);
         fight.damage += lost;
         fight.potions += drunk;
@@ -163,12 +165,14 @@ try {
       }
       if (!previous.shrine.active && state.shrine.active && previous.area === state.area) shrineEvent ||= event.id;
       if (previous.area !== state.area) {
+        progression[previous.region] ??= progressionSample(previous);
         explored.add(state.area);
         travelEvent ||= event.id;
         log('region', { from: previous.area, to: state.area, screenshot: await screenshot(page, state.area + '.png') });
       }
       if (state.ending && state.menu === 'epilogue') break;
     }
+    progression[state.region] ??= progressionSample(state);
     const stuck = events.filter(event => event.type === 'stuck');
     for (const [region, entries] of Object.entries(Object.groupBy(stuck, event => event.region)))
       observations.push({ title: 'Hänger in ' + region,
@@ -184,7 +188,7 @@ try {
       screenshot: last.screenshot
     });
     summary = { area: state.region, areas: [...explored], ms: state.ms, attacks, dodges, deaths, damage, potions,
-      ending: state.ending ?? null, complete: Boolean(state.ending && state.menu === 'epilogue'), coverage: state.coverage, survey: playtestExplorationReport(state, plan), balancing: { areaTime, areaDeaths, fights } };
+      ending: state.ending ?? null, complete: Boolean(state.ending && state.menu === 'epilogue'), coverage: state.coverage, survey: playtestExplorationReport(state, plan), balancing: { areaTime, areaDeaths, fights, progression } };
     for (const death of events.filter(event=>event.type==='death' && event.state.fatalAttack))
       observations.push({ title: 'Tödlicher Treffer in ' + death.state.region, text: death.state.fatalAttack, refs:[death.id] });
     if (mapEvent.success) observations.push({ title: 'Karte erreichbar',
@@ -196,7 +200,7 @@ try {
         'Der Lauf endete im Startgebiet. Das ist eine Beobachtung des Agenten und allein kein Beleg für einen blockierten Weg.',
       refs: [travelEvent || last.id] });
     for (const [type,title] of [['loot','Beutefunde'],['potion','Benutzte Tränke'],['rest','Heilung am Rastschrein'],
-      ['purchase','Einkäufe'],['equip','Ausrüstung gewechselt'],['talent','Talente gelernt'],['boss','Bosse besiegt']]) {
+      ['purchase','Einkäufe'],['forge','Aufwertungen'],['ranged','Bogenschüsse'],['equip','Ausrüstung gewechselt'],['talent','Talente gelernt'],['boss','Bosse besiegt']]) {
       const matching=events.filter(event=>event.type===type);
       if(matching.length) observations.push({title,text:matching.map(event=>event.message).join(' · '),
         refs:matching.map(event=>event.id)});
@@ -219,17 +223,29 @@ try {
   await browser?.close().catch(error => { failure ??= error; });
 }
 
-function balancingSection({ balancing: { areaTime, areaDeaths, fights }, potions, ending }) {
+function progressionSample(state) {
+  return { weapon: state.weapon.name, damage: state.weapon.totalDamage, grade: state.weapon.grade,
+    level: state.weapon.level, weapons: state.weaponCount, coins: state.coins, hits: state.estimatedHits };
+}
+
+function balancingSection({ balancing: { areaTime, areaDeaths, fights, progression }, potions, ending }) {
   const seconds = ms => (ms / 1000).toFixed(1) + ' s';
-  const areas = Object.entries(areaTime).sort((a, b) => b[1] - a[1]);
+  const areas = Object.entries(areaTime);
+  const hitRange = hits => !hits.length ? '—' : Math.min(...hits) + '–' + Math.max(...hits);
   return ['## Balancing', '',
     'Ende erreicht: ' + (ending ?? 'nein') + ' · Heiltränke getrunken: ' + potions, '',
     '| Gebiet | Spielzeit | Tode |', '|---|---:|---:|',
     ...areas.map(([area, ms]) => '| ' + area + ' | ' + seconds(ms) + ' | ' + (areaDeaths[area] ?? 0) + ' |'), '',
-    '| Boss | Gebiet | Kampfdauer | Schaden erlitten | Tode | Heiltränke |', '|---|---|---:|---:|---:|---:|',
+    'Waffenstand beim ersten Verlassen des Gebiets. Die Trefferzahl schätzt saubere Grundangriffe ohne Konter, Rüstungsschutz und Waffeneffekt.', '',
+    '| Gebiet | Waffe | Stufe / Aufwertung | Grundschaden | Waffen | Taler | Treffer normal | Treffer Elite |',
+    '|---|---|---:|---:|---:|---:|---:|---:|',
+    ...Object.entries(progression).map(([area, sample]) => '| ' + area + ' | ' + sample.weapon + ' | ' +
+      sample.grade + ' / +' + sample.level + ' | ' + sample.damage + ' | ' + sample.weapons + ' | ' + sample.coins +
+      ' | ' + hitRange(sample.hits.normal) + ' | ' + hitRange(sample.hits.elite) + ' |'), '',
+    '| Boss | Gebiet | Kampfdauer | Schaden erlitten | Tode | Heiltränke | Waffen bei Eintritt |', '|---|---|---:|---:|---:|---:|---:|',
     ...Object.values(fights).map(fight => '| ' + fight.name + ' | ' + fight.area + ' | ' +
       (fight.end === null ? 'nicht besiegt' : seconds(fight.duration)) + ' | ' + Math.round(fight.damage) + ' | ' +
-      fight.deaths + ' | ' + fight.potions + ' |'), ''];
+      fight.deaths + ' | ' + fight.potions + ' | ' + fight.weaponCount + ' |'), ''];
 }
 
 const refs = item => item.refs.map(id => '#' + id).join(', ');

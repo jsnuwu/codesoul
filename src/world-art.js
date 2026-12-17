@@ -2,7 +2,7 @@ import { clamp } from "./math.js";
 import { figureKit, figureMotion, figureTurn } from "./characters.js";
 import { windAt } from "./terrain.js";
 import { mapRadius, shaftLamps, hollowWall, hotPassage, wagonRoute, returnLamps, endings, drainValve, sluiceLanes, smithYard, arenaGateHalf, fordMillSluice } from "./data.js";
-import { cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
+import { ashenwatchHouses, ashenwatchWalls, cityBuildings, landscapes, reliefHeight, trailCoverage, terrainMarks } from "./landscape.js";
 import { scenicHash } from "./surface.js";
 
 const stillWorld=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -28,6 +28,8 @@ const habitats={
   cistern:[[-6.3,4.4,'fungi'],[-4.8,2.25,'shale'],[5.8,4.45,'shale'],[-6.7,-3.9,'fungi'],
     [6.8,-4.2,'basalt'],[-4.3,-6.6,'shale'],[4.4,-7.3,'fungi']],
   sluiceworks:[[-8.05,3.8,'fungi'],[7.48,4.4,'shale'],[-8.3,-6.8,'shale'],[7.68,-7.7,'fungi']],
+  ashenwatch:[[-5.7,8.65,'birch'],[6.1,8.8,'shale'],[-9.2,5.1,'shale'],[9.7,3.8,'birch'],
+    [-10.2,-4.5,'shale'],[-4.8,-7.2,'birch'],[10.8,-6.8,'shale'],[2.65,-9.6,'shale']],
   webwood:[[-7.2,-6.4,'fungi'],[6.8,-5.2,'shale'],[-7.8,8.2,'fungi'],[7.4,10.2,'shale']]
 };
 
@@ -284,9 +286,90 @@ export class WorldScenery {
       }));
       if(area==='kessel') cityBuildings.forEach((house,seed)=>props.push({...house,shadowRadius:1.04,
         draw:()=>this.house(house,seed)}));
+      if(area==='ashenwatch'){
+        for(const [seed,house] of ashenwatchHouses.entries()){
+          props.push({...house,shadowRadius:1.25,
+            draw:()=>this.game.sceneRenderer.cachedProp('ashen-house-'+seed,house,()=>this.ruinedHouse(house,seed))});
+        }
+        for(const [seed,wall] of ashenwatchWalls.entries()){
+          props.push({...wall,shadowRadius:Math.max(wall.w,wall.d)*.28,
+            draw:()=>this.game.sceneRenderer.cachedProp('ashen-wall-'+seed,wall,()=>this.ruinedWall(wall,seed))});
+        }
+      }
       this.plants.set(area,props);
     }
     return this.plants.get(area);
+  }
+
+  ruinedHouse({x,y,w,d,h},seed){
+    const {game}=this,{terrain,world,sceneRenderer:r}=game;
+    const z=world.groundHeight(x,y),u=w/2,v=d/2;
+    const at=(a,b,c)=>r.project(x+a,y+b,z+c);
+    const masonry=['#837767','#564d49','#403b3e'];
+    terrain.block(x-u,y-v,z,w,d,.18,masonry);
+    terrain.block(x-u,y-v,z+.18,w,d,h-.18,masonry);
+    const facade=(a,c)=>at(a,v+.012,c);
+    this.facadeOpening(facade,-w*.16,.18,w*.27,h*.67);
+    this.facadeOpening(facade,w*.24,.67,w*.17,.49);
+    r.polygon([facade(w*.12,.91),facade(w*.34,1.12),facade(w*.34,1.04),facade(w*.12,.83)],'#69574a');
+    const roof=['#514747','#514951','#71635d'];
+    const breakAt=w*.12;
+    const ridge=h+.74;
+    r.polygon([at(-u,-v,h),at(-u,0,ridge),at(-u,v,h)],masonry[1]);
+    r.polygon([at(u,-v,h),at(u,0,ridge-.20),at(u,v,h)],masonry[2]);
+    for(const side of [-1,1]){
+      const ridgeEnd=side<0?breakAt+.47:breakAt;
+      r.polygon([at(-u-.12,0,ridge),at(ridgeEnd,0,ridge),
+        at(breakAt-.42,side*(v+.13),h),at(-u-.12,side*(v+.13),h)],roof[side+1]);
+      for(let beam=0;beam<3;beam++){
+        const a=breakAt+beam*w*.15;
+        r.polygon([at(a,0,ridge-.07),at(a+.07,0,ridge-.07),
+          at(a-.12,side*v,h+.04),at(a-.18,side*v,h)],'#81634e');
+      }
+    }
+    const a=seed%2?-u+.4:u-.5;
+    terrain.block(x+a-.15,y-v,z+h-.03,.3,.43,.83,masonry);
+    terrain.block(x+a-.21,y-v-.07,z+h+.72,.42,.55,.13,roof);
+  }
+
+  ruinedWall(wall,seed){
+    const {game}=this,{terrain,world}=game;
+    const {x,y,w,d,h}=wall;
+    const horizontal=w>d;
+    const length=horizontal?w:d;
+    const depth=horizontal?d:w;
+    const z=world.groundHeight(x,y);
+    const stones=[
+      ['#8d8272','#514c49','#3c393c'],
+      ['#7a746d','#494447','#35353c'],
+      ['#928b79','#5a524b','#403a3d']
+    ];
+    const block=(along,across,l,b,level,height,color)=>{
+      const u=x-w/2+(horizontal?along:across);
+      const v=y-d/2+(horizontal?across:along);
+      terrain.block(u,v,z+level,horizontal?l:b,horizontal?b:l,height,color);
+    };
+
+    for(let i=0;i<4;i++){
+      const along=scenicHash(seed,i+30)*length;
+      const side=i%2?-1:1;
+      block(along,side<0?-.38:depth+.11,.26,.24,0,.1+scenicHash(seed,i+7)*.18,stones[i%3]);
+    }
+    block(0,0,length,depth,0,.2,stones[1]);
+    const sections=Math.ceil(length/.64);
+    const width=length/sections;
+    for(let row=0;row<Math.ceil(h/.39);row++){
+      for(let section=0;section<sections;section++){
+        const step=horizontal?section:sections-1-section;
+        const height=h*(.52+.48*scenicHash(seed,step*7));
+        const level=.2+row*.36;
+        if(level>height) continue;
+        const shift=row%2 && step>0 && step<sections-1?.085:0;
+        const start=step*width+shift;
+        const stone=stones[Math.floor(scenicHash(seed+row,step)*stones.length)];
+        block(start,.018,width-.065-shift,depth-.036,level,Math.min(.32,height-level+.08),stone);
+      }
+    }
   }
 
   arenaProps(){

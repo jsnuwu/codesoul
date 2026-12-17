@@ -16,6 +16,7 @@ const surfacePalettes={
   heart:[[39,33,51],[76,54,80],[104,76,87],[36,54,60]],
   cistern:[[28,48,57],[65,96,93],[99,114,103],[13,66,82]],
   sluiceworks:[[25,43,59],[52,77,85],[98,108,99],[13,59,80]],
+  ashenwatch:[[38,38,44],[75,68,61],[115,99,77],[19,43,48]],
   webwood:[[16,17,21],[30,31,35],[48,45,47],[12,24,28]]
 };
 const coarseSurface=globalThis.matchMedia?.('(pointer: coarse)');
@@ -135,8 +136,8 @@ export class TerrainSurface {
     this.current=atlas;
     const reveal=r.worldReveal;
     const last=this.lastMask;
-    if(!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
-      Math.hypot(reveal.dx-last.dx,reveal.dy-last.dy)>.04){
+    if(!reveal.full && (!last||last.key!==key||Math.hypot(reveal.x-last.x,reveal.y-last.y)>.07||
+      Math.hypot(reveal.dx-last.dx,reveal.dy-last.dy)>.04)){
       const size=this.mask.width;
       const {data}=this.coverage;
       for(let y=0;y<size;y++){
@@ -155,10 +156,17 @@ export class TerrainSurface {
     }
     const [ox,oy]=r.project(0,0);
     const [xx,xy]=r.project(1,0),[yx,yy]=r.project(0,1);
+    const matrix=[xx-ox,xy-oy,yx-ox,yy-oy,ox,oy];
+    const texture=reveal.full?atlas:this.composite;
+    if(r.nativeGround){
+      r.nativeGround.terrain=[texture,matrix,-mapRadius,-mapRadius,diameter,diameter];
+      r.nativeGround.terrainRevision=reveal.full?atlas:this.lastMask;
+      return;
+    }
     const {ctx}=r;
     ctx.save();
-    ctx.transform(xx-ox,xy-oy,yx-ox,yy-oy,ox,oy);
-    ctx.drawImage(this.composite,-mapRadius,-mapRadius,diameter,diameter);
+    ctx.transform(...matrix);
+    ctx.drawImage(texture,-mapRadius,-mapRadius,diameter,diameter);
     ctx.restore();
   }
 }

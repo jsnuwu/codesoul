@@ -12,6 +12,7 @@ if(frameToken) document.body.dataset.playtestFrame='';
 const game=new Game(document.querySelector('canvas'),{storage});
 game.start({schedule:!frameToken});
 loadGlyphFont().catch(()=>{});
+if(!frameToken && query.get('renderer')==='webgl') game.sceneRenderer.enablePixi();
 if(frameToken) runPlaytestFrame(game,frameToken,query.get('playtest-mode')==='explore'?'explore':'campaign');
 
 if(!frameToken) window.addEventListener('pointerdown',()=>{
