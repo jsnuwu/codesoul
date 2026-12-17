@@ -10,7 +10,7 @@ Die Fundstufe gilt für Truhen. Bossbelohnungen und die ausdrücklich durch Boss
 | Spät | Zisterne, Schleusenwerk, Spinnenhain | Violett (75) | Seeschlange · Schwarzer Speer | 150–240 s |
 | Endgame | Reifschwinge, Der Tod, Schrein des Auges und Herzkammer | Rot (90) für Endgame-Funde | Reifschwinge · Schwarzes Schwert, Der Tod · Sense des Todes | 150–240 s |
 
-Schrein und Herzkammer sind eigene Gebiete. Der Schrein nutzt Silber als Funddeckel, die Herzkammer Rot. Reifschwinge und Der Tod sind späte Bosse in Gebieten mit Silber als Funddeckel. Die Wellenklinge liegt hinter dem Wasserfall und ist nach dem Furtplünderer erreichbar. Exkalibur lässt sich nach Reifschwinge aus dem Stein ziehen.
+Schrein und Herzkammer sind eigene Gebiete. Der Schrein nutzt Silber als Funddeckel, die Herzkammer Rot. Wer einen schwarzen Bossdrop früh erspielt, erhält ihn nach den Siegen über Glockengießer, Schilfwache und Wurzelwächter. In Kesselstadt werden dann auch rote Waffen verfügbar. Reifschwinge und Der Tod sind späte Bosse in Gebieten mit Silber als Funddeckel. Die Wellenklinge liegt hinter dem Wasserfall und ist nach dem Furtplünderer erreichbar. Exkalibur lässt sich nach Reifschwinge aus dem Stein ziehen.
 
 ## Quellen und Wirtschaft
 
@@ -37,7 +37,7 @@ Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht 
 | +3 / +4 | je 4 Splitter | 35 / 45 | Furtplünderer |
 | +5 / +6 | je 3 Glutstein | 60 / 80 | Schilfwache oder Wurzelwächter |
 | +7 / +8 | je 2 Sternstahl | 110 / 140 | Glockengießer |
-| +9 / +10 | je 1 Kernsplitter | 200 / 200 | Reifschwinge, Der Tod oder Seeschlange |
+| +9 / +10 | je 1 Kernsplitter | 200 / 200 | Reifschwinge, Der Tod oder Seeschlange nach den drei mittleren Bossen |
 
 ## Kampf und Spieltest
 

@@ -1,4 +1,4 @@
-import { areaWeaponCaps, bossMaterials, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
+import { areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
@@ -693,6 +693,7 @@ export class World {
   claimBossWeapons(bossIds){
     const {profile}=this.game;
     const rewards=[];
+    const endgame=endgameUnlocked(profile.defeatedBosses);
     for(const boss of bossIds){
       const key='boss-weapons:'+boss;
       if(!profile.defeatedBosses.includes(boss)) continue;
@@ -701,7 +702,7 @@ export class World {
         profile.claimedLoot.push('boss-material:'+boss);
         rewards.push(...this.grantItem(...material));
       }
-      if(!profile.claimedLoot.includes(key)){
+      if(!profile.claimedLoot.includes(key) && (weaponGrade(bossWeaponLoot[boss])<6 || endgame)){
         profile.claimedLoot.push(key);
         if(bossWeaponLoot[boss]) rewards.push(...this.grantItem(bossWeaponLoot[boss],1));
       }

@@ -539,7 +539,7 @@ export class Combat {
       }
       if(cores){
         game.profile.forgeCores+=cores;
-        ui.revealLoot([['forgecore',cores],...game.world.claimBossWeapons(defeatedBosses)]);
+        ui.revealLoot([['forgecore',cores],...game.world.claimBossWeapons(game.profile.defeatedBosses)]);
       }
       if(defeatedBosses.includes('eye-keeper')) game.world.completeRun();
       const advanced=game.gainExperience(xp);

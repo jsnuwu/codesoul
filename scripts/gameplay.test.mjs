@@ -104,8 +104,10 @@ test('Waffentruhen folgen dem Funddeckel und der Schmied folgt den Bossmeilenste
   assert.equal(forgedWeapon('axe',null,10).damage,65);
   assert.equal(forgedWeapon('axe','wave',3).relic.kind,'wave');
   assert.equal(forgedWeapon('reaperscythe','wave',3).relic.kind,'drain');
-  for(const [boss,cap] of [[null,2],['ford-raider',4],['archive-keeper',6],['founder',8],['frostwing',10]])
+  for(const [boss,cap] of [[null,2],['ford-raider',4],['archive-keeper',6],['founder',8],['frostwing',2]])
     assert.equal(smithUpgradeCap(boss?[boss]:[]),cap);
+  assert.equal(smithUpgradeCap(['founder','archive-keeper','root-watcher','frostwing']),10);
+
 });
 
 test('Ältere Profile behalten unterschiedliche Waffen und rechnen Duplikate einmal ab',()=>{

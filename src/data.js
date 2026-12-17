@@ -37,7 +37,7 @@ export const weapons = {
   rootmaul:{name:'Wurzelbrecher',tier:2,damage:65,reach:2.30,cost:38,duration:.91,impact:.40,length:1.20,color:'#f2b98b',style:'maul',arc:1.28,hiddenUntilFound:true},
   frostfang:{name:'Reifzahn',tier:2,damage:50,reach:3.26,cost:27,duration:.58,impact:.29,length:1.63,color:'#b3efff',style:'pike',arc:.51,hiddenUntilFound:true},
   kesselrapier:{name:'Kesselrapier',tier:1,damage:34,reach:2.66,cost:16,duration:.36,impact:.20,length:1.28,color:'#e1d8b6',style:'rapier',arc:.47,hiddenUntilFound:true},
-  rivethammer:{name:'Niethammer',tier:1,damage:55,reach:2.14,cost:27,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
+  rivethammer:{name:'Niethammer',tier:1,damage:47,reach:2.14,cost:27,duration:.66,impact:.31,length:1.03,color:'#edb79a',style:'maul',hiddenUntilFound:true},
   watchrapier:{name:'Wachrapier',tier:0,damage:26,reach:2.43,cost:15,duration:.38,impact:.20,length:1.10,color:'#cbd8ce',style:'rapier',arc:.48,hiddenUntilFound:true},
   watchhammer:{name:'Wachhammer',tier:0,damage:37,reach:1.98,cost:23,duration:.67,impact:.32,length:.91,color:'#c6ab98',style:'maul',arc:1.10,hiddenUntilFound:true},
   watchshield:{name:'Wachschild',tier:1,damage:20,reach:1.44,cost:16,duration:.49,impact:.27,color:'#d8ba91',style:'shield',
@@ -84,15 +84,16 @@ export const upgradePrices=[
   [60,'emberstone',3],[80,'emberstone',3],[110,'starsteel',2],[140,'starsteel',2],
   [200,'coreShard',1],[200,'coreShard',1]
 ];
+export const endgameUnlocked=defeated=>['founder','archive-keeper','root-watcher'].every(id=>defeated.includes(id));
 export function smithUpgradeCap(defeated){
-  if(defeated.some(id=>['frostwing','reaper','sluice-warden'].includes(id))) return 10;
+  if(endgameUnlocked(defeated) && defeated.some(id=>['frostwing','reaper','sluice-warden'].includes(id))) return 10;
   if(defeated.includes('founder')) return 8;
   if(defeated.some(id=>['archive-keeper','root-watcher'].includes(id))) return 6;
   return defeated.includes('ford-raider')?4:2;
 }
 
 export function smithWeaponCap(defeated){
-  if(defeated.some(id=>['frostwing','sluice-warden','reaper'].includes(id))) return 5;
+  if(endgameUnlocked(defeated)) return 5;
   if(defeated.some(id=>['founder','archive-keeper','root-watcher'].includes(id))) return 4;
   return defeated.includes('ford-raider')?2:1;
 }
