@@ -55,6 +55,16 @@ Der neue Gebietsaufbau.
 
 ## Offen
 
+### Loch verlegen: von der Mooswiese in die Aschenwacht
+
+- Das Loch soll nicht im ersten Gebiet liegen, sondern später: im verlassenen Dorf der Aschenwacht (Ost-Ast, Akt 2), versteckt im Gras zwischen den Ruinen am Rand des Marktplatzes.
+- `meadowHole` (data.js) samt Absprungpunkt und Bild im Bild in die Aschenwacht verschieben. Das Live-Bild zeigt dann die Umgebung dort statt der Wiese.
+- Den Wurzelaufzug als Abkürzung (`meadow-lift`) ebenfalls in die Aschenwacht setzen. Der Rückweg aus der Tiefe endet dort.
+- Die Sperre „Zu eng“ bis zum Wurzelwächter entfällt, weil die Aschenwacht ohnehin erst in Akt 2 erreichbar ist.
+- Fundstufe der Tiefe bleibt etwa auf Akt-2-Niveau.
+- Spielstand-Migration: Wer schon in der Tiefe war oder den Aufzug freigeschaltet hat, behält das.
+- Den Spieltest-Agenten anpassen, damit er das Loch in der Aschenwacht findet.
+
 ### Bestätigte Fehler aus dem Browser-Test (17.12.)
 
 - Behoben, im Browser noch einmal gegenprüfen:
@@ -111,6 +121,7 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Loch von der Mooswiese ins verlassene Dorf der Aschenwacht verlegen.
 - 2026-12-17: Madenmutter teilt sich bei halbem Leben in zwei kleinere, schnellere Hälften (Modell mit tear/half fertig).
 - 2026-12-17: Loch detaillierter (zerklüftet mit Wiese), Höhlenwürmer neu, Boss ist jetzt die Madenmutter (riesige Made, spuckt kleine Maden, die angreifen) statt des Hirten.
 - 2026-12-17: Modelle für das Loch fertig (depth-art.js): Loch, Fall-Sequenz, Höhlenhintergrund ohne Auge, 4 Gegner, Hirte, Irrlicht, Knochenhund, Beschwörer-Set. Vorschaubilder in docs/vorschau.
