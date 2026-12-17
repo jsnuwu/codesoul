@@ -17,7 +17,7 @@ import { WorldScenery } from "./world-art.js";
 import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser, drawDragonIce } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
-import { enemyMoves, mapRadius, areas, glyphs, fordReflection, casinoHall } from "./data.js";
+import { trophyHallBounds, enemyMoves, mapRadius, areas, glyphs, fordReflection, casinoHall } from "./data.js";
 import { clamp, facing } from "./math.js";
 const quietScare=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 import { drawStoneShard, shardHeight } from "./debris-art.js";
@@ -106,6 +106,18 @@ export class SceneRenderer {
       items.push({x,y,draw:()=>biome.glowShrooms({x,y},{color})});
     items.push({x:-1,y:10.2,draw:()=>foes.spiderLair({x:-1,y:10.2},{radius:2,eggs:5})});
     return items;
+  }
+
+  trophyHallScenery(){
+    const {west,east,north,south}=trophyHallBounds;
+    const wall=['#655063','#493948','#352738','#231a28'];
+    const terrain=this.game.terrain;
+    return [
+      {x:0,y:north,wide:true,draw:()=>terrain.block(west,north,0,east-west,.22,2.4,wall)},
+      {x:west,y:0,wide:true,draw:()=>terrain.block(west,north,0,.24,south-north,1.35,wall)},
+      {x:east,y:0,wide:true,draw:()=>terrain.block(east,north,0,.24,south-north,.58,wall)},
+      ...[-5.7,0,5.7].map(x=>({x,y:-5.8,draw:()=>terrain.lantern(x,-5.8)}))
+    ];
   }
 
   casinoScenery(){
@@ -573,7 +585,8 @@ export class SceneRenderer {
     this.nativeGround=ground;
     const worldWidth=sceneRenderer.width<sceneRenderer.height?23.5:28.1;
     sceneRenderer.scale=Math.min(sceneRenderer.width/worldWidth,sceneRenderer.height/17.8)*sceneRenderer.zoom*(combat.eyeFinale.covers()?1-.3*combat.eyeFinale.bodyFade():1);
-    this.worldReveal.full=Boolean(game.area().venue);
+    const trophyhall=game.area().id==='trophyhall';
+    this.worldReveal.full=Boolean(game.area().venue || trophyhall);
     this.worldReveal.update(game.player,dt);
     const sceneContext=this.ctx;
     if(ground){
@@ -585,9 +598,11 @@ export class SceneRenderer {
         this.depthArt.caveSky(this.ctx,width,height,{depth:game.area().depthLevel??0});
       }else{
         this.landscapes.drawSky();
-        backgroundEye.drawHorizonLight();
-        backgroundEye.updateGaze(dt);
-        backgroundEye.drawEye();
+        if(!trophyhall){
+          backgroundEye.drawHorizonLight();
+          backgroundEye.updateGaze(dt);
+          backgroundEye.drawEye();
+        }
       }
     } finally { this.ctx=sceneContext; }
     const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
@@ -607,7 +622,7 @@ export class SceneRenderer {
       }
     }
     this.ctx.globalAlpha=1;
-    if(!game.area().depth) backgroundEye.drawGroundMarks();
+    if(!game.area().depth && !trophyhall) backgroundEye.drawGroundMarks();
     this.landscapes.drawAir();
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);
@@ -670,7 +685,8 @@ export class SceneRenderer {
     const echo=game.profile.echo;
     const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
-        draw:()=>site.hole==='fall'?this.depthArt.holeEntrance(site,{locked:!game.profile.defeatedBosses.includes('root-watcher')}):
+        draw:()=>site.trophy?this.cachedProp('trophy-'+site.trophy,site,()=>this.shopArt.trophyStand(site,{kind:site.trophy,turn:Math.PI/2})):
+          site.hole==='fall'?this.depthArt.holeEntrance(site,{locked:!game.profile.defeatedBosses.includes('root-watcher')}):
           site.hole?this.cachedProp('root-lift',site,()=>this.depthArt.rootLift(site,{lift:1})):
           site.service && this.shopArt[site.service]?this.cachedProp(site.service,site,()=>this.shopArt[site.service](site)):site.bank?this.cachedProp('bank-counter',site,()=>this.shopArt.bankCounter(site)):site.npc?this.landscapes.npc(site):site.delivery?this.landscapes.deliveryLandmark(site):
           site.casino?this.drawCasinoProp(site):site.sluiceValve?this.landscapes.sluiceValve(site):site.relicSite?drawRelicSite(game,site):terrain.frontier.site(site)})),
@@ -680,6 +696,7 @@ export class SceneRenderer {
       }}]:[]),
       ...(game.area().venue?this.casinoScenery():[]),
       ...villageLife(this),
+      ...(trophyhall?this.trophyHallScenery():[]),
       ...(game.area().depth?[[-5,-4],[1,5],[6,-4],[9,4],[-8,4]].map(([x,y],i)=>{
         const spot={x,y};
         const model=game.area().depthLevel===1?'glowShrooms':game.area().depthLevel===2?'bonePile':'stalagmite';
@@ -805,7 +822,11 @@ export class SceneRenderer {
     combat.eyeFinale.drawLasers();
     combat.eyeFinale.drawEyes();
     if(game.lockedTarget) this.encounters.lockOn(game.lockedTarget,{height:game.lockedTarget.boss?1.8:1.1});
+    for(const burst of combat.bombBursts??[]) this.shopArt.fireBomb(burst,{height:.1,explode:Math.max(.02,burst.age/.45)});
     for(const shot of combat.projectiles){
+      if(shot.utility==='throwingknife'){this.shopArt.throwingKnife(shot,{angle:shot.direction});continue;}
+      if(shot.utility==='firebomb'){this.shopArt.fireBomb(shot,{height:.67});continue;}
+      if(shot.element){this.shopArt.elementArrow(shot,{angle:shot.direction,element:shot.element});continue;}
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
       const trail=(shot.arrow || shot.enemyArrow)?.76:.48;

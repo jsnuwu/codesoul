@@ -83,7 +83,8 @@ function playtestMenu(state,plan){
     if(stake) return playtestClick('Am Automaten spielen','[data-casino-stake="'+stake+'"]','casino','slots');
   }
   if(menu==='service'){
-    const item=options.wardrobeBuy.find(id=>wardrobeItems[id].price<=state.coins);
+    const item=options.wardrobeBuy.find(id=>wardrobeItems[id].price<=state.coins &&
+      !state.wardrobeOwned.some(owned=>wardrobeItems[owned].slot===wardrobeItems[id].slot));
     if(item) return playtestClick('Für die Garderobe einkaufen','[data-wardrobe-buy="'+item+'"]','wardrobe',item);
   }
   if(menu==='bank' && !plan.bankUsed){
@@ -236,6 +237,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
+  if(state.enteringDepth) return playtestWaitAction('Landung in der Tiefe abwarten',180);
   if(player.potion || player.recovery>0) return playtestWaitAction();
   if(state.danger?.kind==='armSweep' && state.danger.remaining<=.26 && player.stamina>=27){
     const angle=state.danger.angle+Math.PI*.5;

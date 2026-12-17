@@ -3,6 +3,7 @@ import { clamp } from "./math.js";
 export const hillside = {x:-4.7,y:-4.65,rx:2.22,ry:1.98,height:1.42};
 export const terrainMarks={
   meadow:'./;:i',ford:'~.,-:',sanctum:'<>/:.',archive:'|i~.:',gorge:'.:_/=',aurora:'.+*:=',roots:'.,|:;',
+  trophyhall:'.:=|',depthRoots:'.:;|=',depthFungi:'.:*+;',depthBones:'./:x|',depthGrubs:'.:~#=',
   kessel:'.:-[]',casino:'.:+=',slag:'.,:#=',heart:'.:=|*',cistern:'~:-|.',sluiceworks:'|~:=.',webwood:'.:*x%',ashenwatch:'.:=/#'
 };
 
@@ -168,6 +169,11 @@ export const landscapes={
     landmark:{x:0,y:-16,kind:'well',solid:0},rock:['#211825','#3e3044','#5b465d','#8a6981'],
     trails:[[[-14,0],[-7,.2],[-1,0],[6,.2],[14,0]]]
   }])),
+  trophyhall:{
+    sky:['#32273b','#201827','#10101b'],haze:'#c59871',ink:'#d9b795',weather:'mist',
+    relief:[],landmark:{x:0,y:-16,kind:'well',solid:0},rock:['#312735','#443747','#6e5763','#9a7c7d'],
+    trails:[[[0,7],[0,2],[0,-5]], [[-6,-3],[6,-3]]]
+  },
   casino:{
     sky:['#28213b','#21172b','#11121d'],haze:'#d078a8',ink:'#dfb3d8',weather:'mist',
     relief:[],landmark:{x:0,y:-17,kind:'well',solid:0},rock:['#251927','#44344d','#795e79','#b891a1'],

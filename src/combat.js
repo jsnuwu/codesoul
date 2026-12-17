@@ -1,6 +1,6 @@
 import { hurtDepthFoe, isDepthFoe, updateDepthFoe } from "./depth-combat.js";
 import { activeBarBuff, barDrinks } from "./casino.js";
-import { bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
+import { combatSupplies, bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { EyeFinale } from "./eye-finale.js";
@@ -280,6 +280,62 @@ export class Combat {
     this.game.audio.play('can',.43);
   }
 
+  availableArrows(){
+    const {profile}=this.game;
+    return profile.ammoType && profile.supplies[profile.ammoType]>0
+      ?profile.supplies[profile.ammoType]:profile.arrows;
+  }
+
+  useSupply(id){
+    const {game}=this,{profile,world}=game;
+    const item=combatSupplies[id];
+    if(!item || !game.active || game.ui.menuType || this.workshop || world.memory || world.passage || world.holePassage ||
+       game.attack || game.roll || this.usingItem || !profile.supplies[id] || item.ammo) return false;
+    if(id==='foxFood'){
+      if(!this.companion.give(30)){game.ui.notify('Der Kohlenfuchs muss verletzt und in Reichweite sein');return false;}
+    }else if(item.oil){
+      if(game.equipped().ranged || game.equipped()===weapons.fists){
+        game.ui.notify('Öle brauchen eine Nahkampfwaffe');return false;
+      }
+      this.weaponOil={weapon:profile.weapon,effect:item.oil,hits:6};
+    }else{
+      const {player}=game;
+      const direction=game.lockedTarget?.hp>0 && world.sameCombatSpace(game.lockedTarget)
+        ?facing(player,game.lockedTarget):game.aim;
+      const bomb=id==='firebomb';
+      this.projectiles.push({x:player.x,y:player.y,direction,region:game.area().id,
+        arrow:true,utility:id,speed:bomb?7.2:16,life:bomb?.69:.36,damage:bomb?42:23,color:bomb?'#ff8b49':'#e1dae4'});
+      game.audio.play('rush',.3);
+    }
+    profile.supplies[id]--;
+    game.saveProfile();
+    game.ui.notify(item.name+' benutzt');
+    return true;
+  }
+
+  applySupplyEffect(foe,effect,arrow=false){
+    if(!effect || !foe.hp || !this.game.world.sameCombatSpace(foe)) return;
+    if(effect==='frost') foe.frosted=Math.max(foe.frosted??0,foe.boss?1.15:2.55);
+    if(effect==='poison') foe.poison={ticks:3,until:this.game.time+.38};
+    if(effect==='fire') this.hurt(foe,arrow?15:12,'#ffa35c',undefined,undefined,0,false);
+    if(effect==='light'){
+      const undead=['skeleton','archer','shieldGuard','boneCrawler','reaper'].includes(foe.kind);
+      this.hurt(foe,undead?22:7,'#fff0ae',undefined,undefined,0,false);
+    }
+  }
+
+  burstSupplyBomb(shot){
+    const {game}=this;
+    game.audio.play('fireImpact');
+    this.bombBursts??=[];
+    this.bombBursts.push({x:shot.x,y:shot.y,age:0});
+    for(const foe of game.foes){
+      if(!foe.hp || foe.hop || distance(shot,foe)>1.75 || !game.world.sameCombatSpace(foe)) continue;
+      this.hurt(foe,shot.damage,shot.color);
+    }
+    this.resolveDefeated();
+  }
+
   strike(canHold=false) {
     const {game}=this;
     const unarmed=game.equipped()===weapons.fists;
@@ -291,7 +347,7 @@ export class Combat {
     const weapon=forgedWeapon(id,this.workshop?this.workshop.path:game.profile.forged[id],game.profile.weaponLevels?.[id]);
     if(!game.active || game.ui.menuType || game.world.passage || game.attack || game.roll || this.usingItem || this.riftCast || this.weaponCharge) return;
     if(weapon.ranged){
-      if(!this.workshop && game.profile.arrows<1){game.ui.notify('Keine Pfeile · Beim Händler nachfüllen');return;}
+      if(!this.workshop && this.availableArrows()<1){game.ui.notify('Keine Pfeile · Beim Händler nachfüllen');return;}
       if(canHold && game.stamina>=weapon.cost){
         this.weaponCharge={id,side,weapon,age:0,limit:.62,areaVisit:game.world.areaVisit};
         return;
@@ -792,6 +848,7 @@ export class Combat {
       foe.stagger=Math.max(0,foe.stagger-dt);
       return;
     }
+    if(foe.frosted>0){foe.frosted-=dt;dt*=foe.boss?.86:.63;}
     if(isDepthFoe(foe)){updateDepthFoe(combat,foe,dt);return;}
     if(isHuntBoss(foe)){updateHuntBoss(combat,foe,dt);return;}
     if(foe.boss && !foe.phaseTwo && foe.hp<=foe.maxHp*.5){
@@ -932,6 +989,7 @@ export class Combat {
           shot.life-=dt/steps;
           if(shot.life<=0 || world.blocked(shot.x,shot.y) || !world.sameCombatSpace(shot)){
             shot.life=0;
+            if(shot.utility==='firebomb' && world.sameCombatSpace(shot)) this.burstSupplyBomb(shot);
             break;
           }
           const targets=this.workshop?[this.workshop.dummy]:game.foes;
@@ -939,6 +997,7 @@ export class Combat {
             world.sameCombatSpace(foe) && distance(shot,foe)<(foe.boss?.64:.43));
           if(!target) continue;
           shot.life=0;
+          if(shot.utility==='firebomb'){this.burstSupplyBomb(shot);continue;}
           if(this.workshop){
             target.flash=.22;
             this.workshop.damage+=shot.damage;
@@ -946,6 +1005,7 @@ export class Combat {
           }else{
             const previousHP=target.hp;
             this.hurt(target,shot.damage,shot.color,undefined,undefined,.30);
+            this.applySupplyEffect(target,shot.element,true);
             if(target.hp<previousHP && !shot.summon) this.restoreManaFromHit();
             this.resolveDefeated();
           }
@@ -984,6 +1044,12 @@ export class Combat {
     }
     this.relicWaves=this.relicWaves.filter(wave=>wave.life>0);
     for(const foe of game.foes){
+      if(foe.poison?.until<=game.time && foe.hp>0 && world.sameCombatSpace(foe)){
+        this.hurt(foe,foe.boss?3:6,'#a8d078',undefined,undefined,0,false);
+        if(--foe.poison.ticks) foe.poison.until+=.45;
+        else foe.poison=null;
+        hit=true;
+      }
       const drain=foe.soulDrain;
       if(!drain || !foe.hp || drain.visit!==world.areaVisit || !world.sameCombatSpace(foe)) continue;
       drain.wait-=dt;
@@ -1039,8 +1105,14 @@ export class Combat {
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1)*
       (activeArmorSet(game.profile.armor)==='damage'?1.15:1)*(activeBarBuff(game)?.damage??1)*(game.whetstone?1.08:1));
     if(weapon.ranged){
-      if(!workshop && game.profile.arrows<1) return;
-      if(!workshop){game.profile.arrows--;game.saveProfile();}
+      if(!workshop && this.availableArrows()<1) return;
+      const ammo=workshop?null:game.profile.ammoType;
+      const element=ammo && game.profile.supplies[ammo]>0?combatSupplies[ammo].ammo:null;
+      if(!workshop){
+        if(element) game.profile.supplies[ammo]--;
+        else game.profile.arrows--;
+        game.saveProfile();
+      }
       const {player}=game;
       let direction=game.aim;
       if(game.lockedTarget?.hp>0 && game.world.sameCombatSpace(game.lockedTarget))
@@ -1055,7 +1127,7 @@ export class Combat {
       const power=weapon.shotPower??0;
       const speed=12+power*7;
       this.projectiles.push({x:player.x,y:player.y,direction,damage,speed,life:weapon.reach*(.75+.25*power)/speed,
-        color:weapon.color,region:game.area().id,arrow:true});
+        color:weapon.color,region:game.area().id,arrow:true,element});
       game.audio.play('rapierReady',.35);
       return;
     }
@@ -1063,6 +1135,7 @@ export class Combat {
     let hit=false;
     let quickCounter=false;
     const relicTargets=[];
+    const oil=!workshop && this.weaponOil?.weapon===this.swingWeapon?this.weaponOil:null;
     const poised=weapon.style==='rapier' && this.riposteTime>0;
     const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     const targets=workshop?[workshop.dummy]:game.foes;
@@ -1085,6 +1158,7 @@ export class Combat {
           workshop.damage+=total;
           workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
         }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        if(oil) this.applySupplyEffect(foe,oil.effect);
         if(weapon.relic) relicTargets.push(foe);
         quickCounter ||= puncture;
         hit=true;
@@ -1095,6 +1169,7 @@ export class Combat {
       this.resolveDefeated();
     }
     if(hit){
+      if(oil && --oil.hits===0) this.weaponOil=null;
       if(!workshop) this.restoreManaFromHit();
       if(quickCounter) game.attack=Math.max(0,game.attack-.065);
       if(heated){
@@ -1123,6 +1198,10 @@ export class Combat {
     const world = game.world;
     const ui = game.ui;
     const combat = this;
+    if(this.bombBursts){
+      for(const burst of this.bombBursts) burst.age+=dt;
+      this.bombBursts=this.bombBursts.filter(burst=>burst.age<.45);
+    }
     for(const death of combat.bossDeaths) death.age+=dt;
     combat.bossDeaths=combat.bossDeaths.filter(death=>death.age<death.duration);
     if(combat.eyeEncounter.death) combat.eyeEncounter.death.age=Math.min(3,combat.eyeEncounter.death.age+dt);

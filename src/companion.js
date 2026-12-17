@@ -62,8 +62,12 @@ export class CombatCompanion {
       actor.cooldown=Math.max(0,actor.cooldown-dt);
       const gap=distance(actor,player);
       if(gap>6 || !world.sameCombatSpace(actor)) Object.assign(actor,{x:player.x,y:player.y,elevation:player.elevation});
-      const foes=game.foes.filter(foe=>foe.hp>0 && foe.alert && !foe.hop && world.sameCombatSpace(foe) && distance(foe,player)<7);
-      const enemy=foes.sort((a,b)=>distance(a,actor)-distance(b,actor))[0];
+      let enemy, nearest=Infinity;
+      for(const foe of game.foes){
+        if(!foe.hp || !foe.alert || foe.hop || !world.sameCombatSpace(foe) || distance(foe,player)>=7) continue;
+        const range=distance(foe,actor);
+        if(range<nearest){enemy=foe;nearest=range;}
+      }
       const ranged=actor.summon==='wisp';
       const target=enemy??player,reach=enemy?(ranged?4.2:1.12):1.3;
       actor.turn=facing(actor,target);

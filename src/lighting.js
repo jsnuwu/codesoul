@@ -8,7 +8,10 @@ const sceneGrades={
   casino:['#e784b83e','#2215309e'],slag:['#fdb4863f','#2914208c'],heart:['#e1b5f435','#2116348e'],
   cistern:['#a8e7d235','#0a203d96'],sluiceworks:['#94d4df2e','#14223b9b'],
   ashenwatch:['#d4b58a36','#1e192968'],
-  webwood:['#9fd8c41c','#040508c4']
+  webwood:['#9fd8c41c','#040508c4'],
+  depthRoots:['#9d89bf23','#100d20a6'],depthFungi:['#77d2d448','#07151db8'],
+  depthBones:['#d4b68c26','#16101bb8'],depthGrubs:['#af74bf37','#140b20bb'],
+  trophyhall:['#efc89236','#1a12228c']
 };
 
 export class SceneLighting {

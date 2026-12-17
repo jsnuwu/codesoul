@@ -1,4 +1,4 @@
-import { wardrobeItems, armorDyes, slotPrices, areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout, materials, maxMana, weaponDismantleValue, weaponSaleValue } from "./data.js";
+import { combatSupplies, supplyStock, wardrobeItems, armorDyes, slotPrices, areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout, materials, maxMana, weaponDismantleValue, weaponSaleValue } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -10,7 +10,7 @@ export const defaultProfile = ()=>({
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
-  companionHp:companionMaxLife,summonLife:{wisp:58,boneHound:90},prints:[],coins:0,bankBalance:0,scratchPrize:null,fortuneHints:[],effectStrength:80,
+  companionHp:companionMaxLife,summonLife:{wisp:58,boneHound:90},prints:[],coins:0,bankBalance:0,supplies:supplyStock(),ammoType:null,scratchPrize:null,fortuneHints:[],effectStrength:80,
   delivery:'idle',forgeCores:0,forged:{},weaponLevels:{},materials:Object.fromEntries(Object.keys(materials).map(id=>[id,0])),mana:maxMana,arrows:0,mapNotes:{},pinnedHints:[],
   shrines:[],bossMemories:{},memoryTimes:{},ending:null,runTiming:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
@@ -111,6 +111,8 @@ function decodeProfile(stored){
           Number.isFinite(echo.x) && Number.isFinite(echo.y) &&
           (safeInt(echo.xp,0)>0 || safeInt(echo.coins,0,Number.MAX_SAFE_INTEGER)>0)
           ?{area:echo.area,x:echo.x,y:echo.y,xp:safeInt(echo.xp,0),coins:safeInt(echo.coins,0,Number.MAX_SAFE_INTEGER)}:null,
+        supplies:Object.fromEntries(Object.keys(combatSupplies).map(id=>[id,safeInt(saved.supplies?.[id],0,99)])),
+        ammoType:combatSupplies[saved.ammoType]?.ammo?saved.ammoType:null,
         bankBalance:safeInt(saved.bankBalance,0,Number.MAX_SAFE_INTEGER),
         scratchPrize:[0,20,45,280].includes(saved.scratchPrize)?saved.scratchPrize:null,
         fortuneHints:[...new Set((Array.isArray(saved.fortuneHints)?saved.fortuneHints:[])

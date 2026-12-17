@@ -4,7 +4,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { combatSupplies, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -106,7 +106,7 @@ export class GameInterface {
     ui.areaProgress.textContent=cleared?'Gesichert':'';
     ui.weaponText.style.color=weaponTiers[game.equipped().tier].color;
     const level=game.profile.weaponLevels?.[game.profile.weapon]??0;
-    ui.weaponText.textContent=game.equipped().name+(level?' +'+level:'')+(game.equipped().ranged?' · '+game.profile.arrows+' Pfeile':'')+(!game.combat.workshop && !game.equipped().ranged && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
+    ui.weaponText.textContent=game.equipped().name+(level?' +'+level:'')+(game.equipped().ranged?' · '+game.combat.availableArrows()+' Pfeile':'')+(!game.combat.workshop && !game.equipped().ranged && game.profile.offhand?' + '+weapons[game.profile.offhand].name:'');
     paintItemImage(ui.weaponImage,game.combat.workshop?.id??game.profile.weapon);
     paintItemImage(ui.potionImage,game.profile.potion);
     ui.potionText.textContent=potions[game.profile.potion].name+' ×'+game.profile.stock[game.profile.potion];
@@ -364,7 +364,7 @@ export class GameInterface {
       ['armor','Rüstung',profile.armorOwned.length],
       ['talismans','Talismane',profile.talismanOwned.length],
       ['wardrobe','Garderobe',profile.wardrobeOwned.length],
-      ['items','Vorrat',Object.keys(potions).filter(id=>profile.stock[id]>0).length],
+      ['items','Vorrat',Object.keys(potions).filter(id=>profile.stock[id]>0).length+Object.values(profile.supplies).filter(Boolean).length],
       ['prints','Funde',profile.prints.length]
     ];
     this.appendTabs(this.menuContent,tabs.map(([id,label,count])=>[id,label+' · '+count]),this.invTab,tab=>{
@@ -447,6 +447,32 @@ export class GameInterface {
       this.menuContent.append(preview);
       game.models.previewArmor(preview,profile.armor,.6);
       return;
+    }
+    if(invTab==='items'){
+      const supplies=document.createElement('details');
+      const heading=document.createElement('summary');
+      heading.textContent='Wurfwaffen, Öle und Munition';
+      supplies.append(heading);
+      if(profile.ammoType) supplies.append(this.menuButton('Normale Pfeile verwenden','',()=>{
+        profile.ammoType=null;
+        game.saveProfile();
+        this.showMenu('bag');
+      },{itemId:'arrows'}));
+      for(const [id,item] of Object.entries(combatSupplies)){
+        if(!profile.supplies[id]) continue;
+        const button=this.menuButton(item.name+' ×'+profile.supplies[id],item.detail,()=>{
+          if(item.ammo){
+            profile.ammoType=id;
+            game.saveProfile();
+            this.showMenu('bag');
+          }else{
+            this.showMenu('');
+            game.combat.useSupply(id);
+          }
+        },{itemId:id,selected:profile.ammoType===id});
+        supplies.append(button);
+      }
+      this.menuContent.append(supplies);
     }
     if(invTab==='prints'){
       const prints=document.createElement('div');
@@ -845,8 +871,8 @@ export class GameInterface {
       const cost=selling?world.resale(id):goods[id];
       const status=selling?cost+' Taler erhalten':
         !potions[id]&&owned?'Bereits im Gepäck':profile.weaponOverflow.includes(id)?'Bereits zurückgelegt':cost+' Taler';
-      return {id,name:id==='arrows'?'12 Pfeile':lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
-        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(weapons[id] && (profile.unlocked.length>=weaponCapacity(profile) || profile.weaponOverflow.includes(id))))};
+      return {id,name:id==='arrows'?'12 Pfeile':(combatSupplies[id]?.count>1?combatSupplies[id].count+' × ':'')+lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
+        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(combatSupplies[id] && profile.supplies[id]+combatSupplies[id].count>99) || Boolean(weapons[id] && (profile.unlocked.length>=weaponCapacity(profile) || profile.weaponOverflow.includes(id))))};
     });
     const trade=id=>{
       if(world.trade(merchant,id,selling)) queueMicrotask(()=>this.showMenu('merchant'));

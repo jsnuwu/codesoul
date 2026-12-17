@@ -123,6 +123,8 @@ export class Game {
     combat.usingItem=null;
     this.barBuff=null;
     this.whetstone=false;
+    combat.weaponOil=null;
+    combat.bombBursts=[];
     combat.smokeTime=0;
     combat.emptyCans=[];
     combat.sprintDelay=0;
@@ -211,7 +213,7 @@ export class Game {
   }
 
   frame(now) {
-    const dt = Math.min(.05, (now - this.previous) / 1000);
+    const dt = Math.max(0, Math.min(.05, (now - this.previous) / 1000));
     this.previous = now;
     this.step(dt);
     this.sceneRenderer.renderFrame(now, dt);

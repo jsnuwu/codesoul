@@ -196,7 +196,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   }
   const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:founderDanger;
   return {
-    ms,active:game.active,area:game.area().id,region:game.area().name,
+    ms,active:game.active,area:game.area().id,region:game.area().name,enteringDepth:Boolean(world.holePassage),
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
     player:{...playtestPoint(player),hp:playtestRound(player.hp),hpMax:game.maxLife(),stamina:playtestRound(game.stamina),
       staminaMax:game.maxEnergy(),mana:playtestRound(game.mana),aim:playtestRound(game.aim),recovery:playtestRound(Math.max(game.attack,game.roll)),
@@ -205,7 +205,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       shield:Boolean(game.equipped().block)},
     armor:{...profile.armor},wardrobe:{...profile.wardrobe},wardrobeOwned:[...profile.wardrobeOwned],armorOwned:[...profile.armorOwned],upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
     estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
-    coins:profile.coins,bankBalance:profile.bankBalance,materials:{...profile.materials},arrows:profile.arrows,weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
+    coins:profile.coins,bankBalance:profile.bankBalance,materials:{...profile.materials},arrows:game.combat.availableArrows(),weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     shrine:{...target(game.area().shrine),active:profile.shrines.includes(game.area().id),
       checkpoint:profile.checkpoint===game.area().id},

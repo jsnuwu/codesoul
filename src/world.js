@@ -1,4 +1,4 @@
-import { depthLift, meadowHole, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { trophyHallBounds, combatSupplies, depthLift, meadowHole, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -774,6 +774,7 @@ export class World {
     else if(talismans[id]) profile.talismanOwned.push(id);
     else if(potions[id]){profile.stock[id]+=count;limitPotionStock(profile);}
     else if(Object.hasOwn(materials,id)) profile.materials[id]+=count;
+    else if(combatSupplies[id]) profile.supplies[id]=Math.min(99,profile.supplies[id]+count);
     else if(id==='arrows') profile.arrows=Math.min(999,profile.arrows+count);
     else if(id==='sigil') profile.points+=count;
     else if(id==='coins') this.credit(count);
@@ -857,10 +858,10 @@ export class World {
       const goods=this.shopGoods(merchant);
       if(!goods || !Object.hasOwn(goods,id)) return false;
       const price=goods[id];
-      if(game.profile.coins<price || (potions[id]?game.profile.stock[id]>=potionLimit(game.profile.armor):this.ownedCount(id)) ||
+      if(game.profile.coins<price || combatSupplies[id] && game.profile.supplies[id]+combatSupplies[id].count>99 || (potions[id]?game.profile.stock[id]>=potionLimit(game.profile.armor):this.ownedCount(id)) ||
          weapons[id] && (game.profile.unlocked.length>=weaponCapacity(game.profile) || game.profile.weaponOverflow.includes(id))) return false;
       game.profile.coins-=price;
-      game.ui.revealLoot(this.grantItem(id,id==='arrows'?12:1));
+      game.ui.revealLoot(this.grantItem(id,id==='arrows'?12:combatSupplies[id]?.count??1));
       game.ui.notify(lootItemName(id)+' gekauft');
     }
     game.audio.play('loot');
@@ -1051,6 +1052,7 @@ export class World {
     sceneRenderer.cameraLift=game.player.elevation*sceneRenderer.reveal();
     game.particles=[];
     combat.projectiles=[];
+    combat.bombBursts=[];
     combat.resetRelics();
     combat.emptyCans=[];
     combat.pulseWave=combat.riftCast=combat.riftWake=null;
@@ -1380,6 +1382,10 @@ export class World {
     const area=game.area();
     if(game.combat?.eyeFinale?.covers()) return this.arenaWall(x,y);
     if(this.arenaWall(x,y)) return true;
+    if(area.id==='trophyhall'){
+      const {west,east,north,south}=trophyHallBounds;
+      if(x<west+.18 || x>east-.18 || y<north+.18 || y>south-.16) return true;
+    }
     if(area.venue){
       const hall=casinoHall;
       if((x<hall.west+.15 || x>hall.east-.15 || y<hall.north+.2 || y>hall.south-.1) && !(Math.abs(x-hall.doorX)<hall.door && y>=hall.south-.1 && y<hall.south+1.6))

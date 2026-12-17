@@ -254,10 +254,23 @@ export const talismans={
   fogknot:{name:'Nebelknoten',effect:'Eine präzise Rolle gibt 11 AP zurück.'},
   emberband:{name:'Glutband',effect:'Fängst du einen Treffer mit Steinhaut ab, verstärkt das deinen nächsten Hammerhieb. Hält 5 Sekunden.'}
 };
+export const combatSupplies={
+  throwingknife:{name:'Wurfmesser',price:18,count:3,detail:'Ein schneller Wurf verursacht 23 Schaden.',throwing:true},
+  firebomb:{name:'Brandbombe',price:42,count:1,detail:'Explosion mit 42 Schaden im Umkreis von 1,75 m.',throwing:true},
+  oilPoison:{name:'Giftöl',price:35,count:1,detail:'Sechs Treffer vergiften das Ziel kurz.',oil:'poison'},
+  oilFrost:{name:'Frostöl',price:38,count:1,detail:'Sechs Treffer verlangsamen das Ziel.',oil:'frost'},
+  oilFire:{name:'Feueröl',price:42,count:1,detail:'Sechs Treffer verursachen 12 zusätzlichen Feuerschaden.',oil:'fire'},
+  oilLight:{name:'Lichtöl',price:48,count:1,detail:'Sechs Treffer verursachen mehr Schaden an Untoten.',oil:'light'},
+  fireArrow:{name:'Feuerpfeile',price:30,count:6,detail:'Treffer verursachen zusätzlichen Feuerschaden.',ammo:'fire'},
+  frostArrow:{name:'Frostpfeile',price:32,count:6,detail:'Treffer verlangsamen Gegner.',ammo:'frost'},
+  foxFood:{name:'Kohlenfuchsfutter',price:22,count:2,detail:'Stellt 30 LP beim Kohlenfuchs wieder her.'}
+};
+export const supplyStock=()=>Object.fromEntries(Object.keys(combatSupplies).map(id=>[id,0]));
 export const shopCatalog={
   smith:{watchrapier:24,watchhammer:28,kesselrapier:46,rivethammer:58,watchshield:39,ashbow:48,ironbow:105,glasssabre:113,citycoat:72,focus:18,mana:24,arrows:12,shards:9,emberstone:25,starsteel:45,
     ...Object.fromEntries(Object.entries(gradedWeapons).filter(([,weapon])=>weapon.grade===1).map(([id,{price}])=>[id,price]))},
-  outfitter:{heal:22,focus:15,mana:25,arrows:13,reedhood:37,woven:42,spear:56}
+  outfitter:{heal:22,focus:15,mana:25,arrows:13,reedhood:37,woven:42,spear:56,
+    ...Object.fromEntries(Object.entries(combatSupplies).map(([id,item])=>[id,item.price]))}
 };
 
 export const bossWeaponLoot={
@@ -312,7 +325,7 @@ export const abilitySpecs = {
 export const potions = {heal:{name:'Heiltrank',restore:'45 LP',amount:45,duration:1.05,commit:.57},focus:{name:'Ausdauertrank',restore:'60 AP',amount:60,duration:.89,commit:.61},mana:{name:'Manatrank',restore:'40 Mana',amount:40,duration:.95,commit:.57}};
 
 export function lootItemName(id){
-  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id]||talismans[id])?.name||
+  return (weapons[id]||armorItems[id]||potions[id]||keepsakes[id]||talismans[id]||combatSupplies[id])?.name||
     ({...materials,arrows:'Pfeile',coins:'Taler',sigil:'Talentpunkt',echo:'XP-Echo',forgecore:'Bosskern',shipment:'Maras Lieferung'}[id]??'Fundstück');
 }
 
@@ -348,6 +361,14 @@ export const mistBridge = {
   discovery:'gorge-mistbridge'
 };
 
+export const trophyHallBounds={west:-8,east:8,north:-7,south:7};
+const trophies=[
+  ['ford-raider','helm','Helm des Furtplünderers'],['archive-keeper','mask','Maske der Schilfwache'],
+  ['root-watcher','horn','Horn des Wurzelwächters'],['founder','bell','Glocke des Glockengießers'],
+  ['sluice-warden','fang','Zahn der Seeschlange'],['frostwing','fang','Reifschwinges Fangzahn'],
+  ['reaper','crown','Krone des Todes'],['eye-keeper','eye','Auge des Hüters'],
+  ['grub-mother','mask','Panzer der Madenmutter']
+];
 export const undergroundRegions=['depthRoots','depthFungi','depthBones','depthGrubs'];
 export const meadowHole={id:'meadow-hole',name:'Loch',x:-8.05,y:-7.9,hole:'fall'};
 export const depthLift={id:'depth-lift',name:'Wurzelaufzug',x:10.55,y:7.3,hole:'up',requiresBoss:'grub-mother'};
@@ -650,7 +671,14 @@ export const areas = [
   ]),
   depthArea('depthGrubs','Madenhort',3,[
     {...depthFoe('grubMother',5.2,.4,595,42,1.65),boss:true,bossId:'grub-mother',name:'Die Madenmutter',sideBoss:true}
-  ],[depthLift])
+  ],[depthLift]),
+  {id:'trophyhall',name:'Trophäenzimmer',safe:true,underground:true,side:true,
+    entry:{x:0,y:5.7},shrine:{x:-5.5,y:4.7},
+    sites:trophies.map(([boss,trophy,name],i)=>({
+      id:'trophy-'+boss,name,trophy,requiresBoss:boss,x:(i%5-2)*2.65,y:i<5?-4.6:-.85,
+      text:'Errungen im Kampf gegen '+['den Furtplünderer','die Schilfwache','den Wurzelwächter',
+        'den Glockengießer','die Seeschlange','Reifschwinge','den Tod','den Hüter des Auges','die Madenmutter'][i]+'.'
+    })),treasure:[],encounter:[]}
 ];
 
 export const bossIndex=Object.fromEntries([
@@ -735,6 +763,8 @@ connect('webwood',['east',1.1],'sanctum',['west',.55]);
 connect('sanctum',['east',-8.8,{x:11.5,y:-8.8,finalGate:true,gate:'Treppe zur Herzkammer',label:'Zur Herzkammer'}],
   'heart',['west',8.4,{x:-11.5,y:8.4,finalGate:true,label:'Zurück zum Schrein des Auges'}]);
 connect('kessel',['south',-8.6,{door:true,label:'Casino'}],'casino',['south',0,{x:0,y:12.3,door:true,label:'Nach Kesselstadt'}]);
+connect('kessel',['north',-5.8,{y:-9,door:true,label:'Trophäenzimmer'}],
+  'trophyhall',['south',0,{y:trophyHallBounds.south-.25,door:true,label:'Zurück nach Kesselstadt'}]);
 for(let i=1;i<undergroundRegions.length;i++)
   connect(undergroundRegions[i-1],['east',0],undergroundRegions[i],['west',0]);
 for(const [branch,cityGate,branchGate,id,boss] of [

@@ -60,6 +60,18 @@ Jede Bestellung ersetzt den aktiven Bar-Effekt. Ein Effekt endet beim Tod oder b
 | Schmiede · Färben | 100 Taler | Bronze, Silber, Gold, Violett, Rot oder Schwarz. |
 | Hutmacher und Schneider | Je 150 / 400 / 900 Taler | Je drei rein optische Stücke. |
 
+### Kampfbedarf bei Mara
+
+| Artikel | Taler | Menge |
+| --- | ---: | ---: |
+| Wurfmesser | 18 | 3 |
+| Brandbombe | 42 | 1 |
+| Giftöl / Frostöl / Feueröl / Lichtöl | 35 / 38 / 42 / 48 | je 1 für sechs Treffer |
+| Feuerpfeile / Frostpfeile | 30 / 32 | je 6 |
+| Kohlenfuchsfutter | 22 | 2 |
+
+Das Trophäenzimmer ist kostenlos. Die ausgestellten Stücke werden durch Boss-Siege freigeschaltet.
+
 ## Schmied
 
 Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht mit +10 etwa 65 Grundschaden. Wucht erhöht den Haltungsschaden. Leichtbau verkürzt die Erholung. Die Wellen- und Blitzrune stehen gewöhnlichen Nahkampfwaffen offen und kosten je eine Rune und 28 Taler.
