@@ -12,12 +12,29 @@ const moves={
 
 export const isDepthFoe=foe=>Object.hasOwn(moves,foe.kind);
 
+function safeLanding(world,from,point){
+  const room=world.arena();
+  if(world.blocked(point.x,point.y)) return false;
+  return !room || !world.insideArena(from,room) || world.insideArena(point,room,.45);
+}
+
+function splitPoint(world,foe,angle,side){
+  for(const reach of [1.13,.8,.5,.25]) for(const bend of [0,.6,-.6,1.2,-1.2]){
+    const a=angle+bend;
+    const point={x:foe.x+Math.cos(a)*side*reach,y:foe.y+Math.sin(a)*side*reach};
+    if(safeLanding(world,foe,point)) return point;
+  }
+  const room=world.arena();
+  if(!room) return {x:foe.x,y:foe.y};
+  const [west,north,east,south]=room.bounds;
+  return {x:clamp(foe.x,west+.6,east-.6),y:clamp(foe.y,north+.6,south-.6)};
+}
+
 function splitMother(combat,foe){
   const {game}=combat,{world}=game;
   const hp=Math.ceil(foe.hp/2),angle=facing(foe,game.player)+Math.PI/2;
   for(const side of [-1,1]){
-    const x=foe.x+Math.cos(angle)*side*1.13,y=foe.y+Math.sin(angle)*side*1.13;
-    const point=world.blocked(x,y)?foe:{x,y};
+    const point=splitPoint(world,foe,angle,side);
     game.foes.push({...foe,x:point.x,y:point.y,hp,maxHp:hp,rewardHp:foe.rewardHp*.5,half:true,tearTime:0,
       speed:foe.speed*1.6,recovery:side<0?.35:.85,intent:null,hop:0,turn:facing(foe,game.player)});
   }
@@ -34,7 +51,7 @@ function spitMaggots(combat,foe,intent){
     const angle=(i-1)*1.8;
     const x=clamp(intent.x+Math.cos(angle)*(1+i*.36),-12,12);
     const y=clamp(intent.y+Math.sin(angle)*(1+i*.36),-12,12);
-    const landing=world.blocked(x,y)?{x:intent.x,y:intent.y}:{x,y};
+    const landing=safeLanding(world,foe,{x,y})?{x,y}:safeLanding(world,foe,intent)?{x:intent.x,y:intent.y}:{x:foe.x,y:foe.y};
     const maggot=world.spawnFoe({kind:'maggot',x:foe.x,y:foe.y,hp:39,damage:16,speed:2.7},.3);
     maggot.air={x:foe.x,y:foe.y,landing,age:0};
     maggot.hop=1;

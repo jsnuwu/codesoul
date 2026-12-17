@@ -324,13 +324,23 @@ export class Combat {
     }
   }
 
+  openLine(from,to){
+    const {world}=this.game;
+    const steps=Math.max(1,Math.ceil(distance(from,to)/.15));
+    for(let i=1;i<steps;i++){
+      const t=i/steps;
+      if(world.blocked(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t)) return false;
+    }
+    return true;
+  }
+
   burstSupplyBomb(shot){
     const {game}=this;
     game.audio.play('fireImpact');
     this.bombBursts??=[];
     this.bombBursts.push({x:shot.x,y:shot.y,age:0});
     for(const foe of game.foes){
-      if(!foe.hp || foe.hop || distance(shot,foe)>1.75 || !game.world.sameCombatSpace(foe)) continue;
+      if(!foe.hp || foe.hop || distance(shot,foe)>1.75 || !game.world.sameCombatSpace(foe) || !this.openLine(shot,foe)) continue;
       this.hurt(foe,shot.damage,shot.color);
     }
     this.resolveDefeated();
@@ -988,6 +998,7 @@ export class Combat {
           shot.y+=dy/steps;
           shot.life-=dt/steps;
           if(shot.life<=0 || world.blocked(shot.x,shot.y) || !world.sameCombatSpace(shot)){
+            if(world.blocked(shot.x,shot.y)){shot.x-=dx/steps;shot.y-=dy/steps;}
             shot.life=0;
             if(shot.utility==='firebomb' && world.sameCombatSpace(shot)) this.burstSupplyBomb(shot);
             break;

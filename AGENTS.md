@@ -57,8 +57,9 @@ Der neue Gebietsaufbau.
 
 ### Bestätigte Fehler aus dem Browser-Test (17.12.)
 
-- Madenmutter: Beim Teilen kann eine Hälfte außerhalb der geschlossenen Arena landen. Spawnpunkte der Hälften auf die begehbare Arena begrenzen.
-- Brandbomben verursachen durch manche Stadtmauern hindurch Schaden. Explosion nur mit Sichtlinie bzw. nicht durch Wände wirken lassen.
+- Behoben, im Browser noch einmal gegenprüfen:
+  - Madenmutter-Hälften und gespuckte Maden landen nur noch innerhalb der Arena (`splitPoint` und `safeLanding` in depth-combat.js).
+  - Brandbomben explodieren vor der Wand statt darin und treffen nur Gegner mit freier Linie (`openLine` in combat.js).
 - Der Lauf wurde wegen des Nutzungslimits abgebrochen. Die regulären Spielläufe danach erneut starten.
 
 ### Bosszeiten und vollständiger Playtest
