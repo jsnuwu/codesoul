@@ -311,7 +311,7 @@ export const endings={
   release:{name:'Die erste dunkle Nacht',duration:2.90,action:'Das Restlicht freigeben',
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
-export const courierCaptain={x:7.85,y:-8.05,hp:187,damage:20,speed:2.55,kind:'stalker',
+export const courierCaptain={x:11.2,y:-11.0,hp:187,damage:20,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
 export const rollDuration = .46;
@@ -474,7 +474,7 @@ export const areas = [
     ]},
   {id:'gorge',name:'Nebelklamm',optional:true,frontier:true,
     entry:{x:-mapLimit+1.35,y:-3.4},shrine:{x:-8.7,y:-1.9},sites:[
-      {id:reaperGrave,name:'Grab des Todes',x:5.65,y:2.40,relicSite:'grave',text:'Der Tod erhebt sich.'},
+      {id:reaperGrave,name:'Grab des Todes',x:4.05,y:2.40,relicSite:'grave',text:'Der Tod erhebt sich.'},
       {id:'gorge-low',name:'Signalstein am Ufer',x:-5.5,y:5.7,signal:true,
         text:'Signal aktiviert.'},
       {id:'gorge-high',name:'Signalstein am Basaltbogen',x:6.25,y:-7.9,signal:true,
@@ -492,7 +492,7 @@ export const areas = [
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
       {id:'silver-sword',x:-7.1,y:-8.0,loot:{coins:24,shards:3}}
     ],encounter:[
-      {x:10.55,y:4.14,hp:864,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
+      {x:9.6,y:5.2,hp:864,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
         name:'Der Tod',requiresDiscovery:reaperGrave},
       {x:-6.8,y:.9,hp:61,damage:12,speed:2.55,kind:'stalker',group:'gorge-bank',role:'ambusher'},
       {x:-3.5,y:5.2,hp:66,damage:14,speed:1.75,kind:'wisp',group:'gorge-bank',role:'watcher'},
@@ -537,9 +537,9 @@ export const areas = [
     ],encounter:[
       {x:-3.0,y:-4.2,hp:53,damage:12,speed:2.03,kind:'wisp'},
       {x:-4.85,y:1.6,hp:65,damage:13,speed:1.72,kind:'spider'},
-      {x:3.65,y:4.55,hp:106,damage:20,speed:1.61,kind:'beetle'},
+      {x:1.4,y:4.4,hp:106,damage:20,speed:1.61,kind:'beetle'},
       {x:5.9,y:6.7,hp:72,damage:15,speed:2.73,kind:'stalker'},
-      {x:6.5,y:8.65,hp:468,damage:34,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
+      {x:8.6,y:8.2,hp:468,damage:34,speed:2.19,kind:'rootwarden',boss:true,bossId:'root-watcher',name:'Der Wurzelwächter'},
       {x:-2.55,y:.10,hp:35,damage:8,speed:2.58,kind:'mite'},
       {x:4.25,y:6.8,hp:44,damage:10,speed:2.45,kind:'newt'}
     ]},
@@ -716,12 +716,12 @@ export const actTwoWins=defeated=>actTwoBosses.filter(id=>defeated.includes(id))
 
 export const bossRooms={
   depthGrubs:{boss:'grub-mother',name:'Madenhort',bounds:[-1.6,-7.2,12.6,6.1],side:'west',gate:0,ink:'#bb8bc5'},
-  ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
+  ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-13.60,13.60,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
   heart:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
   archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[2.85,1.30,12.85,11.85],side:'west',gate:6.3,ink:'#a7c7b1'},
-  gorge:{boss:'reaper',name:'Hof der Gebeine',bounds:[7.2,-.25,13.7,7.6],side:'west',gate:2.40,ink:'#b489d4'},
+  gorge:{boss:'reaper',name:'Hof der Gebeine',bounds:[4.75,-2.30,13.75,11.20],side:'west',gate:2.40,ink:'#b489d4'},
   aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[.55,-6.45,13.50,6.85],side:'west',gate:.73,ink:'#b7e7ed'},
-  roots:{boss:'root-watcher',name:'Wurzelkammer',bounds:[2.65,5.11,11.23,11.52],side:'west',gate:8.29,ink:'#d7bd85'},
+  roots:{boss:'root-watcher',name:'Wurzelkammer',bounds:[3.00,2.60,13.75,13.75],side:'west',gate:8.29,ink:'#d7bd85'},
   slag:{boss:'founder',name:'Glockengießerei',bounds:[.62,-5.75,11.70,4.85],side:'west',gate:.33,ink:'#ecbd8d'},
   sluiceworks:{boss:'sluice-warden',name:'Schleusenhalle',bounds:[-6.82,-9.41,6.82,6.43],side:'south',gate:0,ink:'#a0ded5'}
 };
