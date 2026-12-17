@@ -6,12 +6,15 @@ Empfohlen: großes Modell, Aufwand normal. Zuerst das Modell mit Vorschaubild, d
 
 - Gebiet `webwood` (Spinnenhain). Eingang im Westen von Kesselstadt (y 1.1), Ausgang im Osten zum Schrein des Auges (y 1.1).
 - Keine Arena, freier Kampf über `openFight` wie Furtplünderer und Madenmutter.
-- **Auftritt:** Sobald der Spieler zum ersten Mal die Osthälfte erreicht (etwa x > 4 auf dem Weg zum Ausgang), fällt sie von oben herab. Sie landet einige Felder vor ihm in Richtung Ausgang, also zwischen Spieler und Ende der Karte.
-  - Vorher wächst kurz ein dunkler Schatten am Boden als Warnung. Der Zettel im Gebiet sagt schon „Schau nach oben“.
-  - Sie seilt sich an einem Faden ab und landet mit Staub, Beben und Schrei. Danach kommen Ankündigung und Musik.
-  - Etwa 1 s unverwundbar.
+- **Auftritt: Sie baut sich aus Spinnen zusammen.** Sobald der Spieler zum ersten Mal die Osthälfte erreicht (etwa x > 4 auf dem Weg zum Ausgang), passiert Folgendes:
+  - Aus allen Ecken, Rändern, Büschen und Netzen strömen hunderte winzige schwarze Spinnen (als günstige Partikel, nicht als einzelne Gegner) auf einen Fleck einige Felder vor dem Spieler, in Richtung Ausgang.
+  - Dort türmen sie sich zu einem wimmelnden Haufen. Aus dem Haufen formen sich erst die Beine, dann der Körper, bis die Spinnenkönigin fertig dasteht. Die letzten kleinen Spinnen verschwinden in ihrem Körper.
+  - Dauer etwa 2,5–3 s. Danach Schrei, Ankündigung, Musik. Während des Aufbaus unverwundbar.
+- **Bei Treffern** spritzen jedes Mal ein paar winzige schwarze Spinnen aus der Trefferstelle und krabbeln davon bzw. lösen sich auf. Das ist reine Optik, sie greifen nicht an.
+  - Bei abgehackten Beinen gibt es einen größeren Schwall.
+  - Das passt zum Ende, wenn der Körper platzt und die angreifenden kleinen Spinnen herauskommen.
 - Vorschlag: Der Ostausgang zum Schrein bleibt zu, solange sie lebt, so wie beim Furtplünderer.
-- Nach einem Tod wartet sie wieder oben und fällt beim nächsten Annähern erneut. Der Auftritt ist dann kurz.
+- Nach einem Tod setzt sie sich beim nächsten Annähern erneut zusammen. Der Auftritt ist dann kurz, unter 1 s.
 
 ## Kampf in drei Stufen
 
@@ -36,7 +39,7 @@ Empfohlen: großes Modell, Aufwand normal. Zuerst das Modell mit Vorschaubild, d
 
 ## Daran denken
 
-- Modell: auf `creepySpider` und `spiderLair` in `src/foe-art.js` aufbauen, aber eigenes, viel größeres Modell mit einzeln abtrennbaren Beinen, abgehackten Beinen am Boden, Körper-ohne-Beine-Zustand und Platz-Animation. Vorschaubild nach `docs/vorschau/spinnenkoenigin.png`.
+- Modell: auf `creepySpider` und `spiderLair` in `src/foe-art.js` aufbauen, aber eigenes, viel größeres Modell mit einzeln abtrennbaren Beinen, abgehackten Beinen am Boden, Körper-ohne-Beine-Zustand und Platz-Animation, dazu die Schwarm-Partikel für Aufbau und Treffer. Die Partikel als einfache Punkte mit Beinchen zeichnen, gebündelt gezeichnet und am Handy begrenzt. Vorschaubild nach `docs/vorschau/spinnenkoenigin.png`.
 - Die kleinen Spinnen: vorhandene Hainspinnen in klein (`small`) verwenden.
 - Werte, Beute und Zielzeit in `BALANCING.md`. Die Beute ist noch offen, also etwas Passendes vorschlagen, zum Beispiel aus Spinnenseide.
 - Den bisherigen „big“-Spinnengegner im Hain behalten oder entfernen, falls er mit dem Boss verwechselt wird.
@@ -46,4 +49,4 @@ Empfohlen: großes Modell, Aufwand normal. Zuerst das Modell mit Vorschaubild, d
 
 ## Fertig, wenn
 
-Sie im Hain von oben fällt, Beine einzeln abfallen und liegen bleiben, der Körper geknackt wird, viele kleine Spinnen herausplatzen und der Agent den Kampf schafft.
+sie sich im Hain aus einem Schwarm kleiner Spinnen zusammensetzt, bei Treffern kleine Spinnen wegspritzen, Beine einzeln abfallen und liegen bleiben, der Körper geknackt wird, viele kleine Spinnen herausplatzen und der Agent den Kampf schafft.
