@@ -112,7 +112,9 @@ try {
         if (deaths > maxDeaths) break;
         await page.click('#result .primary');
         state = await page.advance(50);
-        plan = createPlaytestPlan({ ...planning, survey: plan.survey });
+        plan = createPlaytestPlan({ ...planning, survey: plan.survey, retries: deaths });
+        if(values.style==='speedrun' && deaths===1)
+          log('strategy', { strategy: 'Vor dem nächsten Versuch Ausrüstung und Rastplätze sichern' });
         continue;
       }
       if (values.model && turn % 24 === 0 && modelRequests < 3) {
@@ -162,15 +164,15 @@ try {
         log(type, effect);
       }
       if (!previous.shrine.active && state.shrine.active && previous.area === state.area) shrineEvent ||= event.id;
-      progression[previous.region] = progressionSample(previous);
       if (previous.area !== state.area) {
+        progression[previous.region] ??= progressionSample(previous);
         explored.add(state.area);
         travelEvent ||= event.id;
         log('region', { from: previous.area, to: state.area, screenshot: await screenshot(page, state.area + '.png') });
       }
       if (state.ending && state.menu === 'epilogue') break;
     }
-    progression[state.region] = progressionSample(state);
+    progression[state.region] ??= progressionSample(state);
     const stuck = events.filter(event => event.type === 'stuck');
     for (const [region, entries] of Object.entries(Object.groupBy(stuck, event => event.region)))
       observations.push({ title: 'Hänger in ' + region,
@@ -234,7 +236,7 @@ function balancingSection({ balancing: { areaTime, areaDeaths, fights, progressi
     'Ende erreicht: ' + (ending ?? 'nein') + ' · Heiltränke getrunken: ' + potions, '',
     '| Gebiet | Spielzeit | Tode |', '|---|---:|---:|',
     ...areas.map(([area, ms]) => '| ' + area + ' | ' + seconds(ms) + ' | ' + (areaDeaths[area] ?? 0) + ' |'), '',
-    'Waffenstand beim letzten Besuch. Die Trefferzahl schätzt saubere Grundangriffe ohne Konter, Rüstungsschutz und Waffeneffekt.', '',
+    'Waffenstand beim ersten Verlassen des Gebiets. Die Trefferzahl schätzt saubere Grundangriffe ohne Konter, Rüstungsschutz und Waffeneffekt.', '',
     '| Gebiet | Waffe | Stufe / Aufwertung | Grundschaden | Waffen | Taler | Treffer normal | Treffer Elite |',
     '|---|---|---:|---:|---:|---:|---:|---:|',
     ...Object.entries(progression).map(([area, sample]) => '| ' + area + ' | ' + sample.weapon + ' | ' +

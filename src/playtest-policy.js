@@ -16,13 +16,16 @@ export const playtestStyles={
 export const playtestEndings=['share','release'];
 export const playtestModes=['campaign','explore'];
 
-export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey}={}){
+export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey,retries=0}={}){
   if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
   if(!playtestModes.includes(mode)) throw new Error('Unbekannter Testmodus: '+mode);
+  const tuning=style==='speedrun' && retries>0
+    ?{...playtestStyles.speedrun,rush:false,rest:.68}
+    :playtestStyles[style];
   return {mode,survey:survey??{seen:new Set(),attempted:new Set(),spent:new Map()},visits:new Map(),attempts:new Map(),goal:null,focus:0,
     spent:new Map(),progress:'',stuck:new Set(),events:[],
-    style,ending,tuning:playtestStyles[style]};
+    style,ending,tuning};
 }
 
 function playtestMove(state,target,plan,name,{keys=[],ms=170,precise=false}={}){
@@ -130,7 +133,7 @@ function playtestCombat(state,plan,nearest,threat){
      player.mana>=abilitySpecs.ward.cost && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
   if(talents.includes('rift') && abilities.rift===0 && player.mana>=abilitySpecs.rift.cost && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
      (nearest.boss || state.foes.filter(foe=>foe.ready).length>=2))
-    return playtestPress('Glutriss bis zum Auslösen halten',['3'],610);
+    return playtestPress('Glutriss bis zum Auslösen halten',['3'],Math.ceil(abilitySpecs.rift.charge*1000)+35);
   if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=abilitySpecs.pulse.cost && gap<2.6 &&
      state.foes.filter(foe=>playtestDistance(foe,player)<2.6).length>1)
     return playtestPress('Mehrere Gegner mit Runenstoß treffen',['1']);
@@ -307,7 +310,8 @@ export function chooseAction(state,plan,strategy='weiter'){
   }
   essential.sort((a,b)=>playtestDistance(player,a)-playtestDistance(player,b));
   const nearbySupplies=chests.filter(chest=>chest.id===state.nearby.chest ||
-    (state.stock.heal<2 && playtestDistance(player,chest)<3.2));
+    (state.stock.heal<2 && playtestDistance(player,chest)<3.2) ||
+    (state.defeated.length===0 && state.weapon.grade===1 && playtestDistance(player,chest)<4.4));
   const optional=(tuning.rush?nearbySupplies:[...chests,...sites.filter(site=>!site.known &&
     !essential.some(goal=>goal.id===site.id) && !site.casino && !site.finale && !site.quest && !site.blocked)])
     .filter(point=>plan.mode==='explore' || destination===state.area || playtestDistance(player,point)<4.4)

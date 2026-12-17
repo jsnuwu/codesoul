@@ -3,7 +3,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { materials, weaponSlots, weaponFamily, weaponDamage, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { materials, weaponSlots, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -434,7 +434,7 @@ export class GameInterface {
     const worn=id=>Object.values(profile.armor).includes(id)||profile.talisman===id;
     const order=id=>id===profile.weapon?3:id===profile.offhand?2:worn(id)?1:0;
     ids.sort((a,b)=>invTab==='weapons'?
-      weaponFamily(a).localeCompare(weaponFamily(b),'de') || weapons[b].tier-weapons[a].tier ||
+      weaponFamily(a).localeCompare(weaponFamily(b),'de') || weaponGrade(b)-weaponGrade(a) ||
       (profile.weaponLevels[b]??0)-(profile.weaponLevels[a]??0) || lootItemName(a).localeCompare(lootItemName(b),'de'):
       order(b)-order(a) || (armorItems[b]?.guard??0)-(armorItems[a]?.guard??0) || lootItemName(a).localeCompare(lootItemName(b),'de'));
     if(!ids.length){
