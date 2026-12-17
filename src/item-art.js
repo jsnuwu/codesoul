@@ -1,3 +1,4 @@
+import { drawShopIcon, shopIconIds } from "./shop-art.js";
 import { armorItems, keepsakes, talents, weapons } from "./data.js";
 import { weaponGeometry } from './weapon-models.js';
 
@@ -12,6 +13,12 @@ export function paintItemImage(image,id) {
 }
 
 function drawItemImage(id){
+  if(shopIconIds.includes(id)){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=96;
+    drawShopIcon(canvas.getContext('2d'),48,48,92,id);
+    return canvas.toDataURL();
+  }
   if(id==='foundryprint') return drawFoundryPrint();
   if(id==='namesprint' || id==='valveprint') return drawDiscoveryPrint(id);
   if(keepsakes[id]) return drawRootPrint();

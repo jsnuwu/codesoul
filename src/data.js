@@ -80,6 +80,14 @@ export const weaponSlots=12;
 export const slotPrices=[150,240,360,540,800,1100];
 export const weaponCapacity=profile=>weaponSlots+(profile.extraWeaponSlots??0);
 export const respecPrice=profile=>200+90*(profile.respecs??0);
+export const wardrobeItems={
+  feather:{slot:'hat',name:'Federhut',icon:'hatFeather',price:150},
+  wizard:{slot:'hat',name:'Zauberhut',icon:'hatWizard',price:400},
+  tricorn:{slot:'hat',name:'Dreispitz',icon:'hatTricorn',price:900},
+  wanderer:{slot:'cape',name:'Wanderumhang',icon:'capeWanderer',price:150},
+  royal:{slot:'cape',name:'Königsumhang',icon:'capeRoyal',price:400},
+  starry:{slot:'cape',name:'Sternenumhang',icon:'capeStarry',price:900}
+};
 export const smithServices={whetstone:55,dye:100};
 export const armorDyes={
   bronze:{name:'Bronze',colors:['#b68b65','#795941']},
@@ -510,6 +518,8 @@ export const areas = [
       {id:'kessel-bank',name:'Bank',x:-2.3,y:-2.45,bank:true,text:'Einlagen sind sicher. Die Bank behält fünf Prozent der Einzahlung.'},
       {id:'kessel-cartographer',name:'Kartograf',x:-6.4,y:-2.3,service:'cartographer'},
       {id:'kessel-wagon',name:'Reisewagen',x:6.25,y:4.7,service:'travelWagon'},
+      {id:'kessel-hats',name:'Hutmacher',x:-4.2,y:-5.5,service:'hatShop'},
+      {id:'kessel-capes',name:'Schneider',x:.9,y:-6.45,service:'capeShop'},
       {id:'kessel-training',name:'Gildenmeisterin',x:6.8,y:-3.25,npc:true,service:'training'},
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Im Norden liegt die Zisterne und im Süden das Polarlichtbecken. Nach Osten geht es über Aschenwacht zum Schlackenkamm.“',
@@ -626,7 +636,7 @@ export const bossPacing={
   reaper:{life:1.32,posture:355},
   'eye-keeper':{life:1.33,posture:185}
 };
-export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35,training:200};
+export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35,training:200,hatShop:150,capeShop:150};
 export const bossHints={
   'ford-raider':'Weiche zur Seite aus, wenn die Waffe über dem Kopf steht. Danach bleibt der Plünderer kurz stehen.',
   'archive-keeper':'Verlasse die markierten Bahnen früh. Nach den Speeren folgt manchmal noch ein Hieb.',

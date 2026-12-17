@@ -56,6 +56,7 @@ Jede Bestellung ersetzt den aktiven Bar-Effekt. Ein Effekt endet beim Tod oder b
 | Gilde · Talente zurücksetzen | 200 Taler, nach jeder Nutzung +90 | Erstattet ausgegebene Talentpunkte. |
 | Schmiede · Wetzstein | 55 Taler | +8 % Waffenschaden bis zur nächsten Rast. |
 | Schmiede · Färben | 100 Taler | Bronze, Silber, Gold, Violett, Rot oder Schwarz. |
+| Hutmacher und Schneider | Je 150 / 400 / 900 Taler | Je drei rein optische Stücke. |
 
 ## Schmied
 

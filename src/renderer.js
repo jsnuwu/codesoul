@@ -1,3 +1,4 @@
+import { villageLife } from "./village-life.js";
 import { ShopArt } from "./shop-art.js";
 import { activeBarBuff } from "./casino.js";
 import { DepthArt } from "./depth-art.js";
@@ -674,6 +675,7 @@ export class SceneRenderer {
         this.venue.casinoSign({x:-6.7,y:12.7},{turn:.9});
       }}]:[]),
       ...(game.area().venue?this.casinoScenery():[]),
+      ...villageLife(this),
       ...(game.area().id==='webwood'?this.webScenery():[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},
         ...[{x:-3.5,y:-3.25},{x:7.7,y:-7.9},{x:8.9,y:5.7}].map(spot=>({...spot,draw:()=>{

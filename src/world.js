@@ -1,4 +1,4 @@
-import { armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -837,6 +837,17 @@ export class World {
     const service=site?.service;
     if(!game.active || ui.menuType!=='service' || this.nearbySite()!==site ||
        !Object.hasOwn(servicePrices,service)) return false;
+    if(service==='hatShop' || service==='capeShop'){
+      const item=wardrobeItems[destination];
+      if(action!=='buy' || !item || item.slot!==(service==='hatShop'?'hat':'cape') ||
+         profile.wardrobeOwned.includes(destination) || profile.coins<item.price) return false;
+      profile.coins-=item.price;
+      profile.wardrobeOwned.push(destination);
+      game.saveProfile();
+      game.audio.play('loot');
+      ui.serviceReceipt=item.name+' gekauft';
+      return true;
+    }
     if(service==='training'){
       const price=action==='slot'?slotPrices[profile.extraWeaponSlots]:respecPrice(profile);
       if(!price || profile.coins<price || action==='reset' && !profile.talents.length) return false;

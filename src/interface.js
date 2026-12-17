@@ -4,7 +4,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -363,6 +363,7 @@ export class GameInterface {
       ['weapons','Waffen',profile.unlocked.length+'/'+weaponCapacity(profile)],
       ['armor','Rüstung',profile.armorOwned.length],
       ['talismans','Talismane',profile.talismanOwned.length],
+      ['wardrobe','Garderobe',profile.wardrobeOwned.length],
       ['items','Vorrat',Object.keys(potions).filter(id=>profile.stock[id]>0).length],
       ['prints','Funde',profile.prints.length]
     ];
@@ -424,6 +425,28 @@ export class GameInterface {
         stored.append(button);
       }
       this.menuContent.append(stored);
+    }
+    if(invTab==='wardrobe'){
+      for(const [slot,label] of [['hat','Hut'],['cape','Umhang']]){
+        const heading=document.createElement('h3');
+        heading.textContent=label;
+        this.menuContent.append(heading);
+        for(const id of [null,...profile.wardrobeOwned.filter(id=>wardrobeItems[id].slot===slot)]){
+          const item=wardrobeItems[id];
+          const button=this.menuButton(item?.name??'Leer','',()=>{
+            profile.wardrobe[slot]=id;
+            game.saveProfile();
+            this.showMenu('bag');
+          },{selected:profile.wardrobe[slot]===id,itemId:item?.icon});
+          button.dataset.wardrobeEquip=id??slot+'-empty';
+        }
+      }
+      const preview=document.createElement('canvas');
+      preview.width=160;preview.height=140;
+      preview.setAttribute('aria-label','Vorschau der Garderobe');
+      this.menuContent.append(preview);
+      game.models.previewArmor(preview,profile.armor,.6);
+      return;
     }
     if(invTab==='prints'){
       const prints=document.createElement('div');
@@ -711,6 +734,17 @@ export class GameInterface {
       },{disabled});
     };
     if(this.serviceReceipt) this.emptyMessage(this.menuContent,this.serviceReceipt);
+    if(service==='hatShop' || service==='capeShop'){
+      const slot=service==='hatShop'?'hat':'cape';
+      for(const [id,item] of Object.entries(wardrobeItems).filter(([,item])=>item.slot===slot)){
+        const owned=profile.wardrobeOwned.includes(id);
+        const button=this.menuButton(item.name,owned?'Bereits in der Garderobe':item.price+' Taler',()=>{
+          if(world.useTownService(site,'buy',id)) this.showMenu('service');
+        },{disabled:owned || profile.coins<item.price,itemId:item.icon});
+        button.dataset.wardrobeBuy=id;
+      }
+      return;
+    }
     if(service==='training'){
       const slot=slotPrices[profile.extraWeaponSlots];
       const reset=respecPrice(profile);
