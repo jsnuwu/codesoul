@@ -747,6 +747,10 @@ export class SceneRenderer {
       else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
       else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.big?1.6:1.15,
         pose:item.windup>0?'windup':item.lunge>0?'strike':'idle',scuttle:item.step?game.time*12:0});
+      else if(item.kind==='skeleton') this.foeArt.skeletonWarrior(item,{
+        turn:item.windup>0 || item.impact>0?item.attackDirection:facing(item,game.player),
+        pose:item.windup>0?'windup':item.impact>0?'strike':'idle',size:item.veteran?1.17:1
+      });
       else if(isHuntBoss(item)) drawHuntBoss(game,item);
       else if(isLesser(item)) drawLesserFoe(game,item);
       else if(item.kind==='wisp') models.drawWisp(item);

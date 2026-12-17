@@ -825,11 +825,11 @@ export class Combat {
               attackName:foe.bossId==='ford-raider'?'Splitterwelle des Furtplünderers':'Flutwelle der Schilfwache'});
           }
         } else {
-          const reach=foe.small?1.05:foe.phaseTwo?2.75:2.28;
-          if(gap<reach)
-            combat.enemyHit(target,foe.damage,'#ff8368',facing(target,foe),foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
+          const reach=move?.reach??(foe.small?1.05:foe.phaseTwo?2.75:2.28);
+          if(gap<reach && (!move?.arc || Math.abs(angleDelta(facing(foe,target),foe.attackDirection))<=move.arc))
+            combat.enemyHit(target,foe.damage,'#ff8368',facing(target,foe),foe.kind==='skeleton'?'Hieb des Skelettkriegers':foe.name?'Hieb · '+foe.name:'Nahkampfhieb');
         }
-        foe.recovery=foe.small?.72:foe.phaseThree?.73:foe.phaseTwo?1.03:.82;
+        foe.recovery=move?.recovery??(foe.small?.72:foe.phaseThree?.73:foe.phaseTwo?1.03:.82);
         foe.opening=foe.recovery+.10;
       }
     } else if(foe.recovery>0){

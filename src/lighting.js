@@ -7,6 +7,7 @@ const sceneGrades={
   roots:['#d0e98f28','#111d268a'],kessel:['#ffd8a844','#231b298f'],
   casino:['#e784b83e','#2215309e'],slag:['#fdb4863f','#2914208c'],heart:['#e1b5f435','#2116348e'],
   cistern:['#a8e7d235','#0a203d96'],sluiceworks:['#94d4df2e','#14223b9b'],
+  ashenwatch:['#d4b58a36','#1e192968'],
   webwood:['#9fd8c41c','#040508c4']
 };
 

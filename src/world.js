@@ -1,6 +1,6 @@
 import { casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, beforeEyeAreas, beforeEyeBosses, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
-import { cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
+import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { surveyTerrain } from "./cartography.js";
 import { EyeEncounter } from "./eye-encounter.js";
 
@@ -1107,6 +1107,10 @@ export class World {
     const waterfallPresent=game.profile.area===1 || game.profile.area===2;
     const landmark=landscapes[area.id].landmark;
     if(Math.hypot(x-landmark.x,y-landmark.y)<landmark.solid) return true;
+    if(area.id==='ashenwatch'){
+      const covers=structure=>Math.abs(x-structure.x)<structure.w/2 && Math.abs(y-structure.y)<structure.d/2;
+      if(ashenwatchWalls.some(covers) || ashenwatchHouses.some(covers)) return true;
+    }
     if(area.id==='kessel' && cityBuildings.some(house=>Math.abs(x-house.x)<house.w*.48 && Math.abs(y-house.y)<house.d*.47))
       return true;
     const pocket=area.id==='archive'?hollowWall:area.id==='slag'?hotPassage:null;

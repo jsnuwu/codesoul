@@ -511,6 +511,20 @@ export const areas = [
       {x:-5.8,y:5.4,hp:74,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
       {x:5.6,y:6.6,hp:80,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
       {x:-1,y:8.6,hp:90,damage:18,speed:1.7,kind:'spider',creepy:true,big:true}
+    ]},
+  {id:'ashenwatch',name:'Aschenwacht',optional:true,side:true,entry:{x:0,y:12.45},
+    shrine:{x:-2.7,y:10.1},sites:[],treasure:[
+      {id:'market-cache',x:-8.5,y:-1.6,loot:{coins:21,heal:1}},
+      {id:'chapel-cache',x:7.6,y:-9.75,loot:{sigil:1,coins:34}}
+    ],encounter:[
+      {x:1.55,y:7.6,hp:79,damage:16,speed:2.1,kind:'skeleton'},
+      {x:-3.2,y:4.7,hp:85,damage:17,speed:2.05,kind:'skeleton',group:'market'},
+      {x:-7.9,y:2.3,hp:77,damage:16,speed:2.18,kind:'skeleton',group:'market'},
+      {x:4.2,y:2.05,hp:88,damage:18,speed:2.06,kind:'skeleton'},
+      {x:1.12,y:-3.2,hp:100,damage:20,speed:1.94,kind:'skeleton',group:'chapel',veteran:true},
+      {x:5.25,y:-5.2,hp:89,damage:18,speed:2.12,kind:'skeleton',group:'chapel'},
+      {x:8.2,y:-7.6,hp:91,damage:19,speed:2.00,kind:'skeleton'},
+      {x:-5.9,y:-9.4,hp:103,damage:21,speed:2.00,kind:'skeleton',veteran:true}
     ]}
 ];
 
@@ -566,6 +580,7 @@ export const routes=[
   [{index:3,x:7.1,y:west,dx:0,dy:-1,shortcut:'root-sluice',gate:'Wurzelgitter',canUnlock:true},
     {index:13,x:-6.5,y:east,dx:0,dy:1,label:'Spinnenhain'}],
   [{index:1,x:-9.40,y:west,dx:0,dy:-1},{index:8,x:east,y:1.55,dx:1,dy:0},{index:12,x:-8.6,y:east,dx:0,dy:1,door:true,label:'Casino'},
+    {index:14,x:4.7,y:west,dx:0,dy:-1,label:'Aschenwacht'},
     {index:8,x:-.80,y:-6.79,dx:0,dy:-1,shaft:true,shortcut:'service-shaft',hiddenUntilOpen:true,
       gate:'Wartungsschacht',label:'Wartungsschacht zum Schlackenkamm'}],
   [{index:7,x:west,y:1.55,dx:-1,dy:0},
@@ -579,10 +594,12 @@ export const routes=[
       label:'In den Alten Schleusengang'}],
   [{index:10,x:0,y:9.52,dx:0,dy:1,shaft:true,label:'Zurück zur Versunkenen Zisterne'}],
   [{index:7,x:0,y:12.3,dx:0,dy:1,door:true,label:'Nach Kesselstadt'}],
-  [{index:6,x:0,y:west,dx:0,dy:-1,label:'Zurück ins Wurzelgewölbe'}]
+  [{index:6,x:0,y:west,dx:0,dy:-1,label:'Zurück ins Wurzelgewölbe'}],
+  [{index:7,x:0,y:east,dx:0,dy:1,label:'Nach Kesselstadt'}]
 ];
 
 export const enemyMoves = {
+  skeleton:{range:1.77,reach:1.98,arc:.75,windup:.77,recovery:.88,height:1.36},
   stalker:{range:2.9,windup:.64,lunge:.36,speed:8.1,hit:.86,height:1.04},
   beetle:{range:4.15,windup:.94,lunge:.58,speed:7.6,hit:1.04,height:1.02},
   spider:{range:4.7,windup:.94,spread:[-.19,0,.19],recovery:1.36,height:.87},

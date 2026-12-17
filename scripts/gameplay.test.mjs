@@ -52,6 +52,16 @@ test('Das Kolossfinale setzt Spieler und Begleiter aus wiederkehrenden Hindernis
   assert.equal(finale.stage,'idle');
 });
 
+test('Aschenwacht hat einen Rückweg und zählt nicht zu den Pflichtgebieten',()=>{
+  const city=areas.findIndex(area=>area.id==='ashenwatch');
+  const town=areas.findIndex(area=>area.id==='kessel');
+  assert.ok(city>0);
+  assert.ok(routes[town].some(exit=>exit.index===city && exit.dy===-1));
+  assert.ok(routes[city].some(exit=>exit.index===town && exit.dy===1));
+  assert.ok(!beforeEyeAreas.includes('ashenwatch'));
+  assert.ok(areas[city].encounter.every(foe=>foe.kind==='skeleton'));
+});
+
 test('Truhen stehen außerhalb der Arenen',()=>{
   for(const area of areas){
     const room=bossRooms[area.id]??null;

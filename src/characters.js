@@ -911,6 +911,17 @@ export class CharacterRenderer {
     if(foe.kind){
       if(foe.windup<=0) return;
       const move=enemyMoves[foe.kind];
+      if(move.arc){
+        const z=foe.elevation+.034;
+        const points=[sceneRenderer.project(foe.x,foe.y,z)];
+        for(let i=0;i<=10;i++){
+          const a=foe.attackDirection+move.arc*(i/5-1);
+          points.push(sceneRenderer.project(foe.x+Math.cos(a)*move.reach,foe.y+Math.sin(a)*move.reach,z));
+        }
+        sceneRenderer.polygon(points,'#f195644f');
+        sceneRenderer.threatStroke('#ffd6aa',Math.max(1,sceneRenderer.scale*.027));
+        return;
+      }
       const reach=move.lunge?move.lunge*move.speed+.28:move.range+1;
       const charge=1-foe.windup/foe.windupLength;
       const color=foe.kind==='spider'?'#adc991':foe.kind==='wisp'?'#d87bba':'#e49c5e';
