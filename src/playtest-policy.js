@@ -156,6 +156,11 @@ function playtestMenu(state,plan){
 
 function playtestCombat(state,plan,nearest,threat){
   const {player,weapon,talents,abilities}=state;
+  const target=nearest.queenLegs?.slice().sort((a,b)=>{
+    const score=p=>playtestDistance(p,player)+.42*playtestAngleDelta(Math.atan2(p.y-player.y,p.x-player.x),player.aim);
+    return score(a)-score(b);
+  })[0];
+  if(target) nearest={...nearest,...target};
   const gap=playtestDistance(nearest,player);
   const planned=nearest.boss?'Boss':'Gegner';
   const face=Math.atan2(nearest.y-player.y,nearest.x-player.x);
@@ -175,7 +180,7 @@ function playtestCombat(state,plan,nearest,threat){
   }
   if(talents.includes('ward') && !state.ward && abilities.ward===0 && player.hp<player.hpMax*.57 &&
      player.mana>=abilitySpecs.ward.cost && gap<3.9) return playtestPress('Steinhaut vor dem nächsten Treffer nutzen',['2']);
-  if(talents.includes('rift') && abilities.rift===0 && player.mana>=abilitySpecs.rift.cost && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
+  if(!target && talents.includes('rift') && abilities.rift===0 && player.mana>=abilitySpecs.rift.cost && !nearest.hand && (gap>3.1 || nearest.opening>.73) &&
      (nearest.boss || state.foes.filter(foe=>foe.ready).length>=2))
     return playtestPress('Glutriss bis zum Auslösen halten',['3'],Math.ceil(abilitySpecs.rift.charge*1000)+35);
   if(talents.includes('pulse') && abilities.pulse===0 && player.mana>=abilitySpecs.pulse.cost && gap<2.6 &&
@@ -184,7 +189,7 @@ function playtestCombat(state,plan,nearest,threat){
   const finishingHit=!weapon.ranged && nearest.hp<=weapon.damage && !nearest.shielded;
   const reserve=nearest.opening>0 || finishingHit?0:nearest.windup||nearest.boss?rollCost:12;
   if(gap<weapon.reach-.10 && faced && player.stamina>=weapon.cost+reserve)
-    return playtestPress(weapon.ranged?'Bogen spannen':nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],weapon.ranged?650:150);
+    return playtestPress(target?'Spinnenbein angreifen':weapon.ranged?'Bogen spannen':nearest.opening>0?'Konterfenster nutzen':planned+' angreifen',['j'],weapon.ranged?650:150);
   if(player.stamina<weapon.cost+reserve && gap<3.1){
     if(plan.tuning.rush && (nearest.opening>.24 || gap>weapon.reach+.45))
       return playtestWaitAction('Ausdauer im sicheren Abstand erholen',160);
@@ -192,7 +197,7 @@ function playtestCombat(state,plan,nearest,threat){
   }
   if(weapon.ranged && gap<2.1)
     return playtestMove(state,{x:2*player.x-nearest.x,y:2*player.y-nearest.y},plan,'Abstand für den nächsten Pfeil gewinnen',{ms:180,precise:true});
-  return playtestMove(state,nearest,plan,planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
+  return playtestMove(state,nearest,plan,target?'Spinnenbein ins Visier nehmen':planned+' ins Visier nehmen',{precise:true,ms:gap<1.6?65:155});
 }
 
 function playtestGiveUp(state,plan,id,name,reason){
@@ -269,7 +274,16 @@ export function chooseAction(state,plan,strategy='weiter'){
         {ms:140,keys:swing?['Shift']:[],precise:true});
     }
   }
-  if(state.danger && !['armSweep','foundry','founderSwing'].includes(state.danger.kind)){
+  if(state.danger?.kind==='spiderQueen'){
+    const safe=state.danger.safe.filter(point=>point.navigation.reachable)
+      .sort((a,b)=>playtestDistance(a,player)-playtestDistance(b,player))[0];
+    if(safe){
+      const keys=player.stamina>=(state.talents.includes('tumble')?20:27)?[' ']:['Shift'];
+      const name={web:'Aus dem Netz ausweichen',poison:'Giftfeld verlassen',leg:'Dem Beinschlag ausweichen'}[state.danger.attack];
+      return playtestMove(state,safe,plan,name,{keys,ms:keys[0]===' '?390:175,precise:true});
+    }
+  }
+  if(state.danger && !['armSweep','foundry','founderSwing','spiderQueen'].includes(state.danger.kind)){
     if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)
@@ -341,7 +355,8 @@ export function chooseAction(state,plan,strategy='weiter'){
     if(ranked.every(foe=>!foe.ready || playtestDistance(player,foe)>=3.2))
       return playtestPress('Während des Überfalls am Furt-Schrein rasten',['e'],155,'shrine');
   }
-  if(nearest && (threat || dangerous || gap<tuning.engage || arena?.inside || state.area==='ford' && state.bossFight ||
+  if(nearest && (threat || dangerous || gap<tuning.engage || arena?.inside ||
+     ['ford','webwood'].includes(state.area) && state.bossFight ||
      strategy==='kämpfen' && gap<5.2))
     return playtestCombat(state,plan,nearest,threat);
   if(state.points>0 && plan.skillsBlocked!==state.points) return playtestPress('Talentbaum öffnen',['k']);
@@ -408,6 +423,9 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(state.fordEmerging) return playtestWaitAction('Den Bodenausbruch abwarten',130);
   const fordApproach=playtestTarget(state,plan,state.fordApproach,'Straße zum Schilfarchiv folgen',false,'explore');
   if(fordApproach) return fordApproach;
+  if(state.queenEmerging) return playtestWaitAction('Aufbau der Spinnenkönigin abwarten',130);
+  const queenApproach=playtestTarget(state,plan,state.queenApproach,'In die Osthälfte des Spinnenhains gehen',false,'explore');
+  if(queenApproach) return queenApproach;
 
   if(arena && !arena.inside && state.bossRest && (!state.bossRest.active ||
     state.healingReserve>0 && state.stock.heal<state.healingLimit || player.hp<player.hpMax*.85 || state.pet?.hp===0)){
@@ -500,6 +518,7 @@ function playtestExpedition(state,plan){
   if(eyeGate.remaining && !defeated.includes('sluice-warden'))
     return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
   if(eyeGate.remaining && !defeated.includes('frostwing')) return 'aurora';
+  if(!defeated.includes('spider-queen') && !defeated.includes('eye-keeper')) return 'webwood';
   return 'heart';
 }
 

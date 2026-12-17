@@ -192,6 +192,7 @@ export const weaponTiers = [
 export const armorItems = {
   summonerRobe:{name:'Beschwörerrobe',slot:'body',guard:.25,colors:['#715197','#432d60','#211732'],set:'summoner'},
   summonerHood:{name:'Beschwörerkapuze',slot:'head',guard:.15,colors:['#65448c','#3d275b','#1d142d'],set:'summoner'},
+  silkMantle:{name:'Spinnenseidenmantel',slot:'body',guard:.29,colors:['#898597','#504658','#302835'],look:'light',set:'stamina',hiddenUntilFound:true},
 
   starter:{name:'Flickwams',slot:'body',guard:.06,colors:['#787673','#4f4944','#35312f']},
   jackpot:{name:'Vergoldeter Schuppenpanzer',slot:'body',guard:.19,colors:['#c3a773','#887250','#5a4837']},
@@ -285,7 +286,7 @@ export const bossWeaponLoot={
 export const bossMaterials={
   'ford-raider':['shards',5],'archive-keeper':['emberstone',3],'root-watcher':['emberstone',3],
   founder:['starsteel',2],frostwing:['coreShard',1],reaper:['coreShard',1],'sluice-warden':['coreShard',1],
-  'eye-keeper':['coreShard',1]
+  'eye-keeper':['coreShard',1],'spider-queen':['starsteel',2]
 };
 export const deliveryStages=['idle','search','trace','found','returned','kept'];
 export const wagonRoute=[{x:7.80,y:.98},{x:8.55,y:3.85},{x:9.11,y:7.20},{x:7.38,y:11.05}];
@@ -312,6 +313,8 @@ export const endings={
     detail:'Du löst die Bindung des Schreins. Das Licht vergeht unter freiem Himmel.'}
 };
 export const fordAmbushTiming={burst:.38,land:.96,ready:1.08};
+export const spiderQueen={x:9.1,y:1.1,hp:560,damage:37,speed:2.55,kind:'spiderQueen',
+  boss:true,bossId:'spider-queen',name:'Die Spinnenkönigin'};
 export const courierCaptain={x:9.15,y:1.8,hp:187,damage:20,speed:2.55,kind:'stalker',
   boss:true,bossId:'ford-raider',name:'Der Furtplünderer'};
 
@@ -368,7 +371,7 @@ const trophies=[
   ['root-watcher','horn','Horn des Wurzelwächters'],['founder','bell','Glocke des Glockengießers'],
   ['sluice-warden','fang','Zahn der Seeschlange'],['frostwing','fang','Reifschwinges Fangzahn'],
   ['reaper','crown','Krone des Todes'],['eye-keeper','eye','Auge des Hüters'],
-  ['grub-mother','mask','Panzer der Madenmutter']
+  ['grub-mother','mask','Panzer der Madenmutter'],['spider-queen','fang','Fangzahn der Spinnenkönigin']
 ];
 export const undergroundRegions=['depthRoots','depthFungi','depthBones','depthGrubs'];
 export const depthSurface='ashenwatch';
@@ -641,8 +644,7 @@ export const areas = [
       {x:-4.2,y:-.6,hp:68,damage:16,speed:2,kind:'spider',creepy:true,ambush:true},
       {x:2.2,y:4.4,hp:70,damage:16,speed:2,kind:'spider',creepy:true,ambush:true},
       {x:-5.8,y:5.4,hp:74,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
-      {x:5.6,y:6.6,hp:80,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
-      {x:-1,y:8.6,hp:90,damage:18,speed:1.7,kind:'spider',creepy:true,big:true}
+      {x:5.6,y:6.6,hp:80,damage:17,speed:2,kind:'spider',creepy:true,ambush:true}
     ]},
   {id:depthSurface,name:'Aschenwacht',optional:true,side:true,entry:{x:0,y:12.45},
     shrine:{x:-2.7,y:10.1},sites:[depthEntrance,surfaceDepthLift],treasure:[
@@ -678,13 +680,14 @@ export const areas = [
     sites:trophies.map(([boss,trophy,name],i)=>({
       id:'trophy-'+boss,name,trophy,requiresBoss:boss,x:(i%5-2)*2.65,y:i<5?-4.6:-.85,
       text:'Errungen im Kampf gegen '+['den Furtplünderer','die Schilfwache','den Wurzelwächter',
-        'den Glockengießer','die Seeschlange','Reifschwinge','den Tod','den Hüter des Auges','die Madenmutter'][i]+'.'
+        'den Glockengießer','die Seeschlange','Reifschwinge','den Tod','den Hüter des Auges','die Madenmutter','die Spinnenkönigin'][i]+'.'
     })),treasure:[],encounter:[]}
 ];
 
 export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
-  [courierCaptain.bossId,{foe:courierCaptain,index:1}]
+  [courierCaptain.bossId,{foe:courierCaptain,index:1}],
+  [spiderQueen.bossId,{foe:spiderQueen,index:areas.findIndex(area=>area.id==='webwood')}]
 ]);
 export const bossPacing={
   'ford-raider':{life:1.3,posture:260},
@@ -706,6 +709,7 @@ export const bossHints={
   founder:'Beim Glockenring ist der Innenkreis sicher. Im Finale bleiben Lücken zwischen den Gussrinnen.',
   frostwing:'Verlasse den Landekreis. Direkt nach der Landung ist Reifschwinge am Boden angreifbar.',
   reaper:'Bei seinem Totenring ist der Innenkreis sicher. Nach dem Seelenschnitt lohnt sich der Konter.',
+  'spider-queen':'Triff zuerst die acht Beine seitlich. Rolle aus dem Netz oder der Giftwolke und räume nach dem Platzen die Brut ab.',
   'eye-keeper':'Rolle durch den Armschlag und triff die goldene Hand am Boden. Erst danach kommen Augen und Kern.'
 };
 export const actOneBosses=['ford-raider','archive-keeper','root-watcher'];
@@ -758,7 +762,7 @@ connect('ashenwatch',['east',.8],'slag',['west',1.55]);
 connect('kessel',['south',.5],'aurora',['north',-5.8]);
 connect('aurora',['south',-.3,{boss:'frostwing',gate:'Weg in die Nebelklamm'}],'gorge',['north',-3.85]);
 connect('kessel',['east',5.75,{actTwoGate:true,gate:'Siegel zum Spinnenhain'}],'webwood',['west',1.1]);
-connect('webwood',['east',1.1],'sanctum',['west',.55]);
+connect('webwood',['east',1.1,{boss:spiderQueen.bossId,gate:'Netz zum Schrein des Auges'}],'sanctum',['west',.55]);
 connect('sanctum',['east',-8.8,{x:11.5,y:-8.8,finalGate:true,gate:'Treppe zur Herzkammer',label:'Zur Herzkammer'}],
   'heart',['west',8.4,{x:-11.5,y:8.4,finalGate:true,label:'Zurück zum Schrein des Auges'}]);
 connect('kessel',['south',-8.6,{door:true,label:'Casino'}],'casino',['south',0,{x:0,y:12.3,door:true,label:'Nach Kesselstadt'}]);

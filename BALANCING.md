@@ -9,7 +9,8 @@ Die Fundstufe gilt für Truhen. Bossbelohnungen und die ausdrücklich durch Boss
 | Akt 2 · Nord | Zisterne, Alter Schleusengang | Violett (75) | Seeschlange · Schwarzer Speer | 150–240 s |
 | Akt 2 · Ost | Aschenwacht, Schlackenkamm | Violett (75) | Glockengießer · Glockenhaken | 90–150 s |
 | Akt 2 · Süd | Polarlichtbecken, Nebelklamm | Violett (75) | Reifschwinge · Schwarzes Schwert, Der Tod · Sense des Todes | 150–240 s |
-| Finale | Spinnenhain, Schrein des Auges, Herzkammer | Rot (90) | Hüter und Koloss in der Herzkammer | 150–240 s |
+| Finale | Spinnenhain | Rot (90) | Spinnenkönigin · Spinnenseidenmantel, 2 Sternstahl | 90–150 s |
+| Finale | Schrein des Auges, Herzkammer | Rot (90) | Hüter und Koloss in der Herzkammer | 150–240 s |
 
 Die Tiefe hat vier optionale Gebiete auf Niveau Violett. Die Madenmutter trägt die Beschwörerrobe. Mara bietet die passende Kapuze nach dem Sieg für 2.500 Taler an. Das vollständige Set beschwört Irrlicht und Knochenhund.
 
@@ -100,6 +101,10 @@ Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht 
 | Bogenschützen in Aschenwacht | 100–107 | 17–20 |
 | Schildträger in Aschenwacht | 123–136 | 18–20 |
 | Elite-Skelette in Aschenwacht | 140–150 | 23 |
+| Spinnenkönigin | 156 je Bein, 540 am Körper | Beinschlag 37, Gift 9 pro Intervall |
+| Spinnenbrut | 44 je Jungtier | Biss 13 |
+
+Der Körper der Spinnenkönigin nimmt mit intakten Beinen 16 % des Trefferschadens. Das Netz verlangsamt die Bewegung auf 39 %, eine Rolle befreit den Spieler. Der Beinschlag holt 0,91 s aus, der Netzwurf 0,99 s und das Giftfeld 1,35 s. Das Feld hat einen Radius von 4,45 Feldern, hält 5 s und trifft alle 0,72 s. Die zwölf Jungtiere müssen fallen, bevor der Spinnenseidenmantel (29 % Schutz, Pfadläufer-Set) und der Sternstahl vergeben werden.
 
 Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden ohne Heilung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. An der gepanzerten Klammerhand kommen 48 % des Trefferschadens an. Nach dem Armschlag liegt sie offen. Nahkampftreffer in diesem Fenster bekommen 24 % Bonus. Augen und Kern halten mehrere Konter aus, die Laserpausen werden in der letzten Phase kürzer.
 

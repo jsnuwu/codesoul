@@ -208,7 +208,13 @@ export class GameInterface {
     if(!foe) return;
     if(this.boss.max!==foe.maxHp) this.boss.max=foe.maxHp;
     if(this.boss.value!==foe.hp) this.boss.value=foe.hp;
-    const title=foe.name+(foe.phaseThree?(foe.kind==='founder'?' · Überhitzt':' · Zerfall'):foe.phaseTwo?' · Erwacht':'');
+    let stage='';
+    if(foe.kind==='spiderQueen'){
+      const legs=foe.legs.filter(Boolean).length;
+      stage=foe.phase==='legs'?' · Beine '+legs+'/8':foe.phase==='body'?' · Körper frei':' · Brut';
+    }else if(foe.phaseThree) stage=foe.kind==='founder'?' · Überhitzt':' · Zerfall';
+    else if(foe.phaseTwo) stage=' · Erwacht';
+    const title=foe.name+stage;
     if(this.bossName.textContent!==title) this.bossName.textContent=title;
   }
 

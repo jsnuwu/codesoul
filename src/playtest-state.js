@@ -1,6 +1,7 @@
 import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, potionLimit, forgedWeapon, weapons, bossIndex, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordAmbushTiming, fordMillSluice } from './data.js';
 import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
+import { queenAttackHits } from './spider-queen.js';
 import { chartSize, chartStep } from './cartography.js';
 
 const playtestRound=value=>Math.round(value*100)/100;
@@ -150,6 +151,20 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
   const room=world.arena();
   const bossId=world.arenaFight??world.openFight;
   const fordApproach=world.fordApproach();
+  const queen=world.spiderQueen;
+  const queenActor=queen.actor;
+  const queenApproach=queen.approach();
+  const queenTell=queenActor?.intent;
+  const queenZones=[...queen.fields,...(queenTell && queenTell.duration-queenTell.age<.52?[queenTell]:[])];
+  const queenRisk=queenZones.find(zone=>queenAttackHits(zone,player));
+  const queenDanger=queenRisk?{
+    kind:'spiderQueen',attack:queenRisk.kind,safe:[1.55,2.4,3.55,4.7].flatMap(radius=>Array.from({length:16},(_,i)=>{
+      const angle=i*Math.PI/8;
+      return {x:player.x+Math.cos(angle)*radius,y:player.y+Math.sin(angle)*radius};
+    })).filter(point=>Math.abs(point.x)<mapRadius-1 && Math.abs(point.y)<mapRadius-1 &&
+      !world.blocked(point.x,point.y) && !queenZones.some(zone=>queenAttackHits(zone,point)))
+      .slice(0,16).map(point=>target(point,.38))
+  }:null;
   const arena=room && !profile.defeatedBosses.includes(room.boss) && game.foes.some(foe=>foe.bossId===room.boss || foe.eyeFinale)
     ?room:null;
   const entry=arena?(arena.side==='west'?{x:arena.bounds[0]+.71,y:arena.gate}:{x:arena.gate,y:arena.bounds[3]-.71}):null;
@@ -235,8 +250,10 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     bossFight:bossId?{id:bossId,boss:bossIndex[bossId]?.foe.name??bossId}:null,
     fordApproach:fordApproach?{...target(fordApproach,.32),id:'ford-approach'}:null,
     fordEmerging:Boolean(world.fordAmbush && game.time-world.fordAmbush.started<fordAmbushTiming.ready),
+    queenApproach:queenApproach?{...target(queenApproach,.42),id:queenApproach.id}:null,
+    queenEmerging:queenActor?.phase==='assemble',
     finaleFading:game.combat.eyeFinale.stage==='fade',
-    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger,
+    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger??queenDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
       ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],
@@ -245,11 +262,13 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       cooldown:game.combat.cooldowns[secret.ability]}:null,
     nearby:{chest:nearbyChest?.id,site:nearbySite?.id,shrine:Boolean(world.nearbyShrine()),
       bossRest:Boolean(world.nearbyRestStone()),echo:Boolean(world.nearbyEcho())},
-    foes:game.foes.filter(foe=>foe.hp>0 && !foe.emerging && world.sameCombatSpace(foe) && visible(foe,9))
+    foes:game.foes.filter(foe=>foe.hp>0 && !foe.emerging && !['burst','brood'].includes(foe.phase) &&
+      world.sameCombatSpace(foe) && visible(foe,9))
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,
         opening:playtestRound(foe.opening??0),recovery:playtestRound(Math.max(0,foe.recovery??0)),
+        queenLegs:foe===queenActor && foe.phase==='legs'?queen.legSpots(foe).map(({x,y,index,hp})=>({x,y,index,hp})):undefined,
         lunge:Boolean(foe.lunge),hand:foe.eyeFinale?.startsWith('hand')??false,shielded:Boolean(foe.eyeFinale && foe.hop)})),
     directions:playtestDirections.map(([keys,angle])=>({
       keys,angle,free:[.16,.33,.51].every(step=>!world.blocked(player.x+Math.cos(angle)*step,player.y+Math.sin(angle)*step))

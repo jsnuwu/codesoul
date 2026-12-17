@@ -483,10 +483,14 @@ export class Combat {
     return true;
   }
 
-  hurt(actor, damage, color, direction, attackName, postureBonus=1, sound=true) {
+  hurt(actor, damage, color, direction, attackName, postureBonus=1, sound=true, impact=null) {
     const game = this.game;
     const combat = this;
     if(actor!==game.player && !game.world.sameCombatSpace(actor)) return;
+    if(actor.kind==='spiderQueen'){
+      game.world.spiderQueen.damage(actor,damage,impact,sound);
+      return;
+    }
     const flight=actor.kind==='dragon' && actor.intent?.kind==='frostDive' && actor.intent.age/actor.intent.duration;
     if(flight>.06 && flight<.94) return;
     if(actor.kind==='sluicewarden' && (actor.rise??1)<.55) return;
@@ -555,6 +559,7 @@ export class Combat {
   resolveDefeated() {
     const game = this.game;
     const ui = game.ui;
+    game.world.spiderQueen.settleBrood();
     const keeper=!game.world.memory && game.foes.find(foe=>foe.bossId==='eye-keeper' && !foe.hp && !foe.eyeFinale);
     if(keeper){
       this.startBossDeath(keeper);
@@ -563,7 +568,7 @@ export class Combat {
     }
     const defeated=game.foes.filter(foe=>!foe.hp);
     const fallen=defeated.filter(foe=>foe.splits);
-    for(const foe of defeated) if(foe.bossId && !foe.eyeFinale &&
+    for(const foe of defeated) if(foe.bossId && !foe.eyeFinale && foe.kind!=='spiderQueen' &&
       !game.foes.some(actor=>actor.hp>0 && actor.bossId===foe.bossId)) this.startBossDeath(foe);
     if(defeated.some(foe=>foe.eyeFinale==='core')) this.eyeFinale.finish();
     game.foes=game.foes.filter(foe=>foe.hp>0);
@@ -613,9 +618,11 @@ export class Combat {
       }
       if(cores){
         game.profile.forgeCores+=cores;
-        const robe=defeatedBosses.includes('grub-mother') && !game.profile.armorOwned.includes('summonerRobe')
-          ?game.world.grantItem('summonerRobe',1):[];
-        ui.revealLoot([['forgecore',cores],...robe,...game.world.claimBossWeapons(game.profile.defeatedBosses)]);
+        const armorDrops=[['grub-mother','summonerRobe'],['spider-queen','silkMantle']]
+          .flatMap(([id,item])=>defeatedBosses.includes(id) && !game.profile.armorOwned.includes(item)?
+            game.world.grantItem(item,1):[]);
+        if(defeatedBosses.includes('spider-queen')) game.audio.play('arenaGateOpen');
+        ui.revealLoot([['forgecore',cores],...armorDrops,...game.world.claimBossWeapons(game.profile.defeatedBosses)]);
       }
       if(defeatedBosses.includes('eye-keeper')) game.world.completeRun();
       const advanced=game.gainExperience(xp);
@@ -636,7 +643,7 @@ export class Combat {
       })));
       ui.updateEncounterBar();
     }
-    if(!game.area().safe && !game.foes.length && !game.world.fordApproach() &&
+    if(!game.area().safe && !game.foes.length && !game.world.fordApproach() && !game.world.spiderQueen.approach() &&
        game.world.fordAmbush?.opened!==null && !game.profile.runCleared.includes(game.area().id)){
       game.profile.runCleared.push(game.area().id);
       const firstClear=!game.profile.cleared.includes(game.area().id);
@@ -822,6 +829,8 @@ export class Combat {
     const game = this.game;
     const world = game.world;
     if(foe.emerging || !world.sameCombatSpace(foe)) return;
+    if(foe.kind==='spiderQueen') return world.spiderQueen.updateActor(foe,dt);
+    if(foe.queenBrood) return world.spiderQueen.updateBrood(foe,dt);
     if(foe.ambush===true){
       if(game.player.hp>0 && distance(foe,game.player)<2.7 && game.time-(game.lastScare??-99)>5){
         const a=facing(game.player,foe);
@@ -1006,8 +1015,10 @@ export class Combat {
             break;
           }
           const targets=this.workshop?[this.workshop.dummy]:game.foes;
+          let impact=null;
           const target=targets.find(foe=>(this.workshop || foe.hp>0) && !foe.hop && !foe.ambush &&
-            world.sameCombatSpace(foe) && distance(shot,foe)<(foe.boss?.64:.43));
+            world.sameCombatSpace(foe) && (foe.kind==='spiderQueen'?
+              (impact=world.spiderQueen.arrowPoint(foe,shot)):distance(shot,foe)<(foe.boss?.64:.43)));
           if(!target) continue;
           shot.life=0;
           if(shot.utility==='firebomb'){this.burstSupplyBomb(shot);continue;}
@@ -1017,7 +1028,7 @@ export class Combat {
             this.workshop.broken=this.addPosture(target,shot.damage*.24,76) || this.workshop.broken;
           }else{
             const previousHP=target.hp;
-            this.hurt(target,shot.damage,shot.color,undefined,undefined,.30);
+            this.hurt(target,shot.damage,shot.color,undefined,undefined,.30,true,impact);
             this.applySupplyEffect(target,shot.element,true);
             if(target.hp<previousHP && !shot.summon) this.restoreManaFromHit();
             this.resolveDefeated();
@@ -1128,10 +1139,15 @@ export class Combat {
       }
       const {player}=game;
       let direction=game.aim;
-      if(game.lockedTarget?.hp>0 && game.world.sameCombatSpace(game.lockedTarget))
-        direction=facing(player,game.lockedTarget);
+      if(game.lockedTarget?.hp>0 && game.world.sameCombatSpace(game.lockedTarget)){
+        const locked=game.lockedTarget;
+        const point=locked.kind==='spiderQueen'?
+          game.world.spiderQueen.meleePoint(locked,player,direction,weapon.reach,Math.PI):locked;
+        if(point) direction=facing(player,point);
+      }
       else if(!workshop){
         const target=game.foes.filter(foe=>foe.hp>0 && !foe.hop && !foe.ambush &&
+          (foe.kind!=='spiderQueen' || foe.phase==='body') &&
           distance(player,foe)<=weapon.reach && game.world.sameCombatSpace(foe) &&
           Math.abs(angleDelta(facing(player,foe),direction))<.41)
           .sort((a,b)=>distance(player,a)-distance(player,b))[0];
@@ -1153,11 +1169,14 @@ export class Combat {
     const heated=!workshop && game.profile.talisman==='emberband' && weapon.style==='maul' && this.talismanCharge>0;
     const targets=workshop?[workshop.dummy]:game.foes;
     for(const foe of targets){
-      const gap=distance(game.player,foe);
       const hand=foe.eyeFinale?.startsWith('hand');
+      const reach=strike.reach+(poised?.16:0)+(hand?.55:0);
+      const arc=(strike.arc??1.05)+(hand?.22:0);
+      const point=foe.kind==='spiderQueen'?game.world.spiderQueen.meleePoint(foe,game.player,game.aim,reach,arc):foe;
+      if(!point) continue;
+      const gap=distance(game.player,point);
       if((workshop || foe.hp>0) && !foe.hop && game.world.sameCombatSpace(foe) &&
-         gap<strike.reach+(poised?.16:0)+(hand?.55:0) &&
-         Math.abs(angleDelta(facing(game.player,foe),game.aim))<(strike.arc??1.05)+(hand?.22:0)){
+         gap<reach && Math.abs(angleDelta(facing(game.player,point),game.aim))<arc){
         const riposte=poised&&!hit;
         const fire=heated&&!hit;
         const opening=workshop?.mode==='opening' || foe.opening>0 && !foe.windup && !foe.lunge && !foe.intent;
@@ -1170,7 +1189,7 @@ export class Combat {
           foe.flash=.22;
           workshop.damage+=total;
           workshop.broken=this.addPosture(foe,total*.8*posture,76) || workshop.broken;
-        }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture);
+        }else this.hurt(foe,total,tip?weapon.metal[2]:riposte||puncture?'#ffe9b1':fire?'#ffa36e':weapon.color,undefined,undefined,posture,true,point);
         if(oil) this.applySupplyEffect(foe,oil.effect);
         if(weapon.relic) relicTargets.push(foe);
         quickCounter ||= puncture;
@@ -1305,7 +1324,7 @@ export class Combat {
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
       const brokenGround=game.area().id==='heart' && combat.eyeEncounter.crossesFissure(x,y);
-      world.move(game.player,game.aim,dt*speed*(combat.sporeSlow?.68:frozen?.68:wading?.74:brokenGround?.51:1));
+      world.move(game.player,game.aim,dt*speed*(world.spiderQueen.webbed(game.player)?.39:combat.sporeSlow?.68:frozen?.68:wading?.74:brokenGround?.51:1));
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=combat.weaponCharge?null:world.exitAlong(game.aim);
       if(exit) world.travel(exit);
@@ -1337,6 +1356,7 @@ export class Combat {
     }else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
+      world.spiderQueen.updateFields(dt);
       combat.updateRelics(dt);
       if(game.player.hp>0) combat.eyeEncounter.update(dt);
       combat.eyeFinale.update(dt);

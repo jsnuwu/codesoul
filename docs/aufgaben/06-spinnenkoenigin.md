@@ -50,3 +50,9 @@ Empfohlen: großes Modell, Aufwand normal. Das Modell ist fertig in `src/spider-
 ## Fertig, wenn
 
 sie sich im Hain aus einem Schwarm kleiner Spinnen zusammensetzt, bei Treffern kleine Spinnen wegspritzen, Beine einzeln abfallen und liegen bleiben, der Körper geknackt wird, viele kleine Spinnen herausplatzen und der Agent den Kampf schafft.
+
+## Abnahme
+
+Im schmalen Browserfenster geprüft wurden der unverwundbare Schwarmauftritt, Nahkampftreffer an den Beinen, alle acht abfallenden Beine, Netz und Befreiung durch Rollen, der Giftschaden, die zwölf Jungtiere und die Freigabe von Beute, Trophäe und Tor erst nach dem letzten Jungtier. Nach einem Tod beginnt der nächste Versuch am Schrein. Der erneute Auftritt dauert 0,9 Sekunden. Spielstände, die den Schrein des Auges oder die Herzkammer bereits erreicht haben, können weiterhin zurückreisen.
+
+Der Spieltest-Agent hat die Route von Kesselstadt zum Schrein des Auges mit regulären Eingaben und Ausrüstung aus dem späten Spiel absolviert. Er hat die Beine gezielt angegriffen, ist den Gefahrenzonen ausgewichen und hat die gesamte Brut besiegt. Vom Kampfbeginn bis zum Übergang vergingen rund 93 simulierte Sekunden bei 0 Toden.

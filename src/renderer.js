@@ -3,6 +3,7 @@ import { villageLife } from "./village-life.js";
 import { ShopArt } from "./shop-art.js";
 import { activeBarBuff } from "./casino.js";
 import { DepthArt } from "./depth-art.js";
+import { SpiderArt } from "./spider-art.js";
 import basaltSpriteUrl from '../assets/furt-basalt.png?url';
 import { FoeArt } from './foe-art.js';
 import { VenueArt } from './venue-art.js';
@@ -58,6 +59,7 @@ export class SceneRenderer {
     this.venue=new VenueArt(game);
     this.shopArt=new ShopArt(game);
     this.depthArt=new DepthArt(game);
+    this.spiderArt=new SpiderArt(game);
     this.foeArt=new FoeArt(game);
     this.biome=new SpiderBiomeArt(game);
     this.basaltSprite=new Image();
@@ -676,7 +678,9 @@ export class SceneRenderer {
     const voided=combat.eyeFinale.covers();
     const room=world.arena(),fog=world.arenaFog(),stone=world.restStone();
     const concealed=!world.memory && room && !world.insideArena(game.player,room) && fog>0;
-    const shownFoes=voided||concealed?game.foes.filter(foe=>world.sameCombatSpace(foe)):game.foes;
+    let shownFoes=voided||concealed?game.foes.filter(foe=>world.sameCombatSpace(foe)):game.foes;
+    const queen=world.spiderQueen.actor;
+    if(queen?.phase==='brood' && game.time-queen.phaseAt>=.4) shownFoes=shownFoes.filter(foe=>foe!==queen);
     if(fog>0){
       const [west,north,east,south]=room.bounds;
       const {x,y}=game.player;
@@ -696,6 +700,7 @@ export class SceneRenderer {
       terrain.lampPool(guard.x,guard.y,1.26);
     if(!voided) terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
     if(fordAge<1.44) this.drawFordBreach(fordAge,quietFord);
+    if(world.spiderQueen.actor) this.spiderArt.drawFields(world.spiderQueen);
     for(const foe of shownFoes){
       if(foe.frostField) drawDragonIce(game,foe.frostField);
       if(foe.kind==='founder') drawFoundryFloor(game,foe);
@@ -707,7 +712,13 @@ export class SceneRenderer {
       }
       const tell=foe.intent??foe.burst;
       if(visibility>.12 || tell?.kind==='frostDive' && this.worldReveal.visibility(tell.x,tell.y)>.12){
-        if(isDepthFoe(foe) && foe.intent) this.ring(foe.intent,foe.intent.radius,'#e5a165',true);
+        if(foe.kind==='spiderQueen'){
+          if(foe.intent) this.spiderArt.drawTell(foe.intent);
+        }
+        else if(foe.queenBrood){
+          if(foe.windup>0) this.ring(foe,1.14,'#dc9c6833');
+        }
+        else if(isDepthFoe(foe) && foe.intent) this.ring(foe.intent,foe.intent.radius,'#e5a165',true);
         else if(isHuntBoss(foe)) drawHuntTell(game,foe);
         else models.drawFoeTell(foe);
       }
@@ -766,6 +777,9 @@ export class SceneRenderer {
         draw:()=>{
           if(exit.shaft||exit.finalGate) this.landscapes.shaftHatch(exit);
           else if(exit.eyeGate) drawEyeGate(game,exit);
+          else if(exit.boss==='spider-queen'){
+            if(world.isShortcutLocked(exit)) this.spiderArt.gateWeb(exit);
+          }
           else if(!exit.fordAmbush || exit.gate) terrain.sluice(exit,world.isShortcutLocked(exit) && !world.fordGateClosed(exit));
           if(exit.fordAmbush && fordAmbush){
             const height=fordAmbush.opened===null?clamp(fordAge/.28,0,1):clamp(1-(game.time-fordAmbush.opened)/.52,0,1);
@@ -776,6 +790,13 @@ export class SceneRenderer {
       ...lamps.map(({x,y})=>({x,y,draw:()=>terrain.lantern(x,y)})),
       ...this.landscapes.shaftLights(),
       ...this.landscapes.arenaProps(),
+      ...world.spiderQueen.debris.map(leg=>({...leg,shadowRadius:.19,
+        draw:()=>{
+          const age=game.time-leg.started;
+          const drop=shardHeight(age,leg.fallHeight,0,14,.34);
+          const elevation=world.groundHeight(leg.x,leg.y)+(quietScare?.matches?0:drop);
+          this.spiderArt.severedLeg({...leg,elevation},{turn:leg.turn,twitch:Math.max(0,1-age/.5)});
+        }})),
       ...this.landscapes.fieldWalls(),
       ...this.landscapes.homecomingProps(patrol),
       ...(combat.companion.actor?[combat.companion.actor]:
@@ -833,6 +854,7 @@ export class SceneRenderer {
         drawWard(game,true);
       }
       else if(item.draw) item.draw();
+      else if(item.kind==='spiderQueen') this.spiderArt.drawEncounter(item,world.spiderQueen);
       else if(item.emerging){
         const {burst,land}=fordAmbushTiming;
         const lift=quietFord?0:Math.sin(Math.PI*clamp((fordAge-burst)/(land-burst),0,1))*1.28;
@@ -842,7 +864,7 @@ export class SceneRenderer {
       else if(isDepthFoe(item)) drawDepthFoe(this.depthArt,item);
       else if(item.ambush===true){}
       else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
-      else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.big?1.6:1.15,
+      else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.queenBrood?.48:item.big?1.6:1.15,
         pose:item.windup>0?'windup':item.lunge>0?'strike':'idle',scuttle:item.step?game.time*12:0});
       else if(['skeleton','archer','shieldGuard'].includes(item.kind)){
         const turning=item.windup>0 || item.impact>0;
@@ -861,6 +883,8 @@ export class SceneRenderer {
       else models.golem(item);
     }
     this.ctx.globalAlpha=1;
+    for(const spray of world.spiderQueen.sprays)
+      this.spiderArt.hitSpray(spray.point,{age:(game.time-spray.started)/.75,count:spray.count});
     drawPulse(game,true);
     drawMistbladeSwing(game);
     drawRiftArt(game);

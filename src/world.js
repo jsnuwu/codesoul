@@ -3,6 +3,7 @@ import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
 import { EyeEncounter } from "./eye-encounter.js";
+import { SpiderQueenEncounter } from "./spider-queen.js";
 
 export class World {
   constructor(game) {
@@ -22,6 +23,7 @@ export class World {
     this.lastArrival=null;
     this.heatHintAt=0;
     this.areaVisit=0;
+    this.spiderQueen=new SpiderQueenEncounter(game);
     this.resetPassages();
   }
 
@@ -31,6 +33,7 @@ export class World {
     this.openFight=null;
     this.openSeen=new Set();
     this.fordAmbush=null;
+    this.spiderQueen.reset();
     this.arenaEntered=null;
     this.restKindled=null;
     this.game.lockedTarget=null;
@@ -107,7 +110,7 @@ export class World {
     const room=this.arena();
     if(this.memory) return;
     if(!room){
-      const emerged=this.updateFordAmbush();
+      const emerged=this.updateFordAmbush()??this.spiderQueen.updateEntrance();
       const near=emerged??game.foes.find(foe=>foe.boss && foe.hp>0 && foe.alert && distance(foe,game.player)<7);
       if(near && this.openFight!==near.bossId){
         this.openFight=near.bossId;
@@ -116,7 +119,8 @@ export class World {
           game.ui.showEncounter('arrival',near,game.area().name);
         }
       }
-      if(this.openFight && !game.foes.some(foe=>foe.bossId===this.openFight && foe.hp>0 && distance(foe,game.player)<12))
+      if(this.openFight && !game.foes.some(foe=>foe.bossId===this.openFight && foe.hp>0 &&
+        (foe.phase==='brood' || distance(foe,game.player)<12)))
         this.openFight=null;
       return;
     }
@@ -208,9 +212,11 @@ export class World {
   isShortcutLocked(exit) {
     const {profile}=this.game;
     const opened=exit.shortcut && profile.shortcuts.includes(exit.shortcut);
+    const alreadyBeyond=exit.boss==='spider-queen' && (profile.defeatedBosses.includes('eye-keeper') ||
+      profile.charted.sanctum?.length || profile.charted.heart?.length);
     return this.fordGateClosed(exit) || !this.canAccessArea(areas[exit.index].id) ||
       Boolean(exit.actTwoGate && !this.canAccessArea('sanctum') ||
-        exit.boss && !opened && !profile.defeatedBosses.includes(exit.boss) ||
+        exit.boss && !opened && !alreadyBeyond && !profile.defeatedBosses.includes(exit.boss) ||
         exit.shortcut && !opened ||
         exit.requires?.some(id=>!profile.discoveries.includes(id)));
   }
@@ -1061,7 +1067,8 @@ export class World {
     if(this.memory){
       world.chests=[];
       const {foe}=bossIndex[this.memory.id];
-      game.foes=[this.spawnFoe(foe,1.04)];
+      const actor=this.spawnFoe(foe,1.04);
+      game.foes=[foe.kind==='spiderQueen'?this.spiderQueen.begin(actor,0):actor];
       ui.updateEncounterBar();
       return;
     }
@@ -1072,7 +1079,8 @@ export class World {
     });
     const encounter=game.area().encounter;
     const cleared=game.profile.runCleared.includes(game.area().id);
-    game.foes=world.visited.get(game.area().id)||
+    const visited=world.visited.get(game.area().id);
+    game.foes=(game.area().id==='webwood'?visited?.filter(foe=>foe.kind!=='spiderQueen' && !foe.queenBrood):visited)||
       encounter.filter(foe=>!foe.requiresDiscovery && (foe.bossId?!game.profile.defeatedBosses.includes(foe.bossId):!cleared))
         .map((foe,i)=>this.spawnFoe(foe,.75+i*.2));
     this.spawnReaper();
