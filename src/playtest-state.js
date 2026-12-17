@@ -1,4 +1,4 @@
-import { upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
+import { endgameUnlocked, upgradePrices, smithUpgradeCap, weaponGrade, weaponDamage, areas, armorItems, activeArmorSet, forgedWeapon, weapons, bossIndex, bossRooms, lootItemName, mapRadius, talents, routes, mistBridge, hollowWall, hotPassage, fordMillSluice } from './data.js';
 import { foundryFooting, huntAttackHits } from './bestiary.js';
 import { playtestNavigation } from './playtest-navigation.js';
 import { chartSize, chartStep } from './cartography.js';
@@ -119,7 +119,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     locked:world.isShortcutLocked(exit),walk:!exit.shaft && !exit.finalGate && !exit.eyeGate && !exit.door,dx:exit.dx,dy:exit.dy
   });
   const siteTarget=site=>({...target(site),id:site.id,name:site.name,npc:Boolean(site.npc),shop:site.shop,
-    quest:site.delivery,casino:site.casino,blocked:site.weaponBoss && !profile.defeatedBosses.includes(site.weaponBoss) ||
+    quest:site.delivery,casino:site.casino,blocked:site.weaponBoss && (!profile.defeatedBosses.includes(site.weaponBoss) ||
+      weaponGrade(site.weaponReward)===6 && !endgameUnlocked(profile.defeatedBosses)) ||
       site.id===fordMillSluice.wheel && !profile.discoveries.includes(fordMillSluice.latch),companion:Boolean(site.companion),finale:Boolean(site.finale),known:profile.discoveries.includes(site.id)});
   const choices=slot=>[null,...profile.armorOwned.filter(id=>armorItems[id].slot===slot)];
   const armorValue=armor=>(armorItems[armor.head]?.guard??0)+(armorItems[armor.body]?.guard??0)+

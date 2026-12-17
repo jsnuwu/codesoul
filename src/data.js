@@ -598,6 +598,16 @@ export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
   [courierCaptain.bossId,{foe:courierCaptain,index:1}]
 ]);
+export const bossPacing={
+  'ford-raider':{life:1.9,posture:295},
+  'archive-keeper':{life:1.24,posture:280},
+  'root-watcher':{life:1.8,posture:320},
+  founder:{life:2.05,posture:350},
+  'sluice-warden':{life:2.45,posture:370},
+  frostwing:{life:2.65,posture:365},
+  reaper:{life:1.65,posture:405},
+  'eye-keeper':{life:1.33,posture:185}
+};
 export const actOneBosses=['ford-raider','archive-keeper','root-watcher'];
 export const actTwoBosses=['sluice-warden','founder','frostwing','reaper'];
 export const actTwoRequired=3;

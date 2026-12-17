@@ -1,5 +1,5 @@
 import { barDrinks } from "./casino.js";
-import { enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
+import { bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { EyeFinale } from "./eye-finale.js";
@@ -460,7 +460,7 @@ export class Combat {
     if(actor!==game.player && actor.hp>0 && postureBonus>0){
       actor.alert=true;
       actor.postureDelay=1.4;
-      const limit=actor.bossId==='reaper'?330:actor.boss?actor.bossId==='eye-keeper'?165:255:actor.small?50:actor.kind?62:70;
+      const limit=bossPacing[actor.bossId]?.posture??(actor.boss?255:actor.small?50:actor.kind?62:70);
       const braced=actor.eyeFinale || actor.braced>0;
       if(!braced && this.addPosture(actor,damage*.66*postureBonus,limit)){
         actor.braced=actor.boss?5.4:2.2;
