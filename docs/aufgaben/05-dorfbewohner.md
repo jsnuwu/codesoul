@@ -1,4 +1,4 @@
-# 4 · Dorfbewohner nur im Dorfkern
+# 5 · Dorfbewohner nur im Dorfkern
 
 Empfohlen: kleines Modell, Aufwand normal.
 

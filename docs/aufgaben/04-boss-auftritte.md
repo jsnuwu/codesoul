@@ -1,0 +1,45 @@
+# 4 · Eigene Auftritte für alle Bosse
+
+Empfohlen: großes Modell, Aufwand normal. Pro Sitzung 2–3 Bosse, je ein Commit. Baut auf Aufgabe 3 auf, die den Furtplünderer schon so umsetzt.
+
+## Problem
+
+Wenn man in eine Arena kommt oder einem frei laufenden Boss begegnet, steht der Boss einfach da. Danach erscheint nur die Ankündigung (`showEncounter('arrival')` in `src/world.js`, bei Arenen in `updateArena`, bei freien Bossen über `openFight`).
+
+## Ziel
+
+Jeder Boss bekommt einen eigenen, zu ihm passenden Auftritt von 1,5–3 s. Keine zwei Auftritte sollen gleich aussehen.
+
+Vor dem Auftritt macht der Boss etwas Eigenes (Leerlauf-Verhalten), damit er nicht starr herumsteht. Der Auftritt startet, sobald der Spieler die Arena betritt bzw. dem freien Boss nahe kommt. Während des Auftritts ist der Boss unverwundbar und greift nicht an. Danach kommen Ankündigung und Kampfmusik.
+
+| Boss | Leerlauf vorher | Auftritt |
+|---|---|---|
+| Furtplünderer | unsichtbar unter der Erde | bricht aus dem Boden (siehe Aufgabe 3) |
+| Schilfwache | kniet halb im Wasser, Schilf wiegt sich, nur der Kopfbusch schaut heraus | steigt aus dem Wasser, Schilfmantel richtet sich auf, Augen leuchten, Speer wird aus dem Schilf gezogen |
+| Wurzelwächter | nicht da, nur ein Wurzelknäuel am Boden, das leicht pulsiert | Wurzeln schießen aus dem Boden und flechten sich zu seinem Körper zusammen, Erde rieselt ab |
+| Glockengießer | hämmert mit dem Rücken zum Spieler an einer Glocke, Funken fliegen | dreht sich um, schlägt die Glocke einmal an, Druckwelle und Glockenton, dann die Kampfhaltung |
+| Seeschlange | Wasser ruhig, nur Blasen und ein Schatten unter der Oberfläche | taucht mit großer Welle auf, richtet sich hoch auf, brüllt, Gischt fällt herab |
+| Reifschwinge | schläft eingerollt auf dem Horst, Atemwolken | hebt den Kopf, entfaltet die Flügel, steigt kurz auf und landet mit Frostwelle |
+| Der Tod | wird schon über das Grab gerufen | Hand bricht aus dem Grab, Nebel steigt auf, er zieht sich heraus und reißt die Sense hoch |
+| Madenmutter | liegt eingerollt im Madenhort, kleine Maden kriechen um sie herum | rollt sich auf, bäumt sich, reißt das Maul auf und spuckt die ersten Maden |
+| Hüter des Auges (Endboss) | Koloss reglos, Augen geschlossen | Augen öffnen sich nacheinander, die Klammerhände packen die Bühnenkante, der Koloss zieht sich hoch, Beben |
+
+## Regeln
+
+- Kamera: kurzer Fokus oder Schwenk auf den Boss, danach zurück zum Spieler. Der Spieler kann sich während des Auftritts nicht bewegen, damit nichts ins Leere läuft, oder er ist unverwundbar.
+- Beim zweiten und jedem weiteren Versuch (nach einem Tod) ist der Auftritt verkürzt (unter 1 s) oder wird per Taste übersprungen.
+- „Reduzierte Bewegung“: kein Kamerawackeln und keine Schwenks, nur eine kurze Einblendung.
+- Die Leerlauf-Animationen nur zeichnen, wenn der Boss sichtbar ist (Leistung am Handy).
+- Bestehende Modelle erweitern statt neu bauen:
+  - `src/foe-art.js`: reedWarden, bellFounder, seaSerpent, sluiceWarden
+  - `src/bestiary.js` bzw. `drawHuntBoss`
+  - `src/depth-art.js`: grubMother
+  - `src/relic-art.js`: drawReaper
+  - Koloss in `src/eye-finale.js`
+  - Für Erde: `DepthArt.digger` (burrow) und `worm` (emerge)
+- Der Spieltest-Agent wartet den Auftritt ab und greift nicht in die Unverwundbarkeit hinein.
+- Vorschaubilder der Schlüsselmomente pro Boss nach `docs/vorschau/auftritt-<boss>.png`.
+
+## Fertig, wenn
+
+Jeder Boss hat einen eigenen Leerlauf und Auftritt, Wiederholungen sind kurz, Build und Tests sind grün und der Agent kommt weiter wie vorher.

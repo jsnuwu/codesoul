@@ -27,11 +27,12 @@ Diese Datei ist kurz gehalten. Die Details jeder Aufgabe stehen in einer eigenen
 | 1 | [Spieltest-Agent heilt sich im Bosskampf](docs/aufgaben/01-agent-heilen.md) | offen |
 | 2 | [Änderungen vom 17.12. im Browser prüfen](docs/aufgaben/02-pruefung-17-12.md) | offen |
 | 3 | [Furtplünderer bricht aus dem Boden, Türen zu](docs/aufgaben/03-furtpluenderer-ueberfall.md) | offen |
-| 4 | [Dorfbewohner nur im Dorfkern](docs/aufgaben/04-dorfbewohner.md) | offen |
-| 5 | [Loch in die Aschenwacht verlegen](docs/aufgaben/05-loch-aschenwacht.md) | offen |
-| 6 | [Bosszeiten messen und volle Kampagne](docs/aufgaben/06-bossmessung.md) | offen |
-| 7 | [Neue Schlaganimationen für den Spieler](docs/aufgaben/07-schlaganimationen.md) | offen |
-| 8 | [PixiJS-Umstellung fertig machen](docs/aufgaben/08-pixi.md) | offen |
+| 4 | [Eigene Auftritte für alle Bosse](docs/aufgaben/04-boss-auftritte.md) | offen |
+| 5 | [Dorfbewohner nur im Dorfkern](docs/aufgaben/05-dorfbewohner.md) | offen |
+| 6 | [Loch in die Aschenwacht verlegen](docs/aufgaben/06-loch-aschenwacht.md) | offen |
+| 7 | [Bosszeiten messen und volle Kampagne](docs/aufgaben/07-bossmessung.md) | offen |
+| 8 | [Neue Schlaganimationen für den Spieler](docs/aufgaben/08-schlaganimationen.md) | offen |
+| 9 | [PixiJS-Umstellung fertig machen](docs/aufgaben/09-pixi.md) | offen |
 
 ## Gilt bei jeder Änderung
 

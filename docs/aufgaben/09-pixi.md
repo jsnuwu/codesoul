@@ -1,4 +1,4 @@
-# 8 · PixiJS-Umstellung fertig machen
+# 9 · PixiJS-Umstellung fertig machen
 
 Empfohlen: großes Modell, Aufwand niedrig bis normal. In mehreren Sitzungen, je Schritt ein Commit.
 
