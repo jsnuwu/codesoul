@@ -1,3 +1,4 @@
+import { DepthArt } from "./depth-art.js";
 import basaltSpriteUrl from '../assets/furt-basalt.png?url';
 import { FoeArt } from './foe-art.js';
 import { VenueArt } from './venue-art.js';
@@ -573,10 +574,15 @@ export class SceneRenderer {
       this.ctx=this.pixi.skyLayer(pixelWidth,pixelHeight,ratio);
     }
     try {
-      this.landscapes.drawSky();
-      backgroundEye.drawHorizonLight();
-      backgroundEye.updateGaze(dt);
-      backgroundEye.drawEye();
+      if(game.area().depth){
+        this.depthArt??=new DepthArt(game);
+        this.depthArt.caveSky(this.ctx,width,height,{depth:game.area().depthLevel??0});
+      }else{
+        this.landscapes.drawSky();
+        backgroundEye.drawHorizonLight();
+        backgroundEye.updateGaze(dt);
+        backgroundEye.drawEye();
+      }
     } finally { this.ctx=sceneContext; }
     const minX=Math.max(-mapRadius,Math.floor(game.player.x-revealRadius));
     const maxX=Math.min(mapRadius,Math.ceil(game.player.x+revealRadius));
@@ -595,7 +601,7 @@ export class SceneRenderer {
       }
     }
     this.ctx.globalAlpha=1;
-    backgroundEye.drawGroundMarks();
+    if(!game.area().depth) backgroundEye.drawGroundMarks();
     this.landscapes.drawAir();
     if(game.area().frontier) terrain.frontier.atmosphere();
     this.landscapes.drawFootsteps(dt);

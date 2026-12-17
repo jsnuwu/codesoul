@@ -2,6 +2,7 @@ import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.j
 import { clamp, facing } from "./math.js";
 import { swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
 import { drawCape, drawHat, capeLooks, hatLooks } from './wearables.js';
+import { drawSummonerRobe, drawSummonerHood } from './depth-art.js';
 
 const figureView=[.6,.6,.552];
 const figureLight=(()=>{const v=[-.36,.2,.91],l=Math.hypot(...v);return v.map(n=>n/l);})();
@@ -475,6 +476,7 @@ export class CharacterRenderer {
         [-.04,wing*(.42+flare),.28],[-.1+sway,wing*(.44+flare),.13],[-.16,wing*(.38+flare),.3],[-.14,wing*.29,.92]],drape);
     }
     const skirtLow=longCoat?.18:.27;
+    if(body==='summonerRobe') drawSummonerRobe(kit,{time:game.time,pace,side:drift.side,front:drift.front});
     kit.lathe([0,0,skirtLow],[0,0,.6],[[0,.205],[.45,.18],[1,.152]],medic?tabard:cloth,{ratio:1.14,seg:12});
     if(heavy) kit.lathe([0,0,.3],[0,0,.6],[[0,.235],[.5,.215],[1,.18]],plate,{ratio:1.14,seg:14});
     if(!light) for(const side of [-1,1]){
@@ -620,10 +622,13 @@ export class CharacterRenderer {
       }
     }
     kit.limb([0,0,.95],[0,0,1.02],.07,.07,cloth,{seg:8});
-    kit.lathe([-.03,0,.9],[-.04,0,1.0],[[0,.27],[.6,.22],[1,.15]],hood,{seg:14,ratio:1.12,arc:[-Math.PI/2+.62,Math.PI*1.5-.62]});
     const peak=head==='reedhood'?.03:.07;
-    kit.blob([-.035,0,1.1],.13,.13,.14,hood,{seg:12,shape:[[0,.55],[.25,.92],[.55,1],[.8,.85],[1,.4]]});
-    if(!hatId) kit.lathe([-.07,0,1.19],[-.15-peak,0,1.27+peak],[[0,.09],[.6,.05],[1,0]],hood,{seg:6});
+    if(head==='summonerHood') drawSummonerHood(kit,{time:game.time,pace});
+    else {
+      kit.lathe([-.03,0,.9],[-.04,0,1.0],[[0,.27],[.6,.22],[1,.15]],hood,{seg:14,ratio:1.12,arc:[-Math.PI/2+.62,Math.PI*1.5-.62]});
+      kit.blob([-.035,0,1.1],.13,.13,.14,hood,{seg:12,shape:[[0,.55],[.25,.92],[.55,1],[.8,.85],[1,.4]]});
+      if(!hatId) kit.lathe([-.07,0,1.19],[-.15-peak,0,1.27+peak],[[0,.09],[.6,.05],[1,0]],hood,{seg:6});
+    }
     kit.blob([.045,0,1.08],.075,.086,.088,['#141218','#0d0c10','#08070a','#040305'],{seg:10});
     const eyes=foundryVisor?['#fff4d2','#ffc873','#d78f4f','#6b3a22']:glow;
     if(heavy){

@@ -15,12 +15,14 @@ erledigte Punkte nach „Erledigt" verschieben (mit Commit-Kurzhash), neue Erken
 
 ## Vorbereitete Bausteine (nutzen, nicht neu bauen)
 
-### src/wearables.js
+Vorschaubilder aller Modelle liegen in [docs/vorschau](docs/vorschau).
+
+### [src/wearables.js](src/wearables.js) · Vorschau: [huete-und-umhaenge.png](docs/vorschau/huete-und-umhaenge.png)
 - `capeLooks`: wanderer, royal, starry. `hatLooks`: feather, wizard, tricorn.
 - `drawCape(kit, id, pose)`, `drawHat(kit, id, pose)`.
 - `characters.js` zeichnet beides schon am Spieler, sobald `profile.wardrobe = {hat, cape}` gesetzt ist, inklusive Wehen beim Laufen, Sprinten und Schlagen.
 
-### src/shop-art.js
+### [src/shop-art.js](src/shop-art.js) · Vorschau: [shop-modelle.png](docs/vorschau/shop-modelle.png), [hut-und-umhangladen.png](docs/vorschau/hut-und-umhangladen.png), [dorfbewohner.png](docs/vorschau/dorfbewohner.png), [symbole.png](docs/vorschau/symbole.png)
 - `ShopArt`:
   - fortuneTeller, cartographer, bankCounter, scratchKiosk, travelWagon
   - trophyStand(kind: bell, fang, horn, mask, crown, helm, eye), droppedCoins
@@ -31,7 +33,25 @@ erledigte Punkte nach „Erledigt" verschieben (mit Commit-Kurzhash), neue Erken
 - `throwingKnife`, `fireBomb` (explode 0–1), `elementArrow` (fire, frost).
 - `drawShopIcon(ctx, x, y, size, id)` und `shopIconIds` für Inventar und Läden.
 
-### docs/weltkarte-neu.png
+### [src/depth-art.js](src/depth-art.js) – Das Loch und die Tiefe · Vorschau: [loch-ablauf.png](docs/vorschau/loch-ablauf.png), [tiefe-gegner-und-props.png](docs/vorschau/tiefe-gegner-und-props.png), [tiefe-hirte-und-begleiter.png](docs/vorschau/tiefe-hirte-und-begleiter.png), [beschwoerer-set.png](docs/vorschau/beschwoerer-set.png)
+- `DepthArt`:
+  - `holeEntrance(spot, {radius, locked})`: Erdloch im Gras, violetter Schimmer, wenn benutzbar.
+  - `holeIntro(ctx, width, height, t, {paintScene})`: komplette Sequenz über t = 0–3.2 s. Bild im Bild mit Text „Loch“ (0–1.15), Tritt und Zoom ins Loch (1.15–1.6), Fall durch den Schacht (1.6–2.9), Staubblitz bei der Landung. `paintScene(ctx, radius)` zeichnet das echte Live-Bild der Wiese in den Kreis. Ohne den Parameter wird ein gemaltes Ersatzbild genutzt.
+  - `caveSky(ctx, width, height, {depth: 0–3})`: Höhlenhintergrund statt Himmel und Auge, mit Stalaktiten, Leuchtpunkten, Tropfen, Staub und Nebel. Farbstimmung je Gebiet: 0 Wurzelstollen, 1 Pilzgrotte, 2 Knochengrube, 3 Hallen des Hirten.
+  - Props: `stalagmite`, `glowShrooms({spore})`, `bonePile`, `rootLift({lift 0–1})` (Wurzelaufzug).
+  - Gegner:
+    - `digger({burrow 0–1, pose})`: Gräber
+    - `sporeling({puff 0–1})`: Pilzling mit Sporenwolke
+    - `batSwarm({count})`: Fledermäuse
+    - `boneCrawler({collapse 0–1})`: Knochenkriecher, zerfällt und setzt sich wieder zusammen
+  - Boss: `shepherd({pose, phase2, cast 0–1})`, der Hirte der Tiefe mit Hirtenstab, Seelenlaterne und kreisenden Seelen (3, in Phase 2 6).
+  - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
+- `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
+- Schon angeschlossen:
+  - `characters.js` zeichnet Robe und Kapuze, sobald `armor.body === 'summonerRobe'` bzw. `armor.head === 'summonerHood'`. Fehlt nur der Eintrag in `armorItems` (data.js). Bei `colors` dunkles Violett angeben, damit der Rückenumhang passt.
+  - `renderer.js` zeichnet statt Himmel und Auge `caveSky`, sobald das Gebiet `depth: true` hat (Stimmung über `depthLevel`). Die Bodenmarken des Auges entfallen dort.
+
+### [docs/weltkarte-neu.png](docs/weltkarte-neu.png)
 Der neue Gebietsaufbau.
 
 ## Offen (in dieser Reihenfolge)
@@ -103,7 +123,9 @@ Der neue Gebietsaufbau.
   - Interaktion zeigt ein kleines Live-Bild (Bild im Bild) der Wiese ringsum mit dem Loch in der Mitte, Text „Loch“.
   - Kurz darauf zoomt die Kamera ins Loch, als würde man hineingetreten (kurzer Ruck von hinten).
   - Dann der Fall: dunkler Schacht, Erdbrocken und Wurzeln fliegen nach oben, harte Landung mit Staub.
-- **Unterwelt „Die Tiefe“:** eigene Ebene mit 4 Gebieten, linear:
+- Modelle und Sequenz sind fertig in [src/depth-art.js](src/depth-art.js), siehe oben. Diese verwenden und das Gameplay dazu umsetzen.
+- Das Live-Bild über `holeIntro(..., {paintScene})` aus der echten Szene rund um das Loch rendern.
+- **Unterwelt „Die Tiefe“:** eigene Ebene mit 4 Gebieten, linear. Alle Gebiete bekommen `depth: true` und `depthLevel` 0–3, damit kein Auge im Hintergrund erscheint, sondern Höhlenstimmung (dunkler, Licht nur von Pilzen, Laternen und Kristallen):
   1. Wurzelstollen
   2. Pilzgrotte mit leuchtenden Pilzen als Lichtquelle
   3. Knochengrube
@@ -145,10 +167,12 @@ Der neue Gebietsaufbau.
 - Bosse rund 30 % mehr Leben und höhere Haltung (901a85b).
 - Sense des Todes heilt an Bossen nicht.
 - Modelle für Shop-Waren, Dorfbewohner, Hüte, Umhänge und Läden (356f298, f71d7c6, 6a210b9).
+- Modelle für das Loch und die Tiefe (depth-art.js).
 
 ## Neu hinzugekommen
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Modelle für das Loch fertig (depth-art.js): Loch, Fall-Sequenz, Höhlenhintergrund ohne Auge, 4 Gegner, Hirte, Irrlicht, Knochenhund, Beschwörer-Set. Vorschaubilder in docs/vorschau.
 - 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Hirte der Tiefe, Beschwörer-Set (Robe vom Boss, Kapuze teuer beim Händler, +2 Begleiter).
 - 2026-12-17: Hüte und Umhänge (wearables.js), Hut- und Umhangladen, Dorfbewohner, Shop-Waren, neue Weltkarte.
