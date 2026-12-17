@@ -370,7 +370,9 @@ const trophies=[
   ['grub-mother','mask','Panzer der Madenmutter']
 ];
 export const undergroundRegions=['depthRoots','depthFungi','depthBones','depthGrubs'];
-export const meadowHole={id:'meadow-hole',name:'Loch',x:-8.05,y:-7.9,hole:'fall'};
+export const depthSurface='ashenwatch';
+export const depthEntrance={id:'meadow-hole',name:'Loch zwischen den Ruinen',x:-6.75,y:-.55,hole:'fall'};
+export const surfaceDepthLift={id:'meadow-lift',name:'Wurzelaufzug zur Tiefe',x:-7.6,y:-3.15,hole:'shortcut',requiresBoss:'grub-mother'};
 export const depthLift={id:'depth-lift',name:'Wurzelaufzug',x:10.55,y:7.3,hole:'up',requiresBoss:'grub-mother'};
 const depthFoe=(kind,x,y,hp,damage,speed)=>({kind,x,y,hp,damage,speed});
 const depthArea=(id,name,depthLevel,encounter,sites=[])=>({
@@ -381,8 +383,6 @@ const depthArea=(id,name,depthLevel,encounter,sites=[])=>({
 });
 export const areas = [
   {id:'meadow',name:'Mooswiese',sites:[
-    meadowHole,
-    {id:'meadow-lift',name:'Wurzelaufzug zur Tiefe',x:-9.75,y:-7.15,hole:'shortcut',requiresBoss:'grub-mother'},
     {id:'trail-sign',name:'Weg in die Versunkene Furt',x:7.95,y:.55,
       text:'Folge den Fackeln nach Osten.'}
   ],shrine:{x:-.88,y:3.25},treasure:[
@@ -643,8 +643,8 @@ export const areas = [
       {x:5.6,y:6.6,hp:80,damage:17,speed:2,kind:'spider',creepy:true,ambush:true},
       {x:-1,y:8.6,hp:90,damage:18,speed:1.7,kind:'spider',creepy:true,big:true}
     ]},
-  {id:'ashenwatch',name:'Aschenwacht',optional:true,side:true,entry:{x:0,y:12.45},
-    shrine:{x:-2.7,y:10.1},sites:[],treasure:[
+  {id:depthSurface,name:'Aschenwacht',optional:true,side:true,entry:{x:0,y:12.45},
+    shrine:{x:-2.7,y:10.1},sites:[depthEntrance,surfaceDepthLift],treasure:[
       {id:'market-cache',x:-8.5,y:-1.6,loot:{coins:21,heal:1,shards:3}},
       {id:'chapel-cache',x:7.6,y:-9.75,loot:{sigil:1,coins:34}}
     ],encounter:[

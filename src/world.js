@@ -1,4 +1,4 @@
-import { trophyHallBounds, combatSupplies, depthLift, meadowHole, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -371,7 +371,6 @@ export class World {
   useHole(site){
     const {game}=this,{profile,sceneRenderer}=game;
     if(this.holePassage || !this.shrineSafe()) return;
-    if(!profile.defeatedBosses.includes('root-watcher')){game.ui.notify('Zu eng');return;}
     if(site.hole==='shortcut' && !profile.shortcuts.includes('depth-lift')){
       game.ui.notify('Öffne den Wurzelaufzug im Madenhort');
       return;
@@ -380,8 +379,8 @@ export class World {
     if(site.hole==='up'){
       if(!profile.defeatedBosses.includes('grub-mother')) return;
       if(!profile.shortcuts.includes('depth-lift')) profile.shortcuts.push('depth-lift');
-      this.enterDepthRegion('meadow');
-    }else if(site.hole==='return') this.enterDepthRegion('meadow');
+      this.enterDepthRegion(depthSurface,{x:surfaceDepthLift.x,y:surfaceDepthLift.y+1.23});
+    }else if(site.hole==='return') this.enterDepthRegion(depthSurface,{x:depthEntrance.x+.95,y:depthEntrance.y-.7});
     else if(site.hole==='shortcut') this.enterDepthRegion(undergroundRegions.at(-1),{x:depthLift.x-1.1,y:depthLift.y});
     else{
       this.holeCapture=true;
@@ -403,7 +402,7 @@ export class World {
   enterDepthRegion(id,entry){
     const {game}=this,index=areas.findIndex(area=>area.id===id);
     this.visited.set(game.area().id,game.foes);
-    const spawn=entry??(id==='meadow'?{x:meadowHole.x+.85,y:meadowHole.y}:areas[index].entry);
+    const spawn=entry??areas[index].entry;
     this.enterArea(index,spawn,0);
     game.saveProfile();
     game.audio.play('land');
