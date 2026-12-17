@@ -6,7 +6,6 @@ const ice=['#f2fdff','#b5e4f2','#6fa6c0','#33546b'];
 const membrane=['#bfe9f7','#7cb7cf','#4a7f99','#22445a'];
 const bone=['#f4ecdc','#d3c6ad','#958a76','#56503f'];
 const shroud=['#4a3a5c','#2f2440','#1d1529','#0c0812'];
-const colossusStone=['#5b4852','#3a2f37','#231b21','#120d11'];
 
 export class EncounterArt {
   constructor(game){
@@ -287,52 +286,20 @@ export class EncounterArt {
     ctx.restore();
   }
 
-  colossusArmSweep(origin,{angle=0,progress=.5,length=9,width=1.4,warning=true}={}){
-    const {game}=this,r=game.sceneRenderer,{ctx,scale}=r,time=quietEncounter?.matches?0:game.time;
-    const z=origin.elevation??game.world.groundHeight(origin.x,origin.y);
-    const sweep=angle-1.1+progress*2.2;
-    const c=Math.cos(sweep),s=Math.sin(sweep);
-    const at=(t,side=0,h=0)=>[origin.x+c*t*length-s*side,origin.y+s*t*length+c*side,z+h];
-    if(warning){
-      ctx.save();
-      for(let k=0;k<=12;k++){
-        const a=angle-1.1+k/12*2.2;
-        if(a<sweep) continue;
-        const [x0,y0]=r.project(origin.x,origin.y,z+.02);
-        const [x1,y1]=r.project(origin.x+Math.cos(a)*length,origin.y+Math.sin(a)*length,z+.02);
-        ctx.globalAlpha=.18+.12*Math.sin(time*9+k);
-        ctx.strokeStyle='#ff5a46';
-        ctx.lineWidth=Math.max(1,scale*.05);
-        ctx.setLineDash([scale*.2,scale*.12]);
-        ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      const [x0,y0]=r.project(...at(0,-width/2,.02)),[x1,y1]=r.project(...at(1,-width/2,.02));
-      const [x2,y2]=r.project(...at(1,width/2,.02)),[x3,y3]=r.project(...at(0,width/2,.02));
-      ctx.globalAlpha=.35;
-      ctx.fillStyle='#ff3a2a';
-      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.fill();
-      ctx.restore();
+  colossusArmWarning(origin,{angle,length}){
+    const {game}=this,r=game.sceneRenderer,{ctx,scale}=r;
+    const z=origin.elevation+.03;
+    const points=[r.project(origin.x,origin.y,z)];
+    for(let i=0;i<=18;i++){
+      const a=angle-1.1+i*2.2/18;
+      points.push(r.project(origin.x+Math.cos(a)*length,origin.y+Math.sin(a)*length,z));
     }
-    const kit=figureKit(r,(u,v,h)=>[origin.x+c*u-s*v,origin.y+s*u+c*v,z+h],{ink:60});
-    const segments=5;
-    for(let i=0;i<segments;i++){
-      const a=[i/segments*length,0,.55-i*.06],b=[(i+1)/segments*length,0,.55-(i+1)*.06];
-      kit.limb(a,b,.62-i*.05,.58-i*.05,colossusStone,{seg:10});
-      kit.line([[a[0]+.2,-.3,a[2]+.4],[b[0]-.2,.25,b[2]+.38]],'#ff6b55',.02,{halo:false});
-    }
-    kit.blob([length+.2,0,.32],.65,.75,.36,colossusStone,{seg:12});
-    for(let f=0;f<4;f++) kit.limb([length+.5,(f-1.5)*.34,.25],[length+1.1,(f-1.5)*.4,.08],.13,.1,colossusStone,{seg:7});
-    kit.draw();
     ctx.save();
-    ctx.font=Math.max(8,scale*.26)+'px monospace';
-    for(let i=0;i<16;i++){
-      const t=(time*2.2+i*.17)%1;
-      const [x,y]=r.project(...at(1.05,(i-8)*.18,t*.9));
-      ctx.globalAlpha=(1-t)*.8;
-      ctx.fillStyle=i%2?'#c6a69a':'#ff8c6e';
-      ctx.fillText('#%/<>'[i%5],x+Math.sin(i)*scale*.4*t,y-scale*t*.8);
-    }
+    r.polygon(points,'#ff70422b');
+    ctx.strokeStyle='#ffae77';
+    ctx.lineWidth=Math.max(1,scale*.022);
+    ctx.setLineDash([scale*.2,scale*.12]);
+    ctx.stroke();
     ctx.restore();
   }
 

@@ -574,13 +574,13 @@ export const areas = [
       {id:'chapel-cache',x:7.6,y:-9.75,loot:{sigil:1,coins:34}}
     ],encounter:[
       {x:1.55,y:7.6,hp:79,damage:16,speed:2.1,kind:'skeleton'},
-      {x:-3.2,y:4.7,hp:85,damage:17,speed:2.05,kind:'skeleton',group:'market'},
-      {x:-7.9,y:2.3,hp:77,damage:16,speed:2.18,kind:'skeleton',group:'market'},
+      {x:-3.2,y:4.7,hp:98,damage:18,speed:1.75,kind:'shieldGuard',group:'market'},
+      {x:-7.9,y:2.3,hp:79,damage:17,speed:1.95,kind:'archer',group:'market'},
       {x:4.2,y:2.05,hp:88,damage:18,speed:2.06,kind:'skeleton'},
-      {x:1.12,y:-3.2,hp:100,damage:20,speed:1.94,kind:'skeleton',group:'chapel',veteran:true},
-      {x:5.25,y:-5.2,hp:89,damage:18,speed:2.12,kind:'skeleton',group:'chapel'},
-      {x:8.2,y:-7.6,hp:91,damage:19,speed:2.00,kind:'skeleton'},
-      {x:-5.9,y:-9.4,hp:103,damage:21,speed:2.00,kind:'skeleton',veteran:true}
+      {x:1.12,y:-3.2,hp:111,damage:23,speed:2.08,kind:'skeleton',group:'chapel',role:'flanker',veteran:true,elite:'frenzied'},
+      {x:5.25,y:-5.2,hp:108,damage:20,speed:1.82,kind:'shieldGuard',group:'chapel'},
+      {x:8.2,y:-7.6,hp:85,damage:20,speed:1.88,kind:'archer',group:'chapel'},
+      {x:-5.9,y:-9.4,hp:119,damage:23,speed:2.00,kind:'skeleton',veteran:true,elite:'armored'}
     ]}
 ];
 
@@ -656,6 +656,8 @@ export const routes=[
 ];
 
 export const enemyMoves = {
+  archer:{range:6.4,windup:1.05,spread:[0],recovery:1.22,height:1.45},
+  shieldGuard:{range:1.78,reach:2.16,arc:.78,windup:.86,recovery:1.05,height:1.45},
   skeleton:{range:1.77,reach:1.98,arc:.75,windup:.77,recovery:.88,height:1.36},
   stalker:{range:2.9,windup:.64,lunge:.36,speed:8.1,hit:.86,height:1.04},
   beetle:{range:4.15,windup:.94,lunge:.58,speed:7.6,hit:1.04,height:1.02},

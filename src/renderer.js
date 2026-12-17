@@ -747,10 +747,16 @@ export class SceneRenderer {
       else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
       else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.big?1.6:1.15,
         pose:item.windup>0?'windup':item.lunge>0?'strike':'idle',scuttle:item.step?game.time*12:0});
-      else if(item.kind==='skeleton') this.foeArt.skeletonWarrior(item,{
-        turn:item.windup>0 || item.impact>0?item.attackDirection:facing(item,game.player),
-        pose:item.windup>0?'windup':item.impact>0?'strike':'idle',size:item.veteran?1.17:1
-      });
+      else if(['skeleton','archer','shieldGuard'].includes(item.kind)){
+        const turning=item.windup>0 || item.impact>0;
+        const turn=turning?item.attackDirection:item.guardDirection??facing(item,game.player);
+        const pose=item.windup>0?'windup':item.impact>0?'strike':'idle';
+        if(item.kind==='archer') this.foeArt.archer(item,{turn,draw:item.windup>0?1-item.windup/item.windupLength:0});
+        else if(item.kind==='shieldGuard')
+          this.foeArt.shieldGuard(item,{turn,pose,guard:!item.windup && !item.opening && !item.stagger});
+        else this.foeArt.skeletonWarrior(item,{turn,pose,size:item.veteran?1.17:1});
+        if(item.elite) this.foeArt.elite(item,{style:item.elite});
+      }
       else if(isHuntBoss(item)) drawHuntBoss(game,item);
       else if(isLesser(item)) drawLesserFoe(game,item);
       else if(item.kind==='wisp') models.drawWisp(item);
@@ -776,10 +782,10 @@ export class SceneRenderer {
     for(const shot of combat.projectiles){
       const z=world.groundHeight(shot.x,shot.y)+.67;
       const [x,y]=sceneRenderer.project(shot.x,shot.y,z);
-      const trail=shot.arrow?.76:.48;
+      const trail=(shot.arrow || shot.enemyArrow)?.76:.48;
       const [tailX,tailY]=sceneRenderer.project(shot.x-Math.cos(shot.direction)*trail,shot.y-Math.sin(shot.direction)*trail,z);
       sceneRenderer.ctx.strokeStyle=shot.color||'#e99cc3';
-      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*(shot.arrow?.03:.045));
+      sceneRenderer.ctx.lineWidth=Math.max(1,sceneRenderer.scale*((shot.arrow || shot.enemyArrow)?.03:.045));
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.moveTo(tailX,tailY);sceneRenderer.ctx.lineTo(x,y);sceneRenderer.ctx.stroke();
       sceneRenderer.ctx.fillStyle='#ffefea';
       sceneRenderer.ctx.beginPath();sceneRenderer.ctx.arc(x,y,Math.max(1.5,sceneRenderer.scale*.057),0,Math.PI*2);sceneRenderer.ctx.fill();

@@ -11,6 +11,8 @@ const laserLength=17;
 const armLife=380;
 const sweepWarning=1.28;
 const sweepMotion=.52;
+const handRecovery=2.1;
+const handReturn=.42;
 const sweepLength=12.4;
 const sweepWidth=1.5;
 const coreLife=460;
@@ -30,6 +32,7 @@ export class EyeFinale {
     this.age=0;
     this.lasers=[];
     this.armSweep=null;
+    this.recoil=0;
     this.knownParts=[];
     this.beams=[];
     this.volley=0;
@@ -102,7 +105,7 @@ export class EyeFinale {
       if(this.age<riseTime) return;
       this.stage='fight';
       this.delay=.6;
-      game.ui.notify('Schlage auf die markierten Hände · Nach dem Armschlag ist die Hand offen');
+      game.ui.notify('Rolle durch den Armschlag · Greif die goldene Hand am Boden an');
     }
     const parts=this.parts();
     for(const part of parts){
@@ -110,7 +113,18 @@ export class EyeFinale {
       part.hop=0;
       part.opening=part.opened;
       part.elevation=this.floor;
+      if(part.landed && !part.opened){
+        part.returning=(part.returning??0)+dt;
+        const t=clamp(part.returning/handReturn,0,1);
+        const grip=this.hands[part.eyeFinale];
+        part.x=part.landed.x+(grip.x-part.landed.x)*t;
+        part.y=part.landed.y+(grip.y-part.landed.y)*t;
+        part.elevation+=Math.sin(t*Math.PI)*(quietFinale?.matches?.12:.7);
+        part.hop=t<1?1:0;
+        if(t===1){part.landed=null;part.returning=0;}
+      }
     }
+    this.recoil=Math.max(Math.max(0,this.recoil-dt*3),parts.some(part=>part.flash>.12)?.26:0);
     for(const part of this.knownParts??[]) if(!part.hp && !part.burst){
       part.burst=true;
       this.bursts.push({x:part.x,y:part.y,age:0,id:part.eyeFinale});
@@ -168,7 +182,10 @@ export class EyeFinale {
         this.delay=1.15;
       }
     }else if(arms.length){
-      const arm=arms[(this.volley-1)%arms.length];
+      const preferred=arms[(this.volley-1)%arms.length];
+      const ready=part=>!part.landed;
+      const arm=ready(preferred)?preferred:arms.find(ready);
+      if(!arm){this.delay=.2;return;}
       const origin=this.anchors[handIds[arm.eyeFinale]];
       this.armSweep={source:arm,origin:{...origin,elevation:this.floor},
         angle:facing(origin,game.player),age:0,hit:new Set()};
@@ -187,8 +204,8 @@ export class EyeFinale {
     ctx.font='600 11px system-ui';
     for(const hand of this.parts()){
       if(!handIds[hand.eyeFinale]) continue;
-      const [x,y]=game.sceneRenderer.project(hand.x,hand.y,this.floor+.12);
-      const color=hand.opened>0?'#ffe6a4':'#e6a184';
+      const [x,y]=game.sceneRenderer.project(hand.x,hand.y,hand.elevation+.12);
+      const color=hand.opened>0?'#ffe6a4':hand.hop?'#a9968d':'#e6a184';
       ctx.strokeStyle=color;
       ctx.lineWidth=1.5;
       ctx.beginPath();
@@ -197,7 +214,8 @@ export class EyeFinale {
       ctx.fillStyle='#160f17ee';
       ctx.fillRect(x-48,y-37,96,23);
       ctx.fillStyle=color;
-      ctx.fillText(hand.opened>0?'Hand offen':hand.eyeFinale==='handL'?'Linke Hand':'Rechte Hand',x,y-24);
+      const label=hand.eyeFinale==='handL'?'Linke Hand':'Rechte Hand';
+      ctx.fillText(hand.opened>0?label+' · offen':label,x,y-24);
       ctx.fillRect(x-43,y-20,86*hand.hp/hand.maxHp,2);
     }
     ctx.restore();
@@ -221,9 +239,23 @@ export class EyeFinale {
     if(!sweep.source.hp){this.armSweep=null;return;}
     const before=sweep.age;
     sweep.age+=dt;
-    if(sweep.age<sweepWarning) return;
     const {game}=this;
-    if(before<sweepWarning) game.audio.play('bellSlam');
+    const hand=sweep.source,grip=this.hands?.[hand.eyeFinale]??hand;
+    const progress=clamp((sweep.age-sweepWarning)/sweepMotion,0,1);
+    const lift=clamp(sweep.age/sweepWarning,0,1);
+    const armAngle=sweep.angle-1.1+2.2*progress;
+    const reach=2.5+(sweepLength-2.5)*Math.min(1,progress*3);
+    const [west,north,east,south]=game.world?.arena()?.bounds??[-14,-14,14,14];
+    const x=clamp(sweep.origin.x+Math.cos(armAngle)*reach,west+.85,east-.85);
+    const y=clamp(sweep.origin.y+Math.sin(armAngle)*reach,north+.85,south-.85);
+    if(hand.eyeFinale){
+      hand.x=grip.x+(x-grip.x)*lift;
+      hand.y=grip.y+(y-grip.y)*lift;
+      hand.elevation=this.floor+(quietFinale?.matches?.35:2)*lift*(1-progress);
+      hand.hop=1;
+    }
+    if(sweep.age<sweepWarning) return;
+    if(before<sweepWarning){game.audio.play('bellSlam');this.recoil=.85;}
     const angleAt=age=>sweep.angle-1.1+2.2*clamp((age-sweepWarning)/sweepMotion,0,1);
     const lo=angleAt(before),hi=angleAt(sweep.age);
     for(const actor of game.combat.defenders()){
@@ -234,18 +266,20 @@ export class EyeFinale {
       sweep.hit.add(actor);
       game.combat.enemyHit(actor,59,'#ffb867',undefined,'Koloss · Armschlag');
     }
-    if(sweep.age>=sweepWarning+sweepMotion+.18){
-      sweep.source.opened=2.1;
+    if(progress===1){
+      hand.opened=handRecovery;
+      hand.opening=hand.opened;
+      hand.hop=0;
+      hand.landed={x:hand.x,y:hand.y};
       this.armSweep=null;
     }
   }
 
   drawSweep(){
     const sweep=this.armSweep;
-    if(!sweep) return;
-    this.game.sceneRenderer.encounters.colossusArmSweep(sweep.origin,{
-      angle:sweep.angle,length:sweepLength,width:sweepWidth,warning:sweep.age<sweepWarning,
-      progress:clamp((sweep.age-sweepWarning)/sweepMotion,0,1)
+    if(!sweep || sweep.age>=sweepWarning) return;
+    this.game.sceneRenderer.encounters.colossusArmWarning(sweep.origin,{
+      angle:sweep.angle,length:sweepLength
     });
   }
 
@@ -338,14 +372,15 @@ export class EyeFinale {
     };
     const left=end('left'),right=end('right'),chest=end('core');
     const breath=quietFinale?.matches?0:Math.sin(game.time*1.1)*scale*.08;
-    const hx=(left.x+right.x)/2,hy=(left.y+right.y)/2-scale*.25+breath;
+    const swayHead=quietFinale?.matches?0:Math.sin(game.time*.83)*scale*.09;
+    const rebound=quietFinale?.matches?0:this.recoil*scale*.12;
+    const hx=(left.x+right.x)/2+swayHead,hy=(left.y+right.y)/2-scale*.25+breath+rebound;
     const span=Math.max(scale*3,Math.hypot(right.x-left.x,right.y-left.y));
     const headW=span*2.55,headH=span*1.95;
     const shoulderY=hy+headH*.55,shoulderW=span*3.6;
     const waistY=Math.max(chest.y+span*1.1,height+scale*2);
-    const [lx,ly]=r.project(this.hands.handL.x,this.hands.handL.y,this.floor+.12);
-    const [rx,ry]=r.project(this.hands.handR.x,this.hands.handR.y,this.floor+.12);
-    const hands=[];
+    const arms=[];
+    const parts=this.parts();
     const stone=['#3a2f37','#231b21','#120d11','#5b4852'];
     const shade=(x0,y0,x1,y1)=>{
       const g=ctx.createLinearGradient(x0,y0,x1,y1);
@@ -412,12 +447,14 @@ export class EyeFinale {
     ctx.fillStyle=aura;
     ctx.fillRect(hx-shoulderW*1.2,hy-headH,shoulderW*2.4,shoulderW*2.4);
     for(const side of [-1,1]){
+      const id=side<0?'handL':'handR';
+      const part=parts.find(actor=>actor.eyeFinale===id);
+      if(!part) continue;
       const shoulder=[hx+side*shoulderW*.46,shoulderY+span*.1];
-      const gone=this.stage==='fight' && this.phase!=='hands' || this.stage==='fight' && !this.parts().some(part=>part.eyeFinale===(side<0?'handL':'handR'));
       const sway=quietFinale?.matches?0:Math.sin(game.time*.9+side)*scale*.12;
-      const grip=side<0?[lx,ly]:[rx,ry];
-      const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+grip[1])/2-span*.35+sway];
-      const hand=gone?[elbow[0]+side*span*.25,elbow[1]+span*1.1]:grip;
+      const hand=r.project(part.x,part.y,part.elevation+.12);
+      const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+hand[1])/2-span*.35+sway];
+      arms.push(()=>{
       const segment=(a,b,wa,wb,bulge=1.12)=>{
         const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
         const mid=[a[0]+dx*.5,a[1]+dy*.5],wm=(wa+wb)/2*bulge;
@@ -455,7 +492,10 @@ export class EyeFinale {
         shape([[base[0]-span*.12,base[1]],[base[0]+side*span*(.18+k*.1),base[1]-span*(.75-k*.2)],[base[0]+span*.12,base[1]]],stone[3],'#0c080b',true);
       }
       const [fx,fy]=hand;
-      if(!gone) hands.push(()=>{
+      if(part.opened>0){
+        this.drawHandGlow(ctx,fx,fy,scale);
+      }
+      {
         shape([[fx-span*.5,fy-span*.38],[fx-span*.18,fy-span*.52],[fx+span*.22,fy-span*.5],[fx+span*.52,fy-span*.34],[fx+span*.56,fy+span*.02],[fx-span*.56,fy+span*.04]],
           shade(fx,fy-span*.5,fx,fy+span*.05),'#0c080b',true);
         for(let f=0;f<4;f++){
@@ -466,8 +506,9 @@ export class EyeFinale {
           ctx.beginPath();ctx.moveTo(ox-span*.09,fy+len*.5);ctx.lineTo(ox+span*.09,fy+len*.5);ctx.stroke();
         }
         shape([[fx-side*span*.5,fy-span*.2],[fx-side*span*.78,fy-span*.02],[fx-side*span*.62,fy+span*.22],[fx-side*span*.42,fy+span*.02]],stone[1],'#0c080b',true);
-      });
+      }
       vein([[shoulder[0],shoulder[1]],[elbow[0],elbow[1]],[hand[0],hand[1]-span*.2]],.35);
+      });
     }
     shape([[hx-shoulderW*.5,shoulderY],[hx+shoulderW*.5,shoulderY],[hx+span*.95,waistY],[hx-span*.95,waistY]],
       shade(hx,shoulderY,hx,waistY));
@@ -608,8 +649,17 @@ export class EyeFinale {
     ctx.restore();
     ctx.save();
     ctx.globalAlpha=fade*.96;
-    for(const hand of hands) hand();
+    for(const draw of arms) draw();
     ctx.restore();
+  }
+
+  drawHandGlow(ctx,x,y,scale){
+    const radius=scale*1.85;
+    const light=ctx.createRadialGradient(x,y,0,x,y,radius);
+    light.addColorStop(0,'#ffd58288');
+    light.addColorStop(1,'#ffd58200');
+    ctx.fillStyle=light;
+    ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
   }
 
   drawVoid(){
@@ -705,6 +755,23 @@ export class EyeFinale {
     const {game}=this,r=game.sceneRenderer,{ctx}=r;
     const fading=this.stage==='fade'?1-clamp(this.age/fadeTime,0,1):1;
     this.drawSweep();
+    for(const burst of this.bursts){
+      if(!handIds[burst.id]) continue;
+      const t=burst.age/1.1;
+      const count=quietFinale?.matches?5:12;
+      ctx.save();
+      ctx.globalAlpha=1-t;
+      for(let i=0;i<count;i++){
+        const angle=i*2.39;
+        const spread=t*(.48+i*.13);
+        const [x,y]=r.project(burst.x+Math.cos(angle)*spread,burst.y+Math.sin(angle)*spread,
+          this.floor+.5+Math.sin(Math.PI*t)*(.3+(i%3)*.33));
+        const size=Math.max(2,r.scale*(.075+(i%3)*.04));
+        ctx.fillStyle=i%3?'#8f7066':'#f39763';
+        r.polygon([[x-size,y],[x,y-size],[x+size,y+.2*size],[x,y+.6*size]],ctx.fillStyle);
+      }
+      ctx.restore();
+    }
     const living=new Map(this.parts().map(part=>[part.eyeFinale,part]));
     for(const id of ['left','right','core']){
       const part=living.get(id);

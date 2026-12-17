@@ -449,6 +449,11 @@ export class Combat {
       if(shielded) color='#c8e4cf';
       if(combat.wardTime>0) combat.chargeWard(direction);
     }
+    if(actor.kind==='shieldGuard' && !actor.windup && !actor.opening && !actor.stagger &&
+       Math.abs(angleDelta(facing(actor,game.player),actor.guardDirection??0))<.8){
+      damage=Math.max(1,Math.round(damage*.42));
+      color='#d5bc8c';
+    }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
     if(sound && (!shielded || !actor.hp)) game.audio.play(actor===game.player?'hurt':'hit');
@@ -813,6 +818,7 @@ export class Combat {
       return;
     }
     const gap=distance(target,foe);
+    if(foe.kind==='shieldGuard' && !foe.windup && !foe.recovery) foe.guardDirection=facing(foe,target);
     if(combat.stalkInFog(foe,target,gap,dt)) return;
     const mate=foe.group?game.foes.find(other=>other!==foe && other.hp>0 && other.group===foe.group):null;
     if(foe.role==='watcher' && mate && !mate.alert && !foe.alert) return;
@@ -830,13 +836,13 @@ export class Combat {
         if(foe.role==='ram' || foe.role==='ambusher') game.audio.playAt('rush',foe);
         else game.audio.play('rush');
       } else if(move?.spread){
-        const spider=foe.kind==='spider';
+        const spider=foe.kind==='spider',archer=foe.kind==='archer';
         for(const offset of move.spread){
           const direction=foe.attackDirection+offset;
           combat.projectiles.push({x:foe.x+Math.cos(direction)*.35,y:foe.y+Math.sin(direction)*.35,
-            direction,damage:foe.damage,life:spider?1.26:1.55,
-            speed:spider?5.8:undefined,color:spider?'#b8e4ae':undefined,
-            attackName:spider?'Giftspucke der Spinne':'Lichtbolzen des Irrlichts'});
+            direction,damage:foe.damage,life:spider?1.26:archer?.78:1.55,
+            speed:spider?5.8:archer?12:undefined,color:spider?'#b8e4ae':archer?'#e7c491':undefined,
+            enemyArrow:archer,attackName:spider?'Giftspucke der Spinne':archer?'Pfeil des Bogenschützen':'Lichtbolzen des Irrlichts'});
         }
         foe.impact=.22;
         foe.recovery=move.recovery;
@@ -881,7 +887,7 @@ export class Combat {
         if(mate && gap>2.65 && !mate.windup && !mate.lunge && !mate.stagger && mate.recovery>.59) return;
       }
       if(gap>range){
-        const flank=foe.role==='ram' && mate && gap>range+.4?Math.sign(mate.y-foe.y)*.21:0;
+        const flank=mate && gap>range+.4?(foe.role==='flanker'?Math.sign(mate.y-foe.y||1)*.52:foe.role==='ram'?Math.sign(mate.y-foe.y)*.21:0):0;
         world.move(foe,facing(foe,target)+flank,dt*(foe.speed+(foe.small||foe.kind||foe.hp>foe.maxHp/2?0:.45)));
         foe.step=1;
         foe.gait=(foe.gait||0)+dt*foe.speed*5;

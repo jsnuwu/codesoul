@@ -59,7 +59,7 @@ test('Aschenwacht hat einen Rückweg und zählt nicht zu den Pflichtgebieten',()
   assert.ok(routes[town].some(exit=>exit.index===city && exit.dy===-1));
   assert.ok(routes[city].some(exit=>exit.index===town && exit.dy===1));
   assert.ok(!beforeEyeAreas.includes('ashenwatch'));
-  assert.ok(areas[city].encounter.every(foe=>foe.kind==='skeleton'));
+  for(const kind of ['skeleton','archer','shieldGuard']) assert.ok(areas[city].encounter.some(foe=>foe.kind===kind));
 });
 
 test('Truhen stehen außerhalb der Arenen',()=>{
