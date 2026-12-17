@@ -41,7 +41,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 Neue Wünsche nach ihrer Phase einsortieren:
 - Neue Orte, Bosse und Mechaniken gehören in Phase B, also vor Balancing und Optik.
 - Reine Optik gehört in Phase D.
-- Kommt nach Phase C noch etwas in Phase B dazu, Aufgabe 6 danach kurz wiederholen.
+- Kommt nach Phase C noch etwas in Phase B dazu, die Bossmessung (Aufgabe 7) danach kurz wiederholen.
 
 ## Gilt bei jeder Änderung
 

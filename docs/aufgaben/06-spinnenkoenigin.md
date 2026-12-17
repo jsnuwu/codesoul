@@ -1,6 +1,6 @@
 # 6 · Neuer Boss im Spinnenhain: die Spinnenkönigin
 
-Empfohlen: großes Modell, Aufwand normal. Zuerst das Modell mit Vorschaubild, dann das Verhalten.
+Empfohlen: großes Modell, Aufwand normal. Das Modell ist fertig in `src/spider-art.js` (siehe docs/bausteine.md und docs/vorschau/spinnenkoenigin*.png). Nur noch Verhalten und Einbau.
 
 ## Ort und Auftritt (keine Arena)
 
@@ -39,7 +39,7 @@ Empfohlen: großes Modell, Aufwand normal. Zuerst das Modell mit Vorschaubild, d
 
 ## Daran denken
 
-- Modell: auf `creepySpider` und `spiderLair` in `src/foe-art.js` aufbauen, aber eigenes, viel größeres Modell mit einzeln abtrennbaren Beinen, abgehackten Beinen am Boden, Körper-ohne-Beine-Zustand und Platz-Animation, dazu die Schwarm-Partikel für Aufbau und Treffer. Die Partikel als einfache Punkte mit Beinchen zeichnen, gebündelt gezeichnet und am Handy begrenzt. Vorschaubild nach `docs/vorschau/spinnenkoenigin.png`.
+- Modell fertig in `src/spider-art.js`: `queen` mit `legs`, `assemble`, `burst`, `web`, `poison` und krabbelnden Mini-Spinnen auf dem Körper. Dazu `severedLeg` für liegende Beine und `hitSpray` für Treffer. Am Handy die Zahl der Krabbler und Partikel bei Bedarf senken.
 - Die kleinen Spinnen: vorhandene Hainspinnen in klein (`small`) verwenden.
 - Werte, Beute und Zielzeit in `BALANCING.md`. Die Beute ist noch offen, also etwas Passendes vorschlagen, zum Beispiel aus Spinnenseide.
 - Den bisherigen „big“-Spinnengegner im Hain behalten oder entfernen, falls er mit dem Boss verwechselt wird.

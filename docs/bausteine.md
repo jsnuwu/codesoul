@@ -37,6 +37,16 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
   - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
 - `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
 
+### [src/spider-art.js](../src/spider-art.js) – Spinnenkönigin · Vorschau: [spinnenkoenigin.png](vorschau/spinnenkoenigin.png), [spinnenkoenigin-nah.png](vorschau/spinnenkoenigin-nah.png), [spinnenkoenigin-schwarm.png](vorschau/spinnenkoenigin-schwarm.png)
+- `SpiderArt.queen(spot, {turn, pose: idle|walk|windup|attack, legs: [8 × 0/1], assemble 0–1, burst 0–1, phase2, web 0–1, poison 0–1, size})`
+  - Über Körper und Beine krabbeln ständig winzige schwarze Spinnen (`crawlers`).
+  - `legs`: fehlende Beine werden nicht gezeichnet, sie humpelt und kippt zur fehlenden Seite. Bei 0 Beinen sackt der Körper zu Boden.
+  - `assemble` unter 0.6: der Schwarm strömt aus allen Richtungen zu einem Haufen (`swarm`). Ab 0.6 steht sie, und die Krabbler blenden ein.
+  - `burst`: der Körper schwillt an, platzt mit grünen Wunden, Spritzern und herausströmenden kleinen Spinnen.
+  - `phase2`: rötlicher Hinterleib, orange Augen. `web`: fliegender Netzklumpen. `poison`: großes Giftfeld mit Blasen.
+- `severedLeg(spot, {turn, twitch})`: abgehacktes Bein am Boden mit grünem Stumpf.
+- `hitSpray(point, {age 0–1, count})`: kleine Spinnen, die bei einem Treffer wegspritzen.
+
 ### [docs/weltkarte-neu.png](weltkarte-neu.png)
 Der neue Gebietsaufbau.
 

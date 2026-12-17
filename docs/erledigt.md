@@ -19,6 +19,8 @@
 
 ## Verlauf
 
+- 2026-12-17: Modell der Spinnenkönigin (spider-art.js) mit krabbelnden Mini-Spinnen, abtrennbaren Beinen, Schwarm-Aufbau, Platzen, Netz und Giftfeld.
+
 - 2026-12-17: Schilfwache bewegt sich: läuft bis auf etwa 3,4 heran statt aus 6,8 Entfernung zu werfen, umkreist den Spieler in den Erholungsphasen und hat jetzt eine Laufanimation. Dadurch sieht man sie auch von vorne und von der Seite.
 
 - 2026-12-17: Spieltest-Agent soll sich im Bosskampf richtig heilen (Bosse bleiben schwer).
