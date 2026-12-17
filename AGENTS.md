@@ -33,18 +33,20 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](docs/vorschau).
 - `throwingKnife`, `fireBomb` (explode 0–1), `elementArrow` (fire, frost).
 - `drawShopIcon(ctx, x, y, size, id)` und `shopIconIds` für Inventar und Läden.
 
-### [src/depth-art.js](src/depth-art.js) – Das Loch und die Tiefe · Vorschau: [loch-ablauf.png](docs/vorschau/loch-ablauf.png), [tiefe-gegner-und-props.png](docs/vorschau/tiefe-gegner-und-props.png), [tiefe-hirte-und-begleiter.png](docs/vorschau/tiefe-hirte-und-begleiter.png), [beschwoerer-set.png](docs/vorschau/beschwoerer-set.png)
+### [src/depth-art.js](src/depth-art.js) – Das Loch und die Tiefe · Vorschau: [loch-eingang.png](docs/vorschau/loch-eingang.png), [loch-ablauf.png](docs/vorschau/loch-ablauf.png), [tiefe-gegner-und-props.png](docs/vorschau/tiefe-gegner-und-props.png), [tiefe-boss-und-begleiter.png](docs/vorschau/tiefe-boss-und-begleiter.png), [beschwoerer-set.png](docs/vorschau/beschwoerer-set.png)
 - `DepthArt`:
-  - `holeEntrance(spot, {radius, locked})`: Erdloch im Gras, violetter Schimmer, wenn benutzbar.
+  - `holeEntrance(spot, {radius, locked, seed})`: zerklüftetes Erdloch mit grauem Felsrand, Rissen, Erdring, Kieseln und dichtem Gras ringsum, violetter Schimmer, wenn benutzbar. Dieselbe Zeichnung (`drawHole`) steckt im Live-Bild der Sequenz.
   - `holeIntro(ctx, width, height, t, {paintScene})`: komplette Sequenz über t = 0–3.2 s. Bild im Bild mit Text „Loch“ (0–1.15), Tritt und Zoom ins Loch (1.15–1.6), Fall durch den Schacht (1.6–2.9), Staubblitz bei der Landung. `paintScene(ctx, radius)` zeichnet das echte Live-Bild der Wiese in den Kreis. Ohne den Parameter wird ein gemaltes Ersatzbild genutzt.
-  - `caveSky(ctx, width, height, {depth: 0–3})`: Höhlenhintergrund statt Himmel und Auge, mit Stalaktiten, Leuchtpunkten, Tropfen, Staub und Nebel. Farbstimmung je Gebiet: 0 Wurzelstollen, 1 Pilzgrotte, 2 Knochengrube, 3 Hallen des Hirten.
+  - `caveSky(ctx, width, height, {depth: 0–3})`: Höhlenhintergrund statt Himmel und Auge, mit Stalaktiten, Leuchtpunkten, Tropfen, Staub und Nebel. Farbstimmung je Gebiet: 0 Wurzelstollen, 1 Pilzgrotte, 2 Knochengrube, 3 Madenhort.
   - Props: `stalagmite`, `glowShrooms({spore})`, `bonePile`, `rootLift({lift 0–1})` (Wurzelaufzug).
   - Gegner:
     - `digger({burrow 0–1, pose})`: Gräber
     - `sporeling({puff 0–1})`: Pilzling mit Sporenwolke
     - `batSwarm({count})`: Fledermäuse
     - `boneCrawler({collapse 0–1})`: Knochenkriecher, zerfällt und setzt sich wieder zusammen
-  - Boss: `shepherd({pose, phase2, cast 0–1})`, der Hirte der Tiefe mit Hirtenstab, Seelenlaterne und kreisenden Seelen (3, in Phase 2 6).
+    - `worm({emerge 0–1, bite 0–1})`: Höhlenwurm. emerge > 0 steigt aus dem Boden mit Erdring und Zahnmaul, emerge 0 kriecht über den Boden.
+  - Boss: `grubMother({pose, phase2, spit 0–1})`, die Madenmutter: eine riesige Made mit Ringsegmenten, Stummelbeinen, Schleim und rundem Zahnmaul. Bei spit bäumt sich der Kopf auf und das Maul öffnet sich. Phase 2 rötlich.
+  - `maggot({step, flying 0–1})`: kleine Made, die die Madenmutter ausspuckt (flying während des Flugs) und die danach selbst angreift.
   - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
 - `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
 - Schon angeschlossen:
@@ -129,23 +131,25 @@ Der neue Gebietsaufbau.
   1. Wurzelstollen
   2. Pilzgrotte mit leuchtenden Pilzen als Lichtquelle
   3. Knochengrube
-  4. Hallen des Hirten mit Boss
+  4. Madenhort mit Boss
 - **Eigene Gegner, nur dort:**
+  - Höhlenwürmer (brechen aus dem Boden, beißen und tauchen wieder ab, kriechen auch offen herum)
   - Gräber (taucht in den Boden ab und springt unter dem Spieler hoch)
   - Pilzling (Sporenwolke, verlangsamt)
   - Höhlenfledermäuse (Schwarm)
   - Knochenkriecher (zerfällt und setzt sich wieder zusammen, wenn man ihn nicht schnell erledigt)
-- **Boss „Der Hirte der Tiefe“:**
-  - Beschwört selbst Diener, Phase 2 mit mehr Dienern.
+- **Boss „Die Madenmutter“:**
+  - Eine riesige Made (grubMother).
+  - Spuckt kleine Maden (maggot), die landen und den Spieler selbst angreifen. In Phase 2 spuckt sie mehr und öfter, ist rötlich und walzt sich nach vorne.
   - Droppt garantiert die „Beschwörerrobe“.
 - **Beschwörer-Set aus 2 Teilen:**
-  - Beschwörerrobe (Körper): garantierter Drop vom Hirten der Tiefe.
-  - Beschwörerkapuze (Kopf): nur beim Händler in Kesselstadt kaufbar, sehr teuer (Richtwert 2500 Taler, in BALANCING.md festlegen). Erscheint im Sortiment erst, wenn der Hirte besiegt ist.
+  - Beschwörerrobe (Körper): garantierter Drop von der Madenmutter.
+  - Beschwörerkapuze (Kopf): nur beim Händler in Kesselstadt kaufbar, sehr teuer (Richtwert 2500 Taler, in BALANCING.md festlegen). Erscheint im Sortiment erst, wenn die Madenmutter besiegt ist.
   - Set-Bonus mit beiden Teilen: „Beschwörer: +2 Begleiter“, ein Irrlicht (Fernangriff) und ein Knochenhund (Nahkampf), zusätzlich zum Kohlenfuchs. Sie respawnen nach dem Tod an der nächsten Rast.
   - Einzeln haben die Teile nur normale Rüstungswerte.
 - Rückweg: Wurzelaufzug am Ende von Gebiet 4 zurück zum Loch, danach Abkürzung zwischen Loch und Gebiet 4.
 - Fundstufe der Tiefe etwa wie Akt 2. Werte in BALANCING.md.
-- Playtest-Bot findet das Loch, spielt die Tiefe durch, besiegt den Hirten, kauft die Kapuze und rüstet das Set aus.
+- Playtest-Bot findet das Loch, spielt die Tiefe durch, besiegt die Madenmutter, kauft die Kapuze und rüstet das Set aus.
 - Spielstand-Migration: neue Gebiete, Boss-Status, beide Set-Teile.
 
 ## Absicherung bei jeder Änderung
@@ -173,6 +177,7 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Loch detaillierter (zerklüftet mit Wiese), Höhlenwürmer neu, Boss ist jetzt die Madenmutter (riesige Made, spuckt kleine Maden, die angreifen) statt des Hirten.
 - 2026-12-17: Modelle für das Loch fertig (depth-art.js): Loch, Fall-Sequenz, Höhlenhintergrund ohne Auge, 4 Gegner, Hirte, Irrlicht, Knochenhund, Beschwörer-Set. Vorschaubilder in docs/vorschau.
-- 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Hirte der Tiefe, Beschwörer-Set (Robe vom Boss, Kapuze teuer beim Händler, +2 Begleiter).
+- 2026-12-17: Das Loch – geheime Unterwelt mit 4 Gebieten, Madenmutter, Beschwörer-Set (Robe vom Boss, Kapuze teuer beim Händler, +2 Begleiter).
 - 2026-12-17: Hüte und Umhänge (wearables.js), Hut- und Umhangladen, Dorfbewohner, Shop-Waren, neue Weltkarte.

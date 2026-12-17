@@ -46,40 +46,9 @@ export class DepthArt {
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.fillRect(x-size,y-size,size*2,size*2);ctx.restore();
   }
 
-  holeEntrance(spot,{radius=.42,locked=false}={}){
-    const r=this.game.sceneRenderer,{ctx}=r,z=this.ground(spot),time=this.time();
-    const ring=(rad,h=0,n=28)=>Array.from({length:n},(_,i)=>{
-      const a=i/n*Math.PI*2,j=1+.08*Math.sin(i*2.7)+.05*Math.sin(i*5.1);
-      return r.project(spot.x+Math.cos(a)*rad*j,spot.y+Math.sin(a)*rad*j,z+h);
-    });
-    const fill=(pts,color)=>{ctx.fillStyle=color;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
-    fill(ring(radius*1.45,.005),'#4a3826');
-    fill(ring(radius*1.18,.01),'#5e4630');
-    const [cx,cy]=r.project(spot.x,spot.y,z);
-    const inner=ring(radius,.012);
-    ctx.save();
-    ctx.beginPath();inner.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();
-    const g=ctx.createRadialGradient(cx,cy-r.scale*.05,0,cx,cy,r.scale*radius*1.1);
-    g.addColorStop(0,'#000000');g.addColorStop(.55,'#07050a');g.addColorStop(1,'#2a1e14');
-    ctx.fillStyle=g;ctx.fillRect(cx-r.scale*radius*1.5,cy-r.scale*radius,r.scale*radius*3,r.scale*radius*2);
-    ctx.restore();
-    const kit=this.kit(spot,0,40);
-    for(let i=0;i<9;i++){
-      const a=i/9*Math.PI*2+.3,d=radius*(1.05+.25*(i%3)/2);
-      kit.blob([Math.cos(a)*d,Math.sin(a)*d,.03],.05+.02*(i%2),.04,.03,dirt,{seg:5});
-    }
-    kit.draw();
-    ctx.save();ctx.lineCap='round';
-    for(let i=0;i<22;i++){
-      const a=i/22*Math.PI*2,d=radius*(1.35+.35*((i*7)%5)/5);
-      const sway=Math.sin(time*1.6+i)*.03;
-      const [x0,y0]=r.project(spot.x+Math.cos(a)*d,spot.y+Math.sin(a)*d,z);
-      const [x1,y1]=r.project(spot.x+Math.cos(a)*d+sway,spot.y+Math.sin(a)*d,z+.16+.1*((i*3)%4)/4);
-      ctx.strokeStyle=i%3?'#5e8a3a':'#7aa84a';ctx.lineWidth=Math.max(1,r.scale*.018);
-      ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(x0,(y0+y1)/2,x1,y1);ctx.stroke();
-    }
-    ctx.restore();
-    if(!locked) this.glow([spot.x,spot.y,z+.05],radius*.9,'#7a5aff',.08+.05*Math.sin(time*1.4));
+  holeEntrance(spot,{radius=.5,locked=false,seed=3}={}){
+    const r=this.game.sceneRenderer,z=this.ground(spot),time=this.time();
+    drawHole(r.ctx,(u,v)=>r.project(spot.x+u,spot.y+v,z),{radius,time,seed,unit:r.scale,glow:!locked});
   }
 
   holeIntro(ctx,width,height,t,{paintScene=null}={}){
@@ -335,48 +304,110 @@ export class DepthArt {
     if(collapse>.3&&collapse<.99) this.glow(this.place(spot,turn,size)(0,0,.2),.5,'#7dff6a',.25*Math.sin(collapse*Math.PI));
   }
 
-  shepherd(spot,{turn=0,pose='idle',phase2=false,size=1.8,cast=0}={}){
+  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9}={}){
     const time=this.time(),kit=this.kit(spot,turn,55,size);
-    const sway=Math.sin(time*1.4)*.04,raise=pose==='attack'||cast>0?Math.max(cast,.6):0;
-    kit.lathe([0,0,.02],[-.04,0,1.15],[[0,.5],[.3,.38],[.7,.28],[1,.2]],rag,{seg:14,ratio:1.1});
-    for(let i=0;i<10;i++){
-      const a=i/10*Math.PI*2,len=.12+.08*((i*7)%3)/2+.03*Math.sin(time*2+i);
-      kit.shade([[Math.cos(a)*.48,Math.sin(a)*.5,.05],[Math.cos(a+.3)*.48,Math.sin(a+.3)*.5,.05],[Math.cos(a+.15)*.52,Math.sin(a+.15)*.54,.05-len]],rag);
+    const pale=phase2?['#f6e2d2','#e0b8a4','#b07e6e','#5e3a32']:['#fbf3dc','#e6d6ae','#b4a078','#5e5238'];
+    const crease=phase2?'#9a4a3a':'#a8946a';
+    const rear=pose==='attack'||spit>0?Math.max(spit,.5):0;
+    const count=11,segs=[];
+    for(let i=0;i<count;i++){
+      const s=i/(count-1);
+      const wave=Math.sin(time*2.2-s*5)*.12*(1-s*.3);
+      const lift=s>.62?(s-.62)/.38:0;
+      const u=-1.25+s*2.2-lift*lift*rear*.5;
+      const h=.42+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95;
+      const rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0);
+      segs.push({u,v:wave,h:Math.max(h,rad*.85),rad,s});
     }
-    kit.lathe([-.06,0,1.05],[-.06,0,1.3],[[0,.32],[.5,.3],[1,.2]],robe,{seg:12,ratio:1.15});
-    kit.blob([.0+sway,0,1.42],.17,.15,.18,rag,{seg:12,shape:[[0,.6],[.3,.95],[.6,1],[.85,.8],[1,.3]]});
-    kit.blob([.1+sway,0,1.38],.1,.1,.12,bone,{seg:10});
-    for(const s of [-1,1]){
-      kit.blob([.19+sway,s*.04,1.4],.012,.025,.02,['#c8fff0','#6affd8','#2a9a7a','#0a3a2a'],{seg:5});
-      kit.line([[0+sway,s*.1,1.52],[-.08,s*.26,1.78],[-.02,s*.38,1.9],[-.16,s*.42,2.02]],darkBone[1],.035);
-      kit.line([[-.06,s*.3,1.82],[.04,s*.42,1.86]],darkBone[1],.025);
+    for(const {u,v,h,rad,s} of segs){
+      kit.blob([u,v,h],rad*.62,rad,rad*.92,pale,{seg:12});
+      if(s>.05&&s<.96) kit.line(Array.from({length:7},(_,k)=>{const a=-Math.PI/2+(k-3)*.45;return [u+rad*.02,v+Math.cos(a+Math.PI/2)*rad*1.01,h+Math.sin(a+Math.PI/2)*rad*.95];}),crease,.012,{halo:false});
+      if(s>.15&&s<.8) for(const side of [-1,1]) kit.blob([u,v+side*rad*.75,.07],.05,.05,.06,pale,{seg:6});
     }
-    const staffHand=[.32,.36,.85+raise*.55];
-    const freeHand=[.3+raise*.2,-.34,.82+raise*.3];
-    for(const [s,hand] of [[1,staffHand],[-1,freeHand]]){
-      const shoulder=[0,s*.3,1.22],elbow=[(shoulder[0]+hand[0])/2,s*.4,(shoulder[2]+hand[2])/2-.08];
-      kit.limb(shoulder,elbow,.09,.07,rag,{seg:7});
-      kit.limb(elbow,hand,.07,.05,rag,{seg:7});
-      kit.limb(hand,[hand[0]+.08,hand[1],hand[2]-.02],.035,.02,darkBone,{seg:5});
+    for(let i=1;i<count-2;i++){
+      const a=segs[i],b=segs[i+1];
+      kit.line([[a.u,a.v,a.h+a.rad*.88],[b.u,b.v,b.h+b.rad*.88]],phase2?'#c8544488':'#8a7a4e66',.05,{halo:false});
     }
-    const top=[staffHand[0]+.05,staffHand[1],staffHand[2]+1.0];
-    kit.limb([staffHand[0]-.02,staffHand[1],.02+raise*.5],top,.03,.025,wood,{seg:6});
-    kit.line([top,[top[0]+.2,top[1],top[2]+.12],[top[0]+.36,top[1],top[2]],[top[0]+.32,top[1],top[2]-.12]],wood[1],.04);
-    const lamp=[top[0]+.32,top[1],top[2]-.32+Math.sin(time*2.2)*.03];
-    kit.line([[top[0]+.32,top[1],top[2]-.12],lamp],'#2a2420',.012,{halo:false});
-    kit.lathe([lamp[0],lamp[1],lamp[2]-.12],[lamp[0],lamp[1],lamp[2]],[[0,.07],[.5,.09],[1,.05]],['#c8fff0','#6affd8','#2a9a7a','#0a3a2a'],{seg:8});
-    kit.lathe([lamp[0],lamp[1],lamp[2]],[lamp[0],lamp[1],lamp[2]+.04],[[0,.06],[1,.03]],darkBone,{seg:8});
+    const head=segs[count-1];
+    const open=.06+spit*.12+(pose==='attack'?.05:0);
+    const mouth=[head.u+head.rad*.55,head.v,head.h+rear*.08];
+    kit.blob(mouth,.03,open+.05,open+.04,['#3a0e10','#24080a','#140405','#000000'],{seg:10});
+    for(let k=0;k<10;k++){
+      const a=k/10*Math.PI*2,rr=open+.06;
+      kit.lathe([mouth[0]-.01,mouth[1]+Math.cos(a)*rr,mouth[2]+Math.sin(a)*rr],[mouth[0]+.07,mouth[1]+Math.cos(a)*rr*.55,mouth[2]+Math.sin(a)*rr*.55],[[0,.022],[1,0]],bone,{seg:4});
+    }
+    for(let k=0;k<6;k++){
+      const a=k/6*Math.PI*2+.3;
+      kit.lathe([head.u+head.rad*.3,head.v+Math.cos(a)*head.rad*.75,head.h+Math.sin(a)*head.rad*.7],[head.u+head.rad*.55,head.v+Math.cos(a)*head.rad*.95,head.h+Math.sin(a)*head.rad*.9],[[0,.02],[1,0]],pale,{seg:4});
+    }
     kit.draw();
     const place=this.place(spot,turn,size);
-    this.glow(place(...lamp),.9,'#6affd8',.45+.1*Math.sin(time*5));
-    this.glow(place(.19,0,1.4),.4,'#6affd8',.25);
-    const souls=phase2?6:3;
-    for(let i=0;i<souls;i++){
-      const a=time*(.9+i*.05)+i*Math.PI*2/souls,d=.85+.1*Math.sin(time*2+i);
-      const p=place(Math.cos(a)*d,Math.sin(a)*d,1.1+.25*Math.sin(time*1.7+i*1.3));
-      this.wisp({x:p[0],y:p[1],elevation:p[2]-.5},{size:.55,color:'#6affd8',tail:a+Math.PI/2});
+    const r=this.game.sceneRenderer,{ctx,scale}=r;
+    ctx.save();
+    for(let i=1;i<count;i+=2){
+      const {u,v,h,rad}=segs[i];
+      const [x,y]=r.project(...place(u-rad*.1,v-rad*.35,h+rad*.7));
+      ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(x,y,scale*size*rad*.18,scale*size*rad*.08,-.4,0,Math.PI*2);ctx.fill();
     }
-    if(cast>0) this.glow(place(freeHand[0],freeHand[1],freeHand[2]),.9*cast,'#6affd8',.5*cast);
+    ctx.restore();
+    for(let k=0;k<4;k++){
+      const drip=(time*.7+k*.25)%1;
+      const [x,y]=r.project(...place(mouth[0]+.02,mouth[1]+(k-1.5)*.05,mouth[2]-open-drip*.4));
+      ctx.fillStyle='#d8e6a0aa';ctx.beginPath();ctx.arc(x,y,scale*size*.018*(1-drip*.5),0,Math.PI*2);ctx.fill();
+    }
+    if(spit>0) this.glow(place(...mouth),.6*spit,'#d8e6a0',.35*spit);
+  }
+
+  maggot(spot,{turn=0,step=null,size=.55,flying=0}={}){
+    const time=this.time(),phase=step??time*9,kit=this.kit(spot,turn,40,size);
+    const pale=['#fbf3dc','#e6d6ae','#b4a078','#5e5238'];
+    for(let i=0;i<6;i++){
+      const s=i/5,rad=.12+.08*Math.sin(Math.PI*Math.min(1,s*1.1));
+      const wave=Math.sin(phase-s*4)*.08;
+      const squash=1+.15*Math.sin(phase*1.5-s*3);
+      kit.blob([-.35+s*.7*squash,wave,.14+flying*(1-Math.abs(s-.5))*.1],rad*.7,rad,rad*.9,pale,{seg:8});
+    }
+    kit.blob([.4,Math.sin(phase-4)*.08,.15],.03,.06,.05,['#3a0e10','#24080a','#140405','#000000'],{seg:6});
+    for(const side of [-1,1]) kit.lathe([.4,side*.05,.2],[.48,side*.07,.2],[[0,.015],[1,0]],bone,{seg:4});
+    kit.draw();
+  }
+
+  worm(spot,{turn=0,emerge=1,step=null,size=1,bite=0}={}){
+    const time=this.time(),phase=step??time*3,kit=this.kit(spot,turn,45,size);
+    const flesh=['#d89088','#a8645c','#743e3a','#3a1a18'];
+    const band=['#c8786e','#94524a','#5e302c','#2c1210'];
+    const count=14,pts=[];
+    for(let i=0;i<count;i++){
+      const s=i/(count-1);
+      let u,v,h;
+      if(emerge>0){
+        const up=s*1.5*emerge;
+        const bend=Math.max(0,s-.6)/.4;
+        u=Math.sin(phase+s*3)*.12*s+bend*bend*(.45+bite*.35);
+        v=Math.cos(phase*.8+s*2.4)*.1*s;
+        h=up-bend*bend*(.25-bite*.1);
+      }else{
+        u=-.9+s*1.8;v=Math.sin(phase*2-s*6)*.18;h=.1;
+      }
+      pts.push([u,v,Math.max(h,.08)]);
+    }
+    pts.forEach(([u,v,h],i)=>{
+      const s=i/(count-1),rad=.13-(s>.85?(s-.85)*.35:0)+(i===9?.03:0);
+      kit.blob([u,v,h],rad,rad,rad*1.05,i===8||i===9?band:flesh,{seg:9});
+    });
+    const head=pts[count-1],neck=pts[count-2];
+    const dir=[head[0]-neck[0],head[1]-neck[1],head[2]-neck[2]],len=Math.hypot(...dir)||1;
+    const tip=[head[0]+dir[0]/len*.1,head[1]+dir[1]/len*.1,head[2]+dir[2]/len*.1];
+    kit.blob(tip,.05,.09,.09,['#3a0e10','#24080a','#140405','#000000'],{seg:8});
+    for(let k=0;k<8;k++){
+      const a=k/8*Math.PI*2,o=.07+bite*.04;
+      kit.lathe([tip[0],tip[1]+Math.cos(a)*o,tip[2]+Math.sin(a)*o],[tip[0]+dir[0]/len*.08,tip[1]+Math.cos(a)*o*.4,tip[2]+Math.sin(a)*o*.4],[[0,.016],[1,0]],bone,{seg:4});
+    }
+    if(emerge>0) for(let k=0;k<9;k++){
+      const a=k/9*Math.PI*2;
+      kit.blob([Math.cos(a)*.24,Math.sin(a)*.24,.03],.08,.07,.05+.03*emerge,dirt,{seg:5});
+    }
+    kit.draw();
   }
 
   wisp(spot,{size=1,color='#8ad8ff',tail=null}={}){
@@ -461,17 +492,86 @@ export function drawSummonerHood(kit,{time=0,pace=0}={}){
 
 function paintMeadow(ctx,rad){
   ctx.fillStyle='#3e6a2e';ctx.fillRect(-rad,-rad,rad*2,rad*2);
-  for(let i=0;i<60;i++){
-    const a=i*2.399,d=rad*Math.sqrt((i*.618)%1);
-    const x=Math.cos(a)*d,y=Math.sin(a)*d*.8;
-    ctx.strokeStyle=i%3?'#5e8a3a':'#86b454';ctx.lineWidth=2;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+2,y-6,x+(i%2?4:-3),y-12);ctx.stroke();
+  for(let i=0;i<220;i++){
+    const a=i*2.399,d=rad*Math.sqrt(((i*.618)%1)*.95+.03);
+    const x=Math.cos(a)*d,y=Math.sin(a)*d;
+    ctx.strokeStyle=['#5e8a3a','#4e7a30','#86b454','#6a9a40'][i%4];ctx.lineWidth=2;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+2,y-5,x+(i%2?4:-3),y-10-(i%3)*3);ctx.stroke();
   }
-  for(const [x,y,c] of [[-rad*.55,-rad*.3,'#ffe08a'],[rad*.5,rad*.35,'#f2ead6'],[rad*.3,-rad*.5,'#c8a0ff']]){
-    ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+  for(const [x,y,c] of [[-rad*.62,-rad*.3,'#ffe08a'],[rad*.55,rad*.45,'#f2ead6'],[rad*.35,-rad*.62,'#c8a0ff'],[-rad*.4,rad*.6,'#f2ead6']]){
+    ctx.fillStyle=c;for(let k=0;k<5;k++){ctx.beginPath();ctx.arc(x+Math.cos(k*1.26)*3,y+Math.sin(k*1.26)*3,2.6,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='#ffcf3a';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();
   }
-  ctx.fillStyle='#5e4630';ctx.beginPath();ctx.ellipse(0,0,rad*.3,rad*.17,0,0,Math.PI*2);ctx.fill();
-  const g=ctx.createRadialGradient(0,-2,0,0,0,rad*.22);
-  g.addColorStop(0,'#000');g.addColorStop(.7,'#08060a');g.addColorStop(1,'#2a1e14');
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,rad*.22,rad*.12,0,0,Math.PI*2);ctx.fill();
+  const k=rad*.75;
+  drawHole(ctx,(u,v)=>[(u-v)*k*.866,(u+v)*k*.5],{radius:.5,time:0,seed:3,unit:k,glow:false});
+}
+
+function drawHole(ctx,at,{radius=.5,time=0,seed=3,unit=60,glow=true}={}){
+  const noise=i=>{const k=Math.sin(i*12.9898+seed*78.233)*43758.5453;return k-Math.floor(k);};
+  const n=40;
+  const edge=Array.from({length:n},(_,i)=>{
+    const a=i/n*Math.PI*2;
+    const jag=.13*Math.sin(a*3+seed)+.08*Math.sin(a*5+seed*2.3)+(noise(i)-.5)*.09+(i%7===3?.07:0);
+    return [Math.cos(a),Math.sin(a),1+jag];
+  });
+  const ring=(scale,du=0,dv=0)=>edge.map(([c,s,k])=>at(c*radius*k*scale+du,s*radius*k*scale+dv));
+  const path=pts=>{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();};
+  ctx.save();
+  path(edge.map(([c,s],i)=>at(c*radius*(1.75+.25*noise(i+3)),s*radius*(1.75+.25*noise(i+3)))));
+  ctx.fillStyle='#2f5222';ctx.fill();
+  path(edge.map(([c,s,k],i)=>at(c*radius*(1.28+.1*k+.12*noise(i+11)),s*radius*(1.28+.1*k+.12*noise(i+11)))));
+  ctx.fillStyle='#8a6e4e';ctx.fill();
+  path(ring(1.16));ctx.fillStyle='#a08462';ctx.fill();
+  for(let i=0;i<26;i++){
+    const a=noise(i+40)*Math.PI*2,d=radius*(1.15+noise(i+60)*.45);
+    const [x,y]=at(Math.cos(a)*d,Math.sin(a)*d);
+    const s=unit*radius*(.03+.04*noise(i+80));
+    ctx.fillStyle=i%3?'#6e5a44':'#b8a488';ctx.beginPath();ctx.ellipse(x,y,s,s*.7,noise(i)*3,0,Math.PI*2);ctx.fill();
+  }
+  ctx.strokeStyle='#4a3828';ctx.lineCap='round';
+  for(let i=0;i<n;i+=5){
+    const [c,s,k]=edge[(i+seed)%n];
+    let u=c*radius*k,v=s*radius*k;
+    ctx.lineWidth=Math.max(1,unit*.012);
+    ctx.beginPath();ctx.moveTo(...at(u,v));
+    for(let step=0;step<3;step++){
+      const bend=(noise(i*3+step)-.5)*.7;
+      const len=radius*(.18+.12*noise(i+step*5));
+      u+=(c*Math.cos(bend)-s*Math.sin(bend))*len;v+=(s*Math.cos(bend)+c*Math.sin(bend))*len;
+      ctx.lineTo(...at(u,v));
+      if(step===1){ctx.moveTo(...at(u,v));ctx.lineTo(...at(u+s*len*.6,v-c*len*.6));ctx.moveTo(...at(u,v));}
+    }
+    ctx.stroke();
+  }
+  path(ring(1.07));ctx.fillStyle='#6e6a64';ctx.fill();
+  path(ring(1.0,radius*.04,radius*.04));ctx.fillStyle='#3a3632';ctx.fill();
+  const inner=ring(.94,radius*.07,radius*.07);
+  path(inner);
+  const [cx,cy]=at(radius*.08,radius*.08);
+  const g=ctx.createRadialGradient(cx,cy,0,cx,cy,unit*radius*1.1);
+  g.addColorStop(0,'#000000');g.addColorStop(.7,'#030204');g.addColorStop(1,'#14100c');
+  ctx.fillStyle=g;ctx.fill();
+  ctx.lineCap='round';
+  for(let i=0;i<70;i++){
+    const a=noise(i+100)*Math.PI*2,d=radius*(1.55+noise(i+200)*.55);
+    const sway=Math.sin(time*1.6+i)*.02;
+    const [x,y]=at(Math.cos(a)*d,Math.sin(a)*d);
+    const h=unit*(.1+.1*noise(i+300));
+    ctx.strokeStyle=['#4e7a30','#5e8a3a','#86b454','#3e6a2a'][i%4];ctx.lineWidth=Math.max(1,unit*.014);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+sway*unit,y-h*.5,x+(noise(i+400)-.5)*h*.6+sway*unit*2,y-h);ctx.stroke();
+  }
+  for(let i=0;i<10;i++){
+    const a=noise(i+500)*Math.PI*2,d=radius*(1.2+noise(i+600)*.2);
+    const [x,y]=at(Math.cos(a)*d,Math.sin(a)*d);
+    const h=unit*(.12+.06*noise(i+700));
+    ctx.strokeStyle='#5e8a3a';ctx.lineWidth=Math.max(1,unit*.012);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(noise(i)-.5)*h*.4,y-h);ctx.stroke();
+  }
+  if(glow){
+    const pulse=.06+.04*Math.sin(time*1.4);
+    const gg=ctx.createRadialGradient(cx,cy,0,cx,cy,unit*radius*1.2);
+    gg.addColorStop(0,'#7a5aff'+hex(pulse*2));gg.addColorStop(1,'#7a5aff00');
+    ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.fillRect(cx-unit*radius*1.3,cy-unit*radius*1.3,unit*radius*2.6,unit*radius*2.6);
+  }
+  ctx.restore();
 }
