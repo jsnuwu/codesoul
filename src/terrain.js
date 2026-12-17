@@ -466,9 +466,8 @@ export class TerrainRenderer {
     if(area==='archive'){
       return [
         {x:5.7,y:.55,draw:()=>this.arch(5.7,.55)},
-        ...[[-6,-4.8],[-3.5,-1.8],[-7.6,4.98],[7.3,4.3],[9.2,4.6]]
-          .map(([x,y],i)=>({x,y,draw:()=>this.archivePillar(x,y,i)})),
-        {x:8.83,y:6.25,draw:()=>this.outcrop(8.83,6.25,0,1.37,.96,1.64,4)}
+        ...[[-6,-4.8],[-3.5,-1.8],[-7.6,4.98]]
+          .map(([x,y],i)=>({x,y,draw:()=>this.archivePillar(x,y,i)}))
       ];
     }
     if(area==='meadow') return [[-10.2,6.55],[-10.8,9.65],[9.8,-5.7]]

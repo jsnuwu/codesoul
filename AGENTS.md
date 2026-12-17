@@ -121,6 +121,7 @@ Der neue Gebietsaufbau.
 
 Neue Wünsche und vorbereitete Bausteine werden hier mit Datum eingetragen und danach oben unter „Offen“ einsortiert.
 
+- 2026-12-17: Schilfwache-Arena vergrößert (bounds 2.85/1.30 bis 12.85/11.85, Tor y 6.3), die zwei Säulen und der Felsen in der Arena entfernt, Boss mittiger. Bei der nächsten Messung Kampfzeit und Agent-Navigation dort prüfen.
 - 2026-12-17: Loch von der Mooswiese ins verlassene Dorf der Aschenwacht verlegen.
 - 2026-12-17: Madenmutter teilt sich bei halbem Leben in zwei kleinere, schnellere Hälften (Modell mit tear/half fertig).
 - 2026-12-17: Loch detaillierter (zerklüftet mit Wiese), Höhlenwürmer neu, Boss ist jetzt die Madenmutter (riesige Made, spuckt kleine Maden, die angreifen) statt des Hirten.

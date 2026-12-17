@@ -459,7 +459,7 @@ export const areas = [
       {id:'archive-names',name:'Die Namen hinter dem Kalk',x:-3.67,y:-10.50,requiresDiscovery:'archive-names',
         text:'Der Gang hinter der Wand ist offen.'}
     ],treasure:[
-      {id:'reed',x:2.3,y:7.9,requiresBoss:'archive-keeper',loot:{reed:1,reedhood:1}},
+      {id:'reed',x:1.9,y:8.6,requiresBoss:'archive-keeper',loot:{reed:1,reedhood:1}},
       {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
       {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}},
       {id:'silver-scythe',x:-5.55,y:7.3,loot:{coins:22,emberstone:2}}
@@ -467,7 +467,7 @@ export const areas = [
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
       {x:4.75,y:3.7,hp:92,damage:17,speed:1.89,kind:'wisp'},
-      {x:8.4,y:5.05,hp:442,damage:34,speed:2.18,kind:'reedwarden',boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
+      {x:8.6,y:6.4,hp:442,damage:34,speed:2.18,kind:'reedwarden',boss:true,bossId:'archive-keeper',name:'Die Schilfwache'},
       {x:-6.85,y:4.5,hp:81,damage:15,speed:1.83,kind:'spider'},
       {x:-2.6,y:1.85,hp:42,damage:10,speed:2.45,kind:'newt'},
       {x:7.3,y:-5.15,hp:46,damage:11,speed:2.38,kind:'newt'}
@@ -718,7 +718,7 @@ export const bossRooms={
   depthGrubs:{boss:'grub-mother',name:'Madenhort',bounds:[-1.6,-7.2,12.6,6.1],side:'west',gate:0,ink:'#bb8bc5'},
   ford:{boss:'ford-raider',name:'Hof der Furtplünderer',bounds:[5.55,-11.70,11.75,-5.75],side:'south',gate:8.45,ink:'#bd9875'},
   heart:{boss:'eye-keeper',name:'Halle des Auges',bounds:[-2.25,-6.94,11.65,5.75],side:'west',gate:1.55,ink:'#d9a09a'},
-  archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[4.25,1.30,11.85,10.45],side:'west',gate:5.67,ink:'#a7c7b1'},
+  archive:{boss:'archive-keeper',name:'Halle der Pegelmeister',bounds:[2.85,1.30,12.85,11.85],side:'west',gate:6.3,ink:'#a7c7b1'},
   gorge:{boss:'reaper',name:'Hof der Gebeine',bounds:[7.2,-.25,13.7,7.6],side:'west',gate:2.40,ink:'#b489d4'},
   aurora:{boss:'frostwing',name:'Reifschwinges Horst',bounds:[.55,-6.45,13.50,6.85],side:'west',gate:.73,ink:'#b7e7ed'},
   roots:{boss:'root-watcher',name:'Wurzelkammer',bounds:[2.65,5.11,11.23,11.52],side:'west',gate:8.29,ink:'#d7bd85'},
