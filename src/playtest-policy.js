@@ -63,11 +63,11 @@ function playtestMenu(state,plan){
   const tab=id=>playtestClick('Register '+id+' öffnen','[data-tab="'+id+'"]');
   const select=id=>playtestClick('Gegenstand ansehen','[data-inventory-item="'+id+'"]');
   if(menu==='casino'){
-    const table=state.nearby.site;
+    const table=state.sites.find(site=>site.id===state.nearby.site)?.casino;
     if(!plan.casinoPlayed?.has(table)){
       const action=['stand','deal','red'].find(choice=>options.casino?.includes(choice));
       if(action){
-        if(action!=='deal' || state.coins<20) (plan.casinoPlayed??=new Set()).add(table);
+        if(action!=='deal') (plan.casinoPlayed??=new Set()).add(table);
         return playtestClick(action==='red'?'Beim Roulette auf Rot setzen':'Blackjack spielen',
           '[data-casino-action="'+action+'"]','casino',action);
       }
@@ -77,8 +77,8 @@ function playtestMenu(state,plan){
       }
     }
   }
-  if(menu==='machine' && !plan.casinoPlayed?.has('casino-slots')){
-    (plan.casinoPlayed??=new Set()).add('casino-slots');
+  if(menu==='machine' && !plan.casinoPlayed?.has('slots')){
+    (plan.casinoPlayed??=new Set()).add('slots');
     const stake=['coins','focus','heal','mana'].find(id=>options.casinoStakes?.includes(id));
     if(stake) return playtestClick('Am Automaten spielen','[data-casino-stake="'+stake+'"]','casino','slots');
   }
@@ -317,7 +317,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   if(solving) return solving;
   const essential=state.storySites.filter(site=>playtestStorySite(state,site,destination));
   if(state.area==='casino'){
-    const tables=state.sites.filter(site=>site.casino && !plan.casinoPlayed?.has(site.id) &&
+    const tables=state.sites.filter(site=>site.casino && site.casino!=='bar' && !plan.casinoPlayed?.has(site.casino) &&
       (state.coins>=10 || site.casino==='slots'));
     essential.unshift(...tables);
   }
