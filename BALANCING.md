@@ -52,6 +52,10 @@ Jede Bestellung ersetzt den aktiven Bar-Effekt. Ein Effekt endet beim Tod oder b
 | Wahrsagerin | 28 Taler | Kampfhinweis für einen noch offenen Boss. |
 | Kartograf | 65 Taler | Vervollständigt die Karte eines Gebiets mit aktiviertem Rastschrein. |
 | Reisewagen | 35 Taler | Fahrt zu einem bereits aktivierten Rastschrein. |
+| Gilde · Waffenplätze | 150 / 240 / 360 / 540 / 800 / 1100 Taler | Je ein zusätzlicher Waffenplatz. |
+| Gilde · Talente zurücksetzen | 200 Taler, nach jeder Nutzung +90 | Erstattet ausgegebene Talentpunkte. |
+| Schmiede · Wetzstein | 55 Taler | +8 % Waffenschaden bis zur nächsten Rast. |
+| Schmiede · Färben | 100 Taler | Bronze, Silber, Gold, Violett, Rot oder Schwarz. |
 
 ## Schmied
 

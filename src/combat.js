@@ -1025,7 +1025,7 @@ export class Combat {
     const {game}=this;
     const workshop=this.workshop;
     const damage=Math.round(strike.damage*(game.profile.talents.includes('edge')?1.2:1)*
-      (activeArmorSet(game.profile.armor)==='damage'?1.15:1)*(activeBarBuff(game)?.damage??1));
+      (activeArmorSet(game.profile.armor)==='damage'?1.15:1)*(activeBarBuff(game)?.damage??1)*(game.whetstone?1.08:1));
     if(weapon.ranged){
       if(!workshop && game.profile.arrows<1) return;
       if(!workshop){game.profile.arrows--;game.saveProfile();}

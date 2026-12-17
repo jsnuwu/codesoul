@@ -122,6 +122,7 @@ export class Game {
     combat.sprinting=false;
     combat.usingItem=null;
     this.barBuff=null;
+    this.whetstone=false;
     combat.smokeTime=0;
     combat.emptyCans=[];
     combat.sprintDelay=0;

@@ -1,4 +1,4 @@
-import { areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout, materials, maxMana, weaponDismantleValue, weaponSaleValue } from "./data.js";
+import { armorDyes, slotPrices, areas, armorItems, bossEquipment, bossIndex, companionMaxLife, deliveryStages, endings, forgePaths, keepsakes, potions, limitPotionStock, talismans, talents, weapons, normalizeWeaponLoadout, materials, maxMana, weaponDismantleValue, weaponSaleValue } from "./data.js";
 import { loadChart, loadMapNotes } from "./cartography.js";
 
 const defaultAudio={master:65,music:36,effects:75};
@@ -6,7 +6,7 @@ const defaultAudio={master:65,music:36,effects:75};
 export const defaultProfile = ()=>({
   playerName:'',audio:{...defaultAudio},
   area:0,points:0,weapon:'blade',potion:'heal',
-  unlocked:['blade'],weaponOverflow:[],stock:{heal:1,focus:1,mana:0},talents:[],collected:[],cleared:[],
+  unlocked:['blade'],weaponOverflow:[],extraWeaponSlots:0,respecs:0,armorDye:null,stock:{heal:1,focus:1,mana:0},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
   runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
@@ -88,6 +88,9 @@ function decodeProfile(stored){
           const value=saved.audio?.[id];
           return [id,Number.isFinite(value)?Math.max(0,Math.min(100,value)):fallback];
         })),
+        extraWeaponSlots:safeInt(saved.extraWeaponSlots,0,slotPrices.length),
+        respecs:safeInt(saved.respecs,0),
+        armorDye:Object.hasOwn(armorDyes,saved.armorDye)?saved.armorDye:null,
         unlocked,weaponOverflow:validList(saved.weaponOverflow,weapons).filter(id=>id!=='fists' && !unlocked.includes(id)),
         stock,armor,reserve:Object.fromEntries(Object.keys(potions).map(id=>[id,safeInt(saved.reserve?.[id],0)])),
         bossRest:Object.hasOwn(bossIndex,saved.bossRest) &&

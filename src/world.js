@@ -1,4 +1,4 @@
-import { bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponSlots, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -629,6 +629,23 @@ export class World {
     return true;
   }
 
+  smithService(site,action,color){
+    const {game}=this,{profile}=game;
+    if(!game.active || game.ui.menuType!=='merchant' || site?.shop!=='smith' || this.nearbySite()!==site ||
+       !Object.hasOwn(smithServices,action) || profile.coins<smithServices[action]) return false;
+    if(action==='dye'){
+      if(!Object.hasOwn(armorDyes,color) || profile.armorDye===color || !profile.armor.body) return false;
+      profile.armorDye=color;
+    }else{
+      if(game.whetstone) return false;
+      game.whetstone=true;
+    }
+    profile.coins-=smithServices[action];
+    game.saveProfile();
+    game.audio.play('hammerHit');
+    return true;
+  }
+
   smithing(merchant,id){
     const {game}=this;
     return game.active && game.ui.menuType==='merchant' && merchant?.shop==='smith' &&
@@ -693,7 +710,7 @@ export class World {
         profile.materials.shards+=weaponDismantleValue(id)*count;
         return [['coins',weaponSaleValue(id)*count],['shards',weaponDismantleValue(id)*count]];
       }
-      if(profile.unlocked.length>=weaponSlots){
+      if(profile.unlocked.length>=weaponCapacity(profile)){
         profile.weaponOverflow.push(id);
         if(count>1) return [[id,1],...this.grantItem(id,count-1)];
         return [[id,1]];
@@ -714,7 +731,7 @@ export class World {
 
   claimOverflowWeapon(id){
     const {game}=this,{profile}=game;
-    if(!game.active || game.ui.menuType!=='bag' || profile.unlocked.length>=weaponSlots ||
+    if(!game.active || game.ui.menuType!=='bag' || profile.unlocked.length>=weaponCapacity(profile) ||
        !profile.weaponOverflow.includes(id)) return false;
     profile.weaponOverflow=profile.weaponOverflow.filter(weapon=>weapon!==id);
     this.grantItem(id,1);
@@ -790,7 +807,7 @@ export class World {
       if(!goods || !Object.hasOwn(goods,id)) return false;
       const price=goods[id];
       if(game.profile.coins<price || (potions[id]?game.profile.stock[id]>=potionLimit(game.profile.armor):this.ownedCount(id)) ||
-         weapons[id] && (game.profile.unlocked.length>=weaponSlots || game.profile.weaponOverflow.includes(id))) return false;
+         weapons[id] && (game.profile.unlocked.length>=weaponCapacity(game.profile) || game.profile.weaponOverflow.includes(id))) return false;
       game.profile.coins-=price;
       game.ui.revealLoot(this.grantItem(id,id==='arrows'?12:1));
       game.ui.notify(lootItemName(id)+' gekauft');
@@ -820,6 +837,24 @@ export class World {
     const service=site?.service;
     if(!game.active || ui.menuType!=='service' || this.nearbySite()!==site ||
        !Object.hasOwn(servicePrices,service)) return false;
+    if(service==='training'){
+      const price=action==='slot'?slotPrices[profile.extraWeaponSlots]:respecPrice(profile);
+      if(!price || profile.coins<price || action==='reset' && !profile.talents.length) return false;
+      if(action==='slot') profile.extraWeaponSlots++;
+      else if(action==='reset'){
+        profile.points+=profile.talents.length;
+        profile.talents=[];
+        profile.offhand=null;
+        game.combat.resetAbilities();
+        game.player.hp=Math.min(game.player.hp,game.maxLife());
+        game.stamina=Math.min(game.stamina,game.maxEnergy());
+      }else return false;
+      profile.coins-=price;
+      ui.serviceReceipt=action==='slot'?'Ein weiterer Waffenplatz ist frei.':'Deine Talentpunkte stehen wieder zur Verfügung.';
+      game.saveProfile();
+      game.audio.play('loot');
+      return true;
+    }
     const price=servicePrices[service];
     if(service==='scratchKiosk' && action==='reveal'){
       if(profile.scratchPrize===null) return false;
@@ -1211,6 +1246,7 @@ export class World {
     limitPotionStock(game.profile,true);
     game.player.hp=game.maxLife();
     game.stamina=game.maxEnergy();
+    game.whetstone=false;
     game.mana=game.maxMana();
     game.combat.manaDelay=0;
     game.combat.companion.rest();

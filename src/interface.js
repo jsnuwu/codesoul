@@ -4,7 +4,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { servicePrices, materials, weaponSlots, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -360,7 +360,7 @@ export class GameInterface {
     const {profile,world}=game;
     this.menuDetail.textContent=profile.coins.toLocaleString('de-DE')+' Taler';
     const tabs=[
-      ['weapons','Waffen',profile.unlocked.length+'/'+weaponSlots],
+      ['weapons','Waffen',profile.unlocked.length+'/'+weaponCapacity(profile)],
       ['armor','Rüstung',profile.armorOwned.length],
       ['talismans','Talismane',profile.talismanOwned.length],
       ['items','Vorrat',Object.keys(potions).filter(id=>profile.stock[id]>0).length],
@@ -414,7 +414,7 @@ export class GameInterface {
       label.textContent='Zurückgelegte Waffen · '+profile.weaponOverflow.length;
       stored.append(label);
       for(const id of profile.weaponOverflow){
-        const full=profile.unlocked.length>=weaponSlots;
+        const full=profile.unlocked.length>=weaponCapacity(profile);
         const button=this.menuButton(lootItemName(id),full?'Mach zuerst einen Waffenplatz frei.':'Ins Inventar übernehmen',()=>{
           if(world.claimOverflowWeapon(id)){
             this.invItem=id;
@@ -711,6 +711,15 @@ export class GameInterface {
       },{disabled});
     };
     if(this.serviceReceipt) this.emptyMessage(this.menuContent,this.serviceReceipt);
+    if(service==='training'){
+      const slot=slotPrices[profile.extraWeaponSlots];
+      const reset=respecPrice(profile);
+      pay('Waffenplatz freischalten',slot?slot+' Taler · +1 Platz':'Alle Plätze freigeschaltet',
+        'slot',null,!slot || profile.coins<slot);
+      pay('Talente zurücksetzen',reset+' Taler · Gibt alle ausgegebenen Talentpunkte zurück',
+        'reset',null,!profile.talents.length || profile.coins<reset);
+      return;
+    }
     if(service==='scratchKiosk'){
       if(profile.scratchPrize!==null) pay('Los freirubbeln','Gekauftes Los öffnen','reveal');
       else pay('Rubbellos kaufen',price+' Taler · Höchstgewinn 280 Taler','buy',null,profile.coins<price);
@@ -760,8 +769,21 @@ export class GameInterface {
     this.menuTitle.textContent=merchant.name;
     this.menuDetail.textContent=profile.coins+' Taler verfügbar';
     this.emptyMessage(this.menuContent,world.siteText(merchant));
-    if(merchant.shop==='smith')
+    if(merchant.shop==='smith'){
       this.menuButton('Zur Probefläche','Waffen und Veredelungen kostenlos ausprobieren',()=>this.showMenu('workshop'));
+      this.menuButton(this.game.whetstone?'Klinge ist geschärft':'Waffe am Wetzstein schärfen',
+        smithServices.whetstone+' Taler · +8 % Waffenschaden bis zur nächsten Rast',()=>{
+          if(world.smithService(merchant,'whetstone')) this.showMenu('merchant');
+        },{disabled:this.game.whetstone || profile.coins<smithServices.whetstone});
+      const dye=document.createElement('select');
+      dye.setAttribute('aria-label','Rüstungsfarbe');
+      for(const [id,value] of Object.entries(armorDyes)) dye.append(new Option(value.name,id));
+      dye.value=profile.armorDye??Object.keys(armorDyes)[0];
+      this.menuContent.append(dye);
+      this.menuButton('Rüstung färben',smithServices.dye+' Taler',()=>{
+        if(world.smithService(merchant,'dye',dye.value)) this.showMenu('merchant');
+      },{disabled:!profile.armor.body || profile.coins<smithServices.dye});
+    }
     if(profile.ending?.choice==='share' && merchant.id==='kessel-mara')
       this.menuButton('Der erste Wagen','Rückkehr nach Kesselstadt',()=>this.openHomecoming(merchant));
     if(merchant.id==='kessel-mara' && this.tradeMode!=='delivery'){
@@ -790,7 +812,7 @@ export class GameInterface {
       const status=selling?cost+' Taler erhalten':
         !potions[id]&&owned?'Bereits im Gepäck':profile.weaponOverflow.includes(id)?'Bereits zurückgelegt':cost+' Taler';
       return {id,name:id==='arrows'?'12 Pfeile':lootItemName(id),detail:weapons[id]?.grade?'Stufe '+weapons[id].grade+' · '+status:status,
-        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(weapons[id] && (profile.unlocked.length>=weaponSlots || profile.weaponOverflow.includes(id))))};
+        disabled:!selling&&((potions[id]?owned>=potionLimit(profile.armor):owned>0)||profile.coins<cost || Boolean(weapons[id] && (profile.unlocked.length>=weaponCapacity(profile) || profile.weaponOverflow.includes(id))))};
     });
     const trade=id=>{
       if(world.trade(merchant,id,selling)) queueMicrotask(()=>this.showMenu('merchant'));

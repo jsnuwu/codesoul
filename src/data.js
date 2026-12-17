@@ -77,6 +77,18 @@ export const weaponTechniques={
 
 export const forgeCost=28;
 export const weaponSlots=12;
+export const slotPrices=[150,240,360,540,800,1100];
+export const weaponCapacity=profile=>weaponSlots+(profile.extraWeaponSlots??0);
+export const respecPrice=profile=>200+90*(profile.respecs??0);
+export const smithServices={whetstone:55,dye:100};
+export const armorDyes={
+  bronze:{name:'Bronze',colors:['#b68b65','#795941']},
+  silver:{name:'Silber',colors:['#bacbd3','#6b7b85']},
+  gold:{name:'Gold',colors:['#dfb65e','#966433']},
+  violet:{name:'Violett',colors:['#ab75df','#5f3d87']},
+  red:{name:'Rot',colors:['#bd5858','#6e292c']},
+  black:{name:'Schwarz',colors:['#484652','#1d1b25']}
+};
 export const maxMana=80;
 export const materials={shards:'Splitter',emberstone:'Glutstein',starsteel:'Sternstahl',coreShard:'Kernsplitter',rune:'Rune'};
 export const upgradePrices=[
@@ -498,6 +510,7 @@ export const areas = [
       {id:'kessel-bank',name:'Bank',x:-2.3,y:-2.45,bank:true,text:'Einlagen sind sicher. Die Bank behält fünf Prozent der Einzahlung.'},
       {id:'kessel-cartographer',name:'Kartograf',x:-6.4,y:-2.3,service:'cartographer'},
       {id:'kessel-wagon',name:'Reisewagen',x:6.25,y:4.7,service:'travelWagon'},
+      {id:'kessel-training',name:'Gildenmeisterin',x:6.8,y:-3.25,npc:true,service:'training'},
       {id:'kessel-nele',name:'Nele · Torwache',x:7.08,y:2.2,npc:true,
         text:'„Im Norden liegt die Zisterne und im Süden das Polarlichtbecken. Nach Osten geht es über Aschenwacht zum Schlackenkamm.“',
         afterEye:'„Die Wege sind wieder sicher.“'}
@@ -613,7 +626,7 @@ export const bossPacing={
   reaper:{life:1.32,posture:355},
   'eye-keeper':{life:1.33,posture:185}
 };
-export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35};
+export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35,training:200};
 export const bossHints={
   'ford-raider':'Weiche zur Seite aus, wenn die Waffe über dem Kopf steht. Danach bleibt der Plünderer kurz stehen.',
   'archive-keeper':'Verlasse die markierten Bahnen früh. Nach den Speeren folgt manchmal noch ein Hieb.',

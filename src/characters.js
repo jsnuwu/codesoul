@@ -1,3 +1,4 @@
+import { armorDyes } from "./data.js";
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
 import { swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
@@ -385,13 +386,14 @@ export class CharacterRenderer {
     const bladeHighlights=[];
     const auraStrength=(game.profile.effectStrength??80)/100*(1-fall);
     const ramp=colors=>[figureTint(colors[0],'#fff6e4',.22),...colors];
-    const armorTint=armorItems[body]?.colors||['#787673','#4f4944','#35312f'];
+    const dye=body && armorDyes[game.profile.armorDye];
+    const armorTint=dye?.colors??armorItems[body]?.colors??['#787673','#4f4944','#35312f'];
     const accent={jackpot:'#ffd27a',frostscale:'#a6ecff',basaltmail:'#ff936a',rootcoat:'#bfe384',reed:'#ade3a0',guard:'#d9e4ff',
       woven:'#a3ebc9',citycoat:'#ffd08c'}[body]??'#bb8cff';
     const glow=[figureTint(accent,'#ffffff',.55),accent,figureTint(accent,'#000000',.35),figureTint(accent,'#000000',.62)];
     const cloth=[figureTint('#3e3846',armorTint[0],.1),figureTint('#26222d',armorTint[1],.1),'#18161d','#0c0b0f'];
     const trousers=['#3f3b46','#2c2932','#1e1c23','#121116'];
-    const plate=['#7f8597',figureTint('#363944',armorTint[0],.3),figureTint('#22232b',armorTint[1],.22),'#0c0d11'];
+    const plate=['#7f8597',figureTint('#363944',armorTint[0],dye?.65:.3),figureTint('#22232b',armorTint[1],dye?.65:.22),'#0c0d11'];
     const edgeLine=figureTint('#c9cfdc',accent,.12);
     const glowSpots=[];
     const look=armorItems[body]?.look??'knight';
