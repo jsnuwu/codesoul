@@ -424,6 +424,10 @@ export class Combat {
     if(flight>.06 && flight<.94) return;
     if(actor.kind==='sluicewarden' && (actor.rise??1)<.55) return;
     if(actor.ambush || actor.eyeFinale && actor.hop) return;
+    if(actor.eyeFinale?.startsWith('hand') && !actor.opened){
+      damage=Math.max(1,Math.round(damage*.48));
+      color='#d5bc8c';
+    }
     if(actor===this.companion.actor){
       this.companion.hurt(damage);
       return;
@@ -853,7 +857,7 @@ export class Combat {
           for(let i=0;i<5;i++){
             const direction=foe.attackDirection+(i-2)*.24;
             combat.projectiles.push({x:foe.x+Math.cos(direction)*.64,
-              y:foe.y+Math.sin(direction)*.64,direction,damage:17,life:.95,color:'#89ccb4',
+              y:foe.y+Math.sin(direction)*.64,direction,damage:21,life:.95,color:'#89ccb4',
               attackName:foe.bossId==='ford-raider'?'Splitterwelle des Furtplünderers':'Flutwelle der Schilfwache'});
           }
         } else {

@@ -8,15 +8,15 @@ const laserCharge=1.15;
 const laserLock=.45;
 const laserWidth=.52;
 const laserLength=17;
-const armLife=380;
+const armLife=515;
 const sweepWarning=1.28;
 const sweepMotion=.52;
 const handRecovery=2.1;
 const handReturn=.42;
 const sweepLength=12.4;
 const sweepWidth=1.5;
-const coreLife=460;
-const eyeLife=300;
+const coreLife=720;
+const eyeLife=415;
 const handIds={handL:'left',handR:'right'};
 const quietFinale=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -170,7 +170,7 @@ export class EyeFinale {
     if(core){
       const spread=core.hp<core.maxHp*.5?[-.5,-.25,0,.25,.5]:[-.36,0,.36];
       for(const offset of spread) this.lasers.push(this.aim(core,offset,laserCharge*1.05));
-      this.delay=core.hp<core.maxHp*.5?1.35:1.75;
+      this.delay=core.hp<core.maxHp*.5?1.15:1.65;
     }else if(this.phase==='eyes'){
       if(eyes.length===2){
         const eye=eyes[(this.volley-1)%2];
@@ -189,7 +189,7 @@ export class EyeFinale {
       const origin=this.anchors[handIds[arm.eyeFinale]];
       this.armSweep={source:arm,origin:{...origin,elevation:this.floor},
         angle:facing(origin,game.player),age:0,hit:new Set()};
-      this.delay=.78;
+      this.delay=arms.length===1?.60:.78;
       game.audio.play('hammerHeld');
       return;
     }
@@ -212,10 +212,10 @@ export class EyeFinale {
       ctx.ellipse(x,y+3,19,10,0,0,Math.PI*2);
       ctx.stroke();
       ctx.fillStyle='#160f17ee';
-      ctx.fillRect(x-48,y-37,96,23);
+      ctx.fillRect(x-69,y-37,138,23);
       ctx.fillStyle=color;
       const label=hand.eyeFinale==='handL'?'Linke Hand':'Rechte Hand';
-      ctx.fillText(hand.opened>0?label+' · offen':label,x,y-24);
+      ctx.fillText(hand.opened>0?label+' · offen':hand.hop?label:label+' · gepanzert',x,y-24);
       ctx.fillRect(x-43,y-20,86*hand.hp/hand.maxHp,2);
     }
     ctx.restore();

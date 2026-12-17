@@ -258,7 +258,9 @@ export function chooseAction(state,plan,strategy='weiter'){
     plan.hintAt=state.ms;
     return playtestPress('Hinweis befolgen · Taste '+hint[1],[hint[1]]);
   }
-  const ranked=[...foes].sort((a,b)=>(a.shielded-b.shielded)*20+playtestDistance(a,player)-playtestDistance(b,player));
+  const ranked=[...foes].sort((a,b)=>(a.shielded-b.shielded)*20+
+    (Number(b.hand && b.opening>0)-Number(a.hand && a.opening>0))*4+
+    playtestDistance(a,player)-playtestDistance(b,player));
   const nearest=ranked[0];
   const gap=nearest?playtestDistance(nearest,player):Infinity;
   const threat=ranked.find(foe=>playtestDistance(foe,player)<(foe.boss?4.7:3.0) &&

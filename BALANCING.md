@@ -86,6 +86,6 @@ Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht 
 | Schildträger in Aschenwacht | 123–136 | 18–20 |
 | Elite-Skelette in Aschenwacht | 140–150 | 23 |
 
-Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden ohne Heilung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. Nahkampftreffer auf eine offene Hand bekommen 24 % Bonus.
+Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden ohne Heilung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. An der gepanzerten Klammerhand kommen 48 % des Trefferschadens an. Nach dem Armschlag liegt sie offen. Nahkampftreffer in diesem Fenster bekommen 24 % Bonus. Augen und Kern halten mehrere Konter aus, die Laserpausen werden in der letzten Phase kürzer.
 
 Der Spieltest protokolliert die gemessene Kampfdauer ab Betreten der Arena, Trankverbrauch und Tode. Pro Gebiet gibt er Waffenstufe, Aufwertung, Grundschaden, Waffenanzahl, Taler und geschätzte Grundangriffe auf normale und Elitegegner aus. Zielgrößen sind 3–5 Angriffe auf reguläre Gegner, 7–10 auf Elitegegner, höchstens drei Waffen beim ersten Boss und höchstens der 1,4-fache Startschaden am Ende des zweiten Gebiets.

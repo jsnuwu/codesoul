@@ -124,7 +124,7 @@ export function updateHuntBoss(combat,foe,dt){
       foe.recovery=.18;
       foe.patternCount=(foe.patternCount??0)+(huntPatterns[foe.kind].attacks.length-((foe.patternCount??0)%huntPatterns[foe.kind].attacks.length))+(foe.kind==='reedwarden'?1:3);
     }
-    if(intent.timing==='held') foe.recovery=.96;
+    if(intent.timing==='held') foe.recovery=foe.phaseThree?.79:.96;
     foe.opening=foe.recovery+.22;
     for(const victim of combat.defenders()){
       if(huntAttackHits(intent,victim))
@@ -151,6 +151,11 @@ export function updateHuntBoss(combat,foe,dt){
   let next=molten && cycle%3===0?bellCenter:spec.attacks[cycle%spec.attacks.length];
   if(foe.kind==='reaper' && foe.phaseTwo && cycle%3===0)
     next={kind:'circles',name:'Knochenbruch',radius:1.73,damage:58,time:1.47};
+  if(foe.kind==='reaper' && foe.phaseTwo && cycle%3===2)
+    next={...next,name:'Geteilter Seelenschnitt',twin:true,time:1.14};
+  if(foe.kind==='dragon' && foe.phaseTwo && next.kind==='fan'){
+    next={...next,name:'Breiter Drachenatem',arc:.51,time:1.50};
+  }
   if(foe.kind==='founder'){
     if((molten && cycle%6===5) || (foe.phaseTwo && !molten && next.kind==='lane' && cycle%2===1)) next=heldHammer;
     else if(next.kind==='lane') next={...next,name:'Schneller Hammerschwung',timing:'quick'};
