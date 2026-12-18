@@ -1769,7 +1769,11 @@ export class GameInterface {
   showWelcome(complete) {
     this.result.hidden = false;
     this.result.toggleAttribute('data-main',true);
-    this.result.querySelector("h2").textContent = 'Codesoul';
+    const title=this.result.querySelector("h2"),code=document.createElement('span'),soul=document.createElement('span');
+    code.textContent='code';
+    soul.textContent='soul';
+    soul.className='title-soul';
+    title.replaceChildren(code,soul);
     this.resultNote.textContent=complete?'Durchlauf abgeschlossen. Erkunde weiter oder lies deinen Abschluss im Fundbuch.':'';
     this.resultButton.textContent = 'Spielen';
     const summary=this.result.querySelector('.start-summary');
