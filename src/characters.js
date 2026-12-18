@@ -1,7 +1,7 @@
 import { armorDyes } from "./data.js";
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
-import { attackFamily, swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
+import { attackFamily, attackMove, swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
 import { drawCape, drawHat, capeLooks, hatLooks } from './wearables.js';
 import { drawSummonerRobe, drawSummonerHood } from './depth-art.js';
 
@@ -711,7 +711,9 @@ export class CharacterRenderer {
       const broad=['greatsword','scythe'].includes(attackFamily(weapon));
       const pitch=broad?.21+(swinging && attackPose?attackPose.tilt:0):weapon.ranged?0:weapon.model?.08:0;
       const grow=model==='greatsword'||model==='sword'||model==='axe'?1.28:1.15;
-      const pos=(u,v,z=0)=>[grip[0]+(alongX*u-alongY*v)*grow,grip[1]+(alongY*u+alongX*v)*grow,grip[2]+z+u*pitch*grow];
+      const sweep=swinging?Math.sign(attackMove(weapon,comboStep)?.sweep||1):1;
+      const mirror=model==='axe'||model==='scythe'?-side*sweep:1;
+      const pos=(u,v,z=0)=>[grip[0]+(alongX*u-alongY*v*mirror)*grow,grip[1]+(alongY*u+alongX*v*mirror)*grow,grip[2]+z+u*pitch*grow];
       if(id==='ember'){
         const sections=swordBlade(weapon.length);
         for(let i=1;i<sections.length;i++){
