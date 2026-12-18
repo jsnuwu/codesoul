@@ -684,6 +684,23 @@ export class WorldScenery {
     r.polygon([p(-.15,0,1.20),p(.15,0,1.20),p(0,0,1.36)],'#8b8370');
   }
 
+  campfire(site){
+    const {game}=this,{sceneRenderer:r,world}=game;
+    const {x,y}=site,z=world.groundHeight(x,y);
+    const p=(u,v,h)=>r.project(x+u,y+v,z+h);
+    const flicker=stillWorld?.matches?0:Math.sin(game.time*8.6+x)*.06;
+    r.lighting.groundGlow(x,y,z+.04,1.9,'#ff9348',.46);
+    for(let i=0;i<8;i++){
+      const angle=i/8*Math.PI*2;
+      const sx=Math.cos(angle)*.48,sy=Math.sin(angle)*.34;
+      r.polygon([p(sx-.12,sy,0),p(sx,sy-.09,.04),p(sx+.12,sy,0),p(sx,sy+.09,.04)],i%2?'#736957':'#8c7960');
+    }
+    r.polygon([p(-.42,-.08,.12),p(-.34,-.16,.19),p(.38,.10,.19),p(.31,.18,.12)],'#4a332a');
+    r.polygon([p(-.38,.13,.12),p(-.29,.21,.19),p(.37,-.10,.19),p(.29,-.18,.12)],'#65412f');
+    r.polygon([p(0,-.12,.16),p(-.20,.04,.48+flicker),p(-.05,.10,.72+flicker),p(.18,.04,.42),p(.08,-.05,.16)],'#e15e32');
+    r.polygon([p(0,-.08,.17),p(-.08,.03,.38+flicker),p(.02,.06,.55+flicker),p(.10,.01,.34),p(.05,-.05,.17)],'#ffd27a');
+  }
+
   cisternWell(x,y){
     const {game}=this,{terrain,sceneRenderer:r,world}=game;
     const z=world.groundHeight(x,y);

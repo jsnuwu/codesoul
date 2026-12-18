@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeArmorSet, actOneBosses, actTwoBosses, areaWeaponCaps, areas, beforeEyeAreas, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/config/data.js';
+import { activeArmorSet, actOneBosses, actTwoBosses, areaWeaponCaps, areas, beforeEyeAreas, bossRooms, forgedWeapon, limitPotionStock, rollWeightedLoot, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/config/data.js';
 import { blackjackResult, blackjackValue, casinoDeck, rouletteColor } from '../src/world/casino.js';
 import { EyeFinale } from '../src/enemies/bosses/eye-finale.js';
 import { playtestNavigation } from '../src/playtest/playtest-navigation.js';
@@ -20,6 +20,25 @@ test('Weltwege sind beidseitig und der Start hat genau einen Ausgang',()=>{
     assert.equal(doors.length,2);
     assert.equal(doors.find(exit=>exit.dx===1).index,areas.findIndex(area=>area.id===to));
   }
+});
+
+test('Mooswiese startet ruhig, staffelt Gegner und hat zwei Zufallstruhen',()=>{
+  const meadow=areas.find(area=>area.id==='meadow');
+  assert.ok(meadow.entry && meadow.campfire && meadow.shrine);
+  assert.equal(meadow.treasure.length,2);
+  assert.ok(meadow.treasure.every(chest=>chest.randomLoot));
+  assert.ok(meadow.encounter.every(foe=>Math.hypot(foe.x-meadow.entry.x,foe.y-meadow.entry.y)>=8.5));
+  assert.equal(meadow.encounter.length,5);
+  assert.equal(meadow.encounter[0].small,true);
+  assert.equal(meadow.encounter[1].small,true);
+  assert.equal(meadow.encounter[2].small,true);
+  assert.equal(meadow.encounter[3].kind,'mite');
+  assert.equal(meadow.encounter[4].kind,'stalker');
+  assert.ok(!meadow.encounter.some(foe=>foe.kind==='spider'));
+  assert.equal(meadow.lootTable.reduce((sum,entry)=>sum+entry.weight,0),100);
+  assert.deepEqual(rollWeightedLoot(meadow.lootTable,()=>0),{coins:26});
+  assert.deepEqual(rollWeightedLoot(meadow.lootTable,()=>.999),{coins:10,guard:1});
+  assert.ok(areas.every(area=>Array.isArray(area.lootTable)&&area.lootTable.length));
 });
 
 test('Das Tor zum Finale akzeptiert jede Auswahl von drei Außenbossen',()=>{
@@ -100,11 +119,34 @@ test('Spielstand von früher behält Kartenzellen, Raststein und überschüssige
   assert.deepEqual(loaded.reserve,{heal:5,focus:1,mana:0});
 });
 
+test('Alte Kisten bleiben leer und gespeicherte Zufallsbeute bleibt beim Laden erhalten',()=>{
+  const values=new Map();
+  const storage=new SaveStore({getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)});
+  storage.write({...defaultProfile(),collected:['meadow-0'],claimedLoot:['meadow-0'],
+    chestLoot:{'meadow-1':{coins:18,shards:2},'meadow-woven':{coins:50},unknown:{coins:99}}});
+  const profile=storage.read();
+  assert.ok(profile.collected.includes('meadow-0'));
+  assert.deepEqual(profile.chestLoot,{'meadow-1':{coins:18,shards:2}});
+  const world=Object.create(World.prototype);
+  world.game={profile,area:()=>areas[0],ui:{updateEncounterBar(){}}};
+  world.visited=new Map();
+  world.groundHeight=()=>0;
+  world.spawnFoe=()=>({});
+  world.spawnReaper=()=>{};
+  world.prepareArea();
+  assert.equal(world.chests[0].state,'empty');
+  assert.equal(world.chests[1].state,'open');
+  assert.deepEqual(world.chests[1].loot,{coins:18,shards:2});
+});
+
 test('Waffentruhen folgen dem Funddeckel und der Schmied folgt den Bossmeilensteinen',()=>{
   for(const area of areas){
-    const finds=area.treasure.flatMap(chest=>Object.keys(chest.loot).filter(id=>Object.hasOwn(weapons,id)));
-    assert.ok(finds.length<=1,area.id);
-    for(const id of finds) assert.ok(weaponGrade(id)<=areaWeaponCaps[area.id],area.id+'/'+id);
+    const possibleLoot=area.treasure.flatMap(chest=>chest.randomLoot?area.lootTable.map(entry=>entry.loot):[chest.loot??{}]);
+    for(const loot of possibleLoot){
+      const finds=Object.keys(loot).filter(id=>Object.hasOwn(weapons,id));
+      assert.ok(finds.length<=1,area.id);
+      for(const id of finds) assert.ok(weaponGrade(id)<=areaWeaponCaps[area.id],area.id+'/'+id);
+    }
   }
   assert.equal(weapons.axe.damage,38);
   assert.equal(forgedWeapon('axe',null,10).damage,65);
