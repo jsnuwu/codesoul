@@ -304,22 +304,53 @@ export class DepthArt {
     if(collapse>.3&&collapse<.99) this.glow(this.place(spot,turn,size)(0,0,.2),.5,'#7dff6a',.25*Math.sin(collapse*Math.PI));
   }
 
-  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9,tear=0,half=false,coil=0}={}){
+  grubNest(spot,{turn=0,size=1}={}){
+    const kit=this.kit(spot,turn,35,size);
+    for(let i=0;i<18;i++){
+      const a=i/18*Math.PI*2;
+      const rx=1.45+.18*Math.sin(i*2.7),ry=1.05+.14*Math.cos(i*2.1);
+      const u=Math.cos(a)*rx,v=Math.sin(a)*ry;
+      kit.blob([u,v,.05],.22+.08*(i%3),.16+.06*(i%2),.07+.03*(i%3),dirt,{seg:6});
+      if(i%3===0) kit.limb([u*.55,v*.55,.02],[u*.95,v*.95,.09],.035,.02,wood,{seg:5});
+    }
+    kit.shade([[-1.2,-.7,0],[1.2,-.7,0],[1.35,.75,0],[-1.35,.75,0]],['#4a3424','#3a2818','#2a1c12','#1a120c']);
+    for(let i=0;i<7;i++){
+      const a=i*1.1+.3;
+      const u=Math.cos(a)*(.55+i%2*.35),v=Math.sin(a)*(.35+i%3*.12);
+      kit.lathe([u,v,.01],[u,v,.18+.08*(i%2)],[[0,.14],[.4,.16],[1,0]],['#eadfca','#d2c2a0','#8f7f62','#4a4030'],{seg:8});
+    }
+    for(let i=0;i<5;i++){
+      const a=i*1.26+.5;
+      const u=Math.cos(a)*1.05,v=Math.sin(a)*.72;
+      kit.lathe([u,v,.03],[u,v,.22],[[0,.12],[.5,.14],[1,.05]],['#d8c8a6','#b8a47c','#7a6a52','#3e3528'],{seg:8});
+      kit.blob([u,v,.18],.08,.07,.05,['#efe2c0aa','#d8c8a699','#00000000','#00000000'],{seg:6});
+    }
+    for(let i=0;i<9;i++){
+      const a=i*.72+.1,u=Math.cos(a)*.75,v=Math.sin(a)*.45;
+      kit.line([[u,v,.04],[u*.7,v*.7,.16],[u*1.1,v*1.1,.03]],'#9a8a70',.012,{halo:false});
+    }
+    kit.draw();
+  }
+
+  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9,tear=0,half=false,coil=0,sleep=0,wake=0}={}){
     const time=this.time(),kit=this.kit(spot,turn,55,size);
     const pale=phase2?['#f6e2d2','#e0b8a4','#b07e6e','#5e3a32']:['#fbf3dc','#e6d6ae','#b4a078','#5e5238'];
     const crease=phase2?'#9a4a3a':'#a8946a';
     const rear=pose==='attack'||spit>0?Math.max(spit,.5):0;
     const count=11,segs=[];
+    const breath=sleep>0?Math.sin(time*1.35)*.03*sleep:0;
+    const twitch=sleep>.5 && Math.sin(time*2.4)>0.96?Math.sin(time*28)*.04*sleep:0;
+    const coilAmt=half?0:Math.max(coil,sleep*.72);
     for(let i=0;i<count;i++){
       const s=i/(count-1);
-      const wave=Math.sin(time*2.2-s*5)*.12*(1-s*.3);
+      const wave=Math.sin(time*2.2-s*5)*.12*(1-s*.3)*(1-sleep*.6)+twitch*(1-s);
       const lift=s>.62?(s-.62)/.38:0;
-      const u=(-1.25+s*2.2-lift*lift*rear*.5)*(1-coil*.58);
-      const h=.42+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95;
-      let rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0);
+      const u=(-1.25+s*2.2-lift*lift*rear*.5)*(1-coilAmt*.58);
+      const h=.42+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95+breath*(.4+.6*Math.sin(s*Math.PI));
+      let rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0)+breath*.5;
       if(half) rad=s<.12?.3+s*1.6:rad;
       rad*=1-tear*.75*Math.exp(-(((s-.48)/.09)**2));
-      segs.push({u,v:wave+Math.sin(s*Math.PI*1.6)*coil*.43,h:Math.max(h,rad*.85),rad,s});
+      segs.push({u,v:wave+Math.sin(s*Math.PI*1.6)*coilAmt*.43,h:Math.max(h,rad*.85),rad,s});
     }
     for(const {u,v,h,rad,s} of segs){
       if(tear>.98&&Math.abs(s-.48)<.06) continue;
@@ -337,7 +368,8 @@ export class DepthArt {
       kit.blob([tail.u-tail.rad*.5,tail.v,tail.h],.04,tail.rad*.8,tail.rad*.75,['#e8907a','#b8524a','#7a2a28','#3a0e0e'],{seg:10});
     }
     const head=segs[count-1];
-    const open=.06+spit*.12+(pose==='attack'?.05:0);
+    const sleepMouth=sleep>.2?.012:0;
+    const open=Math.max(sleepMouth,.06+spit*.12+(pose==='attack'?.05:0)-sleep*.05);
     const mouth=[head.u+head.rad*.55,head.v,head.h+rear*.08];
     kit.blob(mouth,.03,open+.05,open+.04,['#3a0e10','#24080a','#140405','#000000'],{seg:10});
     for(let k=0;k<10;k++){
@@ -348,6 +380,17 @@ export class DepthArt {
       const a=k/6*Math.PI*2+.3;
       kit.lathe([head.u+head.rad*.3,head.v+Math.cos(a)*head.rad*.75,head.h+Math.sin(a)*head.rad*.7],[head.u+head.rad*.55,head.v+Math.cos(a)*head.rad*.95,head.h+Math.sin(a)*head.rad*.9],[[0,.02],[1,0]],pale,{seg:4});
     }
+    if(sleep>.15){
+      for(let i=0;i<4;i++){
+        const a=time*.35+i*1.7;
+        const p=segs[2+i*2];
+        if(!p) continue;
+        const mu=p.u+Math.cos(a)*p.rad*.5;
+        const mv=p.v+Math.sin(a)*p.rad*.7;
+        const mh=.06+((time*.25+i*.31)%1)*.03;
+        kit.blob([mu,mv,mh],.05,.035,.03,['#f6ead0','#dfc89a','#9d8658','#4e4228'],{seg:6});
+      }
+    }
     kit.draw();
     const place=this.place(spot,turn,size);
     const r=this.game.sceneRenderer,{ctx,scale}=r;
@@ -357,13 +400,32 @@ export class DepthArt {
       const [x,y]=r.project(...place(u-rad*.1,v-rad*.35,h+rad*.7));
       ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(x,y,scale*size*rad*.18,scale*size*rad*.08,-.4,0,Math.PI*2);ctx.fill();
     }
-    ctx.restore();
+    if(sleep>.25){
+      ctx.fillStyle='#d8f0d8';
+      ctx.globalAlpha=.35+.2*Math.sin(time*1.2);
+      ctx.font=`${Math.max(10,Math.round(scale*.24*size))}px serif`;
+      ctx.textAlign='center';
+      for(let i=0;i<3;i++){
+        const p=((time*.28+i*.34)%1);
+        const [x,y]=r.project(...place(.8+i*.18,-.25-i*.12,1.1+p*.7));
+        ctx.globalAlpha=(1-p)*(.28+sleep*.2);
+        ctx.fillText('z',x,y);
+      }
+      ctx.globalAlpha=1;
+    }
+    if(wake>0 && wake<1){
+      const [x,y]=r.project(...place(.9,0,1.1));
+      ctx.strokeStyle='#f6e7be'+hex(.35*(1-wake));
+      ctx.lineWidth=Math.max(1,scale*.02);
+      ctx.beginPath();ctx.arc(x,y,scale*size*(.25+wake*.55),0,Math.PI*2);ctx.stroke();
+    }
     for(let k=0;k<4;k++){
       const drip=(time*.7+k*.25)%1;
       const [x,y]=r.project(...place(mouth[0]+.02,mouth[1]+(k-1.5)*.05,mouth[2]-open-drip*.4));
       ctx.fillStyle='#d8e6a0aa';ctx.beginPath();ctx.arc(x,y,scale*size*.018*(1-drip*.5),0,Math.PI*2);ctx.fill();
     }
     if(spit>0) this.glow(place(...mouth),.6*spit,'#d8e6a0',.35*spit);
+    ctx.restore();
   }
 
   maggot(spot,{turn=0,step=null,size=.55,flying=0}={}){

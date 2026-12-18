@@ -110,6 +110,7 @@ export class World {
   }
 
   pendingBossArrival(foe){
+    if(foe.kind==='grubMother') return false;
     return !this.memory && !foe.eyeFinale && bossArrivals[foe.bossId] && !foe.arrivalDone;
   }
 
@@ -154,6 +155,18 @@ export class World {
       game.ui.showEncounter('arrival',foe,subtitle);
       if(foe.kind==='grubMother') spitMaggots(game.combat,foe,game.player);
       return;
+    }
+    const sleeper=game.foes.find(foe=>foe.bossId==='grub-mother' && foe.hp>0 && foe.asleep);
+    if(sleeper && !sleeper.wakeTime && distance(game.player,sleeper)<7){
+      sleeper.wakeFast=this.bossAttempts.has('grub-mother');
+      this.bossAttempts.add('grub-mother');
+      sleeper.wakeTime=game.time;
+      sleeper.alert=true;
+      this.openFight=sleeper.bossId;
+      this.openSeen.add(sleeper.bossId);
+      game.audio.playAt('spit',sleeper,12);
+      game.ui.showEncounter('arrival',sleeper,game.area().name);
+      game.ui.notify('Die Madenmutter wacht auf');
     }
     if(!room){
       const emerged=this.updateFordAmbush()??this.spiderQueen.updateEntrance();
@@ -204,9 +217,15 @@ export class World {
       if(spots.length) ({x,y}=spots[0]);
     }
     const hp=Math.round(foe.hp*(foe.boss?foe.bossId==='eye-keeper'?1.95:2.55:1.26)*(bossPacing[foe.bossId]?.life??1));
-    return {...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.15:1.06),
+    const actor={...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.15:1.06),
       damage:foe.boss?Math.round(foe.damage*1.35):foe.damage,
       elevation:this.groundHeight(x,y),flash:0,windup:0,recovery};
+    if(actor.kind==='grubMother' && !actor.half){
+      actor.asleep=true;
+      actor.wakeTime=0;
+      actor.alert=false;
+    }
+    return actor;
   }
 
   exits(region=this.game.area().id) {
