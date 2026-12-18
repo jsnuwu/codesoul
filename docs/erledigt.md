@@ -1,5 +1,6 @@
 # Erledigt
 
+- Admin-Modus im Hauptmenü mit Passwort: eigener Spielstand mit allem freigeschaltet, Gott-Modus, Gegner passiv, Zeitlupe, Zoom, Schwierigkeit, Reisen in jedes Gebiet, Bosse neu starten oder als besiegt markieren, Gegner entfernen oder neu laden, Karte aufdecken. F1 öffnet die Werkzeuge, ADMIN-Abzeichen im HUD. Normale Spielstände bleiben unberührt (684a761).
 - Neue Schlaganimationen: Jede Nahkampfwaffe hat eine Dreier-Kombo (Schwert, Großschwert und Axt, Speer, Sense) mit Ausholen, schnellem Schlag, Überschwingen, Körperdrehung, Ausfallschritt und passender Waffenspur. Die Kette startet nach einer halben Sekunde Pause neu. Trefferzeiten und Reichweiten sind unverändert, bei reduzierter Bewegung gibt es keine Spur und weniger Drehung. Vorschau unter docs/vorschau/schlaege-*.png (8f32387).
 - Die Tiefe ist jetzt eine Höhle: Hallen und Gänge mit Felswänden und Säulen, Steinplatten mit Glutrissen, dunkleres Licht, ab der Knochengrube rötlich. Würmer brechen aus Wandlöchern, greifen an und ziehen sich teils zurück, begrenzt pro Besuch. Ein Test prüft, dass alles Wichtige erreichbar bleibt (f32908c).
 - Schwierigkeitsstufen Leicht, Normal und Schwer, beim Anlegen eines Spielstands wählbar und in der Spielstandliste angezeigt. Sie wirken auf Gegnerschaden, Gegner- und Bossleben sowie auf Schwer auf Taler und Erfahrung (7c20e12).
