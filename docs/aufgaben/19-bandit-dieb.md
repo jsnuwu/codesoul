@@ -18,12 +18,17 @@ Dunkel und düster, eigenes Design. Keine Figur aus einem anderen Spiel eins zu 
 - Ein kleiner Talerbeutel am Gürtel, nach dem Diebstahl prall und klimpernd.
 - Sehr wenig Farbe, kaum Glanzlichter, damit er sich vom Spieler und den anderen Gegnern abhebt.
 
-**Das Modell ist fertig:** [src/bandit-art.js](../../src/bandit-art.js), Funktion `drawBandit(renderer, spot, {turn, pose, step, vanish, full, time, size})`. Vorschau: [bandit.png](../vorschau/bandit.png).
+**Das Modell ist fertig**, in Blender gebaut und als Sprites gerendert:
 
-- `pose`: `'idle'` (lauern), `'run'` (Flucht, mit `step` 0–1 für den Laufzyklus), `'strike'` (Dolchstich), `'windup'` (Schattenstich ausholen, Dolch über Kopf)
-- `vanish` 0–1: blendet ihn aus und lässt Schattenwolken aufsteigen, für den Schattenstich
-- `full: true`: praller Talerbeutel mit Münzen nach dem Raub
-- Der Umhang weht mit `time` und flattert beim Rennen stärker.
+- Code: [src/bandit-art.js](../../src/bandit-art.js), Funktion `drawBandit(renderer, spot, {turn, pose, step, vanish, time, size})`
+- Sprite-Sheet: [assets/bandit-sheet.png](../../assets/bandit-sheet.png), 9 Bilder × 8 Richtungen, je 192 px
+- Blender-Quelle zum Neu-Rendern: [tools/blender/bandit_sprites.py](../../tools/blender/bandit_sprites.py) (`pip install bpy`, dann `python3 tools/blender/bandit_sprites.py -- /tmp/bandit sheet 192` und die Bilder zum Sheet zusammensetzen)
+- Vorschau im Spielmaßstab neben dem Spieler: [bandit.png](../vorschau/bandit.png)
+
+Optionen:
+- `pose`: `'idle'` (lauern), `'run'` (Flucht, `step` 0–1 für die 6 Laufbilder), `'strike'` (Dolchstich), `'windup'` (Schattenstich ausholen)
+- `turn`: Blickrichtung, wird auf 8 Richtungen gerundet
+- `vanish` 0–1: blendet ihn aus und lässt Schattenwolken aufsteigen
 
 Nur noch anschließen, nicht neu bauen.
 
