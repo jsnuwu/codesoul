@@ -92,6 +92,7 @@ try {
   try {
     await page.click('#result .primary');
     await page.click('[data-active-slot]');
+    await page.evaluate(() => document.querySelector('#menu:not([hidden]) [data-difficulty="normal"]')?.click());
     const before = await page.advance(100);
     const explored = new Set([before.area]);
     const planning = { style: values.style, ending: values.ending, mode: values.mode, allBosses: values['all-bosses'] };

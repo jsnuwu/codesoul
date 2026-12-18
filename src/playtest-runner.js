@@ -50,6 +50,7 @@ export async function runPlaytestFrame(game,token,mode){
     if(!success){
       if(document.querySelector('#menu').hidden) click('#result .primary');
       click('[data-active-slot]');
+      document.querySelector('#menu:not([hidden]) [data-difficulty="normal"]')?.click();
     }
     game.profile.audio.master=0;
     game.audio.refresh();
