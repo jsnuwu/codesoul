@@ -16,9 +16,7 @@ export class Game {
   constructor(canvas, {storage}={}) {
     this.saveStore = new SaveStore(storage);
     const saved=this.saveStore.read();
-    const fresh=defaultProfile();
-    const {audio=fresh.audio,effectStrength=fresh.effectStrength}=this.profile??{};
-    this.profile=saved??{...fresh,audio,effectStrength};
+    this.profile=saved??defaultProfile();
     this.freshRun=!saved;
     this.audio = new GameAudio(this);
     this.keys = new Set();
@@ -196,7 +194,8 @@ export class Game {
     }
     this.combat.finishWorkshop();
     const saved=this.saveStore.read();
-    this.profile=saved??defaultProfile();
+    const {audio,effectStrength}=this.profile;
+    this.profile=saved??{...defaultProfile(),audio,effectStrength};
     this.freshRun=!saved;
     this.world.visited.clear();
     this.world.chartCell=null;
