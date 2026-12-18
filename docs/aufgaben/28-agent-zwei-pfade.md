@@ -16,8 +16,9 @@ Bis hierhin wählt der Spieltest-Agent den Pfad nach dem Kern abwechselnd pro La
 - Bis zum Kern sind beide Läufe gleich. Optional: einmal bis zum Kern spielen, den Spielstand sichern und beide Läufe ab dort starten, um Zeit zu sparen.
 - Jeder Bericht nennt den Pfad im Titel. Fehler, die nur auf einem Pfad auftreten, werden klar so markiert.
 - `BALANCING.md` bekommt getrennte Zeiten und Tode für beide Endbosse.
-- Im Hauptmenü unter „Spielagent“ kann man den Pfad auswählen, wenn man den Agenten selbst startet.
+- **Splitscreen im Hauptmenü unter „Spielagent“:** Beide Agenten laufen gleichzeitig nebeneinander, links „Retten“, rechts „Töten“. Jede Hälfte zeigt ihr eigenes Spielbild mit Gebiet, Leben, Laufzeit und letzter Aktion. Am Handy untereinander. Optional kann man eine Hälfte groß ziehen oder nur einen Pfad starten.
+- Beide Hälften nutzen getrennte Spielstände, damit sie sich nicht gegenseitig überschreiben. Wenn die Leistung nicht reicht, rendert die gerade nicht fokussierte Hälfte mit weniger Bildern pro Sekunde.
 
 ## Fertig, wenn
 
-Die nächtliche Prüfung beide Pfade getrennt bis zum jeweiligen Ende spielt, beide Berichte erzeugt und beide grün sind.
+Die nächtliche Prüfung beide Pfade getrennt bis zum jeweiligen Ende spielt, beide Berichte erzeugt und beide grün sind, und man beide Agenten im Splitscreen nebeneinander zuschauen kann.
