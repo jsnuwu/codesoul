@@ -690,7 +690,7 @@ export const bossIndex=Object.fromEntries([
   [spiderQueen.bossId,{foe:spiderQueen,index:areas.findIndex(area=>area.id==='webwood')}]
 ]);
 export const difficulties={
-  easy:{name:'Leicht',detail:'Gegner treffen schwächer und halten weniger aus.',damage:.65,life:.8,bossLife:.8,reward:1},
+  easy:{name:'Leicht',detail:'Gegner treffen kaum und fallen schnell. Zum entspannten Erkunden.',damage:.4,life:.6,bossLife:.55,reward:1},
   normal:{name:'Normal',detail:'So, wie das Spiel gedacht ist.',damage:1,life:1,bossLife:1,reward:1},
   hard:{name:'Schwer',detail:'Gegner treffen härter und halten mehr aus. Mehr Taler und Erfahrung.',damage:1.35,life:1.25,bossLife:1.3,reward:1.2}
 };

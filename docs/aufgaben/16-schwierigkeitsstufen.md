@@ -20,9 +20,9 @@ Alle Werte stehen in `difficulties` in `src/data.js`, damit man sie leicht nachs
 
 | | Leicht | Normal | Schwer |
 |---|---|---|---|
-| Schaden der Gegner | ×0,65 | ×1 | ×1,35 |
-| Leben der Gegner | ×0,8 | ×1 | ×1,25 |
-| Leben der Bosse | ×0,8 | ×1 | ×1,3 |
+| Schaden der Gegner | ×0,4 | ×1 | ×1,35 |
+| Leben der Gegner | ×0,6 | ×1 | ×1,25 |
+| Leben der Bosse | ×0,55 | ×1 | ×1,3 |
 | Taler und Erfahrung | ×1 | ×1 | ×1,2 |
 
 - Angewendet wird das dort, wo Gegner erzeugt werden (Leben und Schaden in `src/world.js` beim Spawnen) und wo das Ausholen startet. Nicht in jedem Gegnertyp einzeln.
