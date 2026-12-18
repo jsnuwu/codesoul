@@ -1611,7 +1611,8 @@ export class GameInterface {
     this.runTimer.toggleAttribute('data-untimed',!timing);
     const finished=timing?.finish!=null;
     const label=finished?'Zielzeit':'Laufzeit';
-    const text=timing?formatRunTime((timing.finish??Date.now())-timing.start,finished):'Ab neuem Lauf';
+    const end=finished?timing.finish:(this.game.runPausedAt??Date.now());
+    const text=timing?formatRunTime(end-timing.start,finished):'Ab neuem Lauf';
     if(this.runTimerLabel.textContent!==label) this.runTimerLabel.textContent=label;
     if(this.runTimerValue.textContent!==text) this.runTimerValue.textContent=text;
   }
@@ -1746,24 +1747,38 @@ export class GameInterface {
       };
     }
     this.resultButton.onclick = () => {
-      if(this.result.hasAttribute('data-main')) this.showMenu('saves');
+      if(this.result.hasAttribute('data-main')){
+        this.playMenuSound('menuPick');
+        this.showMenu('saves');
+      }
       else this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
     };
-    document.querySelector('.start-audio').onclick=()=>this.showMenu('audio');
-    document.querySelector('.start-graphics').onclick=()=>this.showMenu('graphics');
-    document.querySelector('.start-controls').onclick=()=>this.showMenu('bindings');
+    const mainAction=(selector,type)=>{
+      const button=document.querySelector(selector);
+      button.onclick=()=>{this.playMenuSound('menuPick');this.showMenu(type);};
+    };
+    mainAction('.start-audio','audio');
+    mainAction('.start-graphics','graphics');
+    mainAction('.start-controls','bindings');
+    mainAction('.start-saves','saves');
+    mainAction('.start-playtest','playtest');
     this.result.addEventListener('keydown',event=>{
       if(!this.result.hasAttribute('data-main') || this.menuType || !['ArrowDown','ArrowUp'].includes(event.key)) return;
       const items=[...this.result.querySelectorAll('.start-panel button')].filter(button=>button.offsetParent);
       const index=items.indexOf(document.activeElement);
       const next=items[(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length];
-      next?.focus();
+      if(next){
+        next.focus();
+        this.noteMainMenu(next,true);
+      }
       event.preventDefault();
       event.stopPropagation();
     });
+    for(const button of this.result.querySelectorAll('.start-panel button')){
+      button.addEventListener('pointerenter',()=>this.noteMainMenu(button));
+      button.addEventListener('focus',()=>this.noteMainMenu(button));
+    }
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
-    document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
-    document.querySelector('.start-playtest').onclick=()=>this.showMenu('playtest');
   }
 
   showWelcome(complete) {
@@ -1780,6 +1795,20 @@ export class GameInterface {
     const {saveStore}=this.game,profile=this.game.active||this.pausedRun?this.game.profile:saveStore.read();
     summary.textContent=profile?['Spielstand '+saveStore.slot,areas[profile.area]?.name,'Stufe '+profile.level].filter(Boolean).join(' · '):'Neues Spiel';
     this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
+    this.mainMenuItem=null;
     this.resultButton.focus();
+  }
+
+  playMenuSound(name){
+    this.game.audio.unlock();
+    this.game.audio.play(name);
+  }
+
+  noteMainMenu(button,announce=false){
+    if(!this.result.hasAttribute('data-main') || this.menuType || button?.disabled || button?.hidden) return;
+    if(this.mainMenuItem===button) return;
+    const changed=Boolean(this.mainMenuItem);
+    this.mainMenuItem=button;
+    if(changed || announce) this.playMenuSound('menuMove');
   }
 }

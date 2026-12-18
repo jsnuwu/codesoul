@@ -149,6 +149,7 @@ export class Game {
     ui.result.removeAttribute('data-death');
     ui.result.removeAttribute('data-main');
     ui.pausedRun=false;
+    this.runPausedAt=null;
     ui.deathCause.hidden=true;
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
@@ -189,6 +190,7 @@ export class Game {
 
   switchSlot(slot){
     if(this.world.memory) return false;
+    if(this.ui.pausedRun) this.resumeRunTimer();
     if(this.world.chartDirty) this.saveProfile();
     if(this.saveStore.slot!==slot){
       if(!this.saveStore.activate(slot)) return false;
@@ -243,7 +245,22 @@ export class Game {
     this.sceneRenderer.updateCamera(dt);
   }
 
+  pauseRunTimer(){
+    const timing=this.profile.runTiming;
+    if(!this.runPausedAt && timing && timing.finish==null) this.runPausedAt=Date.now();
+  }
+
+  resumeRunTimer(){
+    const timing=this.profile.runTiming;
+    if(this.runPausedAt && timing && timing.finish==null){
+      timing.start+=Date.now()-this.runPausedAt;
+      this.runPausedAt=null;
+      this.saveProfile();
+    }
+  }
+
   toMainMenu(){
+    this.pauseRunTimer();
     this.saveProfile();
     this.active=false;
     this.ui.pausedRun=true;
@@ -253,6 +270,7 @@ export class Game {
 
   resumeRun(){
     const {ui}=this;
+    this.resumeRunTimer();
     ui.pausedRun=false;
     ui.showMenu('');
     ui.result.hidden=true;
