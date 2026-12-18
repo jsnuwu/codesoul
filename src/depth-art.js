@@ -463,13 +463,13 @@ export class DepthArt {
     const count=11,segs=[];
     const breath=sleep>0?Math.sin(time*1.35)*.03*sleep:0;
     const twitch=sleep>.5 && Math.sin(time*2.4)>0.96?Math.sin(time*28)*.04*sleep:0;
-    const coilAmt=half?0:Math.max(coil,sleep*.72);
+    const coilAmt=half?0:Math.max(coil*.35,sleep*.26);
     for(let i=0;i<count;i++){
       const s=i/(count-1);
       const wave=Math.sin(time*2.2-s*5)*.12*(1-s*.3)*(1-sleep*.6)+twitch*(1-s);
       const lift=s>.62?(s-.62)/.38:0;
       const u=(-1.25+s*2.2-lift*lift*rear*.5)*(1-coilAmt*.58);
-      const h=.42+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95+breath*(.4+.6*Math.sin(s*Math.PI));
+      const h=.42*(1-sleep*.22)+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95+breath*(.4+.6*Math.sin(s*Math.PI));
       let rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0)+breath*.5;
       if(half) rad=s<.12?.3+s*1.6:rad;
       rad*=1-tear*.75*Math.exp(-(((s-.48)/.09)**2));
@@ -524,15 +524,18 @@ export class DepthArt {
       ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(x,y,scale*size*rad*.18,scale*size*rad*.08,-.4,0,Math.PI*2);ctx.fill();
     }
     if(sleep>.25){
-      ctx.fillStyle='#d8f0d8';
-      ctx.globalAlpha=.35+.2*Math.sin(time*1.2);
-      ctx.font=`${Math.max(10,Math.round(scale*.24*size))}px serif`;
       ctx.textAlign='center';
+      ctx.lineJoin='round';
       for(let i=0;i<3;i++){
-        const p=((time*.28+i*.34)%1);
-        const [x,y]=r.project(...place(.8+i*.18,-.25-i*.12,1.1+p*.7));
-        ctx.globalAlpha=(1-p)*(.28+sleep*.2);
-        ctx.fillText('z',x,y);
+        const p=((time*.3+i*.34)%1);
+        const head=segs[count-1];
+        const [x,y]=r.project(...place(head.u+.1+p*.35,head.v-.2-p*.25,head.h+head.rad+.35+p*.9));
+        const big=Math.max(14,Math.round(scale*size*(.2+i*.06)));
+        ctx.font=`700 ${big}px monospace`;
+        ctx.globalAlpha=sleep*Math.sin(p*Math.PI)*.95;
+        ctx.lineWidth=Math.max(2,big*.16);
+        ctx.strokeStyle='#120c14';ctx.strokeText('z',x,y);
+        ctx.fillStyle='#eaf6dc';ctx.fillText('z',x,y);
       }
       ctx.globalAlpha=1;
     }

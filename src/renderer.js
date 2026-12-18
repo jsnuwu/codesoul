@@ -794,7 +794,7 @@ export class SceneRenderer {
       ...villageLife(this),
       ...(trophyhall?this.trophyHallScenery():[]),
       ...(game.area().depth?this.caveScenery():[]),
-      ...(game.area().id==='depthGrubs'?[{x:5.2,y:.4,draw:()=>this.cachedProp('grub-nest',{x:5.2,y:.4},()=>this.depthArt.grubNest({x:5.2,y:.4},{turn:0,size:1}))}]:[]),
+      ...(game.area().id==='depthGrubs'?[{x:5.2,y:.4,draw:()=>this.cachedProp('grub-nest-wide',{x:5.2,y:.4},()=>this.depthArt.grubNest({x:5.2,y:.4},{turn:-.6,size:1.75}))}]:[]),
       ...(game.area().id==='webwood'?this.webScenery():[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},
         ...[{x:-3.5,y:-3.25},{x:7.7,y:-7.9},{x:8.9,y:5.7}].map(spot=>({...spot,draw:()=>{
