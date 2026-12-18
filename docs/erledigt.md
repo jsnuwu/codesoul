@@ -28,6 +28,8 @@
 
 ## Verlauf
 
+- 2026-12-18: Hauptmenü neu gestaltet (Titel in Monospace, Schrein-Motiv, Pfeiltasten), Esc führt ins Hauptmenü und Weiterspielen setzt fort, Spielwelt wird im Hauptmenü nicht gerendert.
+
 - 2026-12-18: Hauptmenü: Spielen (öffnet die Spielstände, dort pro Slot Spielen oder Neues Spiel), Audio, Grafik (Effektstärke, GPU-Darstellung per WebGL, gespeichert in localStorage `codesoul-renderer`), Spielagent. Einstellungen im Menü legen keinen leeren Spielstand an und gehen in ein neues Spiel mit. Smoke- und Spieltest-Skripte klicken jetzt Spielen → Slot (`[data-active-slot]` bzw. `[data-load-slot]`).
 
 - 2026-12-17: Modell der Spinnenkönigin (spider-art.js) mit krabbelnden Mini-Spinnen, abtrennbaren Beinen, Schwarm-Aufbau, Platzen, Netz und Giftfeld.
