@@ -31,6 +31,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 19 | B · Aufbau (Nachtrag) | [Bandit, der Taler stiehlt und flüchtet](docs/aufgaben/19-bandit-dieb.md) | offen |
 | 23 | B · Aufbau (Nachtrag) | [Parieren mit Konter](docs/aufgaben/23-parieren.md) | offen |
 | 24 | B · Aufbau (Nachtrag) | [Mehr Fernkampf: Wurfmesser, Armbrust, Spezialpfeile](docs/aufgaben/24-fernkampf.md) | offen |
+| 27 | B · Aufbau (Nachtrag) | [Das Mädchen im Kern: Töten oder Retten](docs/aufgaben/27-maedchen-im-kern.md) | offen |
 | 22 | B · Aufbau (Nachtrag) | [Ebene 2: Hüter wird Torwächter, neue Gebiete und neuer Endboss](docs/aufgaben/22-ebene-zwei.md) | offen |
 | 17 | C · Balancing | [Bossmessung nach allen Aufbau-Änderungen](docs/aufgaben/17-bossmessung-tiefe.md) | offen |
 | 18 | D · Optik | [Auswahl der Schwierigkeit schöner machen](docs/aufgaben/18-schwierigkeit-menue.md) | offen |

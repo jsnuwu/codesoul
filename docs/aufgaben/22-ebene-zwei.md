@@ -6,10 +6,14 @@ Empfohlen: großes Modell, Aufwand groß. In mehreren Sitzungen, ein Commit pro 
 
 Das Spiel braucht mehr zum Erkunden und ein Ende, das wirklich beeindruckt. Der bisherige Endboss, der **Hüter des Auges** in der Herzkammer, wird zum Torwächter. Wer ihn besiegt, öffnet den Weg auf eine zweite Ebene mit neuen Gebieten, neuen Gegnern und einem neuen, deutlich schwereren Endboss.
 
+## Zwei Pfade
+
+Ebene 2 baut auf der Wahl aus Aufgabe 27 auf (`profile.coreChoice`: retten oder töten). Gemeinsame Gebiete unterscheiden sich in Details, dazu je ein exklusives Gebiet pro Pfad und **zwei verschiedene Endbosse** mit eigenem Ende. Der Abschnitt „Neuer Endboss“ unten gilt für beide.
+
 ## Umbau des bisherigen Endes
 
 - Nach dem Sieg über den Hüter öffnet sich in der Herzkammer ein Durchgang (Treppe, Riss oder Portal) zur Ebene 2. Der Hinweis „Durchlauf abgeschlossen“ verschwindet.
-- Die beiden Enden (`endings`, Lichter der Furt / Erste dunkle Nacht) und der Epilog wandern ans Ende von Ebene 2.
+- Die beiden Enden (`endings`, Lichter der Furt / Erste dunkle Nacht) und der Epilog wandern ans Ende von Ebene 2 und werden mit den Pfaden aus Aufgabe 27 verbunden.
 - Laufzeit-Timer: Ziel ist jetzt der neue Endboss. Alte Spielstände, die den Hüter schon besiegt haben, öffnen den Durchgang automatisch (Spielstand-Migration).
 
 ## Ebene 2
