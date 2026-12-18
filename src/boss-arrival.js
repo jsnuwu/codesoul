@@ -118,7 +118,7 @@ export function drawBossArrival(game,actor,progress){
     }
     case 'grub-mother':{
       const rise=fade(.13,.74,t);
-      r.depthArt.grubMother(actor,{turn,size:1.9,coil:1-rise,spit:t>.63?Math.sin((t-.63)/.37*Math.PI):0});
+      r.depthArt.grubMother(actor,{turn,size:1.9,coil:1-rise,sleep:1-rise,wake:rise,spit:t>.63?Math.sin((t-.63)/.37*Math.PI):0});
       if(!still) driftingGlyphs(game,actor,active?16:6,'#edcbb2',active?t:time*.33,{reach:1.38,height:.44});
       return true;
     }

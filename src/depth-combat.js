@@ -18,25 +18,28 @@ function safeLanding(world,from,point){
   return !room || !world.insideArena(from,room) || world.insideArena(point,room,.45);
 }
 
-function splitPoint(world,foe,angle,side){
-  for(const reach of [1.13,.8,.5,.25]) for(const bend of [0,.6,-.6,1.2,-1.2]){
+function splitPoint(world,foe,angle,side,taken=[]){
+  for(const reach of [1.35,1.15,.95,.75]) for(const bend of [0,.35,-.35,.7,-.7]){
     const a=angle+bend;
     const point={x:foe.x+Math.cos(a)*side*reach,y:foe.y+Math.sin(a)*side*reach};
-    if(safeLanding(world,foe,point)) return point;
+    if(safeLanding(world,foe,point) && taken.every(other=>Math.hypot(point.x-other.x,point.y-other.y)>=2.7)) return point;
   }
   const room=world.arena();
-  if(!room) return {x:foe.x,y:foe.y};
+  if(!room) return {x:foe.x+Math.cos(angle)*side*1.35,y:foe.y+Math.sin(angle)*side*1.35};
   const [west,north,east,south]=room.bounds;
-  return {x:clamp(foe.x,west+.6,east-.6),y:clamp(foe.y,north+.6,south-.6)};
+  return {x:clamp(foe.x+Math.cos(angle)*side*1.35,west+.6,east-.6),y:clamp(foe.y+Math.sin(angle)*side*1.35,north+.6,south-.6)};
 }
 
 function splitMother(combat,foe){
   const {game}=combat,{world}=game;
   const hp=Math.ceil(foe.hp/2),angle=facing(foe,game.player)+Math.PI/2;
+  const points=[];
   for(const side of [-1,1]){
-    const point=splitPoint(world,foe,angle,side);
+    const point=splitPoint(world,foe,angle,side,points);
+    points.push(point);
     game.foes.push({...foe,x:point.x,y:point.y,hp,maxHp:hp,rewardHp:foe.rewardHp*.5,half:true,tearTime:0,
-      speed:foe.speed*1.6,recovery:side<0?.35:.85,intent:null,hop:0,turn:facing(foe,game.player)});
+      speed:foe.speed*1.6,recovery:side<0?.35:.85,intent:null,hop:0,turn:facing(foe,game.player),
+      flank:side,lane:side});
   }
   game.foes=game.foes.filter(actor=>actor!==foe);
   game.audio.play('rootSlam');
@@ -61,6 +64,21 @@ export function spitMaggots(combat,foe,intent){
 }
 
 export function hurtDepthFoe(game,foe,damage){
+  if(foe.kind==='grubMother' && foe.asleep){
+    if(!foe.wakeTime){
+      foe.wakeFast=game.world.bossAttempts.has('grub-mother');
+      game.world.bossAttempts.add('grub-mother');
+      foe.wakeTime=game.time;
+      foe.wakeAge=0;
+      foe.alert=true;
+      foe.wokeSpit=false;
+      game.world.openFight=foe.bossId;
+      game.world.openSeen.add(foe.bossId);
+      game.audio.playAt('spit',foe,12);
+      game.ui.showEncounter('arrival',foe,game.area().name);
+      game.ui.notify('Die Madenmutter wacht auf');
+    }
+  }
   if(foe.tearTime || foe.collapseTime || foe.air) return false;
   if(foe.kind==='grubMother' && !foe.half && foe.hp-damage<=foe.maxHp*.5){
     foe.hp=Math.ceil(foe.maxHp*.5);
@@ -79,6 +97,25 @@ export function hurtDepthFoe(game,foe,damage){
 
 export function updateDepthFoe(combat,foe,dt){
   const {game}=combat,{world}=game;
+  if(foe.kind==='grubMother' && foe.asleep){
+    const target=combat.enemyTarget(foe);
+    foe.turn=facing(foe,target);
+    if(foe.wakeTime){
+      const duration=foe.wakeFast?.65:1.45;
+      foe.wakeAge=(foe.wakeAge??0)+dt;
+      if(foe.wakeAge>=duration*.45 && !foe.wokeSpit){
+        foe.wokeSpit=true;
+        spitMaggots(combat,foe,target);
+      }
+      if(foe.wakeAge>=duration){
+        foe.asleep=false;
+        foe.alert=true;
+        foe.depthAttacks=0;
+        foe.recovery=.35;
+      }
+    }
+    return;
+  }
   if(foe.collapseTime){
     foe.collapseTime=Math.max(0,foe.collapseTime-dt);
     if(!foe.collapseTime) foe.hp=Math.ceil(foe.maxHp*.42);
@@ -95,6 +132,21 @@ export function updateDepthFoe(combat,foe,dt){
     foe.elevation=world.groundHeight(foe.x,foe.y);
     if(t===1){foe.air=null;foe.hop=0;}
     return;
+  }
+  if(foe.kind==='grubMother' && foe.half){
+    for(const other of game.foes){
+      if(other===foe || !other.half || other.kind!=='grubMother' || other.hp<=0) continue;
+      const gap=distance(foe,other),min=2.55;
+      if(gap>=min || gap===0) continue;
+      const push=(min-gap)*.5;
+      const a=facing(other,foe);
+      const move=(actor,dir,amount)=>{
+        const nx=actor.x+Math.cos(dir)*amount,ny=actor.y+Math.sin(dir)*amount;
+        if(!world.blocked(nx,ny)){actor.x=nx;actor.y=ny;}
+      };
+      move(foe,a,push);
+      move(other,a+Math.PI,push);
+    }
   }
   const target=combat.enemyTarget(foe),spec=moves[foe.kind],gap=distance(foe,target);
   if(gap<6.2) foe.alert=true;
@@ -118,13 +170,17 @@ export function updateDepthFoe(combat,foe,dt){
     return;
   }
   if(foe.recovery>0){foe.recovery-=dt;return;}
-  if(gap>spec.reach){
-    world.move(foe,foe.turn,dt*foe.speed);
+  const approach=foe.half && Math.abs(foe.flank??1)===1 ? {...target,
+    x:target.x+Math.cos(facing(foe,target)+Math.PI/2)*(foe.flank*1.15),
+    y:target.y+Math.sin(facing(foe,target)+Math.PI/2)*(foe.flank*1.15)} : target;
+  const approachGap=distance(foe,approach);
+  if(approachGap>spec.reach){
+    world.move(foe,facing(foe,approach),dt*foe.speed);
     return;
   }
   foe.depthAttacks=(foe.depthAttacks??0)+1;
   const spit=foe.boss && foe.depthAttacks%(foe.half?2:3)===0;
-  foe.intent={x:target.x,y:target.y,age:0,duration:spit?1.12:spec.windup*(foe.half?.78:1),
+  foe.intent={x:approach.x,y:approach.y,age:0,duration:spit?1.12:spec.windup*(foe.half?.78:1),
     radius:spec.radius,name:spit?'Madenwurf':spec.name,spit,emerge:['digger','worm','grubMother'].includes(foe.kind)};
   game.audio.play(foe.boss?'rootCharge':'rush',.55);
 }
@@ -139,6 +195,10 @@ export function drawDepthFoe(art,actor){
   if(kind==='batSwarm') art.batSwarm(actor,{count:7});
   if(kind==='boneCrawler') art.boneCrawler(actor,{turn,collapse:actor.collapseTime?Math.min(1,actor.collapseTime):0});
   if(kind==='maggot') art.maggot(actor,{turn,flying:actor.air?Math.sin(Math.PI*actor.air.age/.59):0});
-  if(kind==='grubMother') art.grubMother(actor,{turn,pose,phase2:actor.half,half:actor.half,
-    size:actor.half?1.35:1.9,spit:intent?.spit?tell:0,tear:actor.tearTime?1-actor.tearTime/1.2:0});
+  if(kind==='grubMother'){
+    const wake=actor.asleep&&actor.wakeTime?clamp((actor.wakeAge??0)/(actor.wakeFast?.65:1.45),0,1):0;
+    art.grubMother(actor,{turn,pose,phase2:actor.half,half:actor.half,
+      size:actor.half?1.35:1.9,spit:intent?.spit?tell:actor.wokeSpit&&actor.asleep?Math.max(0,1-wake*1.6):0,
+      tear:actor.tearTime?1-actor.tearTime/1.2:0,sleep:actor.asleep?1-wake*.85:0,wake,coil:actor.asleep?1-wake:0});
+  }
 }

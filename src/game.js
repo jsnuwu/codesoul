@@ -175,6 +175,7 @@ export class Game {
     world.blackjack=null;
     world.roulette=null;
     world.rouletteSpin=0;
+    world.bossAttempts.clear();
     const {playerName,audio,effectStrength}=this.profile;
     this.profile={...defaultProfile(),playerName,audio,effectStrength};
     this.freshRun=true;
