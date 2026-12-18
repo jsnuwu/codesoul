@@ -1,5 +1,7 @@
 # 11 · Neue Schlaganimationen für den Spieler
 
+**Status: erledigt (8f32387)**
+
 Empfohlen: großes Modell, Aufwand normal. In 2–3 Sitzungen, je Waffengruppe ein Commit.
 
 ## Ist-Zustand

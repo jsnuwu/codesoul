@@ -1,5 +1,7 @@
 # Erledigt
 
+- Neue Schlaganimationen: Jede Nahkampfwaffe hat eine Dreier-Kombo (Schwert, Großschwert und Axt, Speer, Sense) mit Ausholen, schnellem Schlag, Überschwingen, Körperdrehung, Ausfallschritt und passender Waffenspur. Die Kette startet nach einer halben Sekunde Pause neu. Trefferzeiten und Reichweiten sind unverändert, bei reduzierter Bewegung gibt es keine Spur und weniger Drehung. Vorschau unter docs/vorschau/schlaege-*.png (8f32387).
+- Die Tiefe ist jetzt eine Höhle: Hallen und Gänge mit Felswänden und Säulen, Steinplatten mit Glutrissen, dunkleres Licht, ab der Knochengrube rötlich. Würmer brechen aus Wandlöchern, greifen an und ziehen sich teils zurück, begrenzt pro Besuch. Ein Test prüft, dass alles Wichtige erreichbar bleibt (f32908c).
 - Schwierigkeitsstufen Leicht, Normal und Schwer, beim Anlegen eines Spielstands wählbar und in der Spielstandliste angezeigt. Sie wirken auf Gegnerschaden, Gegner- und Bossleben sowie auf Schwer auf Taler und Erfahrung (7c20e12).
 - Die Madenmutter schläft im Nest im Madenbau und wacht auf, wenn man näher als 7 Felder kommt oder sie trifft. Ab dem zweiten Versuch wacht sie schneller auf. In Phase 2 stoßen sich die Hälften ab und greifen von zwei Seiten an (4f96a26).
 - Im Hauptmenü pausiert die Laufzeit, Auswahl und Bestätigen haben dezente Töne, Bedienung auch mit Controller (77aefd6).

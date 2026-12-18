@@ -1,5 +1,7 @@
 # 9 · Die Tiefe als echte Höhle: Steinwände und Würmer aus den Wänden
 
+**Status: erledigt (f32908c)**
+
 Empfohlen: großes Modell, Aufwand normal. Pro Gebiet der Tiefe ein Commit. Danach die Bossmessung (Aufgabe 7) für die Tiefe kurz wiederholen.
 
 ## Ziel
