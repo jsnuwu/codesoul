@@ -219,7 +219,7 @@ export class Game {
     const dt = Math.max(0, Math.min(.05, (now - this.previous) / 1000));
     this.previous = now;
     this.step(dt);
-    this.sceneRenderer.renderFrame(now, dt);
+    if(!this.ui.result.hasAttribute('data-main')) this.sceneRenderer.renderFrame(now, dt);
     requestAnimationFrame(this.frame);
   }
 
