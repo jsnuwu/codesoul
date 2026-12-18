@@ -4,7 +4,7 @@ Empfohlen: mittleres Modell, Aufwand mittel. Später auf Steam-Erfolge übertrag
 
 ## Umsetzen
 
-- Etwa 30–40 Erfolge in einer Liste in `src/data.js` (`achievements`) mit Name, Beschreibung, Symbol und ob er geheim ist, bis man ihn hat.
+- Etwa 30–40 Erfolge in einer Liste in `src/config/data.js` (`achievements`) mit Name, Beschreibung, Symbol und ob er geheim ist, bis man ihn hat.
 - Arten:
   - **Fortschritt:** jedes Gebiet betreten, jeden Boss besiegen, beide Enden sehen, Ebene 2 erreichen.
   - **Können:** Boss ohne Treffer, Boss nur mit Fäusten, Madenmutter auf Schwer, Furtplünderer unter 60 Sekunden, 10 Paraden in Folge.

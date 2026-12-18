@@ -1,10 +1,10 @@
 # 18 · Auswahl der Schwierigkeit schöner machen
 
-Empfohlen: kleines Modell, Aufwand mittel. Reine Optik und Bedienung, die Werte in `difficulties` (`src/data.js`) bleiben gleich.
+Empfohlen: kleines Modell, Aufwand mittel. Reine Optik und Bedienung, die Werte in `difficulties` (`src/config/data.js`) bleiben gleich.
 
 ## Ist-Zustand
 
-„Neues Spiel“ auf einem leeren Platz in `drawSaves` (`src/interface.js`) zeigt drei normale Menüknöpfe Leicht, Normal und Schwer untereinander, dazu „Zurück“. Das wirkt wie eine Liste, nicht wie eine Entscheidung.
+„Neues Spiel“ auf einem leeren Platz in `drawSaves` (`src/ui/interface.js`) zeigt drei normale Menüknöpfe Leicht, Normal und Schwer untereinander, dazu „Zurück“. Das wirkt wie eine Liste, nicht wie eine Entscheidung.
 
 ## Ziel
 
@@ -18,7 +18,7 @@ Empfohlen: kleines Modell, Aufwand mittel. Reine Optik und Bedienung, die Werte 
 
 ## Nicht kaputt machen
 
-- Die Normal-Karte behält `data-difficulty="normal"` und muss per Klick sofort starten können, sonst bleiben Smoke-Test und Spieltest-Agent hängen (`scripts/smoke.mjs`, `scripts/playtest/run.mjs`, `src/playtest-runner.js` klicken sie an). Entweder dort den neuen Ablauf nachziehen oder den Klick auf die Normal-Karte direkt starten lassen.
+- Die Normal-Karte behält `data-difficulty="normal"` und muss per Klick sofort starten können, sonst bleiben Smoke-Test und Spieltest-Agent hängen (`scripts/smoke.mjs`, `scripts/playtest/run.mjs`, `src/playtest/playtest-runner.js` klicken sie an). Entweder dort den neuen Ablauf nachziehen oder den Klick auf die Normal-Karte direkt starten lassen.
 
 ## Fertig, wenn
 

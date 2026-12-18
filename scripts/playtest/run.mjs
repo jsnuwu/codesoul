@@ -3,8 +3,8 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openBrowser } from './browser.mjs';
 import { chooseAction, createPlaytestPlan, modelStrategy, playtestEndings, playtestStyles, playtestModes } from './policy.mjs';
-import { playtestConsequences, playtestLogState, playtestExplorationReport } from '../../src/playtest-state.js';
-import { bossIndex } from '../../src/data.js';
+import { playtestConsequences, playtestLogState, playtestExplorationReport } from '../../src/playtest/playtest-state.js';
+import { bossIndex } from '../../src/config/data.js';
 
 const { values } = parseArgs({ options: {
   steps: { type: 'string', default: '9000' },

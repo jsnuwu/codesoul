@@ -4,7 +4,7 @@ Empfohlen: großes Modell, Aufwand groß. Gehört in Phase B und muss **vor Aufg
 
 ## Idee
 
-Der Endkampf in der Herzkammer (`src/eye-finale.js`) läuft wie bisher über Klammerhände, dann Augen, dann den **Goldenen Kern**. Neu: Wenn der Kern bricht, liegt darin kein Herz aus Licht, sondern ein kleines Mädchen, das in den Hüter eingebunden war und ihn am Leben hielt. Der Spieler muss sich entscheiden: **töten oder retten**. Diese Wahl legt früh fest, wie die Geschichte auf Ebene 2 weitergeht.
+Der Endkampf in der Herzkammer (`src/enemies/bosses/eye-finale.js`) läuft wie bisher über Klammerhände, dann Augen, dann den **Goldenen Kern**. Neu: Wenn der Kern bricht, liegt darin kein Herz aus Licht, sondern ein kleines Mädchen, das in den Hüter eingebunden war und ihn am Leben hielt. Der Spieler muss sich entscheiden: **töten oder retten**. Diese Wahl legt früh fest, wie die Geschichte auf Ebene 2 weitergeht.
 
 ## Ablauf der Szene
 
