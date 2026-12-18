@@ -37,7 +37,6 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 18 | D · Optik | [Auswahl der Schwierigkeit schöner machen](docs/aufgaben/18-schwierigkeit-menue.md) | offen |
 | 25 | D · Optik | [Wetter und Tageszeiten](docs/aufgaben/25-wetter-tageszeit.md) | offen |
 | 26 | D · Optik | [Erfolge](docs/aufgaben/26-erfolge.md) | offen |
-| 29 | D · Optik | [Easter Egg: Ente mit Hut und Messer in der Furt](docs/aufgaben/29-ente-easter-egg.md) | offen |
 | 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
 | 15 | D · Optik | [Sound und Musik pro Gebiet und Boss](docs/aufgaben/15-sound-und-musik.md) | offen |
 | 13 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/13-pixi-animiert.md) | offen |
