@@ -14,7 +14,7 @@ export const defaultProfile = ()=>({
   delivery:'idle',forgeCores:0,forged:{},weaponLevels:{},materials:Object.fromEntries(Object.keys(materials).map(id=>[id,0])),mana:maxMana,arrows:0,mapNotes:{},pinnedHints:[],
   shrines:[],bossMemories:{},memoryTimes:{},ending:null,runTiming:null,
   homecoming:{started:false,wagon:0,moving:false,lamps:[],completed:false},
-  talismanOwned:[],talisman:null
+  talismanOwned:[],talisman:null,difficulty:'normal'
 });
 
 const saveKey = 'nullschrein-progress-v1';
@@ -142,6 +142,7 @@ function decodeProfile(stored){
           .filter(([,gear])=>gear)),
         memoryTimes:Object.fromEntries(unlockedMemories.map(id=>[id,saved.memoryTimes?.[id]])
           .filter(([,time])=>Number.isFinite(time) && time>0)),
+        difficulty:['easy','normal','hard'].includes(saved.difficulty)?saved.difficulty:'normal',
         effectStrength:Number.isFinite(saved.effectStrength)?Math.max(0,Math.min(100,saved.effectStrength)):80,
         delivery:deliveryStages.includes(saved.delivery)?saved.delivery:'idle',
         forgeCores:Number.isSafeInteger(saved.forgeCores)?Math.max(0,saved.forgeCores):new Set(defeatedBosses).size,

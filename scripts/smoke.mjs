@@ -16,6 +16,7 @@ try {
     try {
       await page.click('#result .primary');
       await page.click(slot === 1 ? '[data-active-slot]' : '[data-load-slot="2"]');
+      await page.evaluate(() => document.querySelector('#menu:not([hidden]) [data-difficulty="normal"]')?.click());
       let rendered = false;
       for (let attempt = 0; attempt < 30 && !rendered; attempt++) {
         await wait(100);

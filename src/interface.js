@@ -4,7 +4,7 @@ import { drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
-import { combatSupplies, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { difficulties, difficultyOf, combatSupplies, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -1446,10 +1446,34 @@ export class GameInterface {
       const timing=profile?.runTiming;
       const timeStatus=timing?.finish!=null?'Zielzeit '+formatRunTime(timing.finish-timing.start,true):
         timing?'Timer läuft':'Ohne Laufzeit';
+      if(profile){
+        const tag=document.createElement('small');
+        tag.className='save-difficulty';
+        tag.dataset.difficulty=profile.difficulty??'normal';
+        tag.textContent=difficultyOf(profile).name;
+        title.append(' ',tag);
+      }
       const resume=this.pausedRun && slot===saveStore.slot;
+      if(!profile && this.difficultySlot===slot){
+        for(const [id,level] of Object.entries(difficulties)){
+          const pick=this.menuButton(level.name,level.detail,()=>{this.difficultySlot=null;game.switchSlot(slot,id);});
+          pick.dataset.difficulty=id;
+          if(id==='normal') pick.dataset.loadSlot=String(slot);
+          section.append(pick);
+        }
+        section.append(this.menuButton('Zurück','Andere Spielstände ansehen',()=>{this.difficultySlot=null;this.showMenu('saves');}));
+        this.menuContent.append(section);
+        continue;
+      }
       const load=this.menuButton(resume?'Weiterspielen':profile?'Spielen':'Neues Spiel',profile?
         [profile.playerName,areas[profile.area].name,'Stufe '+profile.level,timeStatus].filter(Boolean).join(' · '):
-        'Mooswiese · Stufe 1 · Mit Timer',()=>resume?game.resumeRun():game.switchSlot(slot));
+        'Mooswiese · Stufe 1 · Mit Timer · Schwierigkeit wählen',()=>{
+          if(resume) return game.resumeRun();
+          if(profile) return game.switchSlot(slot);
+          this.difficultySlot=slot;
+          this.showMenu('saves');
+          this.menuContent.querySelector('[data-difficulty="normal"]')?.focus();
+        });
       load.dataset.loadSlot=String(slot);
       if(slot===saveStore.slot) load.dataset.activeSlot='';
       section.append(load);
@@ -1467,6 +1491,7 @@ export class GameInterface {
     if(ui.closeEquipmentView){ui.closeEquipmentView();ui.closeEquipmentView=null;}
     if(ui.menuType==='playtest' && type!=='playtest') ui.playtest?.finish('stopped');
     if(type!=='bag') ui.discardPending=null;
+    if(type!=='saves') ui.difficultySlot=null;
     if(type!=='bindings') game.input.capture=null;
     game.input.closePadText();
     if(ui.menuType==='bag' && type!=='bag') ui.invFilter='';
@@ -1793,7 +1818,7 @@ export class GameInterface {
     this.resultButton.textContent = 'Spielen';
     const summary=this.result.querySelector('.start-summary');
     const {saveStore}=this.game,profile=this.game.active||this.pausedRun?this.game.profile:saveStore.read();
-    summary.textContent=profile?['Spielstand '+saveStore.slot,areas[profile.area]?.name,'Stufe '+profile.level].filter(Boolean).join(' · '):'Neues Spiel';
+    summary.textContent=profile?['Spielstand '+saveStore.slot,areas[profile.area]?.name,'Stufe '+profile.level,difficultyOf(profile).name].filter(Boolean).join(' · '):'Neues Spiel';
     this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
     this.mainMenuItem=null;
     this.resultButton.focus();

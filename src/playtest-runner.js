@@ -42,6 +42,7 @@ export async function runPlaytestFrame(game,token,mode){
     game.profile.audio.master=0;
     click('#result .primary');
     click('[data-load-slot="2"]');
+    document.querySelector('#menu:not([hidden]) [data-difficulty="normal"]')?.click();
     await advance(80);
     const success=game.active && !game.ui.menuType;
     event('save-slot',{success,reproduction:'Startbildschirm → Spielstände → Neues Spiel in Slot 2.',

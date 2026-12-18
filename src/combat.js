@@ -1,6 +1,6 @@
 import { hurtDepthFoe, isDepthFoe, updateDepthFoe } from "./depth-combat.js";
 import { activeBarBuff, barDrinks } from "./casino.js";
-import { combatSupplies, bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
+import { difficultyOf, combatSupplies, bossPacing, enemyMoves, materials, forgedWeapon, armorItems, activeArmorSet, bossEquipment, rollDuration, abilitySpecs, potions, talents, glyphs, mapLimit, weapons, smithYard, shopCatalog, forgePaths, weaponTechniques } from "./data.js";
 import { clamp, facing, distance, angleDelta } from "./math.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { EyeFinale } from "./eye-finale.js";
@@ -514,6 +514,7 @@ export class Combat {
       if(actor.hp<=0) return;
       const before=game.stamina;
       const previousImpact=this.shieldImpact;
+      if(!this.workshop) damage=Math.max(1,Math.round(damage*difficultyOf(game.profile).damage));
       damage=this.receiveHit(damage,direction);
       if(this.workshop){
         const impact=previousImpact!==this.shieldImpact?this.shieldImpact:null;
@@ -597,12 +598,13 @@ export class Combat {
       return;
     }
     if(defeated.length){
-      const xp=defeated.reduce((sum,foe)=>sum+Math.round((foe.rewardHp??foe.maxHp)*.27),0);
+      const reward=difficultyOf(game.profile).reward;
+      const xp=Math.round(defeated.reduce((sum,foe)=>sum+Math.round((foe.rewardHp??foe.maxHp)*.27),0)*reward);
       const base=defeated.reduce((sum,foe)=>{
         const hp=foe.rewardHp??foe.maxHp;
         return sum+(foe.boss?Math.round(hp*.18):Math.max(3,Math.round(hp*.09)));
       },0);
-      const coins=Math.round(base*(game.profile.talents.includes('scavenger')?1.30:1));
+      const coins=Math.round(base*reward*(game.profile.talents.includes('scavenger')?1.30:1));
       game.world.credit(coins);
       const drops={};
       const collect=(id,amount=1)=>drops[id]=(drops[id]??0)+amount;

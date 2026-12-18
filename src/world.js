@@ -1,4 +1,4 @@
-import { trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, fordAmbushTiming, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
+import { difficultyOf, trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, fordAmbushTiming, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -216,7 +216,8 @@ export class World {
         .sort((a,b)=>distance(a,foe)-distance(b,foe));
       if(spots.length) ({x,y}=spots[0]);
     }
-    const hp=Math.round(foe.hp*(foe.boss?foe.bossId==='eye-keeper'?1.95:2.55:1.26)*(bossPacing[foe.bossId]?.life??1));
+    const level=difficultyOf(this.game.profile);
+    const hp=Math.round(foe.hp*(foe.boss?foe.bossId==='eye-keeper'?1.95:2.55:1.26)*(bossPacing[foe.bossId]?.life??1)*(foe.boss?level.bossLife:level.life));
     const actor={...foe,x,y,hp,maxHp:hp,rewardHp:foe.hp,region:this.game.area().id,speed:foe.speed*(foe.boss?1.15:1.06),
       damage:foe.boss?Math.round(foe.damage*1.35):foe.damage,
       elevation:this.groundHeight(x,y),flash:0,windup:0,recovery};

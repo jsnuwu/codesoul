@@ -176,8 +176,8 @@ export class Game {
     world.roulette=null;
     world.rouletteSpin=0;
     world.bossAttempts.clear();
-    const {playerName,audio,effectStrength}=this.profile;
-    this.profile={...defaultProfile(),playerName,audio,effectStrength};
+    const {playerName,audio,effectStrength,difficulty}=this.profile;
+    this.profile={...defaultProfile(),playerName,audio,effectStrength,difficulty};
     this.freshRun=true;
     ui.invItem=null;
     ui.invTab='weapons';
@@ -189,7 +189,7 @@ export class Game {
     ui.notify('Neuer Durchlauf · Mooswiese');
   }
 
-  switchSlot(slot){
+  switchSlot(slot,difficulty='normal'){
     if(this.world.memory) return false;
     if(this.ui.pausedRun) this.resumeRunTimer();
     if(this.world.chartDirty) this.saveProfile();
@@ -199,7 +199,7 @@ export class Game {
     this.combat.finishWorkshop();
     const saved=this.saveStore.read();
     const {audio,effectStrength}=this.profile;
-    this.profile=saved??{...defaultProfile(),audio,effectStrength};
+    this.profile=saved??{...defaultProfile(),audio,effectStrength,difficulty};
     this.freshRun=!saved;
     this.world.visited.clear();
     this.world.chartCell=null;

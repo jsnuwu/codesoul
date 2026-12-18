@@ -62,6 +62,7 @@ try {
     try {
       await page.click('#result .primary');
       await page.click('[data-load-slot="2"]');
+      await page.evaluate(() => document.querySelector('#menu:not([hidden]) [data-difficulty="normal"]')?.click());
       const state = await page.advance(100);
       const success = state.active && state.menu === '';
       const image = !success && attempt === 1 ? await screenshot(page, 'spielstand-slot.png') : null;
