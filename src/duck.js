@@ -5,7 +5,7 @@ const pond={x:4.1,y:-5.25,rx:2.5,ry:1.52};
 const plush=['#fffde8','#fdf1b8','#efd88a','#a88a48'];
 const beak=['#ffb45a','#f08a2a','#b85a14','#5a2a08'];
 const felt=['#3a3a40','#1e1e22','#111114','#050506'];
-const steel=['#f4f7fa','#c9d2da','#8e9aa6','#4a535c'];
+const steel=['#ffffff','#e4eaf0','#b8c2cc','#7a8590'];
 const grip=['#ffb6c8','#f08aa4','#b85a74','#5a2234'];
 const ink=['#1a1410','#0e0a08','#060404','#000000'];
 
@@ -21,11 +21,19 @@ export function drawDuck(r,spot,{turn=0,bob=0,raise=0}={}){
   kit.blob([.03,0,.685],.27,.26,.022,felt,{seg:14});
   kit.lathe([.03,0,.69],[.02,0,.86],[[0,.145],[.6,.135],[.85,.11],[1,0]],felt,{seg:12});
   kit.lathe([.03,0,.695],[.03,0,.735],[[0,.152],[1,.15]],['#4a3a3e','#2a2024','#141012','#000000'],{seg:12});
-  const hand=[.08,.33,.3+raise*.12];
-  kit.limb([hand[0]-.06,hand[1],hand[2]-.02],[hand[0]+.06,hand[1],hand[2]+.02+raise*.04],.03,.03,grip,{seg:6});
-  const tipU=hand[0]+.26+raise*.06,tipH=hand[2]+.3+raise*.14;
-  const flat=(u,h)=>[u,hand[1]+.02+(h-hand[2])*.75,h];
-  kit.shade([flat(hand[0]+.03,hand[2]+.08),flat(tipU-.06,tipH),flat(tipU+.06,tipH-.14),flat(hand[0]+.11,hand[2]),flat(hand[0]+.08,hand[2]-.03)],steel);
+  const hand=[.1,.33,.3+raise*.1];
+  const lean=.55+raise*.35;
+  const axis=[Math.sin(lean)*.55,.12,Math.cos(lean)];
+  const side=[-.6,.72,-.1];
+  const at=(along,across)=>[hand[0]+axis[0]*along+side[0]*across,hand[1]+axis[1]*along+side[1]*across,hand[2]+axis[2]*along+side[2]*across];
+  kit.limb(at(-.13,0),at(.02,0),.026,.03,grip,{seg:7});
+  kit.blob(at(.03,0),.012,.04,.03,steel,{seg:6});
+  const length=.42,blade=[];
+  for(let k=0;k<=6;k++){const t=k/6;blade.push(at(.04+t*length,.05*(1-t*t*.6)));}
+  for(let k=6;k>=0;k--){const t=k/6;blade.push(at(.04+t*length,-.065*Math.sqrt(1-t)*(1-t*.2)));}
+  kit.shade(blade,steel);
+  kit.line([at(.05,.03),at(.04+length*.9,.012)],'#ffffff',.006,{halo:false});
+  for(const along of [-.1,-.04]) kit.blob(at(along,0),.008,.008,.008,['#f4f4f4','#d0d0d0','#909090','#404040'],{seg:5});
   kit.draw();
 }
 
