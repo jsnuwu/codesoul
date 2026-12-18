@@ -148,6 +148,7 @@ export class Game {
     ui.result.hidden=true;
     ui.result.removeAttribute('data-death');
     ui.result.removeAttribute('data-main');
+    ui.pausedRun=false;
     ui.deathCause.hidden=true;
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;
@@ -242,6 +243,23 @@ export class Game {
     this.sceneRenderer.updateCamera(dt);
   }
 
+  toMainMenu(){
+    this.saveProfile();
+    this.active=false;
+    this.ui.pausedRun=true;
+    this.input.clearHeld();
+    this.ui.showWelcome(Boolean(this.profile.ending));
+  }
+
+  resumeRun(){
+    const {ui}=this;
+    ui.pausedRun=false;
+    ui.showMenu('');
+    ui.result.hidden=true;
+    ui.result.removeAttribute('data-main');
+    this.active=true;
+  }
+
   controlAction(action){
     const {ui,world,combat}=this;
     if(world.endingAge!==null) return;
@@ -251,7 +269,9 @@ export class Game {
         return;
       }
       if(world.memory?.outcome) world.leaveMemory();
-      else ui.showMenu(ui.menuType?'':'pause');
+      else if(ui.menuType) ui.showMenu('');
+      else if(this.active && !world.memory) this.toMainMenu();
+      else if(this.active) ui.showMenu('pause');
       return;
     }
     if(world.arrivalFocus() || combat.eyeFinale.stage==='rise') return;

@@ -1446,9 +1446,10 @@ export class GameInterface {
       const timing=profile?.runTiming;
       const timeStatus=timing?.finish!=null?'Zielzeit '+formatRunTime(timing.finish-timing.start,true):
         timing?'Timer läuft':'Ohne Laufzeit';
-      const load=this.menuButton(profile?'Spielen':'Neues Spiel',profile?
+      const resume=this.pausedRun && slot===saveStore.slot;
+      const load=this.menuButton(resume?'Weiterspielen':profile?'Spielen':'Neues Spiel',profile?
         [profile.playerName,areas[profile.area].name,'Stufe '+profile.level,timeStatus].filter(Boolean).join(' · '):
-        'Mooswiese · Stufe 1 · Mit Timer',()=>game.switchSlot(slot));
+        'Mooswiese · Stufe 1 · Mit Timer',()=>resume?game.resumeRun():game.switchSlot(slot));
       load.dataset.loadSlot=String(slot);
       if(slot===saveStore.slot) load.dataset.activeSlot='';
       section.append(load);
@@ -1750,6 +1751,7 @@ export class GameInterface {
     };
     document.querySelector('.start-audio').onclick=()=>this.showMenu('audio');
     document.querySelector('.start-graphics').onclick=()=>this.showMenu('graphics');
+    document.querySelector('.start-controls').onclick=()=>this.showMenu('bindings');
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
     document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
     document.querySelector('.start-playtest').onclick=()=>this.showMenu('playtest');
