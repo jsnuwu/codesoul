@@ -16,8 +16,9 @@ export class Game {
   constructor(canvas, {storage}={}) {
     this.saveStore = new SaveStore(storage);
     const saved=this.saveStore.read();
-    const {audio,effectStrength}=this.profile;
-    this.profile=saved??{...defaultProfile(),audio,effectStrength};
+    const fresh=defaultProfile();
+    const {audio=fresh.audio,effectStrength=fresh.effectStrength}=this.profile??{};
+    this.profile=saved??{...fresh,audio,effectStrength};
     this.freshRun=!saved;
     this.audio = new GameAudio(this);
     this.keys = new Set();
