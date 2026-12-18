@@ -4,12 +4,14 @@ import { parseArgs } from 'node:util';
 import { openBrowser } from './browser.mjs';
 import { chooseAction, createPlaytestPlan, modelStrategy, playtestEndings, playtestStyles, playtestModes } from './policy.mjs';
 import { playtestConsequences, playtestLogState, playtestExplorationReport } from '../../src/playtest-state.js';
+import { bossIndex } from '../../src/data.js';
 
 const { values } = parseArgs({ options: {
   steps: { type: 'string', default: '9000' },
   output: { type: 'string' },
   chromium: { type: 'string', default: process.env.CHROMIUM_BIN ?? 'chromium' },
   'no-sandbox': { type: 'boolean', default: false },
+  'all-bosses': { type: 'boolean', default: false },
   model: { type: 'string' },
   'fail-on-bug': { type: 'boolean', default: false },
   'require-completion': { type: 'boolean', default: false },
@@ -21,7 +23,7 @@ const { values } = parseArgs({ options: {
 } });
 if (values.help) {
   console.log('node scripts/playtest/run.mjs [--steps 9000] [--mode campaign|explore] [--style ' + Object.keys(playtestStyles).join('|') + '] [--ending ' +
-    playtestEndings.join('|') + '] [--max-deaths 2] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug] [--require-completion]');
+    playtestEndings.join('|') + '] [--max-deaths 2] [--output PFAD] [--chromium PFAD] [--model NAME] [--no-sandbox] [--fail-on-bug] [--require-completion] [--all-bosses]');
   process.exit(0);
 }
 const steps = Number(values.steps);
@@ -90,7 +92,7 @@ try {
     await page.click('#result .primary');
     const before = await page.advance(100);
     const explored = new Set([before.area]);
-    const planning = { style: values.style, ending: values.ending, mode: values.mode };
+    const planning = { style: values.style, ending: values.ending, mode: values.mode, allBosses: values['all-bosses'] };
     let plan = createPlaytestPlan(planning);
     const areaTime = {}, areaDeaths = {}, fights = {}, progression = {};
     let potions = 0;
@@ -154,7 +156,7 @@ try {
       if (activeBoss) {
         const fight = fights[activeBoss.id] ??= { name: activeBoss.boss, area: previous.region, start: previous.ms,
           end: null, duration: 0, damage: 0, deaths: 0, potions: 0, weaponCount: previous.weaponCount };
-        if(fight.end===null) fight.duration+=Math.max(0,state.ms-previous.ms);
+        if(fight.end===null && !previous.bossArrival) fight.duration+=Math.max(0,state.ms-previous.ms);
         fight.damage += lost;
         fight.potions += drunk;
       }
@@ -301,4 +303,10 @@ else if (values['require-completion'] && !summary.complete) {
   console.error('Epilog nicht erreicht · ' + summary.coverage.areas + '/' + summary.coverage.areasTotal +
     ' Gebiete · ' + summary.coverage.bosses + '/' + summary.coverage.bossesTotal + ' Bosse.');
   process.exitCode = 3;
+} else if (values['all-bosses']) {
+  const missing = Object.entries(bossIndex).filter(([id]) => !summary.balancing.fights[id]?.end);
+  if(missing.length){
+    console.error('Offen im Bossbericht · ' + missing.map(([,boss]) => boss.foe.name).join(' · '));
+    process.exitCode = 3;
+  }
 }

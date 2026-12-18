@@ -284,7 +284,12 @@ export function chooseAction(state,plan,strategy='weiter'){
       return playtestMove(state,safe,plan,name,{keys,ms:keys[0]===' '?390:175,precise:true});
     }
   }
-  if(state.danger && !['armSweep','foundry','founderSwing','spiderQueen'].includes(state.danger.kind)){
+  if(state.danger?.kind==='markedAttack' && state.danger.safe.length){
+    const dodge=state.danger.remaining<=.26 && player.stamina>=(state.talents.includes('tumble')?20:27);
+    return playtestMove(state,state.danger.safe[0],plan,state.danger.attack+' ausweichen',
+      {keys:dodge?[' ']:['Shift'],ms:dodge?360:155,precise:true});
+  }
+  if(state.danger && !['armSweep','foundry','founderSwing','spiderQueen','markedAttack'].includes(state.danger.kind)){
     if(!['frostDive','laser'].includes(state.danger.kind) && state.danger.safe.some(point=>playtestDistance(point,player)<1.17))
       return playtestWaitAction('Im sicheren Kreis auf den Augenimpuls warten',120);
     const safe=[...state.danger.safe].filter(point=>point.navigation.reachable)

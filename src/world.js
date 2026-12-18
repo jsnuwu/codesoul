@@ -172,7 +172,7 @@ export class World {
         this.openFight=null;
       return;
     }
-    const boss=game.foes.find(foe=>foe.bossId===room.boss && foe.hp>0);
+    const boss=game.foes.find(foe=>foe.bossId===room.boss && foe.hp>0 && !foe.eyeFinale);
     if(boss && !this.arenaFight && this.insideArena(game.player,room,.31)){
       this.arenaFight=room.boss;
       this.arenaEntered=game.time;
@@ -186,7 +186,8 @@ export class World {
       }
     }
     if(!boss && this.arenaEntered===null && this.insideArena(game.player,room,.31)) this.arenaEntered=game.time;
-    if(!boss && this.arenaFight && !game.combat.bossDeaths.some(death=>death.actor.bossId===room.boss) && !game.combat.eyeFinale.parts().length){
+    if(!boss && this.arenaFight && !game.combat.bossDeaths.some(death=>death.actor.bossId===room.boss) &&
+       !game.combat.eyeFinale.covers()){
       this.arenaFight=null;
       game.audio.play('arenaGateOpen');
     }

@@ -692,13 +692,13 @@ export const bossIndex=Object.fromEntries([
 export const bossPacing={
   'ford-raider':{life:1.3,posture:260},
   'archive-keeper':{life:1.24,posture:280},
-  'root-watcher':{life:1.3,posture:290,damage:.84},
-  founder:{life:1.45,posture:310},
-  'sluice-warden':{life:1.48,posture:320},
-  frostwing:{life:1.5,posture:320},
-  reaper:{life:1.32,posture:355},
+  'root-watcher':{life:1.3,posture:305,damage:.84,attackGuard:.63},
+  founder:{life:1.45,posture:350,attackGuard:.43},
+  'sluice-warden':{life:1.48,posture:345,attackGuard:.35},
+  frostwing:{life:1.5,posture:380,attackGuard:.30},
+  reaper:{life:1.32,posture:430,attackGuard:.28},
   'eye-keeper':{life:1.33,posture:185},
-  'grub-mother':{life:1.42,posture:380}
+  'grub-mother':{life:1.42,posture:380,attackGuard:.58}
 };
 export const servicePrices={scratchKiosk:30,fortuneTeller:28,cartographer:65,travelWagon:35,training:200,hatShop:150,capeShop:150};
 export const bossHints={

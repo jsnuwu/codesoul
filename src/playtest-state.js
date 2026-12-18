@@ -213,6 +213,17 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     if(safe.length) founderDanger={kind:'founderSwing',remaining,safe:safe.map(point=>target(point,.25))};
   }
   const foundryDanger=banks.length?{kind:'foundry',safe:banks.map(point=>target(point,.3))}:founderDanger;
+  const markedFoe=game.foes.find(foe=>foe.intent && ['rootwarden','sluicewarden'].includes(foe.kind) &&
+    foe.hp>0 && world.sameCombatSpace(foe));
+  const marked=markedFoe?.intent;
+  const markedDanger=marked && marked.duration-marked.age<(marked.move==='wave'?1:.76) && huntAttackHits(marked,player,.15)?{
+    kind:'markedAttack',attack:marked.name,remaining:marked.duration-marked.age,
+    safe:[1.25,2,2.7,3.55].flatMap(radius=>Array.from({length:16},(_,i)=>{
+      const angle=i*Math.PI/8;
+      return {x:player.x+Math.cos(angle)*radius,y:player.y+Math.sin(angle)*radius};
+    })).filter(point=>world.insideArena(point,room,.38) && !world.blocked(point.x,point.y) &&
+      !huntAttackHits(marked,point,.30)).map(point=>target(point,.28)).filter(point=>point.navigation.reachable).slice(0,12)
+  }:null;
   return {
     ms,active:game.active,area:game.area().id,region:game.area().name,enteringDepth:Boolean(world.holePassage),
     menu:game.ui.menuType,result:text('#resultTitle'),fatalAttack:game.combat.playerDeath?.attack,
@@ -254,7 +265,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     queenApproach:queenApproach?{...target(queenApproach,.42),id:queenApproach.id}:null,
     queenEmerging:queenActor?.phase==='assemble',
     finaleFading:game.combat.eyeFinale.stage==='fade',
-    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger??queenDanger,
+    danger:armSweep?{kind:'armSweep',...armSweep,safe:[]}:eyeDanger??diveDanger??laserDanger??foundryDanger??markedDanger??queenDanger,
     bossRest:restStone?{...target(restStone,1.05),id:'rest-'+restStone.boss,active:profile.bossRest===restStone.boss}:null,
     secrets:[...playtestSecrets.filter(entry=>profile.discoveries.includes(entry.id)).map(entry=>entry.name),
       ...(profile.discoveries.includes(fordMillSluice.wheel)?['Mühlenpfad in der Furt']:[])],

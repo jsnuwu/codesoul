@@ -106,6 +106,25 @@ Jede Stufe addiert rund 7 % des Grundschadens. Ein Bronze-Großschwert erreicht 
 
 Der Körper der Spinnenkönigin nimmt mit intakten Beinen 16 % des Trefferschadens. Das Netz verlangsamt die Bewegung auf 39 %, eine Rolle befreit den Spieler. Der Beinschlag holt 0,91 s aus, der Netzwurf 0,99 s und das Giftfeld 1,35 s. Das Feld hat einen Radius von 4,45 Feldern, hält 5 s und trifft alle 0,72 s. Die zwölf Jungtiere müssen fallen, bevor der Spinnenseidenmantel (29 % Schutz, Pfadläufer-Set) und der Sternstahl vergeben werden.
 
-Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden ohne Heilung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. An der gepanzerten Klammerhand kommen 48 % des Trefferschadens an. Nach dem Armschlag liegt sie offen. Nahkampftreffer in diesem Fenster bekommen 24 % Bonus. Augen und Kern halten mehrere Konter aus, die Laserpausen werden in der letzten Phase kürzer.
+Die Sense des Todes verursacht bei Bossen höchstens drei Entzugstreffer mit je zwei Schaden ohne Heilung. Glutriss verursacht an erreichbaren Kolosshänden 40 % seines üblichen Schadens. An der gepanzerten Klammerhand kommen 24 % des Trefferschadens an. Nach dem Armschlag liegt sie offen. Geschlossene Augen lassen 38 % durch, der Kern während einer Laserladung 50 %. Nahkampftreffer in diesem Fenster bekommen 24 % Bonus. Augen und Kern halten mehrere Konter aus, die Laserpausen werden in der letzten Phase kürzer.
 
-Der Spieltest protokolliert die gemessene Kampfdauer ab Betreten der Arena, Trankverbrauch und Tode. Pro Gebiet gibt er Waffenstufe, Aufwertung, Grundschaden, Waffenanzahl, Taler und geschätzte Grundangriffe auf normale und Elitegegner aus. Zielgrößen sind 3–5 Angriffe auf reguläre Gegner, 7–10 auf Elitegegner, höchstens drei Waffen beim ersten Boss und höchstens der 1,4-fache Startschaden am Ende des zweiten Gebiets.
+Der Spieltest protokolliert aktive Kampfzeit, Trankverbrauch und Tode. Die Zeit summiert die Versuche pro Boss und lässt die Auftritte aus. Pro Gebiet gibt er Waffenstufe, Aufwertung, Grundschaden, Waffenanzahl, Taler und geschätzte Grundangriffe auf normale und Elitegegner aus. Zielgrößen sind 3–5 Angriffe auf reguläre Gegner, 7–10 auf Elitegegner, höchstens drei Waffen beim ersten Boss und höchstens der 1,4-fache Startschaden am Ende des zweiten Gebiets.
+
+### Abnahme der Kampagne
+
+Der Browserlauf begann auf der Mooswiese, durchquerte alle vier Gebiete der Tiefe und erreichte den Epilog nach zehn Boss-Siegen und einem Tod. Kampfdauern sind simulierte Sekunden über alle Versuche. Der vollständige Pfad lässt sich mit `--all-bosses --require-completion` im Spieltest auswählen.
+
+| Boss | Zielzeit | Gemessene Kampfzeit | Tode |
+|---|---:|---:|---:|
+| Furtplünderer | 60–90 s | 65,5 s | 0 |
+| Schilfwache | 60–90 s | 55,6 s | 0 |
+| Wurzelwächter | 90–150 s | 158,0 s | 0 |
+| Glockengießer | 90–150 s | 73,6 s | 0 |
+| Seeschlange | 150–240 s | 229,4 s | 0 |
+| Reifschwinge | 150–240 s | 88,1 s | 0 |
+| Der Tod | 150–240 s | 185,1 s | 1 |
+| Madenmutter | — | 42,1 s | 0 |
+| Spinnenkönigin | 90–150 s | 32,6 s | 0 |
+| Hüter des Auges und Koloss | 150–240 s | 34,1 s | 0 |
+
+Die Konterfenster und Haltungsgrenzen verlängerten vor allem die Kämpfe gegen die Seeschlange und den Tod. Die Markierungen von Wurzelfeld, Wasserstrahl und Flutwelle werden beim Ausweichen berücksichtigt. Der Wurzelwächter lag leicht über dem Ziel, während Reifschwinge, Spinnenkönigin und das Finale in diesem Lauf deutlich darunter blieben.

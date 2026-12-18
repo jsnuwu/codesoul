@@ -496,8 +496,11 @@ export class Combat {
     if(flight>.06 && flight<.94) return;
     if(actor.kind==='sluicewarden' && (actor.rise??1)<.55) return;
     if(actor.emerging || actor.ambush || actor.eyeFinale && actor.hop) return;
-    if(actor.eyeFinale?.startsWith('hand') && !actor.opened){
-      damage=Math.max(1,Math.round(damage*.48));
+    const guardedEye=actor.eyeFinale && ['left','right'].includes(actor.eyeFinale) && !actor.opened;
+    const guardedHand=actor.eyeFinale?.startsWith('hand') && !actor.opened;
+    const chargingCore=actor.eyeFinale==='core' && this.eyeFinale.lasers.length>0;
+    if(guardedEye || guardedHand || chargingCore){
+      damage=Math.max(1,Math.round(damage*(guardedHand?.24:guardedEye?.38:.5)));
       color='#d5bc8c';
     }
     if(actor.summon){this.companion.hitSummon(actor,damage);return;}
@@ -530,15 +533,25 @@ export class Combat {
       damage=Math.max(1,Math.round(damage*.42));
       color='#d5bc8c';
     }
+    const pacing=bossPacing[actor.bossId];
+    const attackGuard=actor.bossId==='ford-raider' && !actor.opening && (actor.windup>0 || actor.lunge>0)?.48:
+      pacing?.attackGuard && (actor.intent || actor.dive || actor.kind==='dragon' || actor.kind==='reaper') &&
+        !actor.stagger && !(actor.opening>0 && !actor.intent)?pacing.attackGuard:1;
+    const postureDamage=damage;
+    if(attackGuard<1){
+      damage=Math.max(1,Math.round(damage*attackGuard));
+      color='#d0bfa1';
+    }
     actor.hp=Math.max(0,actor.hp-damage);
     if(actor===game.player && !actor.hp) combat.fatalAttack=attackName;
     if(sound && (!shielded || !actor.hp)) game.audio.play(actor===game.player?'hurt':'hit');
     if(actor!==game.player && actor.hp>0 && postureBonus>0){
       actor.alert=true;
       actor.postureDelay=1.4;
-      const limit=bossPacing[actor.bossId]?.posture??(actor.boss?255:actor.small?50:actor.kind?62:70);
+      const limit=pacing?.posture??(actor.boss?255:actor.small?50:actor.kind?62:70);
       const braced=actor.eyeFinale || actor.braced>0;
-      if(!braced && this.addPosture(actor,damage*.66*postureBonus*(activeBarBuff(game)?.posture??1),limit)){
+      const impactDamage=actor.bossId==='ford-raider'?damage:postureDamage;
+      if(!braced && this.addPosture(actor,impactDamage*.66*postureBonus*(activeBarBuff(game)?.posture??1),limit)){
         actor.braced=actor.boss?5.4:2.2;
         actor.stagger=actor.boss?.72:.46;
         actor.windup=actor.lunge=0;

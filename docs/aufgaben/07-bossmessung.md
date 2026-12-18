@@ -10,3 +10,7 @@ Empfohlen: mittleres Modell. Erst nach den Aufgaben 1 bis 6. Danach steht der In
 ## Fertig, wenn
 
 Der Lauf den Epilog erreicht und die Tabelle mit Zeiten und Toden in `BALANCING.md` steht.
+
+## Abnahme
+
+Der Endlauf erreichte den Epilog nach allen zehn Bossen. Der einzige Tod fiel im Kampf gegen den Tod. Der Lauf durchquerte alle vier Gebiete der Tiefe. Der Furtplünderer lag mit 65,5 Sekunden und null Toden im Ziel. Konterfenster, Haltungsgrenzen und Ausweichentscheidungen wurden angepasst. Die Herzkammer behält ihren Kampfstatus beim Wechsel von den Klammerhänden über die Augen zum Kern. Messwerte und verbleibende Zeitabweichungen stehen in [BALANCING.md](../../BALANCING.md).

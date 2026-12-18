@@ -140,7 +140,7 @@ export class SpiderQueenEncounter {
       }
     }else{
       const amount=actor.phase==='body'?damage:Math.max(1,Math.floor(damage*.16));
-      actor.bodyHp=Math.max(actor.phase==='body'?0:1,actor.bodyHp-amount);
+      actor.bodyHp=Math.max(actor.phase==='body'?0:Math.ceil(bodyLife*.42),actor.bodyHp-amount);
       actor.flash=.18;
       if(!actor.bodyHp){
         Object.assign(actor,{phase:'burst',phaseAt:game.time,intent:null});
