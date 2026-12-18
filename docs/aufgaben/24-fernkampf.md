@@ -16,9 +16,9 @@ Fernkampf gibt es nur mit zwei Bögen (Eschenbogen, Eisenholzbogen), Pfeile beim
 
 ## Umsetzen
 
-- Eigene Modelle für Wurfmesser und Armbrust mit dem Waffenbaukasten in `src/weapon-models.js`, Animation über die Kombo-Logik (`attackFamily`, `attackMove`) oder eigene Fernkampf-Haltung.
+- Eigene Modelle für Wurfmesser und Armbrust mit dem Waffenbaukasten in `src/weapons/weapon-models.js`, Animation über die Kombo-Logik (`attackFamily`, `attackMove`) oder eigene Fernkampf-Haltung.
 - Zielen wie beim Bogen, mit Lock-on.
-- Werte in `weapons` / `combatSupplies` in `src/data.js`, Waffengrenzen pro Gebiet beachten.
+- Werte in `weapons` / `combatSupplies` in `src/config/data.js`, Waffengrenzen pro Gebiet beachten.
 - Ausrüstungsrad, Inventar und Händler zeigen die neuen Waffen und Munition.
 - Spieltest-Agent kann die neuen Fernkampfwaffen nutzen und Munition nachkaufen.
 - Vorschaubilder nach `docs/vorschau/fernkampf-*.png`.

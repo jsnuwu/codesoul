@@ -11,7 +11,7 @@ Bis hierhin wählt der Spieltest-Agent den Pfad nach dem Kern abwechselnd pro La
 
 ## Umsetzen
 
-- Einstellung für den Pfad im Agenten (`src/playtest-policy.js`, `scripts/playtest/run.mjs`), z. B. `--path save` / `--path kill`. Ohne Angabe bleibt es beim Abwechseln.
+- Einstellung für den Pfad im Agenten (`src/playtest/playtest-policy.js`, `scripts/playtest/run.mjs`), z. B. `--path save` / `--path kill`. Ohne Angabe bleibt es beim Abwechseln.
 - Die nächtliche Prüfung in `.github/workflows/` startet beide Läufe als eigene Jobs (Matrix), damit sie parallel laufen und getrennte Berichte erzeugen.
 - Bis zum Kern sind beide Läufe gleich. Optional: einmal bis zum Kern spielen, den Spielstand sichern und beide Läufe ab dort starten, um Zeit zu sparen.
 - Jeder Bericht nennt den Pfad im Titel. Fehler, die nur auf einem Pfad auftreten, werden klar so markiert.

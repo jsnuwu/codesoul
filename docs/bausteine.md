@@ -4,12 +4,12 @@ Nutzen, nicht neu bauen.
 
 Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
 
-### [src/wearables.js](../src/wearables.js) · Vorschau: [huete-und-umhaenge.png](vorschau/huete-und-umhaenge.png)
+### [src/characters/wearables.js](../src/characters/wearables.js) · Vorschau: [huete-und-umhaenge.png](vorschau/huete-und-umhaenge.png)
 - `capeLooks`: wanderer, royal, starry. `hatLooks`: feather, wizard, tricorn.
 - `drawCape(kit, id, pose)`, `drawHat(kit, id, pose)`.
 - `characters.js` zeichnet beides schon am Spieler, sobald `profile.wardrobe = {hat, cape}` gesetzt ist, inklusive Wehen beim Laufen, Sprinten und Schlagen.
 
-### [src/shop-art.js](../src/shop-art.js) · Vorschau: [shop-modelle.png](vorschau/shop-modelle.png), [hut-und-umhangladen.png](vorschau/hut-und-umhangladen.png), [dorfbewohner.png](vorschau/dorfbewohner.png), [symbole.png](vorschau/symbole.png)
+### [src/items/shop-art.js](../src/items/shop-art.js) · Vorschau: [shop-modelle.png](vorschau/shop-modelle.png), [hut-und-umhangladen.png](vorschau/hut-und-umhangladen.png), [dorfbewohner.png](vorschau/dorfbewohner.png), [symbole.png](vorschau/symbole.png)
 - `ShopArt`:
   - fortuneTeller, cartographer, bankCounter, scratchKiosk, travelWagon
   - trophyStand(kind: bell, fang, horn, mask, crown, helm, eye), droppedCoins
@@ -20,7 +20,7 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
 - `throwingKnife`, `fireBomb` (explode 0–1), `elementArrow` (fire, frost).
 - `drawShopIcon(ctx, x, y, size, id)` und `shopIconIds` für Inventar und Läden.
 
-### [src/depth-art.js](../src/depth-art.js) – Das Loch und die Tiefe · Vorschau: [loch-eingang.png](vorschau/loch-eingang.png), [loch-ablauf.png](vorschau/loch-ablauf.png), [tiefe-gegner-und-props.png](vorschau/tiefe-gegner-und-props.png), [tiefe-boss-und-begleiter.png](vorschau/tiefe-boss-und-begleiter.png), [beschwoerer-set.png](vorschau/beschwoerer-set.png)
+### [src/enemies/minions/depth-art.js](../src/enemies/minions/depth-art.js) – Das Loch und die Tiefe · Vorschau: [loch-eingang.png](vorschau/loch-eingang.png), [loch-ablauf.png](vorschau/loch-ablauf.png), [tiefe-gegner-und-props.png](vorschau/tiefe-gegner-und-props.png), [tiefe-boss-und-begleiter.png](vorschau/tiefe-boss-und-begleiter.png), [beschwoerer-set.png](vorschau/beschwoerer-set.png)
 - `DepthArt`:
   - `holeEntrance(spot, {radius, locked, seed})`: zerklüftetes Erdloch mit grauem Felsrand, Rissen, Erdring, Kieseln und dichtem Gras ringsum, violetter Schimmer, wenn benutzbar. Dieselbe Zeichnung (`drawHole`) steckt im Live-Bild der Sequenz.
   - `holeIntro(ctx, width, height, t, {paintScene})`: komplette Sequenz über t = 0–3.2 s. Bild im Bild mit Text „Loch“ (0–1.15), Tritt und Zoom ins Loch (1.15–1.6), Fall durch den Schacht (1.6–2.9), Staubblitz bei der Landung. `paintScene(ctx, radius)` zeichnet das echte Live-Bild der Umgebung in den Kreis. Ohne den Parameter wird ein gemaltes Ersatzbild genutzt.
@@ -38,10 +38,10 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
   - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
 - `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
 
-### [src/bandit-art.js](../src/bandit-art.js) – Bandit (Blender-Sprites) · Vorschau: [bandit.png](vorschau/bandit.png)
+### [src/enemies/minions/bandit-art.js](../src/enemies/minions/bandit-art.js) – Bandit (Blender-Sprites) · Vorschau: [bandit.png](vorschau/bandit.png)
 - `drawBandit(r, spot, {turn, pose: 'idle'|'run'|'strike'|'windup', step, vanish 0–1, time, size})`: zeichnet den Banditen aus [assets/bandit-sheet.png](../assets/bandit-sheet.png) (9 Bilder × 8 Richtungen). Erster Gegner, der in Blender modelliert und gerendert wurde, Quelle in [tools/blender/bandit_sprites.py](../tools/blender/bandit_sprites.py). Für Aufgabe 19.
 
-### [src/spider-art.js](../src/spider-art.js) – Spinnenkönigin · Vorschau: [spinnenkoenigin.png](vorschau/spinnenkoenigin.png), [spinnenkoenigin-nah.png](vorschau/spinnenkoenigin-nah.png), [spinnenkoenigin-schwarm.png](vorschau/spinnenkoenigin-schwarm.png)
+### [src/enemies/bosses/spider-art.js](../src/enemies/bosses/spider-art.js) – Spinnenkönigin · Vorschau: [spinnenkoenigin.png](vorschau/spinnenkoenigin.png), [spinnenkoenigin-nah.png](vorschau/spinnenkoenigin-nah.png), [spinnenkoenigin-schwarm.png](vorschau/spinnenkoenigin-schwarm.png)
 - `SpiderArt.queen(spot, {turn, pose: idle|walk|windup|attack, legs: [8 × 0/1], assemble 0–1, burst 0–1, phase2, web 0–1, poison 0–1, size})`
   - Über Körper und Beine krabbeln ständig winzige schwarze Spinnen (`crawlers`).
   - `legs`: fehlende Beine werden nicht gezeichnet, sie humpelt und kippt zur fehlenden Seite. Bei 0 Beinen sackt der Körper zu Boden.
@@ -58,4 +58,4 @@ Der neue Gebietsaufbau.
 
 - `characters.js` zeichnet Hut und Umhang (`profile.wardrobe`) sowie Beschwörerrobe und -kapuze (`armor.body === 'summonerRobe'`, `armor.head === 'summonerHood'`).
 - `renderer.js` zeichnet `caveSky` statt Himmel und Auge in Gebieten mit `depth: true`.
-- [src/cave.js](../src/cave.js): Grundriss jeder Höhle (`caveLayouts` mit Hallen, Säulen und Lichtern), `caveOpen` für `world.blocked`, `caveRocks` für die Wände, `caveBurrows` für Wurmlöcher und `CaveWorms`, das Würmer aus den Wänden schickt.
+- [src/world/cave.js](../src/world/cave.js): Grundriss jeder Höhle (`caveLayouts` mit Hallen, Säulen und Lichtern), `caveOpen` für `world.blocked`, `caveRocks` für die Wände, `caveBurrows` für Wurmlöcher und `CaveWorms`, das Würmer aus den Wänden schickt.

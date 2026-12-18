@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { areas, armorItems, bossIndex, combatSupplies, materials, routes, talismans, talents, wardrobeItems, weapons } from '../src/data.js';
-import { createAdminProfile, verifyAdminPassword } from '../src/admin.js';
-import { defaultProfile, SaveStore } from '../src/save-store.js';
+import { areas, armorItems, bossIndex, combatSupplies, materials, routes, talismans, talents, wardrobeItems, weapons } from '../src/config/data.js';
+import { createAdminProfile, verifyAdminPassword } from '../src/core/admin.js';
+import { defaultProfile, SaveStore } from '../src/core/save-store.js';
 
 test('Admin-Spielstand bleibt von den normalen Spielständen getrennt',()=>{
   const values=new Map();
