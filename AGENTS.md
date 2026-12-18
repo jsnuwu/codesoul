@@ -38,7 +38,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
 | 11 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/11-schlaganimationen.md) | offen |
 | 12 | D · Optik | [Eigene Auftritte für alle Bosse](docs/aufgaben/12-boss-auftritte.md) | erledigt (d4fed1b) |
-| 14 | D · Optik | [Feinschliff Hauptmenü: Timer-Pause, Menü-Sounds, Controller](docs/aufgaben/14-menue-feinschliff.md) | offen |
+| 14 | D · Optik | [Feinschliff Hauptmenü: Timer-Pause, Menü-Sounds, Controller](docs/aufgaben/14-menue-feinschliff.md) | erledigt (77aefd6) |
 | 15 | D · Optik | [Sound und Musik pro Gebiet und Boss](docs/aufgaben/15-sound-und-musik.md) | offen |
 | 13 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/13-pixi-animiert.md) | offen |
 
