@@ -33,7 +33,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 5 | B · Aufbau festzurren | [Furtplünderer bricht aus dem Boden, Türen zu](docs/aufgaben/05-furtpluenderer-ueberfall.md) | erledigt (67aa074) |
 | 6 | B · Aufbau festzurren | [Spinnenkönigin im Spinnenhain](docs/aufgaben/06-spinnenkoenigin.md) | erledigt (18b09a9) |
 | 7 | C · Balancing | [Bosszeiten messen und volle Kampagne](docs/aufgaben/07-bossmessung.md) | erledigt (be98f2b) |
-| 8 | B · Aufbau (Nachtrag) | [Madenmutter schläft im Nest, Hälften stoßen sich ab](docs/aufgaben/08-madenmutter-nest.md) | offen |
+| 8 | B · Aufbau (Nachtrag) | [Madenmutter schläft im Nest, Hälften stoßen sich ab](docs/aufgaben/08-madenmutter-nest.md) | erledigt (4f96a26) |
 | 9 | B · Aufbau (Nachtrag) | [Die Tiefe als echte Höhle mit Steinwänden und Würmern](docs/aufgaben/09-tiefe-hoehle.md) | offen |
 | 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
 | 11 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/11-schlaganimationen.md) | offen |
