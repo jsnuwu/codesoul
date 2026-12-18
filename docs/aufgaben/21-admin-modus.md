@@ -8,10 +8,10 @@ Im Hauptmenü ein unauffälliger Eintrag „Admin“. Nach Eingabe eines Passwor
 
 ## Passwort
 
-- Das Passwort steht nicht im Repo. Es wird beim Build als Umgebungsvariable gesetzt (z. B. `VITE_ADMIN_HASH` in Render), im Code liegt nur ein SHA-256-Hash. Prüfung über `crypto.subtle.digest`.
-- Ist die Variable nicht gesetzt, gibt es den Menüpunkt gar nicht.
-- Hinweis: Das ist nur ein Riegel gegen Zufallsbesucher. Im Browser lässt sich so etwas nie richtig absichern, also keine echten Geheimnisse daran hängen.
+- Das Passwort ist fest vorgegeben. Im Code liegt nur sein SHA-256-Hash `3a94e27f6ac4ab91d7c5e3bb523e9aabdd3687a1ec7519d908c1f02e226d89a5`, nicht das Passwort im Klartext. Prüfung über `crypto.subtle.digest('SHA-256', ...)` auf die Eingabe nach `normalize('NFC')`.
+- Groß- und Kleinschreibung zählt. Umlaute müssen funktionieren, auch auf Handy-Tastaturen.
 - Nach richtiger Eingabe bleibt der Admin-Modus für die Browsersitzung freigeschaltet (`sessionStorage`), nicht dauerhaft.
+- Das ist nur ein Riegel gegen Zufallsbesucher, kein echter Schutz.
 
 ## Admin-Spielstand
 
@@ -30,7 +30,7 @@ Im Hauptmenü ein unauffälliger Eintrag „Admin“. Nach Eingabe eines Passwor
 
 ## Nicht kaputt machen
 
-- Smoke-Test, Spieltest-Agent und das Hauptmenü funktionieren unverändert, wenn kein Passwort gesetzt ist.
+- Smoke-Test, Spieltest-Agent und das Hauptmenü funktionieren unverändert. Der Admin-Eintrag darf die Klickwege der Tests (`#result .primary`, `[data-load-slot]`, `[data-active-slot]`) nicht verschieben.
 - Keine Spielstand-Migration nötig, weil der Admin-Stand einen eigenen Schlüssel hat.
 
 ## Fertig, wenn
