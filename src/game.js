@@ -407,6 +407,7 @@ export class Game {
       this.mana=this.maxMana();
     }
     this.world.updateEscort(dt);
+    this.world.pondDuck.update(dt);
     if(!this.adminPassive && !this.adminEnemiesCleared) this.world.caveWorms.update(dt);
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();

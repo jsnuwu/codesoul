@@ -1,3 +1,4 @@
+import { PondDuck } from "./duck.js";
 import { CaveWorms, caveOpen } from "./cave.js";
 import { difficultyOf, trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, fordAmbushTiming, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "./data.js";
 import { clamp, distance, facing } from "./math.js";
@@ -12,6 +13,7 @@ export class World {
   constructor(game) {
     this.game = game;
     this.caveWorms = new CaveWorms(game);
+    this.pondDuck = new PondDuck(game);
     this.chests = [];
     this.visited = new Map();
     this.machineUntil = 0;
