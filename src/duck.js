@@ -40,45 +40,62 @@ export function drawDuck(r,spot,{turn=0,bob=0,raise=0}={}){
 export class PondDuck {
   constructor(game){
     this.game=game;
-    this.visit=-1;
     this.present=false;
-    this.angle=0;
-    this.speed=.18;
+    this.x=pond.x;
+    this.y=pond.y;
+    this.goal=null;
+    this.rest=0;
     this.turn=0;
     this.raised=0;
     this.quackAt=0;
   }
 
+  pick(away=null){
+    for(let i=0;i<12;i++){
+      const a=Math.random()*Math.PI*2,d=Math.sqrt(Math.random())*.72;
+      const point={x:pond.x+Math.cos(a)*pond.rx*d,y:pond.y+Math.sin(a)*pond.ry*d};
+      if(!away || Math.hypot(point.x-away.x,point.y-away.y)>2.4) return point;
+    }
+    return {x:pond.x,y:pond.y};
+  }
+
   update(dt){
     const {game}=this,{world}=game;
-    if(game.area().id!=='ford' || world.memory || world.fordDrained?.()){this.present=false;this.visit=-1;return;}
-    if(this.visit!==world.areaVisit){
-      this.visit=world.areaVisit;
-      this.present=Math.random()<.25;
-      this.angle=Math.random()*Math.PI*2;
-    }
+    this.present=game.area().id==='ford' && !world.memory && !world.fordDrained?.();
     if(!this.present) return;
-    const spot=this.spot();
-    const gap=Math.hypot(game.player.x-spot.x,game.player.y-spot.y);
+    const player=game.player;
+    const gap=Math.hypot(player.x-this.x,player.y-this.y);
     const near=gap<2.6;
-    this.speed+=((near?.75:.18)-this.speed)*Math.min(1,dt*3);
-    this.angle+=this.speed*dt;
-    const next=this.spot(this.angle+.05);
-    const heading=Math.atan2(next.y-spot.y,next.x-spot.x);
-    const look=Math.atan2(game.player.y-spot.y,game.player.x-spot.x);
-    const watching=!near && gap<6 && Math.sin(game.time*.6+this.angle*3)>.55;
-    this.raised+=((watching?1:0)-this.raised)*Math.min(1,dt*4);
+    if(near && (!this.goal || Math.hypot(this.goal.x-player.x,this.goal.y-player.y)<2.4)){
+      this.goal=this.pick(player);
+      this.rest=0;
+    }
+    if(!this.goal){
+      this.rest-=dt;
+      if(this.rest<=0) this.goal=this.pick();
+    }
+    let heading=this.turn;
+    if(this.goal){
+      const dx=this.goal.x-this.x,dy=this.goal.y-this.y,left=Math.hypot(dx,dy);
+      heading=Math.atan2(dy,dx)+Math.sin(game.time*1.7)*.35;
+      const step=Math.min(left,(near?.9:.28)*dt);
+      this.x+=Math.cos(heading)*step;
+      this.y+=Math.sin(heading)*step;
+      if(left<.12){this.goal=null;this.rest=1+Math.random()*3.5;}
+    }
+    const look=Math.atan2(player.y-this.y,player.x-this.x);
+    const watching=!this.goal && gap<6;
+    this.raised+=((watching && Math.sin(game.time*.8)>.3?1:0)-this.raised)*Math.min(1,dt*4);
     const target=watching?look:heading;
-    this.turn+=Math.atan2(Math.sin(target-this.turn),Math.cos(target-this.turn))*Math.min(1,dt*3);
+    this.turn+=Math.atan2(Math.sin(target-this.turn),Math.cos(target-this.turn))*Math.min(1,dt*(this.goal?2.2:1.2));
     if(near && game.time>=this.quackAt){
       this.quackAt=game.time+3.5;
-      game.audio.playAt('quack',spot,9);
+      game.audio.playAt('quack',this,9);
     }
   }
 
-  spot(angle=this.angle){
-    const wobble=.55+.12*Math.sin(angle*2.3);
-    return {x:pond.x+Math.cos(angle)*pond.rx*wobble,y:pond.y+Math.sin(angle)*pond.ry*wobble};
+  spot(){
+    return {x:this.x,y:this.y};
   }
 
   scenery(){
