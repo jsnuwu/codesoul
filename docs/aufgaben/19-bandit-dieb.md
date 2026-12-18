@@ -18,7 +18,14 @@ Dunkel und düster, eigenes Design. Keine Figur aus einem anderen Spiel eins zu 
 - Ein kleiner Talerbeutel am Gürtel, nach dem Diebstahl prall und klimpernd.
 - Sehr wenig Farbe, kaum Glanzlichter, damit er sich vom Spieler und den anderen Gegnern abhebt.
 
-Modell mit `figureKit` bauen, Vorschau nach `docs/vorschau/bandit.png`.
+**Das Modell ist fertig:** [src/bandit-art.js](../../src/bandit-art.js), Funktion `drawBandit(renderer, spot, {turn, pose, step, vanish, full, time, size})`. Vorschau: [bandit.png](../vorschau/bandit.png).
+
+- `pose`: `'idle'` (lauern), `'run'` (Flucht, mit `step` 0–1 für den Laufzyklus), `'strike'` (Dolchstich), `'windup'` (Schattenstich ausholen, Dolch über Kopf)
+- `vanish` 0–1: blendet ihn aus und lässt Schattenwolken aufsteigen, für den Schattenstich
+- `full: true`: praller Talerbeutel mit Münzen nach dem Raub
+- Der Umhang weht mit `time` und flattert beim Rennen stärker.
+
+Nur noch anschließen, nicht neu bauen.
 
 ## Ablauf
 

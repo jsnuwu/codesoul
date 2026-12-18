@@ -38,6 +38,9 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
   - Begleiter: `wisp({size, color})` (Irrlicht), `boneHound({pose: 'run'})` (Knochenhund).
 - `drawSummonerRobe`, `drawSummonerHood`: Rüstungsoptik des Beschwörer-Sets.
 
+### [src/bandit-art.js](../src/bandit-art.js) – Bandit · Vorschau: [bandit.png](vorschau/bandit.png)
+- `drawBandit(r, spot, {turn, pose: 'idle'|'run'|'strike'|'windup', step, vanish 0–1, full, time, size})`: düsterer, gebückter Dieb mit Kapuze ohne sichtbares Gesicht, halb durchscheinendem, zerfetztem Umhang, schwarzer geschuppter Lederrüstung, Krallenhandschuh, langem schwarzem Krummdolch und Talerbeutel (`full` = prall mit Münzen). Für Aufgabe 19.
+
 ### [src/spider-art.js](../src/spider-art.js) – Spinnenkönigin · Vorschau: [spinnenkoenigin.png](vorschau/spinnenkoenigin.png), [spinnenkoenigin-nah.png](vorschau/spinnenkoenigin-nah.png), [spinnenkoenigin-schwarm.png](vorschau/spinnenkoenigin-schwarm.png)
 - `SpiderArt.queen(spot, {turn, pose: idle|walk|windup|attack, legs: [8 × 0/1], assemble 0–1, burst 0–1, phase2, web 0–1, poison 0–1, size})`
   - Über Körper und Beine krabbeln ständig winzige schwarze Spinnen (`crawlers`).
