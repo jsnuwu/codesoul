@@ -116,6 +116,27 @@ export function updateDepthFoe(combat,foe,dt){
     }
     return;
   }
+  if(foe.wallHole){
+    if(foe.burrowing!=null && foe.burrowing<1.05){
+      foe.burrowing+=dt;
+      foe.turn=facing(foe,game.player);
+      if(foe.burrowing>=1.05) foe.burrowing=null;
+      return;
+    }
+    if(foe.retreating){
+      foe.turn=facing(foe,foe.wallHole);
+      world.move(foe,foe.turn,dt*foe.speed*1.15);
+      if(distance(foe,foe.wallHole)<.5){
+        game.foes=game.foes.filter(actor=>actor!==foe);
+        game.ui.updateEncounterBar?.();
+      }
+      return;
+    }
+    if((foe.depthAttacks??0)>=2 && !foe.intent && foe.recovery<=0 && foe.hp>foe.maxHp*.5){
+      foe.retreating=true;
+      return;
+    }
+  }
   if(foe.collapseTime){
     foe.collapseTime=Math.max(0,foe.collapseTime-dt);
     if(!foe.collapseTime) foe.hp=Math.ceil(foe.maxHp*.42);
@@ -190,7 +211,12 @@ export function drawDepthFoe(art,actor){
   const tell=intent?clamp(intent.age/intent.duration,0,1):0;
   const pose=intent?'windup':actor.opening>0?'strike':'idle';
   if(kind==='digger') art.digger(actor,{turn,burrow:intent?Math.sin(tell*Math.PI)*.8:0,pose});
-  if(kind==='worm') art.worm(actor,{turn,emerge:intent?tell:actor.opening>0?.55:0,bite:actor.opening>0?1:0});
+  if(kind==='worm'){
+    const rising=actor.burrowing!=null?clamp(actor.burrowing/1.05,0,1):null;
+    const sinking=actor.retreating?clamp(1-distance(actor,actor.wallHole)/1.2,0,1):0;
+    art.worm(actor,{turn,emerge:rising!=null?Math.sin(rising*Math.PI)*.9+.05:sinking>0?.9*(1-sinking)+.05:intent?tell:actor.opening>0?.55:0,
+      bite:actor.opening>0?1:0,size:actor.wallHole?.85:1});
+  }
   if(kind==='sporeling') art.sporeling(actor,{turn,puff:intent?tell:actor.opening>0?.85:0});
   if(kind==='batSwarm') art.batSwarm(actor,{count:7});
   if(kind==='boneCrawler') art.boneCrawler(actor,{turn,collapse:actor.collapseTime?Math.min(1,actor.collapseTime):0});

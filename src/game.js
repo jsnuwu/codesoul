@@ -234,6 +234,7 @@ export class Game {
       Math.hypot(this.lockedTarget.x-this.player.x,this.lockedTarget.y-this.player.y)>11)) this.lockedTarget=null;
     this.combat.update(dt);
     this.world.updateEscort(dt);
+    this.world.caveWorms.update(dt);
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();

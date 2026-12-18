@@ -118,7 +118,7 @@ export class DepthArt {
 
   caveSky(ctx,width,height,{depth=0}={}){
     const time=this.time();
-    const tint=[['#10131a','#1a1d26','#5ad2ea'],['#0e1418','#16222a','#5ad2ea'],['#141210','#221c18','#d9c79a'],['#120e18','#1e1628','#9a78ff']][depth%4];
+    const tint=[['#110f14','#1c171b','#e0a070'],['#0e1418','#16222a','#5ad2ea'],['#1a0f0c','#2a1510','#ff7a3a'],['#1e0808','#2e0c0a','#ff4a1e']][depth%4];
     const g=ctx.createLinearGradient(0,0,0,height);
     g.addColorStop(0,'#040306');g.addColorStop(.45,tint[0]);g.addColorStop(1,tint[1]);
     ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
@@ -197,6 +197,129 @@ export class DepthArt {
     kit.blob([.02,.04,.1],.09,.08,.08,bone,{seg:8});
     kit.blob([.09,.04,.09],.02,.02,.02,['#0a0806','#0a0806','#0a0806','#000000'],{seg:5});
     kit.draw();
+  }
+
+  caveRock(spot,{rx=.7,ry=.6,height=2,seed=0,depth=0,pillar=false}={}){
+    const r=this.game.sceneRenderer,{ctx,scale}=r,z=this.ground(spot);
+    const n=pillar?8:7,rings=[[],[],[]];
+    const noise=i=>{const k=Math.sin(i*12.9898+seed*78.233)*43758.5453;return k-Math.floor(k);};
+    for(let i=0;i<n;i++){
+      const a=i/n*Math.PI*2+seed*.13,j=.82+noise(i)*.3;
+      const u=Math.cos(a)*rx*j,v=Math.sin(a)*ry*j,lean=noise(i+9)-.5;
+      rings[0].push([spot.x+u,spot.y+v,z]);
+      rings[1].push([spot.x+u*(pillar?.74:.82)+lean*.08,spot.y+v*(pillar?.74:.8),z+height*(.42+noise(i+3)*.16)]);
+      rings[2].push([spot.x+u*(pillar?.38:.5)-rx*.08,spot.y+v*(pillar?.38:.48)-ry*.06,z+height*(.88+noise(i+5)*.14)]);
+    }
+    const ember=Math.max(0,depth-1)/2;
+    const tones=[['#16131a','#221d27','#2f2934','#3f3744','#564c58'],['#121619','#1b2226','#263035','#334047','#47575c'],
+      ['#19130f','#261d18','#352821','#46362c','#5c4a3d'],['#1a0f12','#2a171a','#3a2124','#4d2d2d','#66403b']][depth%4];
+    const faces=[];
+    for(let band=0;band<2;band++) for(let i=0;i<n;i++){
+      const k=(i+1)%n,pts=[rings[band][i],rings[band][k],rings[band+1][k],rings[band+1][i]];
+      const mid=pts.reduce((m,p)=>m+p[0]+p[1],0)/4;
+      const a=(i+.5)/n*Math.PI*2+seed*.13,light=Math.cos(a+2.35);
+      faces.push({pts,mid,tone:clamp(Math.round(1.6+light*1.5)+band,0,4),band,i});
+    }
+    faces.sort((a,b)=>a.mid-b.mid);
+    for(const f of faces){
+      const flat=f.pts.map(p=>r.project(...p));
+      r.surfaceFace(flat,tones[f.tone],seed*13+f.i,'stone');
+      if(scale<18) continue;
+      if(f.band===0 && ember>0 && (f.i+seed)%3===0){
+        const [a,b,c,d]=flat,t=.3+noise(f.i)*.4;
+        ctx.strokeStyle='#ff6a3a'+hex(.35+ember*.4);ctx.lineWidth=Math.max(1,scale*.022);
+        ctx.beginPath();
+        for(let k=0;k<=4;k++){
+          const q=k/4,w=t+(k%2?.07:-.05)*(noise(f.i+k)+.4);
+          const x=a[0]+(b[0]-a[0])*w+((d[0]+(c[0]-d[0])*w)-(a[0]+(b[0]-a[0])*w))*q*.85;
+          const y=a[1]+(b[1]-a[1])*w+((d[1]+(c[1]-d[1])*w)-(a[1]+(b[1]-a[1])*w))*q*.85;
+          k?ctx.lineTo(x,y):ctx.moveTo(x,y);
+        }
+        ctx.stroke();
+      }else if(f.tone>=3 && f.band===1){
+        const [a,,c]=flat;
+        ctx.strokeStyle='#d8c9c21c';ctx.lineWidth=Math.max(.6,scale*.012);
+        ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(c[0],c[1]);ctx.stroke();
+      }
+    }
+    r.surfaceFace(rings[2].map(p=>r.project(...p)),tones[3],seed*13+40,'stone');
+  }
+
+  burrowHole(spot,{turn=0,burst=0}={}){
+    const r=this.game.sceneRenderer,{ctx,scale}=r,z=this.ground(spot),time=this.time();
+    const place=this.place(spot,turn);
+    const ring=(rad,lift,squash=1)=>Array.from({length:14},(_,i)=>{
+      const a=i/14*Math.PI*2,j=1+.12*Math.sin(i*2.7+spot.x);
+      return r.project(...place(Math.cos(a)*rad*j*.75,Math.sin(a)*rad*j*squash,lift));
+    });
+    const draw=(pts,fill)=>{ctx.fillStyle=fill;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
+    draw(ring(.62,.01),'#2a2226');
+    draw(ring(.5,.02),'#6f8a4a66');
+    draw(ring(.42,.025),'#050307');
+    const drip=.5+.5*Math.sin(time*2+spot.y);
+    ctx.fillStyle='#9fc25a'+hex(.35+drip*.25);
+    for(let i=0;i<5;i++){
+      const [x,y]=r.project(...place(Math.cos(i*1.3)*.4*.75,Math.sin(i*1.3)*.42,.03));
+      ctx.beginPath();ctx.ellipse(x,y+scale*.03*drip,scale*.025,scale*.04*(1+drip*.6),0,0,Math.PI*2);ctx.fill();
+    }
+    for(let i=0;i<6;i++){
+      const a=i*1.05+spot.y,d=.62+(i%3)*.1;
+      const [x,y]=r.project(...place(Math.cos(a)*d*.75,Math.sin(a)*d,.04));
+      ctx.fillStyle=i%2?'#4a4048':'#625662';
+      ctx.beginPath();ctx.ellipse(x,y,scale*.07,scale*.045,0,0,Math.PI*2);ctx.fill();
+    }
+    if(burst>0){
+      const t=1-burst;
+      for(let i=0;i<10;i++){
+        const a=i*.63+turn,d=.3+t*1.4*(.6+(i%3)*.2),h=Math.sin(Math.min(1,t*1.4)*Math.PI)*(.4+(i%4)*.15);
+        const [x,y]=r.project(...place(Math.cos(a)*d*.75,Math.sin(a)*d,h));
+        ctx.fillStyle=(i%2?'#7a6c72':'#a39389')+hex(burst);
+        ctx.beginPath();ctx.ellipse(x,y,scale*.06,scale*.05,i,0,Math.PI*2);ctx.fill();
+      }
+      const [cx,cy]=r.project(spot.x,spot.y,z+.4);
+      const dust=ctx.createRadialGradient(cx,cy,0,cx,cy,scale*(.6+t*1.2));
+      dust.addColorStop(0,'#9b8c84'+hex(burst*.5));dust.addColorStop(1,'#9b8c8400');
+      ctx.fillStyle=dust;ctx.fillRect(cx-scale*2,cy-scale*2,scale*4,scale*4);
+    }
+  }
+
+  caveLight(spot,{kind='ember',seed=0}={}){
+    const time=this.time(),pulse=.75+.25*Math.sin(time*(kind==='ember'?2.6:1.5)+seed);
+    if(kind==='shroom'){this.glowShrooms(spot,{seed,count:6});return;}
+    const kit=this.kit(spot,seed,42);
+    if(kind==='crystal'){
+      const shard=['#e9d9ff','#a98be6','#6a4fb0','#2e2150'];
+      for(let i=0;i<5;i++){
+        const a=i*1.26+seed,d=i?.12:0,h=i?.35+(i%3)*.12:.7;
+        kit.lathe([Math.cos(a)*d,Math.sin(a)*d,0],[Math.cos(a)*d*2.4,Math.sin(a)*d*2.4,h],[[0,.07],[.75,.05],[1,0]],shard,{seg:5});
+      }
+      kit.draw();
+      this.glow(this.place(spot)(0,0,.4),1.1,'#9a78ff',.28*pulse);
+      return;
+    }
+    if(kind==='root'){
+      kit.limb([0,0,0],[.05,.02,.9],.05,.03,wood,{seg:5});
+      kit.lathe([.05,.02,.9],[.05,.02,1.12],[[0,.07],[.5,.09],[1,.05]],['#ffe9b0','#e0b45e','#a77a32','#5c4019'],{seg:8});
+      kit.draw();
+      this.glow(this.place(spot)(.05,.02,1),.9,'#ffc873',.3*pulse);
+      return;
+    }
+    const r=this.game.sceneRenderer,{ctx,scale}=r,z=this.ground(spot);
+    ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+    for(let i=0;i<5;i++){
+      const a=i*1.31+seed*.7+Math.sin(i*3.1)*.4,len=.45+((i*7+seed)%4)*.17;
+      const pts=[];
+      for(let k=0;k<=5;k++){
+        const t=k/5,bend=Math.sin(k*2.3+i*1.7+seed)*.12*t;
+        pts.push(r.project(spot.x+Math.cos(a)*len*t-Math.sin(a)*bend,spot.y+Math.sin(a)*len*t+Math.cos(a)*bend,z+.02));
+      }
+      for(const [color,width] of [['#ff5a28',.05],['#ffd08a',.016]]){
+        ctx.strokeStyle=color+hex((color==='#ff5a28'?.55:.6)*pulse);ctx.lineWidth=Math.max(width*20,scale*width)*(1-i*.08);
+        ctx.beginPath();pts.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+      }
+    }
+    ctx.restore();
+    this.glow([spot.x,spot.y,z+.3],1.3,'#ff5a28',.26*pulse);
   }
 
   rootLift(spot,{lift=0,turn=0}={}){

@@ -9,8 +9,8 @@ const sceneGrades={
   cistern:['#a8e7d235','#0a203d96'],sluiceworks:['#94d4df2e','#14223b9b'],
   ashenwatch:['#d4b58a36','#1e192968'],
   webwood:['#9fd8c41c','#040508c4'],
-  depthRoots:['#9d89bf23','#100d20a6'],depthFungi:['#77d2d448','#07151db8'],
-  depthBones:['#d4b68c26','#16101bb8'],depthGrubs:['#af74bf37','#140b20bb'],
+  depthRoots:['#c49a7a1c','#0a0812c4'],depthFungi:['#77d2d434','#050d12d0'],
+  depthBones:['#e0784a22','#140a0cd2'],depthGrubs:['#ff5a2a2c','#1a0608da'],
   trophyhall:['#efc89236','#1a12228c']
 };
 

@@ -178,3 +178,24 @@ test('Armschlag löst erst nach Warnzeit aus und trifft dasselbe Ziel höchstens
   assert.deepEqual(hits,[[actor,59]]);
   assert.equal(finale.armSweep,null);
 });
+
+test('Die Höhlen der Tiefe lassen Eingang, Schrein, Schätze, Gegner und Ausgänge erreichbar',async()=>{
+  const { caveOpen } = await import('../src/cave.js');
+  for(const [index,area] of areas.entries()){
+    if(!area.depth) continue;
+    const goals=[area.shrine,...area.sites,...area.encounter,...area.treasure.flatMap(t=>[t,{x:t.x+1.29,y:t.y+.98}]),
+      ...routes[index].map(exit=>({x:exit.x-exit.dx*.84,y:exit.y-exit.dy*.84}))];
+    const step=.3,cell=p=>Math.round((p.x+14.5)/step)+','+Math.round((p.y+14.5)/step);
+    const start=[Math.round((area.entry.x+14.5)/step),Math.round((area.entry.y+14.5)/step)];
+    const seen=new Set([start+'']),queue=[start];
+    while(queue.length){
+      const [c,r]=queue.pop();
+      for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const next=[c+dc,r+dr];
+        if(seen.has(next+'') || !caveOpen(area.id,-14.5+next[0]*step,-14.5+next[1]*step)) continue;
+        seen.add(next+'');queue.push(next);
+      }
+    }
+    for(const goal of goals) assert.ok(seen.has(cell(goal)),area.id+' '+goal.x+','+goal.y);
+  }
+});

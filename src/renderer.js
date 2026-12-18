@@ -1,3 +1,4 @@
+import { caveLayouts, caveOpen, caveRocks } from "./cave.js";
 import { drawDepthFoe, isDepthFoe } from "./depth-combat.js";
 import { villageLife } from "./village-life.js";
 import { ShopArt } from "./shop-art.js";
@@ -224,6 +225,27 @@ export class SceneRenderer {
     this.ctx.transform(...matrix);
     this.ctx.drawImage(this.carpet,west,north,east-west,south-north);
     this.ctx.restore();
+  }
+
+  caveScenery(){
+    const {game}=this,area=game.area(),id=area.id,depth=area.depthLevel??0;
+    const worms=game.world.caveWorms;
+    const model=depth===1?'glowShrooms':depth===2?'bonePile':'stalagmite';
+    const decor=[[-5,-4],[1,5],[6,-4],[9,4],[-8,4],[-11.6,3.6],[3.2,-5.4],[12,-1.6],[-6.6,1.8]]
+      .filter(([x,y])=>caveOpen(id,x,y)).map(([x,y],i)=>{
+        const spot={x,y};
+        return {...spot,draw:()=>this.cachedProp(model+i,spot,()=>this.depthArt[model](spot,{seed:i}))};
+      });
+    return [
+      ...caveRocks(id).map(rock=>({...rock,y:rock.y-(rock.pillar?0:rock.row?.6:.35)*(1-rock.front),x:rock.x-(rock.pillar?0:rock.row?.6:.35)*(1-rock.front),
+        rock,shadowRadius:rock.rx*1.1,draw:()=>this.depthArt.caveRock(rock,{...rock,depth})})),
+      ...(worms.area===id?worms.holes??[]:[]).map(hole=>({...hole,shadowRadius:.05,draw:()=>{
+        const crack=worms.cracks.find(c=>c.x===hole.x && c.y===hole.y);
+        this.depthArt.burrowHole(hole,{turn:hole.turn,burst:crack?1-crack.age/1.4:0});
+      }})),
+      ...(caveLayouts[id]?.lights??[]).map(([x,y,kind],i)=>({x,y,shadowRadius:.2,draw:()=>this.depthArt.caveLight({x,y},{kind,seed:i})})),
+      ...decor
+    ];
   }
 
   cachedProp(key,spot,paint){
@@ -704,6 +726,9 @@ export class SceneRenderer {
     for(const guard of patrol) if(this.worldReveal.visibility(guard.x,guard.y)>.16)
       terrain.lampPool(guard.x,guard.y,1.26);
     if(!voided) terrain.lampPool(game.area().shrine.x,game.area().shrine.y,1.12);
+    if(game.area().depth) for(const [x,y,kind] of caveLayouts[game.area().id]?.lights??[])
+      if(this.worldReveal.visibility(x,y)>.1) this.lighting.groundGlow(x,y,world.groundHeight(x,y)+.03,kind==='ember'?2.1:1.7,
+        {ember:'#e2582c',crystal:'#9a78ff',shroom:'#5ad2ea',root:'#ffbf6e'}[kind],kind==='ember'?.34:.26);
     if(fordAge<1.44) this.drawFordBreach(fordAge,quietFord);
     if(world.spiderQueen.actor) this.spiderArt.drawFields(world.spiderQueen);
     for(const foe of shownFoes){
@@ -755,11 +780,7 @@ export class SceneRenderer {
       ...(game.area().venue?this.casinoScenery():[]),
       ...villageLife(this),
       ...(trophyhall?this.trophyHallScenery():[]),
-      ...(game.area().depth?[[-5,-4],[1,5],[6,-4],[9,4],[-8,4]].map(([x,y],i)=>{
-        const spot={x,y};
-        const model=game.area().depthLevel===1?'glowShrooms':game.area().depthLevel===2?'bonePile':'stalagmite';
-        return {...spot,draw:()=>this.cachedProp(model+i,spot,()=>this.depthArt[model](spot))};
-      }):[]),
+      ...(game.area().depth?this.caveScenery():[]),
       ...(game.area().id==='depthGrubs'?[{x:5.2,y:.4,draw:()=>this.cachedProp('grub-nest',{x:5.2,y:.4},()=>this.depthArt.grubNest({x:5.2,y:.4},{turn:0,size:1}))}]:[]),
       ...(game.area().id==='webwood'?this.webScenery():[]),
       ...(ford?[{...fordReflection,draw:()=>this.landscapes.deadLantern(fordReflection)},

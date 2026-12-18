@@ -1,6 +1,7 @@
 import { mapRadius } from "./data.js";
 import { clamp } from "./math.js";
 import { trailCoverage } from "./landscape.js";
+import { caveDepth } from "./cave.js";
 
 const surfacePalettes={
   meadow:[[38,53,43],[85,106,65],[128,108,76],[29,68,70]],
@@ -19,10 +20,10 @@ const surfacePalettes={
   ashenwatch:[[38,38,44],[75,68,61],[115,99,77],[19,43,48]],
   webwood:[[16,17,21],[30,31,35],[48,45,47],[12,24,28]],
   trophyhall:[[42,33,45],[78,60,74],[113,88,91],[36,54,60]],
-  depthRoots:[[27,22,32],[50,41,57],[81,65,84],[23,31,44]],
-  depthFungi:[[19,28,33],[43,65,67],[81,112,110],[20,44,55]],
-  depthBones:[[31,24,29],[59,44,47],[103,81,73],[27,28,41]],
-  depthGrubs:[[30,19,32],[60,37,59],[97,59,86],[23,27,42]]
+  depthRoots:[[34,31,36],[56,52,58],[78,72,76],[23,31,44]],
+  depthFungi:[[28,34,37],[48,58,60],[72,84,84],[20,44,55]],
+  depthBones:[[38,31,29],[62,52,47],[92,78,68],[27,28,41]],
+  depthGrubs:[[40,25,27],[66,40,40],[94,58,52],[23,27,42]]
 };
 const coarseSurface=globalThis.matchMedia?.('(pointer: coarse)');
 const fieldResolution=5;
@@ -85,11 +86,15 @@ export class TerrainSurface {
     const fieldSize=diameter*fieldResolution+1;
     const water=new Float32Array(fieldSize*fieldSize);
     const paths=new Float32Array(fieldSize*fieldSize);
+    const depthArea=this.game.area();
+    const cave=depthArea.depth?new Float32Array(fieldSize*fieldSize):null;
+    const ember=depthArea.depth?(depthArea.depthLevel??0)/3:0;
     for(let j=0;j<fieldSize;j++){
       for(let i=0;i<fieldSize;i++){
         const x=i/fieldResolution-mapRadius,y=j/fieldResolution-mapRadius;
         water[j*fieldSize+i]=this.water(x,y)?1:0;
         paths[j*fieldSize+i]=this.path(x,y);
+        if(cave) cave[j*fieldSize+i]=caveDepth(area,x,y);
       }
     }
     for(let j=0;j<resolution;j++){
@@ -121,6 +126,18 @@ export class TerrainSurface {
           const earth=mix(palette[0][channel],palette[1][channel],moss);
           const track=mix(earth,palette[2][channel],trail*(.74+grains*.26));
           data.data[offset+channel]=mix(track,palette[3][channel],moist)+grit+shore+shimmer-mortar;
+        }
+        if(cave){
+          const inside=sample(cave);
+          const sx=x*1.25+Math.sin(y*1.7)*.3,sy=y*1.25+Math.sin(x*1.3)*.3;
+          const seam=Math.min(Math.abs(sx-Math.round(sx)),Math.abs(sy+Math.floor(sx)*.5-Math.round(sy+Math.floor(sx)*.5)));
+          const slab=seam<.035?-22:seam<.06?-9:(scenicHash(Math.floor(sx),Math.floor(sy+Math.floor(sx)*.5))-.5)*14;
+          const rift=Math.abs(surfaceNoise(x*.7+40,y*.7-12)-.5);
+          const glow=rift<.012+ember*.012?(1-rift/(.012+ember*.012))*(.25+ember*.75):0;
+          const shade=clamp(1+inside*3.6,0,1);
+          data.data[offset]=(data.data[offset]+slab)*shade+glow*190*shade;
+          data.data[offset+1]=(data.data[offset+1]+slab)*shade+glow*62*shade;
+          data.data[offset+2]=(data.data[offset+2]+slab)*shade+glow*24*shade;
         }
         data.data[offset+3]=255;
       }

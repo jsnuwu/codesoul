@@ -26,6 +26,7 @@ Vorschaubilder aller Modelle liegen in [docs/vorschau](vorschau).
   - `holeIntro(ctx, width, height, t, {paintScene})`: komplette Sequenz über t = 0–3.2 s. Bild im Bild mit Text „Loch“ (0–1.15), Tritt und Zoom ins Loch (1.15–1.6), Fall durch den Schacht (1.6–2.9), Staubblitz bei der Landung. `paintScene(ctx, radius)` zeichnet das echte Live-Bild der Umgebung in den Kreis. Ohne den Parameter wird ein gemaltes Ersatzbild genutzt.
   - `caveSky(ctx, width, height, {depth: 0–3})`: Höhlenhintergrund statt Himmel und Auge, mit Stalaktiten, Leuchtpunkten, Tropfen, Staub und Nebel. Farbstimmung je Gebiet: 0 Wurzelstollen, 1 Pilzgrotte, 2 Knochengrube, 3 Madenhort.
   - Props: `stalagmite`, `glowShrooms({spore})`, `bonePile`, `rootLift({lift 0–1})` (Wurzelaufzug).
+  - Höhle: `caveRock(spot, {rx, ry, height, seed, depth, pillar})` Felsbrocken der Höhlenwände, ab Knochengrube mit Glutrissen. `burrowHole(spot, {turn, burst 0–1})` Wurmloch mit Schleimrand, `burst` lässt Steine und Staub herausplatzen. `caveLight(spot, {kind})` mit `ember` (Glutriss), `crystal`, `shroom`, `root` (Laterne). Vorschau: [tiefe-madenhort-hoehle.png](vorschau/tiefe-madenhort-hoehle.png), [tiefe-pilzgrotte-hoehle.png](vorschau/tiefe-pilzgrotte-hoehle.png)
   - Gegner:
     - `digger({burrow 0–1, pose})`: Gräber
     - `sporeling({puff 0–1})`: Pilzling mit Sporenwolke
@@ -54,3 +55,4 @@ Der neue Gebietsaufbau.
 
 - `characters.js` zeichnet Hut und Umhang (`profile.wardrobe`) sowie Beschwörerrobe und -kapuze (`armor.body === 'summonerRobe'`, `armor.head === 'summonerHood'`).
 - `renderer.js` zeichnet `caveSky` statt Himmel und Auge in Gebieten mit `depth: true`.
+- [src/cave.js](../src/cave.js): Grundriss jeder Höhle (`caveLayouts` mit Hallen, Säulen und Lichtern), `caveOpen` für `world.blocked`, `caveRocks` für die Wände, `caveBurrows` für Wurmlöcher und `CaveWorms`, das Würmer aus den Wänden schickt.

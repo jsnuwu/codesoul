@@ -165,7 +165,7 @@ export const landscapes={
   },
   ...Object.fromEntries(['depthRoots','depthFungi','depthBones','depthGrubs'].map((id,i)=>[id,{
     sky:['#1b1721','#110e16','#060509'],haze:'#827090',ink:i===1?'#a4ced5':'#b29aaa',weather:'mist',
-    relief:[[-6,-8.5,4.7,3.6,.65],[4.4,9.3,5.4,3.4,.74]],
+    relief:[],
     landmark:{x:0,y:-16,kind:'well',solid:0},rock:['#211825','#3e3044','#5b465d','#8a6981'],
     trails:[[[-14,0],[-7,.2],[-1,0],[6,.2],[14,0]]]
   }])),
