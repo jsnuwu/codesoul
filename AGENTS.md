@@ -61,8 +61,8 @@ Neue Wünsche nach ihrer Phase einsortieren:
 
 ## Wichtige Orte im Code
 
-- Gebiete, Gegner, Bosse, Preise: `src/data.js` (`areas`, `bossPacing`, `bossRooms`, `shopCatalog`)
-- Welt, Arenen, Interaktionen, offene Bosskämpfe (`openFight`): `src/world.js`
-- Kampf: `src/combat.js`, `src/bestiary.js`, Tiefe: `src/depth-combat.js`
-- Spieltest-Agent: `src/playtest-policy.js`, `src/playtest-runner.js`, `src/playtest-state.js`
+- Gebiete, Gegner, Bosse, Preise: `src/config/data.js` (`areas`, `bossPacing`, `bossRooms`, `shopCatalog`)
+- Welt, Arenen, Interaktionen, offene Bosskämpfe (`openFight`): `src/world/world.js`
+- Kampf: `src/combat/combat.js`, `src/enemies/bestiary.js`, Tiefe: `src/enemies/minions/depth-combat.js`
+- Spieltest-Agent: `src/playtest/playtest-policy.js`, `src/playtest/playtest-runner.js`, `src/playtest/playtest-state.js`
 - Balancing-Ziele: `BALANCING.md`

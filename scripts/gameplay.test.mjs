@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activeArmorSet, actOneBosses, actTwoBosses, areaWeaponCaps, areas, beforeEyeAreas, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/data.js';
-import { blackjackResult, blackjackValue, casinoDeck, rouletteColor } from '../src/casino.js';
-import { EyeFinale } from '../src/eye-finale.js';
-import { playtestNavigation } from '../src/playtest-navigation.js';
-import { playtestWeaponRanking } from '../src/playtest-state.js';
-import { defaultProfile, SaveStore } from '../src/save-store.js';
-import { World } from '../src/world.js';
+import { activeArmorSet, actOneBosses, actTwoBosses, areaWeaponCaps, areas, beforeEyeAreas, bossRooms, forgedWeapon, limitPotionStock, routes, smithUpgradeCap, weaponGrade, weaponSaleValue, weapons } from '../src/config/data.js';
+import { blackjackResult, blackjackValue, casinoDeck, rouletteColor } from '../src/world/casino.js';
+import { EyeFinale } from '../src/enemies/bosses/eye-finale.js';
+import { playtestNavigation } from '../src/playtest/playtest-navigation.js';
+import { playtestWeaponRanking } from '../src/playtest/playtest-state.js';
+import { defaultProfile, SaveStore } from '../src/core/save-store.js';
+import { World } from '../src/world/world.js';
 
 test('Weltwege sind beidseitig und der Start hat genau einen Ausgang',()=>{
   assert.equal(routes[0].length,1);
@@ -180,7 +180,7 @@ test('Armschlag löst erst nach Warnzeit aus und trifft dasselbe Ziel höchstens
 });
 
 test('Die Höhlen der Tiefe lassen Eingang, Schrein, Schätze, Gegner und Ausgänge erreichbar',async()=>{
-  const { caveOpen } = await import('../src/cave.js');
+  const { caveOpen } = await import('../src/world/cave.js');
   for(const [index,area] of areas.entries()){
     if(!area.depth) continue;
     const goals=[area.shrine,...area.sites,...area.encounter,...area.treasure.flatMap(t=>[t,{x:t.x+1.29,y:t.y+.98}]),

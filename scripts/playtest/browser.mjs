@@ -16,7 +16,7 @@ async function serveGame(build) {
   });
   const page=await readFile(new URL('index.html',directory),'utf8');
   const prepared=build?page:await vite.transformIndexHtml('/game.html',
-    page.replace('./src/main.js','/scripts/playtest/observer.mjs'))
+    page.replace('./src/app/main.js','/scripts/playtest/observer.mjs'))
     .then(html=>html.replace(/<script type="module" src="\/@vite\/client"><\/script>/,''));
   const server=createServer(async (request,response)=>{
     const path=new URL(request.url,'http://127.0.0.1').pathname;

@@ -4,8 +4,8 @@ Empfohlen: mittleres Modell, Aufwand normal. Pro Gebietsgruppe ein Commit.
 
 ## Ist-Zustand
 
-- `src/audio.js` erzeugt Musik und Effekte prozedural über WebAudio, mit Kanälen für master, music und effects.
-- Die Musik ist bisher eine einfache Grundstimmung. `src/spatial-audio.js` steuert die Kampfmusik über `arenaFight` bzw. `openFight`.
+- `src/audio/audio.js` erzeugt Musik und Effekte prozedural über WebAudio, mit Kanälen für master, music und effects.
+- Die Musik ist bisher eine einfache Grundstimmung. `src/audio/spatial-audio.js` steuert die Kampfmusik über `arenaFight` bzw. `openFight`.
 
 ## Ziel
 

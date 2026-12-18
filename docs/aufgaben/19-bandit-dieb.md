@@ -20,7 +20,7 @@ Dunkel und düster, eigenes Design. Keine Figur aus einem anderen Spiel eins zu 
 
 **Das Modell ist fertig**, in Blender gebaut und als Sprites gerendert:
 
-- Code: [src/bandit-art.js](../../src/bandit-art.js), Funktion `drawBandit(renderer, spot, {turn, pose, step, vanish, time, size})`
+- Code: [src/enemies/minions/bandit-art.js](../../src/enemies/minions/bandit-art.js), Funktion `drawBandit(renderer, spot, {turn, pose, step, vanish, time, size})`
 - Sprite-Sheet: [assets/bandit-sheet.png](../../assets/bandit-sheet.png), 9 Bilder × 8 Richtungen, je 192 px
 - Blender-Quelle zum Neu-Rendern: [tools/blender/bandit_sprites.py](../../tools/blender/bandit_sprites.py) (`pip install bpy`, dann `python3 tools/blender/bandit_sprites.py -- /tmp/bandit sheet 192` und die Bilder zum Sheet zusammensetzen)
 - Vorschau im Spielmaßstab neben dem Spieler: [bandit.png](../vorschau/bandit.png)
@@ -52,7 +52,7 @@ Nur noch anschließen, nicht neu bauen.
 
 ## Technik
 
-- Gegner in `src/bestiary.js` bzw. eigenes kleines Modul, Spawnlogik ähnlich wie `CaveWorms` in `src/cave.js`.
+- Gegner in `src/enemies/bestiary.js` bzw. eigenes kleines Modul, Spawnlogik ähnlich wie `CaveWorms` in `src/world/cave.js`.
 - Gestohlene Taler im Gegner merken, nicht im Profil. Verlässt der Spieler das Gebiet, sind sie weg. Kein neues Speicherfeld nötig, außer für die Dolch-Beute.
 - Spieltest-Agent: muss einen flüchtenden Banditen verfolgen oder ihn bewusst laufen lassen. Im Bericht festhalten, wie oft Taler gestohlen und zurückgeholt wurden.
 

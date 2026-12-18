@@ -6,7 +6,7 @@ Empfohlen: großes Modell, Aufwand normal. Gehört in Phase B, weil sich Aufbau 
 
 - Start bei (-2, 2). Gegner werden ab 8,5 Feldern aufmerksam, die ersten Käfer stehen nur 5–6 Felder entfernt und greifen sofort an.
 - Vier Kisten mit festem Inhalt (Axt, Fokus, Gewebe-Rüstung, Kapuze), alles in den ersten Minuten.
-- Kisteninhalt ist überall fest in `areas[...].treasure[].loot` (`src/data.js`) eingetragen.
+- Kisteninhalt ist überall fest in `areas[...].treasure[].loot` (`src/config/data.js`) eingetragen.
 
 ## Umsetzen
 

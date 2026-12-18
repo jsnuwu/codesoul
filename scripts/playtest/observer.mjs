@@ -1,5 +1,5 @@
-import { Game } from '../../src/game.js';
-import { readPlaytestState } from '../../src/playtest-state.js';
+import { Game } from '../../src/app/game.js';
+import { readPlaytestState } from '../../src/playtest/playtest-state.js';
 
 let clock = 0;
 let nextFrame = 0;
