@@ -33,10 +33,12 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 5 | B · Aufbau festzurren | [Furtplünderer bricht aus dem Boden, Türen zu](docs/aufgaben/05-furtpluenderer-ueberfall.md) | erledigt (67aa074) |
 | 6 | B · Aufbau festzurren | [Spinnenkönigin im Spinnenhain](docs/aufgaben/06-spinnenkoenigin.md) | erledigt (18b09a9) |
 | 7 | C · Balancing | [Bosszeiten messen und volle Kampagne](docs/aufgaben/07-bossmessung.md) | erledigt (be98f2b) |
-| 8 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/08-pixi-statisch.md) | offen |
-| 9 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/09-schlaganimationen.md) | offen |
-| 10 | D · Optik | [Eigene Auftritte für alle Bosse](docs/aufgaben/10-boss-auftritte.md) | erledigt (d4fed1b) |
-| 11 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/11-pixi-animiert.md) | offen |
+| 8 | B · Aufbau (Nachtrag) | [Madenmutter schläft im Nest, Hälften stoßen sich ab](docs/aufgaben/08-madenmutter-nest.md) | offen |
+| 9 | B · Aufbau (Nachtrag) | [Die Tiefe als echte Höhle mit Steinwänden und Würmern](docs/aufgaben/09-tiefe-hoehle.md) | offen |
+| 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
+| 11 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/11-schlaganimationen.md) | offen |
+| 12 | D · Optik | [Eigene Auftritte für alle Bosse](docs/aufgaben/12-boss-auftritte.md) | erledigt (d4fed1b) |
+| 13 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/13-pixi-animiert.md) | offen |
 
 Neue Wünsche nach ihrer Phase einsortieren:
 - Neue Orte, Bosse und Mechaniken gehören in Phase B, also vor Balancing und Optik.

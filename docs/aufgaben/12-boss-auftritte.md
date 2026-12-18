@@ -1,4 +1,4 @@
-# 10 · Eigene Auftritte für alle Bosse
+# 12 · Eigene Auftritte für alle Bosse
 
 Empfohlen: großes Modell, Aufwand normal. Pro Sitzung 2–3 Bosse, je ein Commit. Baut auf Aufgabe 5 auf, die den Furtplünderer schon so umsetzt.
 
