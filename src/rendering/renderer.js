@@ -780,6 +780,7 @@ export class SceneRenderer {
     const shrine=game.area().shrine;
     const echo=game.profile.echo;
     const scenery=voided?(combat.companion.actor?[combat.companion.actor]:[]):[
+      ...(game.area().campfire?[{...game.area().campfire,draw:()=>this.landscapes.campfire(game.area().campfire)}]:[]),
       ...(game.area().sites||[]).filter(site=>!world.memory&&!site.companion&&!site.finale&&!site.fieldValve&&!site.reflection&&world.siteVisible(site)).map(site=>({...site,
         draw:()=>site.trophy?this.cachedProp('trophy-'+site.trophy,site,()=>this.shopArt.trophyStand(site,{kind:site.trophy,turn:Math.PI/2})):
           site.hole==='fall'?this.depthArt.holeEntrance(site):

@@ -8,7 +8,7 @@ export const defaultProfile = ()=>({
   area:0,points:0,weapon:'blade',potion:'heal',
   unlocked:['blade'],weaponOverflow:[],wardrobe:{hat:null,cape:null},wardrobeOwned:[],extraWeaponSlots:0,respecs:0,armorDye:null,stock:{heal:1,focus:1,mana:0},talents:[],collected:[],cleared:[],
   armorOwned:['starter'],armor:{head:null,body:'starter'},offhand:null,machineRoll:null,
-  runCleared:[],claimedLoot:[],level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
+  runCleared:[],claimedLoot:[],chestLoot:{},level:1,xp:0,checkpoint:null,bossRest:null,reserve:{heal:0,focus:0,mana:0},chartVersion:2,
   echo:null,shortcuts:[],defeatedBosses:[],discoveries:[],charted:{},companion:false,
   companionHp:companionMaxLife,summonLife:{wisp:58,boneHound:90},prints:[],coins:0,bankBalance:0,supplies:supplyStock(),ammoType:null,scratchPrize:null,fortuneHints:[],effectStrength:80,
   delivery:'idle',forgeCores:0,forged:{},weaponLevels:{},materials:Object.fromEntries(Object.keys(materials).map(id=>[id,0])),mana:maxMana,arrows:0,mapNotes:{},pinnedHints:[],
@@ -24,6 +24,18 @@ export const slotNumbers=[1,2,3];
 const slotKey=slot=>slot===1?saveKey:saveKey+'-slot-'+slot;
 const safeInt=(value,fallback,max=1000000)=>Number.isSafeInteger(value)?Math.min(max,Math.max(0,value)):fallback;
 const validList=(value,collection)=>Array.isArray(value)?[...new Set(value.filter(id=>Object.hasOwn(collection,id)))]:[];
+const chestIds=new Set(areas.flatMap(area=>area.treasure.map((chest,index)=>area.id+'-'+(chest.id||index))));
+const loadChestLoot=saved=>{
+  if(!saved || typeof saved!=='object' || Array.isArray(saved)) return {};
+  return Object.fromEntries(Object.entries(saved).flatMap(([id,loot])=>{
+    if(!chestIds.has(id) || !loot || typeof loot!=='object' || Array.isArray(loot)) return [];
+    const items=Object.entries(loot).filter(([item,count])=>
+      Number.isSafeInteger(count) && count>0 &&
+      (['coins','sigil','arrows'].includes(item) ||
+        [weapons,armorItems,potions,materials,combatSupplies].some(collection=>Object.hasOwn(collection,item))));
+    return items.length?[[id,Object.fromEntries(items.map(([item,count])=>[item,safeInt(count,0)]))]]:[];
+  }));
+};
 
 function loadRunTiming(timing,defeatedBosses){
   const start=timing?.start;
@@ -89,6 +101,7 @@ function decodeProfile(stored){
       }));
       const profile=normalizeWeaponLoadout({
         ...defaultProfile(),...saved,
+        chestLoot:loadChestLoot(saved.chestLoot),
         playerName:typeof saved.playerName==='string'?saved.playerName.trim().slice(0,24):'',
         audio:Object.fromEntries(Object.entries(defaultAudio).map(([id,fallback])=>{
           const value=saved.audio?.[id];

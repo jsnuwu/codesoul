@@ -378,32 +378,80 @@ export const depthSurface='ashenwatch';
 export const depthEntrance={id:'meadow-hole',name:'Loch zwischen den Ruinen',x:-6.75,y:-.55,hole:'fall'};
 export const surfaceDepthLift={id:'meadow-lift',name:'Wurzelaufzug zur Tiefe',x:-7.6,y:-3.15,hole:'shortcut',requiresBoss:'grub-mother'};
 export const depthLift={id:'depth-lift',name:'Wurzelaufzug',x:10.55,y:7.3,hole:'up',requiresBoss:'grub-mother'};
+const lootTables={
+  bronze:[
+    {weight:40,loot:{coins:26}},
+    {weight:20,loot:{coins:18,shards:2}},
+    {weight:16,loot:{coins:17,heal:1}},
+    {weight:12,loot:{coins:15,focus:1}},
+    {weight:6,loot:{coins:12,axe:1}},
+    {weight:3,loot:{coins:12,woven:1}},
+    {weight:2,loot:{coins:10,hood:1}},
+    {weight:1,loot:{coins:10,guard:1}}
+  ],
+  silver:[
+    {weight:40,loot:{coins:34}},
+    {weight:20,loot:{coins:24,shards:3}},
+    {weight:16,loot:{coins:22,heal:1}},
+    {weight:10,loot:{coins:20,focus:1}},
+    {weight:7,loot:{coins:18,emberstone:1}},
+    {weight:3,loot:{coins:16,ironbow:1}},
+    {weight:2,loot:{coins:14,helm:1}},
+    {weight:1,loot:{coins:12,guard:1}},
+    {weight:1,loot:{coins:12,rootcoat:1}}
+  ],
+  violet:[
+    {weight:38,loot:{coins:44}},
+    {weight:18,loot:{coins:30,shards:3}},
+    {weight:16,loot:{coins:27,heal:1}},
+    {weight:10,loot:{coins:25,focus:1}},
+    {weight:8,loot:{coins:22,emberstone:2}},
+    {weight:4,loot:{coins:20,starsteel:1}},
+    {weight:2,loot:{coins:18,'greatsword-4':1}},
+    {weight:1,loot:{coins:16,basaltmail:1}},
+    {weight:1,loot:{coins:16,rootcoat:1}},
+    {weight:1,loot:{coins:16,auroraMask:1}},
+    {weight:1,loot:{coins:16,floodshield:1}}
+  ],
+  red:[
+    {weight:35,loot:{coins:52}},
+    {weight:20,loot:{coins:40,shards:4}},
+    {weight:16,loot:{coins:34,heal:1}},
+    {weight:10,loot:{coins:32,focus:1}},
+    {weight:8,loot:{coins:28,coreShard:1}},
+    {weight:5,loot:{coins:25,'greatsword-5':1}},
+    {weight:3,loot:{coins:20,'sword-5':1}},
+    {weight:2,loot:{coins:20,citycoat:1}},
+    {weight:1,loot:{coins:20,helm:1}}
+  ]
+};
+export function rollWeightedLoot(table,random=Math.random){
+  const total=table.reduce((sum,entry)=>sum+entry.weight,0);
+  let roll=Math.min(1-Number.EPSILON,Math.max(0,random()))*total;
+  for(const entry of table){
+    if(roll<entry.weight) return {...entry.loot};
+    roll-=entry.weight;
+  }
+  return {...table.at(-1).loot};
+}
 const depthFoe=(kind,x,y,hp,damage,speed)=>({kind,x,y,hp,damage,speed});
 const depthArea=(id,name,depthLevel,encounter,sites=[])=>({
   id,name,depth:true,depthLevel,underground:true,side:true,
   entry:{x:-12.7,y:0},shrine:{x:-10,y:2.2},sites,
-  treasure:[{id:'pocket',x:-4.6,y:5.8,loot:{coins:65,shards:3,heal:1,emberstone:1}}],
+  treasure:[{id:'pocket',x:-4.6,y:5.8,randomLoot:true}],
   encounter
 });
 export const areas = [
-  {id:'meadow',name:'Mooswiese',sites:[
-    {id:'trail-sign',name:'Weg in die Versunkene Furt',x:7.95,y:.55,
-      text:'Folge den Fackeln nach Osten.'}
-  ],shrine:{x:-.88,y:3.25},treasure:[
-    {x:-4.6,y:1.55,loot:{axe:1,coins:12,shards:2}},
-    {x:-5.05,y:-5.14,loot:{focus:1}},
-    {id:'woven',x:-3.95,y:4.7,loot:{woven:1,sigil:2}},
-    {id:'hood',x:3.85,y:-4.55,loot:{hood:1,sigil:1}}
+  {id:'meadow',name:'Mooswiese',entry:{x:-10.8,y:.8},campfire:{x:-8.5,y:1.1},sites:[],
+    shrine:{x:-10.1,y:2.2},treasure:[
+    {x:-9.1,y:4.55,randomLoot:true},
+    {x:-7.9,y:-5.65,randomLoot:true}
   ],encounter:[
-    {x:1.6,y:-1.6,hp:70,damage:15,speed:1.75,small:true,variant:0},
-    {x:3.85,y:1.65,hp:59,damage:14,speed:1.6,small:true,variant:1},
-    {x:4.6,y:-3.15,hp:55,damage:12,speed:2.05,small:true,variant:2},
-    {x:6.7,y:2.65,hp:54,damage:12,speed:3.05,kind:'stalker'},
-    {x:-7.6,y:-3.3,hp:45,damage:10,speed:2.6,kind:'stalker'},
-    {x:-8.8,y:5.2,hp:65,damage:13,speed:2.75,kind:'stalker'},
-    {x:2.2,y:7.1,hp:58,damage:12,speed:1.65,kind:'spider'},
-    {x:-.7,y:-4.8,hp:28,damage:7,speed:2.42,kind:'mite'},
-    {x:4.7,y:8.1,hp:33,damage:8,speed:2.32,kind:'mite'}
+    {x:-.55,y:1.5,hp:42,damage:9,speed:1.6,small:true,variant:0},
+    {x:4.25,y:1.25,hp:51,damage:11,speed:1.72,small:true,variant:1},
+    {x:4.95,y:.15,hp:49,damage:11,speed:1.78,small:true,variant:2},
+    {x:5.55,y:1.35,hp:30,damage:7,speed:2.18,kind:'mite'},
+    {x:10.05,y:1.35,hp:54,damage:12,speed:2.75,kind:'stalker',role:'ambusher'}
   ]},
   {id:'ford',name:'Versunkene Furt',shrine:{x:-7.1,y:1.55},sites:[
     {id:'ford-waterfall',name:'Spalt am Wasserfall',x:6.92,y:-5.05,relicSite:'water',
@@ -424,11 +472,11 @@ export const areas = [
     {id:'ford-delivery-crate',name:'Maras Warenballen',x:8.72,y:-9.29,delivery:'crate',
       text:'Maras Warenballen.'}
   ],treasure:[
-    {x:4.7,y:3.85,loot:{coins:18,shards:3,focus:1}},
-    {x:-4.6,y:1.55,loot:{heal:1}},
-    {id:'guard',x:-2.2,y:-4.5,loot:{guard:1,sigil:2}},
-    {id:'millblade',x:-3.24,y:7.42,loot:{coins:17,shards:2,sigil:1}},
-    {id:'silver-pike',x:3.40,y:5.38,requiresDiscovery:fordMillSluice.wheel,loot:{coins:21}},
+    {x:4.7,y:3.85,randomLoot:true},
+    {x:-4.6,y:1.55,randomLoot:true},
+    {id:'guard',x:-2.2,y:-4.5,randomLoot:true,loot:{sigil:2}},
+    {id:'millblade',x:-3.24,y:7.42,randomLoot:true,loot:{sigil:1}},
+    {id:'silver-pike',x:3.40,y:5.38,requiresDiscovery:fordMillSluice.wheel,randomLoot:true},
     {id:'waterfall-blade',x:4.35,y:-7.95,requiresDiscovery:'ford-waterfall',requiresBoss:'ford-raider',loot:{waterfallblade:1}}
   ],encounter:[
     {x:2,y:-2,hp:144,damage:25,speed:2.05,splits:true},
@@ -443,7 +491,7 @@ export const areas = [
     {id:'sanctum-dial',name:'Der gebrochene Meridian',x:-1.70,y:-7.02,
       text:'Am Ostufer führt die Treppe in die Herzkammer.'}
   ],treasure:[
-    {id:'helm',x:-3.6,y:-4.2,loot:{helm:1,sigil:2}},
+    {id:'helm',x:-3.6,y:-4.2,randomLoot:true,loot:{sigil:2}},
     {id:'ember',x:-5.5,y:2.35,requiresBoss:'eye-keeper',loot:{ember:1}}
   ],encounter:[
     {x:.7,y:2.8,hp:83,damage:19,speed:2.25,small:true,variant:2},
@@ -464,9 +512,9 @@ export const areas = [
         text:'Der Gang hinter der Wand ist offen.'}
     ],treasure:[
       {id:'reed',x:1.9,y:8.6,requiresBoss:'archive-keeper',loot:{reed:1,reedhood:1}},
-      {id:'vault',x:-7.6,y:5.9,loot:{coins:9,heal:1}},
+      {id:'vault',x:-7.6,y:5.9,randomLoot:true},
       {id:'chalk',x:-5.55,y:-10.45,requiresDiscovery:'archive-names',loot:{namesprint:1,sigil:1}},
-      {id:'silver-scythe',x:-5.55,y:7.3,loot:{coins:22,emberstone:2}}
+      {id:'silver-scythe',x:-5.55,y:7.3,randomLoot:true}
     ],encounter:[
       {x:4.7,y:-4.55,hp:77,damage:14,speed:2.4,kind:'wisp'},
       {x:-4.9,y:-.88,hp:84,damage:17,speed:2.88,kind:'stalker'},
@@ -490,11 +538,11 @@ export const areas = [
       {id:'gorge-overlook',name:'Die Windorgel',x:-6.30,y:-7.67,
         text:'Gegenüber führt ein Pfad zur Furt.'}
     ],treasure:[
-      {id:'bank',x:-8.1,y:8.1,loot:{heal:1,sigil:1}},
+      {id:'bank',x:-8.1,y:8.1,randomLoot:true,loot:{sigil:1}},
       {id:'mistblade',x:-.22,y:6.41,requiresDiscovery:mistBridge.discovery,loot:{mistblade:1}},
-      {id:'cliffmail',x:-8.05,y:-7.9,loot:{basaltmail:1,sigil:1}},
+      {id:'cliffmail',x:-8.05,y:-7.9,randomLoot:true,loot:{sigil:1}},
       {id:'fogknot',x:-8.82,y:-10.40,loot:{fogknot:1}},
-      {id:'silver-sword',x:-7.1,y:-8.0,loot:{coins:24,shards:3}}
+      {id:'silver-sword',x:-7.1,y:-8.0,randomLoot:true}
     ],encounter:[
       {x:9.6,y:5.2,hp:864,damage:47,speed:2.47,kind:'reaper',boss:true,bossId:'reaper',sideBoss:true,
         name:'Der Tod',requiresDiscovery:reaperGrave},
@@ -516,8 +564,8 @@ export const areas = [
       {id:'aurora-cairn',name:'Steine über dem Eis',x:-.90,y:-8.35,
         text:'Ausblick auf den Damm und die Insel.'}
     ],treasure:[
-      {id:'island',x:8.3,y:-8.9,loot:{auroraMask:1,sigil:1}},
-      {id:'observatory',x:-2.7,y:4.3,loot:{coins:9,heal:1}},
+      {id:'island',x:8.3,y:-8.9,randomLoot:true,loot:{sigil:1}},
+      {id:'observatory',x:-2.7,y:4.3,randomLoot:true},
       {id:'icehoard',x:-4.05,y:1.35,requiresBoss:'frostwing',loot:{coins:35,coreShard:1,frostscale:1,sigil:2}}
     ],encounter:[
       {x:-4.8,y:4.8,hp:78,damage:16,speed:2.12,kind:'wisp'},
@@ -534,8 +582,8 @@ export const areas = [
       {id:'roots-cache',name:'Verlassene Werkbank',x:2.55,y:7.85,
         text:'Bei der Werkbank liegt eine Rüstung.'}
     ],treasure:[
-      {id:'watch',x:.4,y:6.42,loot:{rootcoat:1,sigil:1}},
-      {id:'cistern',x:-7.65,y:.85,loot:{coins:9,heal:1}},
+      {id:'watch',x:.4,y:6.42,randomLoot:true,loot:{sigil:1}},
+      {id:'cistern',x:-7.65,y:.85,randomLoot:true},
       {id:'root-keeper',x:1.1,y:10.3,requiresBoss:'root-watcher',loot:{coins:32,emberstone:2,rootvisor:1,sigil:2}},
       {id:'print',x:-6.22,y:3.45,loot:{rootprint:1}}
     ],encounter:[
@@ -579,7 +627,7 @@ export const areas = [
     ],treasure:[
       {id:'foundry',x:-1.2,y:-2.2,requiresBoss:'founder',loot:{coins:30,starsteel:1,forgemask:1,sigil:2}},
       {id:'emberband',x:-1.2,y:3.85,requiresBoss:'founder',loot:{emberband:1}},
-      {id:'pit',x:-2.0,y:6.1,loot:{coins:16}},
+      {id:'pit',x:-2.0,y:6.1,randomLoot:true},
       {id:'shift-print',x:-6.05,y:-6.83,loot:{foundryprint:1}},
       {id:'coolant',x:-7.05,y:7.92,requiresDiscovery:'slag-coolant',loot:{valveprint:1,coins:14}},
       {id:'echo-thorn',x:-6.75,y:8.88,requiresDiscovery:'slag-coolant',loot:{echothorn:1}}
@@ -606,7 +654,7 @@ export const areas = [
       {id:drainValve,name:'Schleusenrad ▼',x:-3.18,y:-6.78,sluiceValve:'▼',
         text:'Ablauf offen. Der Wartungsgang ist frei.'}
     ],treasure:[
-      {id:'floodshield',x:2.46,y:-4.7,loot:{floodshield:1,coins:18}}
+      {id:'floodshield',x:2.46,y:-4.7,randomLoot:true}
     ],encounter:[]},
   {id:'sluiceworks',name:'Alter Schleusengang',optional:true,underground:true,entry:{x:0,y:8.65},
     shrine:{x:-2.9,y:8.05},sites:[
@@ -635,8 +683,8 @@ export const areas = [
     shrine:{x:1.6,y:-11.2},sites:[
       {id:'webwood-note',name:'Zerrissener Zettel',x:-1.3,y:-10.4,text:'Schau nach oben, bevor du stehen bleibst.'}
     ],treasure:[
-      {id:'cocoon-cache',x:-6.4,y:6.2,loot:{coins:16,heal:1}},
-      {id:'lair-hoard',x:5.4,y:8.1,loot:{sigil:1,coins:22,focus:1}}
+      {id:'cocoon-cache',x:-6.4,y:6.2,randomLoot:true},
+      {id:'lair-hoard',x:5.4,y:8.1,randomLoot:true,loot:{sigil:1}}
     ],encounter:[
       {x:-2.6,y:-4.6,hp:72,damage:15,speed:1.9,kind:'spider',creepy:true},
       {x:3.4,y:1.2,hp:76,damage:16,speed:1.9,kind:'spider',creepy:true},
@@ -648,8 +696,8 @@ export const areas = [
     ]},
   {id:depthSurface,name:'Aschenwacht',optional:true,side:true,entry:{x:0,y:12.45},
     shrine:{x:-2.7,y:10.1},sites:[depthEntrance,surfaceDepthLift],treasure:[
-      {id:'market-cache',x:-8.5,y:-1.6,loot:{coins:21,heal:1,shards:3}},
-      {id:'chapel-cache',x:7.6,y:-9.75,loot:{sigil:1,coins:34}}
+      {id:'market-cache',x:-8.5,y:-1.6,randomLoot:true},
+      {id:'chapel-cache',x:7.6,y:-9.75,randomLoot:true,loot:{sigil:1}}
     ],encounter:[
       {x:1.55,y:7.6,hp:79,damage:16,speed:2.1,kind:'skeleton'},
       {x:-3.2,y:4.7,hp:98,damage:18,speed:1.75,kind:'shieldGuard',group:'market'},
@@ -683,6 +731,13 @@ export const areas = [
         'den Glockengießer','die Seeschlange','Reifschwinge','den Tod','den Hüter des Auges','die Madenmutter','die Spinnenkönigin'][i]+'.'
     })),treasure:[],encounter:[]}
 ];
+const lootTableByArea={
+  meadow:'bronze',ford:'bronze',sanctum:'silver',archive:'silver',gorge:'violet',aurora:'violet',
+  roots:'silver',kessel:'silver',slag:'violet',heart:'red',cistern:'violet',sluiceworks:'violet',
+  casino:'silver',webwood:'red',ashenwatch:'violet',depthRoots:'violet',depthFungi:'violet',
+  depthBones:'violet',depthGrubs:'violet',trophyhall:'red'
+};
+for(const area of areas) area.lootTable=lootTables[lootTableByArea[area.id]];
 
 export const bossIndex=Object.fromEntries([
   ...areas.flatMap((area,index)=>area.encounter.filter(foe=>foe.bossId).map(foe=>[foe.bossId,{foe,index}])),
@@ -697,7 +752,7 @@ export const difficulties={
 export const difficultyOf=profile=>difficulties[profile?.difficulty]??difficulties.normal;
 
 export const bossPacing={
-  'ford-raider':{life:1.3,posture:260},
+  'ford-raider':{life:1.42,posture:260},
   'archive-keeper':{life:1.24,posture:280},
   'root-watcher':{life:1.3,posture:305,damage:.84,attackGuard:.63},
   founder:{life:1.45,posture:350,attackGuard:.43},

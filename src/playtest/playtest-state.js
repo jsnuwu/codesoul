@@ -52,7 +52,7 @@ const playtestSurveyCatalog=[
   ...playtestSecrets.map(entry=>({id:entry.id,name:entry.name,area:areas.find(area=>area.id===entry.area).name,
     clue:entry.clue,kind:'secret'})),
   ...areas.flatMap(area=>(area.treasure??[]).map((chest,i)=>({
-    id:area.id+'-'+(chest.id||i),name:Object.keys(chest.loot).map(lootItemName).join(' · '),area:area.name,kind:'chest'
+    id:area.id+'-'+(chest.id||i),name:chest.randomLoot?'Zufallsbeute':Object.keys(chest.loot??{}).map(lootItemName).join(' · '),area:area.name,kind:'chest'
   })))
 ];
 

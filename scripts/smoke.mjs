@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { openBrowser } from './playtest/browser.mjs';
+import { areas } from '../src/config/data.js';
 
 const { values } = parseArgs({ options: {
   chromium: { type: 'string', default: process.env.CHROMIUM_BIN ?? 'chromium' },
@@ -10,6 +11,13 @@ const { values } = parseArgs({ options: {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const browser = await openBrowser({ width: Number(values.width), height: Number(values.height), binary: values.chromium, noSandbox: values['no-sandbox'], build: true, forceSoftwareWebGL: true });
 const problems = [];
+const meadow=areas.find(area=>area.id==='meadow');
+if(!meadow || !meadow.entry || !meadow.campfire || meadow.treasure.length!==2 ||
+   meadow.treasure.some(chest=>!chest.randomLoot) ||
+   meadow.encounter.some(foe=>Math.hypot(foe.x-meadow.entry.x,foe.y-meadow.entry.y)<8.5))
+  problems.push('Der Start der Mooswiese ist nicht sicher oder hat nicht zwei Zufallstruhen.');
+if(areas.some(area=>!Array.isArray(area.lootTable)||!area.lootTable.length))
+  problems.push('Mindestens ein Gebiet hat keine Beutetabelle.');
 try {
   for (const slot of [1, 2]) {
     const page = await browser.page({ search: '?renderer=webgl', disableWebGL: slot === 2 });
@@ -28,6 +36,8 @@ try {
             : !gpu && canvas.width > 1;
         }, slot);
         if (!ready) continue;
+        if(await page.evaluate(()=>document.querySelector('#areaName')?.textContent)!=='Mooswiese')
+          problems.push('Ein neuer Lauf startet nicht auf der Mooswiese.');
         const screenshot = await page.screenshot();
         rendered = await page.evaluate(async png => {
           const image = new Image();

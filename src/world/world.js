@@ -1,6 +1,6 @@
 import { PondDuck } from "../characters/duck.js";
 import { CaveWorms, caveOpen } from "./cave.js";
-import { difficultyOf, trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, fordAmbushTiming, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave } from "../config/data.js";
+import { difficultyOf, trophyHallBounds, combatSupplies, depthLift, depthEntrance, depthSurface, surfaceDepthLift, undergroundRegions, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, bossHints, servicePrices, bossPacing, areaWeaponCaps, bossMaterials, endgameUnlocked, materials, upgradePrices, smithUpgradeCap, smithWeaponCap, smithTierOffers, weaponGrade, weaponCapacity, weaponSaleValue, weaponDismantleValue, casinoHall, serpentIslands, areas, weapons, armorItems, keepsakes, potions, potionLimit, limitPotionStock, talismans, armorMachine, shopCatalog, lootItemName, mapLimit, routes, mistBridge, fordAmbushTiming, courierCaptain, forgeCost, forgePaths, bossIndex, bossWeaponLoot, endings, hollowWall, hotPassage, wagonRoute, returnLamps, drainValve, sluiceLanes, bossRooms, arenaGateHalf, actOneBosses, actTwoBosses, actTwoRequired, actTwoWins, fordMillSluice, reaperGrave, rollWeightedLoot } from "../config/data.js";
 import { clamp, distance, facing } from "../core/math.js";
 import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius, landscapes, reliefHeight, trailCoverage } from "./landscape.js";
 import { chartSize, surveyTerrain } from "./cartography.js";
@@ -1149,8 +1149,10 @@ export class World {
     }
     world.chests=game.area().treasure.map((entry,index)=>{
       const id=game.area().id+'-'+(entry.id||index);
-      return {...entry,id,z:world.groundHeight(entry.x+.52,entry.y+.37),
-        state:game.profile.collected.includes(id)?'empty':'closed'};
+      const rolledLoot=game.profile.chestLoot[id];
+      return {...entry,id,loot:rolledLoot??entry.loot,lootTable:entry.randomLoot?game.area().lootTable:null,
+        z:world.groundHeight(entry.x+.52,entry.y+.37),
+        state:game.profile.collected.includes(id)?'empty':rolledLoot?'open':'closed'};
     });
     const encounter=game.area().encounter;
     const cleared=game.profile.runCleared.includes(game.area().id);
@@ -1501,6 +1503,11 @@ export class World {
     }
     if(chest.state==='closed'){
       chest.state='open';
+      if(chest.randomLoot){
+        chest.loot={...chest.loot,...rollWeightedLoot(chest.lootTable)};
+        game.profile.chestLoot[chest.id]=chest.loot;
+        game.saveProfile();
+      }
       ui.notify('Kiste geöffnet');
       return;
     }
@@ -1513,6 +1520,7 @@ export class World {
         :this.grantItem(id,count));
     chest.state='empty';
     game.profile.collected.push(chest.id);
+    delete game.profile.chestLoot[chest.id];
     if(freshReward) game.profile.claimedLoot.push(chest.id);
     if(collectedNow.length){
       game.audio.play('loot');
