@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="./styles/game.css">
 <canvas id="gameCanvas" aria-label="Kampfarena aus schräger Draufsicht"></canvas>
 <header class="hud">
-  <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span></div>
+  <div class="meta"><strong id="areaName"></strong><span id="areaProgress"></span><span id="adminBadge" class="admin-badge" hidden>ADMIN</span></div>
   <div class="meta"><strong id="playerLevel"></strong><span id="playerXpText"></span></div>
   <progress id="playerXp" max="60" aria-label="Erfahrung"></progress>
   <div class="meter-head"><span>Leben</span><span id="lifeText"></span></div>
@@ -95,6 +95,7 @@
   <button type="button" class="start-controls">Steuerung</button>
   <button type="button" class="start-saves">Spielstände</button>
   <button type="button" class="start-playtest">Spielagent</button>
+  <button type="button" class="start-admin">Admin</button>
   <small class="start-hint">↑ ↓ wählen · Enter bestätigen</small>
 </section></div>
 <script type="module" src="./src/main.js"></script>

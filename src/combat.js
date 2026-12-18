@@ -490,6 +490,10 @@ export class Combat {
   hurt(actor, damage, color, direction, attackName, postureBonus=1, sound=true, impact=null) {
     const game = this.game;
     const combat = this;
+    if(actor===game.player && game.adminGod){
+      actor.hp=game.maxLife();
+      return;
+    }
     if(actor!==game.player && !game.world.sameCombatSpace(actor)) return;
     if(game.world.arrivalFocus() || game.world.pendingBossArrival(actor)) return;
     if(actor.kind==='spiderQueen'){
@@ -849,6 +853,13 @@ export class Combat {
     const game = this.game;
     const world = game.world;
     if(foe.emerging || !world.sameCombatSpace(foe)) return;
+    if(game.adminPassive){
+      foe.alert=false;
+      foe.windup=0;
+      foe.lunge=0;
+      foe.attackTarget=null;
+      return;
+    }
     if(foe.kind==='spiderQueen') return world.spiderQueen.updateActor(foe,dt);
     if(foe.queenBrood) return world.spiderQueen.updateBrood(foe,dt);
     if(foe.ambush===true){
@@ -1382,10 +1393,10 @@ export class Combat {
     }else{
       for(const foe of game.foes) combat.updateFoe(foe,dt);
       combat.updateProjectiles(dt);
-      world.spiderQueen.updateFields(dt);
+      if(!game.adminPassive) world.spiderQueen.updateFields(dt);
       combat.updateRelics(dt);
-      if(game.player.hp>0) combat.eyeEncounter.update(dt);
-      combat.eyeFinale.update(dt);
+      if(game.player.hp>0 && !game.adminPassive) combat.eyeEncounter.update(dt);
+      if(!game.adminPassive) combat.eyeFinale.update(dt);
       if(game.player.hp>0){combat.companion.update(dt);combat.companion.updateSummons(dt);}
     }
     combat.manaDelay=Math.max(0,combat.manaDelay-dt);
