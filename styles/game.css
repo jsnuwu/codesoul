@@ -10,6 +10,8 @@ kbd{display:inline-grid;place-items:center;min-width:1.55em;padding:.1em .32em;b
 .hud,.boss,.loadout,.controls,#notice,#interact{position:absolute}
 .hud,.boss,.loadout,#notice,#interact{pointer-events:none}
 .hud{top:24px;left:26px;width:min(224px,46vw);padding:3px 14px 12px 0;background:linear-gradient(90deg,#090e12ab,transparent)}
+.admin-badge{display:inline-block;margin-left:8px;padding:2px 5px;border:1px solid #d5ab61;border-radius:3px;color:#ffe1a0;font:700 9px/1.2 "JetBrains Mono Variable",monospace;letter-spacing:.08em}
+#adminBadge[hidden]{display:none}
 .hud h1{font:500 clamp(20px,3vw,31px)/1 Georgia,serif;letter-spacing:.045em;margin:0 0 11px}
 .meta,.meter-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
 .meta strong{color:var(--gold);font:600 13px/1.2 system-ui}
@@ -493,6 +495,8 @@ body[data-touch] #menuContent button,body[data-touch] #closeMenu{min-height:44px
 @media(prefers-reduced-motion:reduce){.encounter-title[data-kind],.encounter-title::after{animation:none}}
 .start-playtest{display:block;margin:10px auto 0;min-height:44px;padding:8px 17px;border:1px solid #79988b;background:#223834;color:#e5f5e5}
 .start-playtest:hover{background:#344f48}
+.start-admin{display:block;margin:7px auto 0;min-height:38px;padding:6px 14px;border:1px solid #ffffff20;background:#111b1d;color:#9eaaa5;font-size:12px}
+.start-admin:hover{color:#e2d4b8;border-color:#c5a36d66}
 #menuContent.playtest-panel{grid-template-columns:minmax(0,1fr)}
 .playtest-frame{display:block;width:100%;max-width:100%;aspect-ratio:16/10;border:1px solid #637a6d;background:#10191c;pointer-events:none}
 .playtest-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
@@ -637,22 +641,25 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 #result[data-main] p:empty{display:none}
 #result[data-main] .start-saves{display:none}
 #result:not([data-main]) .start-audio,#result:not([data-main]) .start-graphics,#result:not([data-main]) .start-controls{display:none}
-#result[data-main] .primary,#result[data-main] .start-audio,#result[data-main] .start-graphics,#result[data-main] .start-controls,#result[data-main] .start-playtest{
+#result:not([data-main]) .start-admin{display:none}
+#result[data-main] .primary,#result[data-main] .start-audio,#result[data-main] .start-graphics,#result[data-main] .start-controls,#result[data-main] .start-playtest,#result[data-main] .start-admin{
   position:relative;display:flex;align-items:center;width:100%;max-width:380px;margin:0;min-height:50px;padding:0 0 0 22px;border:0;border-radius:0;
   background:none;color:#cfd8d2;font:600 19px/1 system-ui,sans-serif;letter-spacing:.01em;text-align:left;cursor:pointer;
   transition:color .18s,padding-left .22s cubic-bezier(.2,.7,.2,1)}
 #result[data-main] .primary::before,#result[data-main] .start-audio::before,#result[data-main] .start-graphics::before,
-#result[data-main] .start-controls::before,#result[data-main] .start-playtest::before{
+#result[data-main] .start-controls::before,#result[data-main] .start-playtest::before,#result[data-main] .start-admin::before{
   content:'';position:absolute;left:0;top:50%;width:8px;height:1px;background:#587066;transition:width .22s cubic-bezier(.2,.7,.2,1),background .18s}
-#result[data-main] :is(.primary,.start-audio,.start-graphics,.start-controls,.start-playtest):is(:hover,:focus-visible){
+#result[data-main] :is(.primary,.start-audio,.start-graphics,.start-controls,.start-playtest,.start-admin):is(:hover,:focus-visible){
   color:#fff3d6;padding-left:34px;outline:0;background:linear-gradient(90deg,#dcc18c14,#0000 70%)}
-#result[data-main] :is(.primary,.start-audio,.start-graphics,.start-controls,.start-playtest):is(:hover,:focus-visible)::before{width:22px;background:var(--gold)}
+#result[data-main] :is(.primary,.start-audio,.start-graphics,.start-controls,.start-playtest,.start-admin):is(:hover,:focus-visible)::before{width:22px;background:var(--gold)}
 #result[data-main] .primary{margin-top:34px;min-height:62px;color:var(--gold);font-size:28px;font-weight:750;letter-spacing:-.01em}
 #result[data-main] .primary::after{content:'→';margin-left:12px;font-size:20px;opacity:0;translate:-6px 0;transition:opacity .18s,translate .22s}
 #result[data-main] .primary:is(:hover,:focus-visible)::after{opacity:1;translate:0 0}
 #result[data-main] .start-summary{display:block;margin:-4px 0 18px 22px;color:#8a9a94;font:500 12px/1.4 "JetBrains Mono Variable",monospace}
 #result[data-main] .start-summary:empty{display:none}
 #result[data-main] .start-playtest{margin-top:16px;border-top:1px solid #ffffff12;min-height:52px;font-size:14px;color:#8fd3bd;letter-spacing:.06em;text-transform:uppercase}
+#result[data-main] .start-admin{display:flex;width:auto;min-height:38px;margin:7px 0 0;padding-left:22px;border:0;background:none;color:#89958f;font:500 12px/1 system-ui,sans-serif}
+#result[data-main] .start-admin:hover{color:#e2d4b8}
 #result[data-main] .start-hint{display:block;margin:26px 0 0 22px;color:#5e6f69;font:500 11px/1 "JetBrains Mono Variable",monospace;letter-spacing:.08em}
 @media(pointer:coarse){#result[data-main] .start-hint{display:none}}
 @media(max-width:680px){

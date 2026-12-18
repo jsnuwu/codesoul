@@ -1,10 +1,11 @@
 import { activeBarBuff } from "./casino.js";
 import { paintItemImage } from "./item-art.js";
-import { drawAreaMap } from "./cartography.js";
+import { chartSize, drawAreaMap } from "./cartography.js";
 import { keyActions } from "./controls.js";
 import { slotNumbers } from "./save-store.js";
 import { PlaytestPanel } from './playtest-archive.js';
 import { difficulties, difficultyOf, combatSupplies, wardrobeItems, armorDyes, respecPrice, slotPrices, smithServices, servicePrices, materials, weaponCapacity, weaponFamily, weaponDamage, weaponGrade, upgradePrices, smithUpgradeCap, armorSets, activeArmorSet, limitPotionStock, potionLimit, areas, abilitySpecs, weapons, weaponTiers, armorMachine, armorItems, armorSlots, keepsakes, lootItemName, potions, talismans, talents, forgeCost, forgePaths, forgedWeapon, bossIndex, shopCatalog, weaponTechniques } from "./data.js";
+import { adminUnlockStorageKey, verifyAdminPassword } from "./admin.js";
 
 const machineItemName=id=>id==='coins'?'10 Taler':lootItemName(id);
 
@@ -87,12 +88,16 @@ export class GameInterface {
     this.forgeItem=null;
     this.armorAngle=30;
     this.hintUntil = 0;
+    this.adminArea=game.profile.area;
+    this.adminBoss=Object.keys(bossIndex)[0];
+    this.adminBadge=document.querySelector('#adminBadge');
   }
 
   refreshStatus() {
     const game = this.game;
     const ui = this;
     ui.updateRunTimer();
+    ui.adminBadge.hidden=!game.adminMode;
     ui.life.max=game.maxLife();
     ui.energy.max=game.maxEnergy();
     ui.mana.max=game.maxMana();
@@ -1336,7 +1341,10 @@ export class GameInterface {
     this.drawGraphicsSettings();
     if(!game.world.memory){
       this.menuButton('Tastenbelegung','Tastatur anpassen und Controller-Belegung ansehen',()=>this.showMenu('bindings'));
-      this.menuButton('Spielstände','Spielstand wechseln oder neues Spiel beginnen',()=>this.showMenu('saves'));
+      if(game.adminMode){
+        this.menuButton('Admin-Werkzeuge','Gebiete, Bosse und Spielansicht steuern',()=>this.showMenu('admin'));
+        this.menuButton('Admin verlassen','Zum normalen Spielstand zurückkehren',()=>game.leaveAdminMode());
+      }else this.menuButton('Spielstände','Spielstand wechseln oder neues Spiel beginnen',()=>this.showMenu('saves'));
     }
     if(game.world.memory) this.menuButton('Erinnerung verlassen','Zum Rastschrein zurückkehren',()=>game.world.leaveMemory());
   }
@@ -1397,6 +1405,7 @@ export class GameInterface {
       this.emptyMessage(this.menuContent,keyActions[input.capture][1]+' · '+input.label(input.capture,'keyboard'));
       return;
     }
+
     this.emptyMessage(this.menuContent,'Controller · Linker Stick bewegt. A wählt im Menü, B geht zurück. View öffnet das Spielmenü.');
     this.emptyMessage(this.menuContent,'Im Kampf: X Angriff, A Rolle, Y Interagieren, B Heilmittel, LB Steinhaut, RB Runenstoß, RT halten für Glutriss.');
     const list=document.createElement('div');
@@ -1413,6 +1422,128 @@ export class GameInterface {
     this.menuButton('Standardbelegung wiederherstellen','Tastatur',()=>{
       input.resetBindings();
       this.showMenu('bindings');
+    });
+  }
+
+  drawAdminTools(){
+    const {game}=this;
+    const toggle=(label,enabled,run)=>{
+      const button=this.menuButton(label,enabled?'An':'Aus',run);
+      button.setAttribute('aria-pressed',String(enabled));
+    };
+    toggle('Gott-Modus',game.adminGod,()=>{
+      game.adminGod=!game.adminGod;
+      this.showMenu('admin');
+    });
+    toggle('Gegner passiv',game.adminPassive,()=>{
+      game.setAdminPassive(!game.adminPassive);
+      this.showMenu('admin');
+    });
+
+    const timeLabel=document.createElement('label');
+    timeLabel.className='map-select';
+    timeLabel.textContent='Zeitlupe';
+    const timeSelect=document.createElement('select');
+    for(const [value,label] of [['1','Normal'],['0.5','×0,5'],['0.25','×0,25']])
+      timeSelect.append(new Option(label,value));
+    timeSelect.value=String(game.adminTimeScale);
+    timeSelect.onchange=()=>{game.adminTimeScale=Number(timeSelect.value);};
+    timeLabel.append(timeSelect);
+    this.menuContent.append(timeLabel);
+
+    const zoomLabel=document.createElement('label');
+    zoomLabel.className='map-select';
+    zoomLabel.textContent='Kamera-Zoom';
+    const zoom=document.createElement('input');
+    zoom.type='range';
+    zoom.min='.66';
+    zoom.max='3.8';
+    zoom.step='.05';
+    zoom.value=String(game.sceneRenderer.targetZoom);
+    const zoomValue=document.createElement('output');
+    zoomValue.textContent=Number(zoom.value).toFixed(2)+'×';
+    zoom.oninput=()=>{
+      game.sceneRenderer.targetZoom=Number(zoom.value);
+      zoomValue.textContent=Number(zoom.value).toFixed(2)+'×';
+    };
+    zoomLabel.append(zoom,zoomValue);
+    this.menuContent.append(zoomLabel);
+
+    const difficultyLabel=document.createElement('label');
+    difficultyLabel.className='map-select';
+    difficultyLabel.textContent='Schwierigkeit';
+    const difficulty=document.createElement('select');
+    for(const [id,level] of Object.entries(difficulties)) difficulty.append(new Option(level.name,id));
+    difficulty.value=game.profile.difficulty;
+    difficulty.onchange=()=>{
+      game.profile.difficulty=difficulty.value;
+      game.world.visited.delete(game.area().id);
+      game.world.enterArea(game.profile.area,{...game.player},game.aim);
+      game.saveProfile();
+      this.showMenu('admin');
+    };
+    difficultyLabel.append(difficulty);
+    this.menuContent.append(difficultyLabel);
+
+    const areaLabel=document.createElement('label');
+    areaLabel.className='map-select';
+    areaLabel.textContent='Gebiet';
+    const areaSelect=document.createElement('select');
+    for(const [index,area] of areas.entries()) areaSelect.append(new Option(area.name,String(index)));
+    this.adminArea=String(this.adminArea);
+    areaSelect.value=this.adminArea;
+    const locationLabel=document.createElement('label');
+    locationLabel.className='map-select';
+    locationLabel.textContent='Ankunft';
+    const locationSelect=document.createElement('select');
+    for(const [id,label] of [['entry','Eingang'],['shrine','Schrein'],['boss','Boss']])
+      locationSelect.append(new Option(label,id));
+    const refreshBossOption=()=>{
+      const available=Object.values(bossIndex).some(entry=>entry.index===Number(areaSelect.value));
+      locationSelect.querySelector('option[value="boss"]').disabled=!available;
+      if(locationSelect.value==='boss'&&!available) locationSelect.value='entry';
+    };
+    areaSelect.onchange=()=>{
+      this.adminArea=areaSelect.value;
+      refreshBossOption();
+    };
+    refreshBossOption();
+    areaLabel.append(areaSelect);
+    locationLabel.append(locationSelect);
+    this.menuContent.append(areaLabel,locationLabel);
+    this.menuButton('Dorthin reisen','Alle Gebiete sind erreichbar',()=>{
+      game.adminTeleport(Number(areaSelect.value),locationSelect.value);
+    });
+
+    const bossLabel=document.createElement('label');
+    bossLabel.className='map-select';
+    bossLabel.textContent='Boss';
+    const bossSelect=document.createElement('select');
+    for(const [id,{foe,index}] of Object.entries(bossIndex))
+      bossSelect.append(new Option(foe.name+' · '+areas[index].name,id));
+    if(!Object.hasOwn(bossIndex,this.adminBoss)) this.adminBoss=Object.keys(bossIndex)[0];
+    bossSelect.value=this.adminBoss;
+    bossSelect.onchange=()=>{this.adminBoss=bossSelect.value;};
+    bossLabel.append(bossSelect);
+    this.menuContent.append(bossLabel);
+    this.menuButton('Boss wiederbeleben','Zum Boss reisen und den Kampf neu starten',()=>{
+      game.adminSetBoss(bossSelect.value,false,true);
+    });
+    this.menuButton('Boss als besiegt markieren','Boss im Gebiet entfernen',()=>{
+      game.adminSetBoss(bossSelect.value,true);
+    });
+
+    this.menuButton('Gegner im Gebiet entfernen','Alle Gegner sofort ausblenden',()=>game.adminClearFoes());
+    this.menuButton('Gegner neu spawnen','Gegner und Bosse des Gebiets erneut laden',()=>{
+      game.adminRespawnFoes();
+      this.showMenu('admin');
+    });
+    this.menuButton('Karte vollständig aufdecken','Alle Kartenbereiche dauerhaft im Admin-Spielstand zeigen',()=>{
+      const cells=Array.from({length:chartSize**2},(_,index)=>index);
+      game.profile.charted=Object.fromEntries(areas.map(area=>[area.id,[...cells]]));
+      game.world.chartDirty=false;
+      game.saveProfile();
+      game.ui.notify('Alle Karten aufgedeckt');
     });
   }
 
@@ -1512,12 +1643,12 @@ export class GameInterface {
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',service:'Dienste',bank:'Bank',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
-      playtest:'Spielagent',homecoming:'Rückkehr',audio:'Audio',graphics:'Grafik'}[type];
+      playtest:'Spielagent',homecoming:'Rückkehr',audio:'Audio',graphics:'Grafik',admin:'Admin-Werkzeuge'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',casino:'casino-menu',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',service:'merchant-menu',bank:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
-      playtest:'playtest-panel',homecoming:'homecoming-panel',audio:'pause-settings',graphics:'pause-settings'}[type];
+      playtest:'playtest-panel',homecoming:'homecoming-panel',audio:'pause-settings',graphics:'pause-settings',admin:'pause-settings'}[type];
     ui.menuContent.replaceChildren();
     if(previousType!==type) ui.menuContent.scrollTop=0;
     if(type==='restart'){
@@ -1540,6 +1671,9 @@ export class GameInterface {
       ui.drawGraphicsSettings({full:true});
     }else if(type==='playtest'){
       (ui.playtest??=new PlaytestPanel(ui)).draw();
+    }else if(type==='admin'){
+      ui.menuDetail.textContent='Admin-Spielstand · F1 öffnet dieses Menü';
+      ui.drawAdminTools();
     }else if(type==='homecoming'){
       ui.drawHomecoming();
     }else if(type==='epilogue'){
@@ -1769,6 +1903,7 @@ export class GameInterface {
     this.resultButton.onclick = () => {
       if(this.result.hasAttribute('data-main')){
         this.playMenuSound('menuPick');
+        if(this.game.adminMode) return this.game.resumeRun();
         this.showMenu('saves');
       }
       else this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
@@ -1782,6 +1917,12 @@ export class GameInterface {
     mainAction('.start-controls','bindings');
     mainAction('.start-saves','saves');
     mainAction('.start-playtest','playtest');
+    document.querySelector('.start-admin').onclick=()=>this.openAdminMode();
+    window.addEventListener('keydown',event=>{
+      if(event.key!=='F1' || !this.game.adminMode || !this.game.active) return;
+      event.preventDefault();
+      this.showMenu(this.menuType==='admin'?'':'admin');
+    });
     this.result.addEventListener('keydown',event=>{
       if(!this.result.hasAttribute('data-main') || this.menuType || !['ArrowDown','ArrowUp'].includes(event.key)) return;
       const items=[...this.result.querySelectorAll('.start-panel button')].filter(button=>button.offsetParent);
@@ -1810,13 +1951,50 @@ export class GameInterface {
     soul.className='title-soul';
     title.replaceChildren(code,soul);
     this.resultNote.textContent=complete?'Durchlauf abgeschlossen. Erkunde weiter oder lies deinen Abschluss im Fundbuch.':'';
-    this.resultButton.textContent = 'Spielen';
+    this.resultButton.textContent = this.game.adminMode?'Admin fortsetzen':'Spielen';
     const summary=this.result.querySelector('.start-summary');
     const {saveStore}=this.game,profile=this.game.active||this.pausedRun?this.game.profile:saveStore.read();
-    summary.textContent=profile?['Spielstand '+saveStore.slot,areas[profile.area]?.name,'Stufe '+profile.level,difficultyOf(profile).name].filter(Boolean).join(' · '):'Neues Spiel';
+    summary.textContent=this.game.adminMode?['Admin-Spielstand',areas[this.game.profile.area]?.name].filter(Boolean).join(' · '):
+      profile?['Spielstand '+saveStore.slot,areas[profile.area]?.name,'Stufe '+profile.level,difficultyOf(profile).name].filter(Boolean).join(' · '):'Neues Spiel';
+    document.querySelector('.start-admin').textContent=this.game.adminMode?'Admin verlassen':'Admin';
     this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
     this.mainMenuItem=null;
     this.resultButton.focus();
+  }
+
+  async openAdminMode(){
+    const {game}=this;
+    if(game.adminMode){
+      game.leaveAdminMode();
+      return;
+    }
+    let unlocked=false;
+    try{unlocked=window.sessionStorage.getItem(adminUnlockStorageKey)==='1';}
+    catch{
+      this.resultNote.textContent='Die Sitzungsfreigabe ist in diesem Browser nicht verfügbar.';
+      return;
+    }
+    if(!unlocked){
+      const value=window.prompt('Admin-Passwort');
+      if(value===null) return;
+      try{unlocked=await verifyAdminPassword(value);}
+      catch{
+        this.resultNote.textContent='Die Passwortprüfung ist in diesem Browser nicht verfügbar.';
+        return;
+      }
+      if(!unlocked){
+        this.resultNote.textContent='Das Passwort stimmt nicht.';
+        return;
+      }
+      try{window.sessionStorage.setItem(adminUnlockStorageKey,'1');}
+      catch{
+        this.resultNote.textContent='Die Sitzungsfreigabe konnte nicht gespeichert werden.';
+        return;
+      }
+    }
+    if(!game.enterAdminMode()){
+      this.resultNote.textContent='Der Admin-Spielstand konnte nicht gespeichert werden.';
+    }
   }
 
   playMenuSound(name){

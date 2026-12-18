@@ -11,6 +11,7 @@ import { BackgroundEye } from "./eye.js";
 import { SaveStore, defaultProfile } from "./save-store.js";
 import { GameAudio } from "./audio.js";
 import { GameInput } from "./controls.js";
+import { createAdminProfile } from "./admin.js";
 
 export class Game {
   constructor(canvas, {storage}={}) {
@@ -18,6 +19,11 @@ export class Game {
     const saved=this.saveStore.read();
     this.profile=saved??defaultProfile();
     this.freshRun=!saved;
+    this.adminMode=false;
+    this.adminGod=false;
+    this.adminPassive=false;
+    this.adminTimeScale=1;
+    this.adminEnemiesCleared=false;
     this.audio = new GameAudio(this);
     this.keys = new Set();
     this.input=new GameInput(this,storage);
@@ -76,17 +82,25 @@ export class Game {
 
   saveProfile() {
     const ui = this.ui;
-    if(!this.active && !this.saveStore.read()){ui.refreshStatus();return;}
+    if(!this.active && !this.adminMode && !this.saveStore.read()){ui.refreshStatus();return;}
     normalizeWeaponLoadout(this.profile);
     if(this.world.memory){ui.refreshStatus();return;}
     this.profile.mana=this.mana??this.maxMana();
-    this.saveStore.write(this.profile);
+    if(this.adminMode && !this.saveAdminProfile()) return false;
+    if(!this.adminMode) this.saveStore.write(this.profile);
     this.world.chartDirty=false;
     this.world.chartSinceSave=0;
     ui.refreshStatus();
+    return true;
   }
 
-  reset({wake=false,beginRun=true,restoreMana=false}={}) {
+  saveAdminProfile(profile=this.profile){
+    const saved=this.saveStore.writeAdmin(profile);
+    if(!saved) this.ui.notify('Admin-Spielstand konnte nicht gespeichert werden');
+    return saved;
+  }
+
+  reset({wake=false,beginRun=true,restoreMana=false,skipRewards=false}={}) {
     const ui = this.ui;
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
@@ -160,12 +174,19 @@ export class Game {
       this.freshRun=false;
     }
     const claimed=this.profile.claimedLoot.length;
-    const rewards=world.claimBossWeapons(this.profile.defeatedBosses);
+    const rewards=skipRewards?[]:world.claimBossWeapons(this.profile.defeatedBosses);
     if(rewards.length) ui.notify('Beute für bereits besiegte Bosse erhalten');
     if(startTimer || wake || this.profile.claimedLoot.length!==claimed) this.saveProfile();
   }
 
   restartRun() {
+    if(this.adminMode){
+      this.profile=createAdminProfile();
+      this.freshRun=false;
+      this.reset({beginRun:false});
+      this.ui.showMenu('admin');
+      return;
+    }
     const world = this.world;
     const sceneRenderer = this.sceneRenderer;
     const ui = this.ui;
@@ -190,6 +211,7 @@ export class Game {
   }
 
   switchSlot(slot,difficulty='normal'){
+    if(this.adminMode) return false;
     if(this.world.memory) return false;
     if(this.ui.pausedRun) this.resumeRunTimer();
     if(this.world.chartDirty) this.saveProfile();
@@ -219,6 +241,146 @@ export class Game {
     return true;
   }
 
+  enterAdminMode(){
+    const saved=this.saveStore.readAdmin();
+    const profile=saved??createAdminProfile();
+    if(!saved && !this.saveStore.writeAdmin(profile)) return false;
+    this.adminMode=true;
+    this.profile=profile;
+    this.adminGod=true;
+    this.adminPassive=true;
+    this.adminTimeScale=1;
+    this.adminEnemiesCleared=false;
+    this.freshRun=false;
+    this.world.visited.clear();
+    this.world.chartCell=null;
+    this.world.chartDirty=false;
+    this.world.machineUntil=0;
+    this.world.blackjack=null;
+    this.world.roulette=null;
+    this.world.rouletteSpin=0;
+    this.sceneRenderer.zoom=this.sceneRenderer.targetZoom=1;
+    this.audio.refresh();
+    this.reset({beginRun:false});
+    this.ui.showMenu('admin');
+    return true;
+  }
+
+  leaveAdminMode(){
+    if(!this.adminMode) return false;
+    this.saveProfile();
+    this.adminMode=false;
+    this.adminGod=false;
+    this.adminPassive=false;
+    this.adminTimeScale=1;
+    this.adminEnemiesCleared=false;
+    const saved=this.saveStore.read();
+    this.profile=saved??defaultProfile();
+    this.freshRun=!saved;
+    this.world.visited.clear();
+    this.world.chartCell=null;
+    this.world.chartDirty=false;
+    this.world.machineUntil=0;
+    this.world.blackjack=null;
+    this.world.roulette=null;
+    this.world.rouletteSpin=0;
+    this.sceneRenderer.zoom=this.sceneRenderer.targetZoom=1;
+    this.audio.refresh();
+    this.reset({beginRun:false,restoreMana:true,skipRewards:true});
+    this.active=false;
+    this.ui.showWelcome(Boolean(this.profile.ending));
+    return true;
+  }
+
+  adminTeleport(index,place='entry'){
+    if(!this.adminMode || !areas[index]) return false;
+    const area=areas[index];
+    const boss=Object.values(bossIndex).find(entry=>entry.index===index)?.foe;
+    const entry=area.entry??{x:index===0?-2:-mapLimit+1.35,y:index===0?2:.55};
+    const spawn=place==='shrine'?(area.shrine??entry):place==='boss'&&boss?
+      {x:boss.x-2.2,y:boss.y+1.2}:entry;
+    if(place==='boss' && boss){
+      this.profile.defeatedBosses=this.profile.defeatedBosses.filter(id=>id!==boss.bossId);
+      this.profile.runCleared=this.profile.runCleared.filter(id=>id!==area.id);
+      this.world.visited.delete(area.id);
+    }
+    this.adminEnemiesCleared=false;
+    this.world.caveWorms.reset();
+    this.ui.showMenu('');
+    this.world.enterArea(index,spawn,0);
+    this.player.hp=this.maxLife();
+    this.stamina=this.maxEnergy();
+    this.mana=this.maxMana();
+    this.saveProfile();
+    this.ui.showMenu('admin');
+    return true;
+  }
+
+  adminSetBoss(id,defeated,travel=false){
+    if(!this.adminMode || !Object.hasOwn(bossIndex,id)) return false;
+    const {index,foe}=bossIndex[id];
+    this.profile.defeatedBosses=defeated?
+      [...new Set([...this.profile.defeatedBosses,id])]:this.profile.defeatedBosses.filter(boss=>boss!==id);
+    if(travel || this.profile.area===index){
+      const spawn=travel?{x:foe.x-2.2,y:foe.y+1.2}:this.player;
+      this.ui.showMenu('');
+      this.world.visited.delete(areas[index].id);
+      this.adminEnemiesCleared=false;
+      this.world.caveWorms.reset();
+      this.world.enterArea(index,spawn,0);
+      this.player.hp=this.maxLife();
+      this.stamina=this.maxEnergy();
+      this.mana=this.maxMana();
+    }
+    this.saveProfile();
+    this.ui.showMenu('admin');
+    return true;
+  }
+
+  adminClearFoes(){
+    if(!this.adminMode) return false;
+    this.foes=[];
+    this.adminEnemiesCleared=true;
+    this.combat.projectiles=[];
+    this.combat.bossDeaths=[];
+    this.combat.eyeEncounter.cancel();
+    this.combat.eyeFinale.reset();
+    this.world.spiderQueen.reset();
+    this.world.caveWorms.reset();
+    this.world.visited.set(this.area().id,[]);
+    this.ui.updateEncounterBar();
+    this.saveProfile();
+    return true;
+  }
+
+  setAdminPassive(enabled){
+    if(!this.adminMode) return false;
+    this.adminPassive=Boolean(enabled);
+    if(this.adminPassive){
+      this.combat.projectiles=[];
+      for(const foe of this.foes){
+        foe.alert=false;
+        foe.windup=0;
+        foe.lunge=0;
+        foe.attackTarget=null;
+      }
+    }
+    return true;
+  }
+
+  adminRespawnFoes(){
+    if(!this.adminMode) return false;
+    const region=this.area().id;
+    this.profile.runCleared=this.profile.runCleared.filter(id=>id!==region);
+    this.profile.defeatedBosses=this.profile.defeatedBosses.filter(id=>bossIndex[id]?.index!==this.profile.area);
+    this.world.visited.delete(region);
+    this.adminEnemiesCleared=false;
+    this.world.caveWorms.reset();
+    this.world.enterArea(this.profile.area,{...this.player},this.aim);
+    this.saveProfile();
+    return true;
+  }
+
   frame(now) {
     const dt = Math.max(0, Math.min(.05, (now - this.previous) / 1000));
     this.previous = now;
@@ -228,13 +390,24 @@ export class Game {
   }
 
   step(dt) {
+    dt*=this.adminMode?this.adminTimeScale:1;
     this.time += dt;
     this.input.poll();
     if(this.lockedTarget && (!this.foes.includes(this.lockedTarget) || !this.world.sameCombatSpace(this.lockedTarget) ||
       Math.hypot(this.lockedTarget.x-this.player.x,this.lockedTarget.y-this.player.y)>11)) this.lockedTarget=null;
+    if(this.adminGod){
+      this.player.hp=this.maxLife();
+      this.stamina=this.maxEnergy();
+      this.mana=this.maxMana();
+    }
     this.combat.update(dt);
+    if(this.adminGod){
+      this.player.hp=this.maxLife();
+      this.stamina=this.maxEnergy();
+      this.mana=this.maxMana();
+    }
     this.world.updateEscort(dt);
-    this.world.caveWorms.update(dt);
+    if(!this.adminPassive && !this.adminEnemiesCleared) this.world.caveWorms.update(dt);
     if(this.active && !this.ui.menuType && !this.world.memory) this.world.chart(dt);
     this.audio.update();
     this.ui.updatePrompts();
@@ -346,7 +519,8 @@ export class Game {
     window.addEventListener('pagehide',()=>{
       if(!world.memory && (world.chartDirty || this.profile.mana!==this.mana)){
         this.profile.mana=this.mana;
-        this.saveStore.write(this.profile);
+        if(this.adminMode) this.saveAdminProfile();
+        else this.saveStore.write(this.profile);
       }
     });
     sceneRenderer.canvas.addEventListener('pointerdown',event=>{

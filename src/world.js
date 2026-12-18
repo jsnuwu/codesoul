@@ -429,7 +429,8 @@ export class World {
     if(this.chartDirty){
       this.chartSinceSave+=dt;
       if(this.chartSinceSave>=2.2){
-        game.saveStore.write(game.profile);
+        if(game.adminMode) game.saveProfile();
+        else game.saveStore.write(game.profile);
         this.chartDirty=false;
         this.chartSinceSave=0;
       }
@@ -1406,7 +1407,8 @@ export class World {
       const seconds=Math.max(.01,Math.round(memory.elapsed*100)/100);
       if(seconds<previous){
         memory.profile.memoryTimes[memory.id]=seconds;
-        game.saveStore.write(memory.profile);
+        if(game.adminMode) game.saveAdminProfile(memory.profile);
+        else game.saveStore.write(memory.profile);
       }
     }
     game.active=false;

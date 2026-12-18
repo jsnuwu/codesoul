@@ -19,6 +19,7 @@ export const defaultProfile = ()=>({
 
 const saveKey = 'nullschrein-progress-v1';
 const activeSlotKey='codesoul-active-slot-v1';
+const adminSaveKey='codesoul-admin-progress-v1';
 export const slotNumbers=[1,2,3];
 const slotKey=slot=>slot===1?saveKey:saveKey+'-slot-'+slot;
 const safeInt=(value,fallback,max=1000000)=>Number.isSafeInteger(value)?Math.min(max,Math.max(0,value)):fallback;
@@ -180,6 +181,10 @@ export class SaveStore {
     try{return decodeProfile(JSON.parse(String((this.storage??localStorage).getItem(slotKey(slot))).replace(/"(greatsword|sword|spear|scythe)-3"/g,'"$1-4"')));}catch{return null;}
   }
 
+  readAdmin(){
+    try{return decodeProfile(JSON.parse((this.storage??localStorage).getItem(adminSaveKey)));}catch{return null;}
+  }
+
   load(){return this.read()??defaultProfile();}
 
   activate(slot){
@@ -193,6 +198,13 @@ export class SaveStore {
     if(!slotNumbers.includes(slot)) return false;
     try{
       (this.storage??localStorage).setItem(slotKey(slot),JSON.stringify(profile));
+      return true;
+    }catch{return false;}
+  }
+
+  writeAdmin(profile){
+    try{
+      (this.storage??localStorage).setItem(adminSaveKey,JSON.stringify(profile));
       return true;
     }catch{return false;}
   }
