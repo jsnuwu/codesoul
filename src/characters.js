@@ -1,7 +1,7 @@
 import { armorDyes } from "./data.js";
 import { enemyMoves, weapons, armorItems, potions, rollDuration } from "./data.js";
 import { clamp, facing } from "./math.js";
-import { swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
+import { attackFamily, swordBlade, weaponAttackPose, weaponGeometry } from './weapon-models.js';
 import { drawCape, drawHat, capeLooks, hatLooks } from './wearables.js';
 import { drawSummonerRobe, drawSummonerHood } from './depth-art.js';
 
@@ -362,13 +362,15 @@ export class CharacterRenderer {
     const activeWeapon=combat.swingSpec;
     const usingGleve=game.attack>0 && Boolean(activeWeapon.strikes);
     const fencing=game.attack>0 && activeWeapon.style==='rapier';
-    const attackPose=weaponAttackPose(activeWeapon,game.attack);
-    const clothPose=attackPose && weaponAttackPose(activeWeapon,Math.min(activeWeapon.duration,game.attack+.055));
+    const comboStep=combat.comboStep??0;
+    const attackPose=weaponAttackPose(activeWeapon,game.attack,comboStep);
+    const clothPose=attackPose && weaponAttackPose(activeWeapon,Math.min(activeWeapon.duration,game.attack+.055),comboStep);
+    const calm=quietBladeAura?.matches?.45:1;
     const thrustStart=(activeWeapon.strikes?.[1].impact??activeWeapon.impact)+.12;
     const gleveThrust=usingGleve||fencing?Math.sin(clamp((thrustStart-game.attack)/.29,0,1)*Math.PI):0;
     const gleveSwing=usingGleve?clamp((.70-game.attack)/.29,0,1):0;
     const gleveRecover=usingGleve?1-clamp((.40-game.attack)/.20,0,1):0;
-    const twist=attackPose?attackPose.twist*combat.swingSide:(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
+    const twist=attackPose?attackPose.twist*combat.swingSide*calm:(gleveSwing-.52)*gleveRecover*combat.swingSide*.64;
     const weight=attackPose?attackPose.front*.36:usingGleve||fencing?.18*gleveThrust-.045*gleveRecover:0;
     const stride=Math.sin(game.time*(use?9:combat.sprinting?21:15))*(use?.08:combat.sprinting?.25:.17)*pace;
     const lean=clamp(drift.speed*.016,0,.085)*pace-drift.front*.25;
@@ -414,7 +416,7 @@ export class CharacterRenderer {
         const lean=twist*upper;
         const c=Math.cos(lean),s=Math.sin(lean);
         [side,front]=[side*c+front*s,front*c-side*s+weight*(.28+upper*.72)];
-        height-=(attackPose?attackPose.load*.105+attackPose.drive*.035:gleveThrust*.066)*upper;
+        height-=(attackPose?(attackPose.load*.105+attackPose.drive*.035)*attackPose.dip:gleveThrust*.066)*upper;
       }
       front+=lean*Math.max(0,height-.3);
       side*=(1+squash*.6)*(height>.7?1.04:.9)*(light?.8:heavy?1.16:1);
@@ -433,7 +435,7 @@ export class CharacterRenderer {
     }
     sceneRenderer.ring(a,.31*size,'#090f1460');
     for(const leg of [-1,1]){
-      const step=attackPose?(leg===combat.swingSide?.25:-.12)*attackPose.drive-.07*attackPose.load:
+      const step=attackPose?((leg===combat.swingSide?.25:-.12)*attackPose.drive-.07*attackPose.load)*attackPose.stride:
         usingGleve||fencing?(leg===combat.swingSide?.32:-.11)*gleveThrust:0;
       const foot=leg*stride+step;
       const raise=Math.max(0,Math.sin(game.time*(use?9:combat.sprinting?21:15)+(leg>0?Math.PI*.5:-Math.PI*.5)))*.07*pace;
@@ -706,8 +708,8 @@ export class CharacterRenderer {
       const model=weapon.model??(id==='axe'?'axe':weapon.style==='maul'?'greatsword':
         id==='spear'||weapon.style==='pike'?'spear':
         glaive||weapon.style==='hook'?'scythe':'sword');
-      const broad=weapon.model==='greatsword'||weapon.model==='scythe';
-      const pitch=broad?.21+(swinging && attackPose?attackPose.load*.52-attackPose.drive*.24:0):weapon.ranged?0:weapon.model?.08:0;
+      const broad=['greatsword','scythe'].includes(attackFamily(weapon));
+      const pitch=broad?.21+(swinging && attackPose?attackPose.tilt:0):weapon.ranged?0:weapon.model?.08:0;
       const grow=model==='greatsword'||model==='sword'||model==='axe'?1.28:1.15;
       const pos=(u,v,z=0)=>[grip[0]+(alongX*u-alongY*v)*grow,grip[1]+(alongY*u+alongX*v)*grow,grip[2]+z+u*pitch*grow];
       if(id==='ember'){

@@ -5,31 +5,72 @@ const wrap=['#3b2f33','#1b1619'];
 const shaft=['#2f2c35','#141318'];
 const binding=['#62514d','#34282b'];
 const weaponMeshes=new WeakMap();
-const attackPoses={
-  sword:{draw:.56,sweep:1.02,pull:.13,reach:.19,lift:.15,drop:.02,twist:.22},
-  greatsword:{draw:1.22,sweep:1.26,pull:.16,reach:.26,lift:.46,drop:.05,twist:.39},
-  spear:{draw:.10,sweep:.24,pull:.26,reach:.46,lift:.11,drop:.01,twist:.14},
-  bow:{draw:0,sweep:.03,pull:.18,reach:.17,lift:.30,drop:.03,twist:.10},
-  scythe:{draw:1.45,sweep:1.57,pull:.19,reach:.22,lift:.28,drop:.14,twist:.44}
+const move=(draw,sweep,pull,reach,lift,drop,twist,dip,stride,trail)=>({draw,sweep,pull,reach,lift,drop,twist,dip,stride,trail});
+const attackCombos={
+  sword:[
+    move(.78,1.12,.12,.2,.34,.12,.3,.8,1,'diagonal'),
+    move(-.74,-1.08,.08,.2,.1,.02,-.34,.7,.9,'backhand'),
+    move(.16,.02,.3,.56,.04,0,.2,1.1,1.6,'thrust')
+  ],
+  greatsword:[
+    move(.18,.28,.22,.32,.92,.3,.22,1.5,1.3,'overhead'),
+    move(1.3,1.5,.14,.26,.12,.06,.5,1,1,'flat'),
+    move(-.32,.36,.1,.34,-.24,-.5,.38,1.5,1.4,'rise')
+  ],
+  spear:[
+    move(.1,.08,.26,.48,.1,0,.14,.8,1.2,'thrust'),
+    move(-.12,-.06,.2,.56,.04,0,.2,.9,1.5,'thrust'),
+    move(1.1,1.35,.1,.2,.2,.08,.42,1.1,1,'flat')
+  ],
+  scythe:[
+    move(1.45,1.57,.19,.22,.28,.14,.44,1,1,'diagonal'),
+    move(-1.4,-1.6,.16,.22,.22,.12,-.46,1,1,'backhand'),
+    move(3.45,.35,.1,.24,.16,.06,.9,1.1,.6,'spin')
+  ],
+  bow:[move(0,.03,.26,.17,.34,.03,.16,.5,.4,null)]
 };
 
-export function weaponAttackPose(weapon,remaining){
-  const pose=attackPoses[weapon.model];
+export function attackFamily(weapon){
+  if(!weapon || weapon.block || weapon.strikes || weapon.style==='rapier' || weapon.style==='hook' || weapon.style==='shield') return null;
+  if(weapon.model) return weapon.model;
+  if(weapon.ranged) return 'bow';
+  if(!weapon.length) return null;
+  if(weapon.style==='maul' || weapon.width>=.2) return 'greatsword';
+  if(weapon.style==='pike' || weapon.length>=1.25 && (weapon.width??.1)<.09) return 'spear';
+  return 'sword';
+}
+
+export function attackMove(weapon,step=0){
+  const combo=attackCombos[attackFamily(weapon)];
+  return combo?combo[step%combo.length]:null;
+}
+
+export function weaponAttackPose(weapon,remaining,step=0){
+  const pose=attackMove(weapon,step);
   if(!pose||remaining<=0) return null;
   const ease=value=>{
     const t=clamp(value,0,1);
     return t*t*(3-2*t);
   };
+  const snap=value=>{
+    const t=clamp(value,0,1)-1;
+    return 1+2.6*t*t*t+1.6*t*t;
+  };
+  const heavy=attackFamily(weapon)==='greatsword';
+  const windup=heavy?.72:.62;
   const approach=(weapon.duration-remaining)/(weapon.duration-weapon.impact);
-  const release=ease((approach-.64)/.36);
+  const release=snap((approach-windup)/(1-windup));
   const recovery=ease((weapon.impact-remaining)/weapon.impact);
-  const load=ease(approach/.64)*(1-release);
+  const load=ease(approach/windup)*(1-clamp((approach-windup)/(1-windup),0,1));
   const drive=release*(1-recovery);
+  const settle=heavy?Math.sin(recovery*Math.PI)*.08:0;
   return {
     angle:pose.sweep*drive-pose.draw*load,
-    front:pose.reach*drive-pose.pull*load,
+    front:pose.reach*drive-pose.pull*load-settle,
     lift:pose.lift*load-pose.drop*drive,
     twist:pose.twist*(drive-load),
+    tilt:pose.trail==='rise'?drive*.75-load*.2:pose.trail==='overhead'?load*.8-drive*.4:load*.52-drive*.24,
+    dip:pose.dip,stride:pose.stride,trail:pose.trail,
     drive,load
   };
 }

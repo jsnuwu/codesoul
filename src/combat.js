@@ -382,6 +382,10 @@ export class Combat {
     if(this.workshop) Object.assign(this.workshop,{cost:weapon.cost,damage:0,broken:false});
     this.swingWeapon=id;
     this.attackSpec={id,weapon};
+    const chained=game.time<(this.comboUntil??-1) && this.comboWeapon===id;
+    this.comboStep=chained?((this.comboStep??0)+1)%3:0;
+    this.comboWeapon=id;
+    this.comboUntil=game.time+weapon.duration+.5;
     this.swingSide=side;
     this.nextSide=-side;
     game.attack=weapon.duration;
