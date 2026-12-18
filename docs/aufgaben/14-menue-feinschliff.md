@@ -1,5 +1,7 @@
 # 14 · Feinschliff Hauptmenü
 
+**Status: erledigt (77aefd6)**
+
 Empfohlen: kleines Modell, Aufwand niedrig.
 
 Das Hauptmenü ist fertig (`index.html` im `#result` mit `data-main`, `showWelcome`, `toMainMenu` und `resumeRun` in `src/game.js`, Styles am Ende von `styles/game.css`). Noch zu tun:

@@ -1,5 +1,7 @@
 # 8 · Madenmutter schläft im Nest, Hälften stoßen sich ab
 
+**Status: erledigt (4f96a26)**
+
 Empfohlen: mittleres Modell, Aufwand normal. Danach die Bossmessung (Aufgabe 7) für die Madenmutter kurz wiederholen.
 
 ## Nest und Schlaf

@@ -1,5 +1,7 @@
 # Erledigt
 
+- Die Madenmutter schläft im Nest im Madenbau und wacht auf, wenn man näher als 7 Felder kommt oder sie trifft. Ab dem zweiten Versuch wacht sie schneller auf. In Phase 2 stoßen sich die Hälften ab und greifen von zwei Seiten an (4f96a26).
+- Im Hauptmenü pausiert die Laufzeit, Auswahl und Bestätigen haben dezente Töne, Bedienung auch mit Controller (77aefd6).
 - Zehn eigene Bossauftritte mit Kamera, kurzen Wiederholungen und Vorschauen. Der Spieltest wartet auf das Ende der Auftritte (d4fed1b).
 - Vollständiger Lauf bis zum Epilog mit zehn Bossen, vier Gebieten der Tiefe und einem Tod. Konterfenster und Haltungsgrenzen angepasst, Ausweichen im Wurzelgewölbe und Schleusengang verbessert und die Phasen der Herzkammer durchgängig erfasst. Messwerte und Abweichungen stehen in BALANCING.md (be98f2b).
 
