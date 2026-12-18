@@ -1,5 +1,8 @@
 # Erledigt
 
+- Zehn eigene Bossauftritte mit Kamera, kurzen Wiederholungen und Vorschauen. Der Spieltest wartet auf das Ende der Auftritte (d4fed1b).
+- Vollständiger Lauf bis zum Epilog mit zehn Bossen, vier Gebieten der Tiefe und einem Tod. Konterfenster und Haltungsgrenzen angepasst, Ausweichen im Wurzelgewölbe und Schleusengang verbessert und die Phasen der Herzkammer durchgängig erfasst. Messwerte und Abweichungen stehen in BALANCING.md (be98f2b).
+
 - Die Spinnenkönigin setzt sich im östlichen Spinnenhain aus einem Schwarm zusammen. Acht abtrennbare Beine, Netze, Gift und zwölf Jungtiere bilden den Kampf. Erst nach der letzten Spinne gibt es den Spinnenseidenmantel, Sternstahl und die Trophäe, und der Weg zum Schrein des Auges wird frei. Der Spieltest von Kesselstadt zum Schrein endete mit 0 Toden (18b09a9).
 - Der Furtplünderer bricht auf der Straße zum Schilfarchiv aus dem Boden. Dornensperren halten beide Ausgänge bis zum Sieg geschlossen. Nach einem Tod beginnt der nächste Versuch am Furt-Schrein. Der Spieltest-Agent hat den Überfall ausgelöst, den Boss besiegt und das Schilfarchiv erreicht (67aa074).
 - Der Spieltest-Agent trinkt im Bosskampf ab unter 55 % Leben in sicheren Fenstern, kauft bei Mara bis zum jeweiligen Tranklimit nach, nutzt Vorräte am Raststein und holt vor Ausflügen aus Kesselstadt einen Bar-Buff. Der Bericht erfasst Tode auch in offenen Bosskämpfen. Im Kampagnenvergleich besiegte er den Wurzelwächter mit 0 Toden. Der vorherige Lauf endete dort nach 15 Toden (0334ab1).
