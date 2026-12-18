@@ -17,7 +17,7 @@ jobs:
       - name: Vite-Build
         run: npm run build
       - name: Syntax prüfen
-        run: for file in src/*.js scripts/*.mjs scripts/playtest/*.mjs; do node --check "$file"; done
+        run: find src scripts -name "*.js" -o -name "*.mjs" | while read -r file; do node --check "$file" || exit 1; done
       - run: npm test
       - name: Gebautes Spiel starten
         run: node scripts/smoke.mjs --chromium "$(command -v google-chrome)" --no-sandbox
