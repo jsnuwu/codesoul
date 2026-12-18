@@ -15,7 +15,7 @@ const attackCombos={
   greatsword:[
     move(.18,.28,.22,.32,.92,.3,.22,1.5,1.3,'overhead'),
     move(1.3,1.5,.14,.26,.12,.06,.5,1,1,'flat'),
-    move(-.32,.36,.1,.34,-.24,-.5,.38,1.5,1.4,'rise')
+    move(-.32,.36,.1,.34,-.2,-.26,.38,1.5,1.4,'rise')
   ],
   spear:[
     move(.1,.08,.26,.48,.1,0,.14,.8,1.2,'thrust'),
@@ -69,7 +69,7 @@ export function weaponAttackPose(weapon,remaining,step=0){
     front:pose.reach*drive-pose.pull*load-settle,
     lift:pose.lift*load-pose.drop*drive,
     twist:pose.twist*(drive-load),
-    tilt:pose.trail==='rise'?drive*.75-load*.2:pose.trail==='overhead'?load*.8-drive*.4:load*.52-drive*.24,
+    tilt:pose.trail==='rise'?drive*.32-load*.3:pose.trail==='overhead'?load*.8-drive*.4:load*.52-drive*.24,
     dip:pose.dip,stride:pose.stride,trail:pose.trail,
     drive,load
   };
