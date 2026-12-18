@@ -27,7 +27,9 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 
 | Nr. | Phase | Aufgabe | Status |
 |---|---|---|---|
+| 19 | B · Aufbau (Nachtrag) | [Bandit, der Taler stiehlt und flüchtet](docs/aufgaben/19-bandit-dieb.md) | offen |
 | 17 | C · Balancing | [Bossmessung nach dem Höhlenumbau](docs/aufgaben/17-bossmessung-tiefe.md) | offen |
+| 18 | D · Optik | [Auswahl der Schwierigkeit schöner machen](docs/aufgaben/18-schwierigkeit-menue.md) | offen |
 | 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
 | 15 | D · Optik | [Sound und Musik pro Gebiet und Boss](docs/aufgaben/15-sound-und-musik.md) | offen |
 | 13 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/13-pixi-animiert.md) | offen |
