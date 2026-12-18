@@ -1,5 +1,7 @@
 # 16 · Schwierigkeitsstufen
 
+**Status: erledigt (7c20e12)**
+
 Empfohlen: kleines Modell, Aufwand mittel.
 
 Beim Anlegen eines neuen Spielstands soll man zwischen **Leicht**, **Normal** und **Schwer** wählen. Die Wahl gilt für diesen Spielstand dauerhaft.
@@ -14,15 +16,13 @@ Beim Anlegen eines neuen Spielstands soll man zwischen **Leicht**, **Normal** un
 
 ## Wirkung
 
-Alle Werte an einer Stelle als Tabelle, z. B. `difficulties` in `src/data.js`, damit man sie leicht nachstellen kann. Startwerte:
+Alle Werte stehen in `difficulties` in `src/data.js`, damit man sie leicht nachstellen kann. Startwerte:
 
 | | Leicht | Normal | Schwer |
 |---|---|---|---|
 | Schaden der Gegner | ×0,65 | ×1 | ×1,35 |
 | Leben der Gegner | ×0,8 | ×1 | ×1,25 |
 | Leben der Bosse | ×0,8 | ×1 | ×1,3 |
-| Ausholzeit der Gegner | ×1,2 | ×1 | ×0,85 |
-| Heiltränke beim Rasten | +1 | ±0 | −1 |
 | Taler und Erfahrung | ×1 | ×1 | ×1,2 |
 
 - Angewendet wird das dort, wo Gegner erzeugt werden (Leben und Schaden in `src/world.js` beim Spawnen) und wo das Ausholen startet. Nicht in jedem Gegnertyp einzeln.

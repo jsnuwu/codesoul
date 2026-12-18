@@ -1,5 +1,6 @@
 # Erledigt
 
+- Schwierigkeitsstufen Leicht, Normal und Schwer, beim Anlegen eines Spielstands wählbar und in der Spielstandliste angezeigt. Sie wirken auf Gegnerschaden, Gegner- und Bossleben sowie auf Schwer auf Taler und Erfahrung (7c20e12).
 - Die Madenmutter schläft im Nest im Madenbau und wacht auf, wenn man näher als 7 Felder kommt oder sie trifft. Ab dem zweiten Versuch wacht sie schneller auf. In Phase 2 stoßen sich die Hälften ab und greifen von zwei Seiten an (4f96a26).
 - Im Hauptmenü pausiert die Laufzeit, Auswahl und Bestätigen haben dezente Töne, Bedienung auch mit Controller (77aefd6).
 - Zehn eigene Bossauftritte mit Kamera, kurzen Wiederholungen und Vorschauen. Der Spieltest wartet auf das Ende der Auftritte (d4fed1b).
