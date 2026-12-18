@@ -27,7 +27,6 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 
 | Nr. | Phase | Aufgabe | Status |
 |---|---|---|---|
-| 20 | B · Aufbau (Nachtrag) | [Mooswiese umbauen: ruhiger Start, weniger Kisten, Zufallsbeute](docs/aufgaben/20-startgebiet-umbau.md) | offen |
 | 19 | B · Aufbau (Nachtrag) | [Bandit, der Taler stiehlt und flüchtet](docs/aufgaben/19-bandit-dieb.md) | offen |
 | 23 | B · Aufbau (Nachtrag) | [Parieren mit Konter](docs/aufgaben/23-parieren.md) | offen |
 | 24 | B · Aufbau (Nachtrag) | [Mehr Fernkampf: Wurfmesser, Armbrust, Spezialpfeile](docs/aufgaben/24-fernkampf.md) | offen |
