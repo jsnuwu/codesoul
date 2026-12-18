@@ -1752,6 +1752,15 @@ export class GameInterface {
     document.querySelector('.start-audio').onclick=()=>this.showMenu('audio');
     document.querySelector('.start-graphics').onclick=()=>this.showMenu('graphics');
     document.querySelector('.start-controls').onclick=()=>this.showMenu('bindings');
+    this.result.addEventListener('keydown',event=>{
+      if(!this.result.hasAttribute('data-main') || this.menuType || !['ArrowDown','ArrowUp'].includes(event.key)) return;
+      const items=[...this.result.querySelectorAll('.start-panel button')].filter(button=>button.offsetParent);
+      const index=items.indexOf(document.activeElement);
+      const next=items[(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length];
+      next?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    });
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
     document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
     document.querySelector('.start-playtest').onclick=()=>this.showMenu('playtest');
@@ -1763,6 +1772,9 @@ export class GameInterface {
     this.result.querySelector("h2").textContent = 'Codesoul';
     this.resultNote.textContent=complete?'Durchlauf abgeschlossen. Erkunde weiter oder lies deinen Abschluss im Fundbuch.':'';
     this.resultButton.textContent = 'Spielen';
+    const summary=this.result.querySelector('.start-summary');
+    const {saveStore}=this.game,profile=this.game.active||this.pausedRun?this.game.profile:saveStore.read();
+    summary.textContent=profile?['Spielstand '+saveStore.slot,areas[profile.area]?.name,'Stufe '+profile.level].filter(Boolean).join(' · '):'Neues Spiel';
     this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
     this.resultButton.focus();
   }

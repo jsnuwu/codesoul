@@ -598,13 +598,60 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 .loot-motion{position:fixed;z-index:5;pointer-events:none;right:24px;bottom:95px;width:62px;height:62px}
 
 .merchant-catalog{display:contents}
-#result[data-main] .start-panel{width:min(360px,100%)}
-#result[data-main] h2{letter-spacing:.04em;margin-bottom:6px}
+#result .title-scene,#result .start-eyebrow,#result .start-summary,#result .start-hint{display:none}
+#result[data-main]{place-items:center start;padding:clamp(24px,7vw,112px);overflow:hidden;
+  background:radial-gradient(circle at 72% 46%,#173431 0%,#0d1c1d 34%,#070c0f 70%),#070c0f}
+#result[data-main]::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#060a0df2 0%,#060a0dc0 34%,#060a0d00 62%),radial-gradient(ellipse at 50% 120%,#d9a6551c,#0000 60%)}
+#result[data-main] .title-scene{display:block;position:absolute;inset:0;pointer-events:none}
+.title-ring{position:absolute;left:72%;top:46%;width:min(74vh,62vw);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+  border:1px dashed #dcc18c40;box-shadow:0 0 120px #4fb39a14 inset;animation:titleSpin 140s linear infinite}
+.title-ring.inner{width:min(52vh,44vw);border:1px solid #8fd3bd26;border-top-color:#dcc18c80;animation-duration:70s;animation-direction:reverse}
+.title-ring.core{width:min(16vh,14vw);border:0;background:radial-gradient(circle,#ffe3a1 0%,#e0b45e66 18%,#4fb39a1f 46%,#0000 70%);
+  animation:titlePulse 5.5s ease-in-out infinite}
+.title-scene i{position:absolute;bottom:-12px;width:3px;height:3px;border-radius:50%;background:#ffcf7a;box-shadow:0 0 8px #ffb347;
+  opacity:0;animation:titleEmber 9s linear infinite}
+.title-scene i:nth-child(4){left:52%;animation-delay:0s}.title-scene i:nth-child(5){left:61%;animation-delay:1.4s}
+.title-scene i:nth-child(6){left:68%;animation-delay:3.1s}.title-scene i:nth-child(7){left:74%;animation-delay:.7s}
+.title-scene i:nth-child(8){left:79%;animation-delay:4.6s}.title-scene i:nth-child(9){left:85%;animation-delay:2.2s}
+.title-scene i:nth-child(10){left:90%;animation-delay:5.8s}.title-scene i:nth-child(11){left:57%;animation-delay:6.6s}
+.title-scene i:nth-child(12){left:64%;animation-delay:7.9s}.title-scene i:nth-child(13){left:71%;animation-delay:5.1s}
+.title-scene i:nth-child(14){left:82%;animation-delay:8.4s}.title-scene i:nth-child(15){left:94%;animation-delay:3.8s}
+@keyframes titleSpin{to{rotate:360deg}}
+@keyframes titlePulse{50%{scale:1.18;opacity:.75}}
+@keyframes titleEmber{0%{transform:translateY(0) translateX(0);opacity:0}12%{opacity:.9}100%{transform:translateY(-92vh) translateX(28px);opacity:0}}
+#result[data-main] .start-panel{position:relative;z-index:1;width:min(560px,100%);max-height:none;overflow:visible;text-align:left;background:none;border:0;box-shadow:none;padding:0;
+  animation:titleIn .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes titleIn{from{opacity:0;translate:-18px 0}}
+#result[data-main] .start-eyebrow{display:block;color:#8fd3bd;font:500 11px/1 "JetBrains Mono Variable",monospace;letter-spacing:.32em;text-transform:uppercase}
+#result[data-main] h2{margin:14px 0 6px;font:800 clamp(44px,7.4vw,92px)/.9 system-ui,sans-serif;letter-spacing:-.035em;
+  background:linear-gradient(180deg,#fff6df 0%,#e9cf98 58%,#b48a4f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:none}
+#result[data-main] p{color:var(--muted);margin:8px 0 0;max-width:34ch}
 #result[data-main] p:empty{display:none}
 #result[data-main] .start-saves{display:none}
 #result:not([data-main]) .start-audio,#result:not([data-main]) .start-graphics,#result:not([data-main]) .start-controls{display:none}
 #result[data-main] .primary,#result[data-main] .start-audio,#result[data-main] .start-graphics,#result[data-main] .start-controls,#result[data-main] .start-playtest{
-  display:block;width:100%;margin:10px 0 0;min-height:46px;border-radius:8px;font-weight:650}
-#result[data-main] .primary{margin-top:24px;font-size:17px}
-.start-audio,.start-graphics,.start-controls{padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6}
-.start-audio:hover,.start-graphics:hover,.start-controls:hover,.start-audio:focus-visible,.start-graphics:focus-visible,.start-controls:focus-visible{background:#324047;color:#fff9e9}
+  position:relative;display:flex;align-items:center;width:100%;max-width:380px;margin:0;min-height:50px;padding:0 0 0 22px;border:0;border-radius:0;
+  background:none;color:#cfd8d2;font:600 19px/1 system-ui,sans-serif;letter-spacing:.01em;text-align:left;cursor:pointer;
+  transition:color .18s,padding-left .22s cubic-bezier(.2,.7,.2,1)}
+#result[data-main] .primary::before,#result[data-main] .start-audio::before,#result[data-main] .start-graphics::before,
+#result[data-main] .start-controls::before,#result[data-main] .start-playtest::before{
+  content:'';position:absolute;left:0;top:50%;width:8px;height:1px;background:#587066;transition:width .22s cubic-bezier(.2,.7,.2,1),background .18s}
+#result[data-main] :is(.primary,.start-audio,.start-graphics,.start-controls,.start-playtest):is(:hover,:focus-visible){
+  color:#fff3d6;padding-left:34px;outline:0;background:linear-gradient(90deg,#dcc18c14,#0000 70%)}
+#result[data-main] :is(.primary,.start-audio,.start-graphics,.start-controls,.start-playtest):is(:hover,:focus-visible)::before{width:22px;background:var(--gold)}
+#result[data-main] .primary{margin-top:34px;min-height:62px;color:var(--gold);font-size:28px;font-weight:750;letter-spacing:-.01em}
+#result[data-main] .primary::after{content:'→';margin-left:12px;font-size:20px;opacity:0;translate:-6px 0;transition:opacity .18s,translate .22s}
+#result[data-main] .primary:is(:hover,:focus-visible)::after{opacity:1;translate:0 0}
+#result[data-main] .start-summary{display:block;margin:-4px 0 18px 22px;color:#8a9a94;font:500 12px/1.4 "JetBrains Mono Variable",monospace}
+#result[data-main] .start-summary:empty{display:none}
+#result[data-main] .start-playtest{margin-top:16px;border-top:1px solid #ffffff12;min-height:52px;font-size:14px;color:#8fd3bd;letter-spacing:.06em;text-transform:uppercase}
+#result[data-main] .start-hint{display:block;margin:26px 0 0 22px;color:#5e6f69;font:500 11px/1 "JetBrains Mono Variable",monospace;letter-spacing:.08em}
+@media(pointer:coarse){#result[data-main] .start-hint{display:none}}
+@media(max-width:680px){
+  #result[data-main]{place-items:end start;padding:28px 22px 40px}
+  #result[data-main]::after{background:linear-gradient(0deg,#060a0df5 0%,#060a0dc8 52%,#060a0d33 100%)}
+  .title-ring{left:50%;top:30%;width:86vw}.title-ring.inner{width:60vw}.title-ring.core{width:20vw}
+}
+@media(prefers-reduced-motion:reduce){.title-ring,.title-scene i,#result[data-main] .start-panel{animation:none}.title-scene i{display:none}}
