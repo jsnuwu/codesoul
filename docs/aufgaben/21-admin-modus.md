@@ -8,6 +8,7 @@ Im Hauptmenü ein unauffälliger Eintrag „Admin“. Nach Eingabe eines Passwor
 
 ## Passwort
 
+- Das Passwort gilt **nur** für den Admin-Modus. Das restliche Spiel bleibt komplett frei wie bisher: kein Login, keine Abfrage beim Start, bei Spielständen oder irgendwo sonst.
 - Das Passwort ist fest vorgegeben. Im Code liegt nur sein SHA-256-Hash `3a94e27f6ac4ab91d7c5e3bb523e9aabdd3687a1ec7519d908c1f02e226d89a5`, nicht das Passwort im Klartext. Prüfung über `crypto.subtle.digest('SHA-256', ...)` auf die Eingabe nach `normalize('NFC')`.
 - Groß- und Kleinschreibung zählt. Umlaute müssen funktionieren, auch auf Handy-Tastaturen.
 - Nach richtiger Eingabe bleibt der Admin-Modus für die Browsersitzung freigeschaltet (`sessionStorage`), nicht dauerhaft.
