@@ -27,6 +27,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 
 | Nr. | Phase | Aufgabe | Status |
 |---|---|---|---|
+| 21 | A · Testbarkeit | [Admin-Modus im Hauptmenü mit Passwort](docs/aufgaben/21-admin-modus.md) | offen |
 | 20 | B · Aufbau (Nachtrag) | [Mooswiese umbauen: ruhiger Start, weniger Kisten, Zufallsbeute](docs/aufgaben/20-startgebiet-umbau.md) | offen |
 | 19 | B · Aufbau (Nachtrag) | [Bandit, der Taler stiehlt und flüchtet](docs/aufgaben/19-bandit-dieb.md) | offen |
 | 17 | C · Balancing | [Bossmessung nach dem Höhlenumbau](docs/aufgaben/17-bossmessung-tiefe.md) | offen |
