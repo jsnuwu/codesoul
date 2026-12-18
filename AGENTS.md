@@ -11,6 +11,7 @@ Diese Datei ist kurz gehalten. Die Details jeder Aufgabe stehen in einer eigenen
 - Keine Kommentare in neuem Code.
 - Keine geschützten Figuren oder Marken nachbauen.
 - Direkt auf `main` arbeiten und pushen. Render baut mit `npm ci && npm run build` nach `dist`.
+- Ausnahme: Wer nicht direkt auf `main` pushen darf, arbeitet auf einem Branch `feature/<Nr>-<kurzer-name>` (z. B. `feature/16-schwierigkeit`), committet dort und pusht nur diesen Branch. AGENTS.md und docs/erledigt.md dann nicht anfassen.
 
 ## So arbeiten
 
