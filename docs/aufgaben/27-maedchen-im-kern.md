@@ -35,7 +35,7 @@ Der Endkampf in der Herzkammer (`src/eye-finale.js`) läuft wie bisher über Kla
 
 - Aufgabe 22 (Ebene 2) baut auf `coreChoice` auf: zwei Pfade, je ein exklusives Gebiet, zwei Endbosse.
 - Erfolge (Aufgabe 26): je einer pro Pfad und einer für beide Enden.
-- Spieltest-Agent: wählt per Einstellung einen Pfad (Standard: abwechselnd pro Lauf), Bericht nennt die Wahl.
+- Spieltest-Agent: wählt vorerst abwechselnd pro Lauf, Bericht nennt die Wahl. Das Aufteilen in zwei feste Läufe kommt später in Aufgabe 28.
 - Admin-Modus: `coreChoice` umschaltbar, um beide Pfade anzusehen.
 - Modell des Mädchens mit `figureKit`, ruhig und schlicht, keine Figur aus anderen Spielen nachbauen. Vorschau nach `docs/vorschau/maedchen-im-kern.png`.
 

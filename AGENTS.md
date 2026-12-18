@@ -40,12 +40,14 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
 | 15 | D · Optik | [Sound und Musik pro Gebiet und Boss](docs/aufgaben/15-sound-und-musik.md) | offen |
 | 13 | D · Optik | [PixiJS Teil 2: animierte Figuren](docs/aufgaben/13-pixi-animiert.md) | offen |
+| 28 | E · Später | [Spieltest-Agent in zwei Läufe teilen: Retten und Töten](docs/aufgaben/28-agent-zwei-pfade.md) | offen |
 
 Erledigte Aufgaben werden aus Liste und Ordner entfernt. Was umgesetzt wurde, steht in [docs/erledigt.md](docs/erledigt.md).
 
 Neue Wünsche nach ihrer Phase einsortieren:
 - Neue Orte, Bosse und Mechaniken gehören in Phase B, also vor Balancing und Optik.
 - Reine Optik gehört in Phase D.
+- Phase E ist für später. Erst angehen, wenn alles davor erledigt ist.
 - Kommt nach Phase C noch etwas in Phase B dazu, danach eine Bossmessung machen: vollständiger Kampagnenlauf, Zeiten und Tode in `BALANCING.md`.
 
 ## Gilt bei jeder Änderung
