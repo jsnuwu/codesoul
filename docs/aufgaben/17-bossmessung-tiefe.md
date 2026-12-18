@@ -1,6 +1,6 @@
-# 17 · Bossmessung nach dem Höhlenumbau
+# 17 · Bossmessung nach allen Aufbau-Änderungen
 
-Empfohlen: mittleres Modell. Die Tiefe hat Steinwände, Säulen und Würmer aus den Wänden bekommen, dazu kommen der Bandit aus Aufgabe 19 und die umgebaute Mooswiese aus Aufgabe 20. Danach die Messung einmal wiederholen.
+Empfohlen: mittleres Modell. Die Tiefe hat Steinwände, Säulen und Würmer aus den Wänden bekommen, dazu kommen die umgebaute Mooswiese (20), der Bandit (19), Parieren (23), mehr Fernkampf (24) und Ebene 2 mit neuem Endboss (22). Die Messung umfasst auch Ebene 2. Danach die Messung einmal wiederholen.
 
 - Einen vollständigen Kampagnenlauf inklusive aller vier Gebiete der Tiefe machen und Kampfdauer und Tode pro Boss ausgeben.
 - Auf die Madenmutter achten: Sie schläft im Nest und kämpft jetzt zwischen Säulen. Zielzeit und Tode wie in `BALANCING.md`.
