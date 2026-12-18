@@ -35,6 +35,7 @@ Die Reihenfolge ist bewusst so gewählt. Erst kommen Fehler und Testbarkeit, dan
 | 7 | C · Balancing | [Bosszeiten messen und volle Kampagne](docs/aufgaben/07-bossmessung.md) | erledigt (be98f2b) |
 | 8 | B · Aufbau (Nachtrag) | [Madenmutter schläft im Nest, Hälften stoßen sich ab](docs/aufgaben/08-madenmutter-nest.md) | erledigt (4f96a26) |
 | 9 | B · Aufbau (Nachtrag) | [Die Tiefe als echte Höhle mit Steinwänden und Würmern](docs/aufgaben/09-tiefe-hoehle.md) | offen |
+| 16 | B · Aufbau (Nachtrag) | [Schwierigkeitsstufen Leicht, Normal, Schwer](docs/aufgaben/16-schwierigkeitsstufen.md) | offen |
 | 10 | D · Optik | [PixiJS Teil 1: statische Modelle](docs/aufgaben/10-pixi-statisch.md) | offen |
 | 11 | D · Optik | [Neue Schlaganimationen für den Spieler](docs/aufgaben/11-schlaganimationen.md) | offen |
 | 12 | D · Optik | [Eigene Auftritte für alle Bosse](docs/aufgaben/12-boss-auftritte.md) | erledigt (d4fed1b) |
