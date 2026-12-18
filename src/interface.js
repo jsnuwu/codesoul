@@ -1598,13 +1598,8 @@ export class GameInterface {
     } else {
       ui.menuDetail.textContent='Wähle deine Waffe und dein Schnellitem.';
       const entries=[
-        ...Object.entries(weapons).filter(([id,item])=>
-          (id!=='fists' || game.profile.weapon==='fists') &&
-          (!item.hiddenUntilFound || game.profile.unlocked.includes(id))).map(([id,item])=>{
-          const available=id==='fists'||game.profile.unlocked.includes(id);
-          return ['weapon',id,item.name,available?ui.weaponStats(item):
-            weaponTiers[item.tier].name+' · Nicht im Inventar',!available];
-        }),
+        ...Object.entries(weapons).filter(([id])=>id==='fists'?game.profile.weapon==='fists':game.profile.unlocked.includes(id))
+          .map(([id,item])=>['weapon',id,item.name,ui.weaponStats(item),false]),
         ...Object.entries(potions).map(([id,item])=>['potion',id,item.name,
           item.restore+' · ×'+game.profile.stock[id],false])
       ];
