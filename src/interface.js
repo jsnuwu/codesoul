@@ -131,6 +131,7 @@ export class GameInterface {
     const place=game.area().name;
     const checkpoint=areas.find(area=>area.id===game.profile.checkpoint);
     this.result.toggleAttribute('data-death',true);
+    this.result.removeAttribute('data-main');
     this.deathPlace.textContent=place;
     const foundryTips={
       Glockenschlag:'Verlasse den hell markierten Kreis vor dem Einschlag.',
@@ -1233,25 +1234,8 @@ export class GameInterface {
     this.menuButton('Weiter erkunden','Fundbuch schließen',()=>this.showMenu(''));
   }
 
-  drawPause() {
+  drawAudioSettings() {
     const {game}=this;
-    const nameLabel=document.createElement('label');
-    nameLabel.className='setting-row';
-    const nameText=document.createElement('span');
-    nameText.textContent='Spielername';
-    const name=document.createElement('input');
-    name.type='text';
-    name.maxLength=24;
-    name.autocomplete='off';
-    name.placeholder='Name über deiner Figur';
-    name.value=game.profile.playerName;
-    name.addEventListener('input',()=>{
-      game.profile.playerName=name.value.trim().slice(0,24);
-      game.saveProfile();
-    });
-    nameLabel.append(nameText,name);
-    this.menuContent.append(nameLabel);
-
     const audio=document.createElement('fieldset');
     audio.className='audio-settings';
     const heading=document.createElement('legend');
@@ -1282,6 +1266,10 @@ export class GameInterface {
       audio.append(row);
     }
     this.menuContent.append(audio);
+  }
+
+  drawGraphicsSettings({full=false}={}) {
+    const {game}=this;
     const effect=document.createElement('label');
     effect.className='setting-row';
     const effectLabel=document.createElement('span');
@@ -1302,6 +1290,50 @@ export class GameInterface {
     };
     effect.append(effectLabel,control,amount);
     this.menuContent.append(effect);
+    if(!full) return;
+    const pixiRow=document.createElement('label');
+    pixiRow.className='setting-row';
+    const pixiLabel=document.createElement('span');
+    pixiLabel.textContent='GPU-Darstellung (WebGL)';
+    const pixi=document.createElement('input');
+    pixi.type='checkbox';
+    let stored=null;
+    try{stored=localStorage.getItem('codesoul-renderer');}catch{}
+    pixi.checked=stored==='webgl';
+    const pixiValue=document.createElement('span');
+    pixiValue.className='setting-value';
+    pixiValue.textContent=pixi.checked?'An':'Aus';
+    pixi.onchange=()=>{
+      try{localStorage.setItem('codesoul-renderer',pixi.checked?'webgl':'canvas');}catch{}
+      pixiValue.textContent=pixi.checked?'An':'Aus';
+      if(pixi.checked) game.sceneRenderer.enablePixi();
+      else this.emptyMessage(this.menuContent,'Wird beim nächsten Laden der Seite ausgeschaltet.');
+    };
+    pixiRow.append(pixiLabel,pixi,pixiValue);
+    this.menuContent.append(pixiRow);
+  }
+
+  drawPause() {
+    const {game}=this;
+    const nameLabel=document.createElement('label');
+    nameLabel.className='setting-row';
+    const nameText=document.createElement('span');
+    nameText.textContent='Spielername';
+    const name=document.createElement('input');
+    name.type='text';
+    name.maxLength=24;
+    name.autocomplete='off';
+    name.placeholder='Name über deiner Figur';
+    name.value=game.profile.playerName;
+    name.addEventListener('input',()=>{
+      game.profile.playerName=name.value.trim().slice(0,24);
+      game.saveProfile();
+    });
+    nameLabel.append(nameText,name);
+    this.menuContent.append(nameLabel);
+
+    this.drawAudioSettings();
+    this.drawGraphicsSettings();
     if(!game.world.memory){
       this.menuButton('Tastenbelegung','Tastatur anpassen und Controller-Belegung ansehen',()=>this.showMenu('bindings'));
       this.menuButton('Spielstände','Spielstand wechseln oder neues Spiel beginnen',()=>this.showMenu('saves'));
@@ -1418,6 +1450,7 @@ export class GameInterface {
         [profile.playerName,areas[profile.area].name,'Stufe '+profile.level,timeStatus].filter(Boolean).join(' · '):
         'Mooswiese · Stufe 1 · Mit Timer',()=>game.switchSlot(slot));
       load.dataset.loadSlot=String(slot);
+      if(slot===saveStore.slot) load.dataset.activeSlot='';
       section.append(load);
       this.menuContent.append(section);
     }
@@ -1453,12 +1486,12 @@ export class GameInterface {
       pause:'Einstellungen',map:'Karte',journal:'Fundbuch',merchant:'Handel',service:'Dienste',bank:'Bank',restart:'Neuen Durchlauf starten?',
       workshop:'Ivos Probefläche',delivery:'Maras Lieferung',shrine:'Rastschrein','memory-result':'Boss-Erinnerung',
       epilogue:'Durchlauf abgeschlossen',padMenu:'Spielmenü',bindings:'Tastenbelegung',saves:'Spielstände',
-      playtest:'Spielagent',homecoming:'Rückkehr'}[type];
+      playtest:'Spielagent',homecoming:'Rückkehr',audio:'Audio',graphics:'Grafik'}[type];
     ui.menuContent.className={wheel:'wheel',bag:'inventory',skills:'skill-tree',machine:'armor-machine',casino:'casino-menu',
       pause:'pause-settings',map:'map',journal:'journal',merchant:'merchant-menu',service:'merchant-menu',bank:'merchant-menu',restart:'restart-confirmation',
       workshop:'workshop-menu',delivery:'delivery-menu',shrine:'shrine-panel','memory-result':'memory-result',
       epilogue:'epilogue-panel',padMenu:'pad-menu',bindings:'bindings-panel',saves:'saves-panel',
-      playtest:'playtest-panel',homecoming:'homecoming-panel'}[type];
+      playtest:'playtest-panel',homecoming:'homecoming-panel',audio:'pause-settings',graphics:'pause-settings'}[type];
     ui.menuContent.replaceChildren();
     if(previousType!==type) ui.menuContent.scrollTop=0;
     if(type==='restart'){
@@ -1473,6 +1506,12 @@ export class GameInterface {
       ui.drawBindings();
     }else if(type==='saves'){
       ui.drawSaves();
+    }else if(type==='audio'){
+      ui.menuDetail.textContent='';
+      ui.drawAudioSettings();
+    }else if(type==='graphics'){
+      ui.menuDetail.textContent='';
+      ui.drawGraphicsSettings({full:true});
     }else if(type==='playtest'){
       (ui.playtest??=new PlaytestPanel(ui)).draw();
     }else if(type==='homecoming'){
@@ -1706,8 +1745,11 @@ export class GameInterface {
       };
     }
     this.resultButton.onclick = () => {
-      this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
+      if(this.result.hasAttribute('data-main')) this.showMenu('saves');
+      else this.game.reset({wake:this.resultButton.dataset.wake === 'yes'});
     };
+    document.querySelector('.start-audio').onclick=()=>this.showMenu('audio');
+    document.querySelector('.start-graphics').onclick=()=>this.showMenu('graphics');
     document.querySelector("#restartRun").onclick = () => this.showMenu('restart');
     document.querySelector(".start-saves").onclick=()=>this.showMenu('saves');
     document.querySelector('.start-playtest').onclick=()=>this.showMenu('playtest');
@@ -1715,10 +1757,10 @@ export class GameInterface {
 
   showWelcome(complete) {
     this.result.hidden = false;
-    this.result.querySelector("h2").textContent = complete ? 'Durchlauf abgeschlossen' : 'Betritt den Schrein';
-    if(complete) this.resultNote.textContent='Erkunde weiter oder lies deinen Abschluss im Fundbuch.';
-    else this.resultNote.textContent='Die Mooswiese liegt vor dir. Im Osten führt der Weg zur Versunkenen Furt.';
-    this.resultButton.textContent = complete ? 'Weiter erkunden' : 'Erkundung beginnen';
+    this.result.toggleAttribute('data-main',true);
+    this.result.querySelector("h2").textContent = 'Codesoul';
+    this.resultNote.textContent=complete?'Durchlauf abgeschlossen. Erkunde weiter oder lies deinen Abschluss im Fundbuch.':'';
+    this.resultButton.textContent = 'Spielen';
     this.resultButton.dataset.wake=this.game.profile.checkpoint?'yes':'no';
     this.resultButton.focus();
   }

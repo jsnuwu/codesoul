@@ -598,3 +598,13 @@ body[data-playtest-frame] .start-playtest,body[data-playtest-frame] #touchContro
 .loot-motion{position:fixed;z-index:5;pointer-events:none;right:24px;bottom:95px;width:62px;height:62px}
 
 .merchant-catalog{display:contents}
+#result[data-main] .start-panel{width:min(360px,100%)}
+#result[data-main] h2{letter-spacing:.04em;margin-bottom:6px}
+#result[data-main] p:empty{display:none}
+#result[data-main] .start-saves{display:none}
+#result:not([data-main]) .start-audio,#result:not([data-main]) .start-graphics{display:none}
+#result[data-main] .primary,#result[data-main] .start-audio,#result[data-main] .start-graphics,#result[data-main] .start-playtest{
+  display:block;width:100%;margin:10px 0 0;min-height:46px;border-radius:8px;font-weight:650}
+#result[data-main] .primary{margin-top:24px;font-size:17px}
+.start-audio,.start-graphics{padding:8px 15px;background:#1a2a30;border:1px solid #a68e67;color:#fff0d6}
+.start-audio:hover,.start-graphics:hover,.start-audio:focus-visible,.start-graphics:focus-visible{background:#324047;color:#fff9e9}

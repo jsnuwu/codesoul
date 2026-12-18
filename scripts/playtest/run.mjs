@@ -60,7 +60,7 @@ try {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const page = await browser.page();
     try {
-      await page.click('.start-saves');
+      await page.click('#result .primary');
       await page.click('[data-load-slot="2"]');
       const state = await page.advance(100);
       const success = state.active && state.menu === '';
@@ -90,6 +90,7 @@ try {
   const page = await browser.page();
   try {
     await page.click('#result .primary');
+    await page.click('[data-active-slot]');
     const before = await page.advance(100);
     const explored = new Set([before.area]);
     const planning = { style: values.style, ending: values.ending, mode: values.mode, allBosses: values['all-bosses'] };

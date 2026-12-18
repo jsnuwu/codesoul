@@ -16,7 +16,8 @@ export class Game {
   constructor(canvas, {storage}={}) {
     this.saveStore = new SaveStore(storage);
     const saved=this.saveStore.read();
-    this.profile=saved??defaultProfile();
+    const {audio,effectStrength}=this.profile;
+    this.profile=saved??{...defaultProfile(),audio,effectStrength};
     this.freshRun=!saved;
     this.audio = new GameAudio(this);
     this.keys = new Set();
@@ -76,6 +77,7 @@ export class Game {
 
   saveProfile() {
     const ui = this.ui;
+    if(!this.active && !this.saveStore.read()){ui.refreshStatus();return;}
     normalizeWeaponLoadout(this.profile);
     if(this.world.memory){ui.refreshStatus();return;}
     this.profile.mana=this.mana??this.maxMana();
@@ -146,6 +148,7 @@ export class Game {
     this.active=true;
     ui.result.hidden=true;
     ui.result.removeAttribute('data-death');
+    ui.result.removeAttribute('data-main');
     ui.deathCause.hidden=true;
     ui.resultButton.dataset.wake='no';
     ui.findPreview.hidden=true;

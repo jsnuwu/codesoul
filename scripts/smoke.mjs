@@ -14,8 +14,8 @@ try {
   for (const slot of [1, 2]) {
     const page = await browser.page({ search: '?renderer=webgl', disableWebGL: slot === 2 });
     try {
-      if (slot === 2) await page.click('.start-saves');
-      await page.click(slot === 1 ? '#result .primary' : '[data-load-slot="2"]');
+      await page.click('#result .primary');
+      await page.click(slot === 1 ? '[data-active-slot]' : '[data-load-slot="2"]');
       let rendered = false;
       for (let attempt = 0; attempt < 30 && !rendered; attempt++) {
         await wait(100);

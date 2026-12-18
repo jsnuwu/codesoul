@@ -40,15 +40,15 @@ export async function runPlaytestFrame(game,token,mode){
   };
   try{
     game.profile.audio.master=0;
-    click('.start-saves');
+    click('#result .primary');
     click('[data-load-slot="2"]');
     await advance(80);
     const success=game.active && !game.ui.menuType;
     event('save-slot',{success,reproduction:'Startbildschirm → Spielstände → Neues Spiel in Slot 2.',
       message:errors.at(-1),state:observe()});
     if(!success){
-      click('#closeMenu');
-      click('#result .primary');
+      if(document.querySelector('#menu').hidden) click('#result .primary');
+      click('[data-active-slot]');
     }
     game.profile.audio.master=0;
     game.audio.refresh();
