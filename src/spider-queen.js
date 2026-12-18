@@ -65,7 +65,7 @@ export class SpiderQueenEncounter {
   updateEntrance(){
     const {game}=this,approach=this.approach();
     if(approach && game.player.x>4){
-      const actor=this.begin(game.world.spawnFoe(spiderQueen,0),this.attempted?.9:2.8);
+      const actor=this.begin(game.world.spawnFoe(spiderQueen,0),this.attempted || quiet?.matches?.9:2.8);
       this.attempted=true;
       game.foes.push(actor);
       game.profile.checkpoint='webwood';

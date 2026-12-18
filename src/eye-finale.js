@@ -1,7 +1,7 @@
 import { angleDelta, clamp, distance, facing } from "./math.js";
 import { paintEye } from "./eye.js";
 
-const riseTime=3.1;
+const riseTime=2.85;
 const fadeTime=2.4;
 const hoverHeight=3.3;
 const laserCharge=1.15;
@@ -23,6 +23,7 @@ const quietFinale=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 export class EyeFinale {
   constructor(game){
     this.game=game;
+    this.hasRisen=false;
     this.reset();
   }
 
@@ -47,7 +48,7 @@ export class EyeFinale {
   flatness(){
     if(!this.covers()) return 0;
     if(this.stage==='fade') return 1-clamp(this.age/fadeTime,0,1);
-    if(this.stage==='rise') return clamp((this.age-.6)/1.8,0,1);
+    if(this.stage==='rise') return clamp((this.riseAge()-.6)/1.8,0,1);
     return 1;
   }
 
@@ -59,6 +60,8 @@ export class EyeFinale {
     this.floor=world.groundHeight(center.x,center.y);
     this.reset();
     this.stage='rise';
+    this.riseDuration=(this.hasRisen || quietFinale?.matches)?.82:riseTime;
+    this.hasRisen=true;
     this.origin={x:keeper.x,y:keeper.y};
     const back={x:-Math.SQRT1_2,y:-Math.SQRT1_2},across={x:Math.SQRT1_2,y:-Math.SQRT1_2};
     const spot=(behind,side)=>({
@@ -102,7 +105,7 @@ export class EyeFinale {
       return;
     }
     if(this.stage==='rise'){
-      if(this.age<riseTime) return;
+      if(this.age<this.riseDuration) return;
       this.stage='fight';
       this.delay=.6;
       game.ui.notify('Rolle durch den Armschlag · Greif die goldene Hand am Boden an');
@@ -348,14 +351,19 @@ export class EyeFinale {
     const size=r.scale*(id==='core'?1.15:1.45);
     if(this.stage!=='rise') return {x:ex,y:ey,r:size,open:1};
     const start=id==='left'?{x:sky.x,y:sky.y,r:sky.r}:{x:sky.x+sky.r*2.25,y:sky.y+sky.r*.08,r:sky.r*.92};
-    const open=id==='left'?1:clamp(this.age/1.1,0,1);
-    const travel=quietFinale?.matches?1:clamp((this.age-1.05)/(riseTime-1.05),0,1);
+    const age=this.riseAge();
+    const open=clamp((age-(id==='left'?.24:.87))/.8,0,1);
+    const travel=quietFinale?.matches?1:clamp((age-1.05)/(riseTime-1.05),0,1);
     const t=travel*travel*(3-2*travel);
     return {x:start.x+(ex-start.x)*t,y:start.y+(ey-start.y)*t,r:start.r+(size-start.r)*t,open};
   }
 
+  riseAge(){
+    return this.age*riseTime/(this.riseDuration??riseTime);
+  }
+
   bodyFade(){
-    if(this.stage==='rise') return clamp((this.age-.9)/1.9,0,1);
+    if(this.stage==='rise') return clamp((this.riseAge()-.9)/1.9,0,1);
     if(this.stage==='fade') return 1-clamp(this.age/fadeTime,0,1);
     return 1;
   }
@@ -373,8 +381,10 @@ export class EyeFinale {
     const left=end('left'),right=end('right'),chest=end('core');
     const breath=quietFinale?.matches?0:Math.sin(game.time*1.1)*scale*.08;
     const swayHead=quietFinale?.matches?0:Math.sin(game.time*.83)*scale*.09;
+    const rise=quietFinale?.matches || this.stage!=='rise'?0:this.riseAge();
+    const liftDuringRise=rise?scale*.95*(1-clamp((rise-1.42)/1.22,0,1)):0;
     const rebound=quietFinale?.matches?0:this.recoil*scale*.12;
-    const hx=(left.x+right.x)/2+swayHead,hy=(left.y+right.y)/2-scale*.25+breath+rebound;
+    const hx=(left.x+right.x)/2+swayHead,hy=(left.y+right.y)/2-scale*.25+breath+rebound+liftDuringRise;
     const span=Math.max(scale*3,Math.hypot(right.x-left.x,right.y-left.y));
     const headW=span*2.55,headH=span*1.95;
     const shoulderY=hy+headH*.55,shoulderW=span*3.6;
@@ -452,7 +462,8 @@ export class EyeFinale {
       if(!part) continue;
       const shoulder=[hx+side*shoulderW*.46,shoulderY+span*.1];
       const sway=quietFinale?.matches?0:Math.sin(game.time*.9+side)*scale*.12;
-      const hand=r.project(part.x,part.y,part.elevation+.12);
+      const grip=rise?clamp((rise-(side<0?.93:1.28))/.45,0,1):1;
+      const hand=r.project(part.x+(1-grip)*.78,part.y+(1-grip)*.55,part.elevation+.12+(1-grip)*1.48);
       const elbow=[shoulder[0]+side*span*1.05,(shoulder[1]+hand[1])/2-span*.35+sway];
       arms.push(()=>{
       const segment=(a,b,wa,wb,bulge=1.12)=>{
@@ -665,7 +676,7 @@ export class EyeFinale {
   drawVoid(){
     if(!this.covers()) return;
     const {game}=this,r=game.sceneRenderer,{ctx,width,height}=r;
-    const fade=this.stage==='rise'?clamp((this.age-.4)/1.6,0,1):this.stage==='fade'?1-clamp(this.age/fadeTime,0,1):1;
+    const fade=this.stage==='rise'?clamp((this.riseAge()-.4)/1.6,0,1):this.stage==='fade'?1-clamp(this.age/fadeTime,0,1):1;
     if(fade<=0) return;
     ctx.save();
     ctx.globalAlpha=fade*.97;

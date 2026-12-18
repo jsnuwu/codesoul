@@ -304,7 +304,7 @@ export class DepthArt {
     if(collapse>.3&&collapse<.99) this.glow(this.place(spot,turn,size)(0,0,.2),.5,'#7dff6a',.25*Math.sin(collapse*Math.PI));
   }
 
-  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9,tear=0,half=false}={}){
+  grubMother(spot,{turn=0,pose='idle',phase2=false,spit=0,size=1.9,tear=0,half=false,coil=0}={}){
     const time=this.time(),kit=this.kit(spot,turn,55,size);
     const pale=phase2?['#f6e2d2','#e0b8a4','#b07e6e','#5e3a32']:['#fbf3dc','#e6d6ae','#b4a078','#5e5238'];
     const crease=phase2?'#9a4a3a':'#a8946a';
@@ -314,12 +314,12 @@ export class DepthArt {
       const s=i/(count-1);
       const wave=Math.sin(time*2.2-s*5)*.12*(1-s*.3);
       const lift=s>.62?(s-.62)/.38:0;
-      const u=-1.25+s*2.2-lift*lift*rear*.5;
+      const u=(-1.25+s*2.2-lift*lift*rear*.5)*(1-coil*.58);
       const h=.42+Math.sin(time*3.1-s*6)*.025+lift*lift*rear*.95;
       let rad=.3+.22*Math.sin(Math.PI*Math.min(1,s*1.08))-(s>.9?(s-.9)*1.4:0);
       if(half) rad=s<.12?.3+s*1.6:rad;
       rad*=1-tear*.75*Math.exp(-(((s-.48)/.09)**2));
-      segs.push({u,v:wave,h:Math.max(h,rad*.85),rad,s});
+      segs.push({u,v:wave+Math.sin(s*Math.PI*1.6)*coil*.43,h:Math.max(h,rad*.85),rad,s});
     }
     for(const {u,v,h,rad,s} of segs){
       if(tear>.98&&Math.abs(s-.48)<.06) continue;

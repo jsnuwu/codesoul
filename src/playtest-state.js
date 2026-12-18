@@ -242,12 +242,13 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     sites:game.area().sites.filter(site=>world.siteVisible(site) && (site.casino || visible(site))).map(siteTarget),
     storySites:game.area().sites.filter(site=>world.siteVisible(site) &&
       (site.delivery || site.companion || site.npc || site.bank || site.hole || site.service || site.finale || site.signal || site.reflection ||
-       ['cistern-ledger','cistern-drain'].includes(site.id))).map(siteTarget),
+       ['cistern-ledger','cistern-drain','gorge-reaper-grave'].includes(site.id))).map(siteTarget),
     pet:companion?{...playtestPoint(companion),hp:companion.hp,maxHp:companion.maxHp}:null,
     echo:echo?{...target(echo),id:'xp-echo',xp:echo.xp,coins:echo.coins??0}:null,
     arena:arena?{...target(entry),id:arena.boss,name:arena.name,inside:world.arenaFight===arena.boss || world.insideArena(player,arena),
       boss:bossIndex[arena.boss].foe.name}:null,
     bossFight:bossId?{id:bossId,boss:bossIndex[bossId]?.foe.name??bossId}:null,
+    bossArrival:Boolean(world.arrivalFocus() || game.combat.eyeFinale.stage==='rise'),
     fordApproach:fordApproach?{...target(fordApproach,.32),id:'ford-approach'}:null,
     fordEmerging:Boolean(world.fordAmbush && game.time-world.fordAmbush.started<fordAmbushTiming.ready),
     queenApproach:queenApproach?{...target(queenApproach,.42),id:queenApproach.id}:null,
@@ -346,7 +347,7 @@ export function playtestConsequences(before,after,action){
 
 export function playtestLogState(state){
   const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,bossFight}=state;
+    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,bossFight,bossArrival}=state;
   return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
-    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arenaBoss:bossFight?.boss??null,bossFight};
+    prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arenaBoss:bossFight?.boss??null,bossFight,bossArrival};
 }

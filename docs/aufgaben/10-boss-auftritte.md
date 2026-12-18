@@ -44,3 +44,22 @@ Vor dem Auftritt macht der Boss etwas Eigenes (Leerlauf-Verhalten), damit er nic
 ## Fertig, wenn
 
 Jeder Boss hat einen eigenen Leerlauf und Auftritt, Wiederholungen sind kurz, Build und Tests sind grün und der Agent kommt weiter wie vorher.
+
+## Abnahme
+
+Alle zehn Auftritte wurden im Browser ausgelöst und erneut gestartet. Die ersten Auftritte dauern 1,55 bis 2,8 Sekunden. Wiederholungen dauern 0,78 bis 0,9 Sekunden. In der Herzkammer öffnet der Koloss erst die Augen, dann greifen die Klammerhände die Kante. Kamera und Kampfmusik gehen nach dem Auftritt in den normalen Kampf über.
+
+### Vorschauen
+
+| Boss | Bild |
+|---|---|
+| Furtplünderer | [Bodenausbruch](../vorschau/auftritt-ford-raider.png) |
+| Schilfwache | [Aufrichten im Wasser](../vorschau/auftritt-archive-keeper.png) |
+| Wurzelwächter | [Wurzelgeflecht](../vorschau/auftritt-root-watcher.png) |
+| Glockengießer | [Glockenschlag](../vorschau/auftritt-founder.png) |
+| Seeschlange | [Auftauchen](../vorschau/auftritt-sluice-warden.png) |
+| Reifschwinge | [Flügelschlag](../vorschau/auftritt-frostwing.png) |
+| Der Tod | [Auferstehen am Grab](../vorschau/auftritt-reaper.png) |
+| Spinnenkönigin | [Körper aus dem Schwarm](../vorschau/auftritt-spider-queen.png) |
+| Madenmutter | [Aufbäumen](../vorschau/auftritt-grub-mother.png) |
+| Hüter des Auges | [Aufrichtung des Kolosses](../vorschau/auftritt-eye-keeper.png) |

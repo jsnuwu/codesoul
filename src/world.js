@@ -4,6 +4,8 @@ import { ashenwatchHouses, ashenwatchWalls, cityBuildings, hillside, hillRadius,
 import { chartSize, surveyTerrain } from "./cartography.js";
 import { EyeEncounter } from "./eye-encounter.js";
 import { SpiderQueenEncounter } from "./spider-queen.js";
+import { bossArrivals } from "./boss-arrival.js";
+import { spitMaggots } from "./depth-combat.js";
 
 export class World {
   constructor(game) {
@@ -24,6 +26,7 @@ export class World {
     this.heatHintAt=0;
     this.areaVisit=0;
     this.spiderQueen=new SpiderQueenEncounter(game);
+    this.bossAttempts=new Set();
     this.resetPassages();
   }
 
@@ -33,6 +36,7 @@ export class World {
     this.openFight=null;
     this.openSeen=new Set();
     this.fordAmbush=null;
+    this.bossIntro=null;
     this.spiderQueen.reset();
     this.arenaEntered=null;
     this.restKindled=null;
@@ -105,12 +109,56 @@ export class World {
     return !room || this.insideArena(this.game.player,room)===this.insideArena(actor,room);
   }
 
+  pendingBossArrival(foe){
+    return !this.memory && !foe.eyeFinale && bossArrivals[foe.bossId] && !foe.arrivalDone;
+  }
+
+  startBossArrival(foe,subtitle){
+    const {game}=this;
+    const {duration,sound}=bossArrivals[foe.bossId];
+    const short=this.bossAttempts.has(foe.bossId) || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.bossAttempts.add(foe.bossId);
+    this.bossIntro={foe,subtitle,start:game.time,duration:short?.78:duration};
+    game.attack=game.roll=0;
+    game.combat.clearTechniques();
+    game.combat.finishItem();
+    game.audio.playAt(sound,foe,14);
+  }
+
+  arrivalFocus(){
+    if(this.bossIntro){
+      const {foe,start,duration}=this.bossIntro;
+      return {foe,t:clamp((this.game.time-start)/duration,0,1)};
+    }
+    if(this.fordAmbush && !this.fordAmbush.foe?.alert){
+      const {started,duration}=this.fordAmbush;
+      return {foe:courierCaptain,t:clamp((this.game.time-started)/duration,0,1)};
+    }
+    const queen=this.spiderQueen.actor;
+    if(queen?.phase==='assemble') return {foe:queen,t:clamp((this.game.time-queen.phaseAt)/queen.duration,0,1)};
+    return null;
+  }
+
   updateArena(){
     const {game}=this;
     const room=this.arena();
     if(this.memory) return;
+    if(this.bossIntro){
+      const {foe,start,duration,subtitle}=this.bossIntro;
+      if(game.time-start<duration) return;
+      this.bossIntro=null;
+      foe.arrivalDone=true;
+      foe.alert=true;
+      if(!room) this.openFight=foe.bossId;
+      this.openSeen.add(foe.bossId);
+      game.ui.showEncounter('arrival',foe,subtitle);
+      if(foe.kind==='grubMother') spitMaggots(game.combat,foe,game.player);
+      return;
+    }
     if(!room){
       const emerged=this.updateFordAmbush()??this.spiderQueen.updateEntrance();
+      const waiting=game.foes.find(foe=>foe.boss && foe.hp>0 && this.pendingBossArrival(foe) && distance(foe,game.player)<7);
+      if(waiting){this.startBossArrival(waiting,game.area().name);return;}
       const near=emerged??game.foes.find(foe=>foe.boss && foe.hp>0 && foe.alert && distance(foe,game.player)<7);
       if(near && this.openFight!==near.bossId){
         this.openFight=near.bossId;
@@ -131,9 +179,8 @@ export class World {
       game.profile.checkpoint=game.area().id;
       game.profile.bossRest=room.boss;
       game.saveProfile();
-      boss.alert=true;
       game.audio.play('arenaGate');
-      game.ui.showEncounter('arrival',boss,room.name);
+      this.startBossArrival(boss,room.name);
       if(game.combat.companion.actor && !this.insideArena(game.combat.companion.actor,room)){
         Object.assign(game.combat.companion.actor,{x:game.player.x,y:game.player.y,elevation:game.player.elevation});
       }
@@ -653,7 +700,9 @@ export class World {
       const approach=this.fordApproach();
       if(!approach || distance(game.player,approach.gate)>=10 ||
          Math.abs(game.player.y-approach.y)>2.35) return;
-      this.fordAmbush={started:game.time,opened:null,foe:null};
+      const short=this.bossAttempts.has(courierCaptain.bossId) || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      this.bossAttempts.add(courierCaptain.bossId);
+      this.fordAmbush={started:game.time,duration:short?.79:1.55,opened:null,foe:null};
       game.profile.checkpoint='ford';
       game.profile.bossRest=null;
       game.saveProfile();
@@ -661,7 +710,7 @@ export class World {
       game.audio.playAt('rootCharge',courierCaptain,12);
     }
     const ambush=this.fordAmbush;
-    const age=game.time-ambush.started;
+    const age=(game.time-ambush.started)*fordAmbushTiming.ready/ambush.duration;
     if(!ambush.foe && age>=fordAmbushTiming.burst){
       ambush.foe=this.spawnFoe(courierCaptain,.64);
       ambush.foe.emerging=true;

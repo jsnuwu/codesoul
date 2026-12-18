@@ -17,6 +17,7 @@ import { TerrainSurface } from "./surface.js";
 import { WorldScenery } from "./world-art.js";
 import { drawFoundryFloor, drawHuntBoss, drawHuntTell, drawLesserFoe, isHuntBoss, isLesser, drawDragonIce } from "./bestiary.js";
 import { SceneLighting } from './lighting.js';
+import { drawBossArrival } from './boss-arrival.js';
 import { WorldReveal, revealRadius } from './world-reveal.js';
 import { trophyHallBounds, enemyMoves, mapRadius, areas, glyphs, fordReflection, fordAmbushTiming, courierCaptain, casinoHall } from "./data.js";
 import { clamp, facing } from "./math.js";
@@ -368,15 +369,17 @@ export class SceneRenderer {
     follow.x=player.x;
     follow.y=player.y;
     const lean=1-Math.exp(-step*2.6);
+    const arrival=quietBossFall?.matches?null:this.game.world.arrivalFocus();
+    const arrivalWeight=arrival?.foe?.region==='depthGrubs'?.32:.48;
     for(let axis=0;axis<2;axis++){
       const lead=quietBossFall?.matches?0:Math.max(-1.1,Math.min(1.1,velocity[axis]*.17));
       follow.lead[axis]+=(lead-follow.lead[axis])*lean;
       const finale=this.game.combat.eyeFinale;
-      const pull=finale.covers()?finale.bodyFade()*.38:0;
+      const pull=finale.covers() && !(quietBossFall?.matches && finale.stage==='rise')?finale.bodyFade()*.38:0;
       const key=axis?'y':'x';
       const locked=this.game.lockedTarget;
-      const focus=locked?.[key]??(pull?finale.anchors.core[key]:0);
-      const weight=locked?(quietBossFall?.matches?.18:.32):pull;
+      const focus=arrival?.foe[key]??locked?.[key]??(pull?finale.anchors.core[key]:0);
+      const weight=arrival?Math.sin(arrival.t*Math.PI)*arrivalWeight:locked?(quietBossFall?.matches?.18:.32):pull;
       const target=(player[key]*(1-weight)+focus*weight)*framed+follow.lead[axis]*framed;
       const [offset,speed]=settle(this.camera[axis]-target,follow.speed[axis],8.5,step);
       this.camera[axis]=target+offset;
@@ -604,9 +607,11 @@ export class SceneRenderer {
     const typography = game.typography;
     const ui = game.ui;
     const fordAmbush=world.fordAmbush;
-    const fordAge=fordAmbush?game.time-fordAmbush.started:Infinity;
+    const fordAge=fordAmbush?(game.time-fordAmbush.started)*fordAmbushTiming.ready/fordAmbush.duration:Infinity;
     const quietFord=quietScare?.matches;
-    this.fordShake=quietFord?0:Math.sin(game.time*72)*5*clamp(1-fordAge/.65,0,1);
+    const finaleRise=combat.eyeFinale.stage==='rise'?combat.eyeFinale.riseAge():0;
+    const gripShake=finaleRise>1.5 && finaleRise<1.96?3*clamp(1-(finaleRise-1.5)/.46,0,1):0;
+    this.fordShake=quietFord?0:Math.sin(game.time*72)*(5*clamp(1-fordAge/.65,0,1)+gripShake);
     const ratio=Math.min(devicePixelRatio||1,1.35,1440/width,980/height);
     const pixelWidth=Math.max(1,Math.round(width*ratio)),pixelHeight=Math.max(1,Math.round(height*ratio));
     sceneRenderer.width=width;
@@ -854,6 +859,8 @@ export class SceneRenderer {
         drawWard(game,true);
       }
       else if(item.draw) item.draw();
+      else if(world.pendingBossArrival(item) && drawBossArrival(game,item,
+        world.bossIntro?.foe===item?world.arrivalFocus().t:null)){}
       else if(item.kind==='spiderQueen') this.spiderArt.drawEncounter(item,world.spiderQueen);
       else if(item.emerging){
         const {burst,land}=fordAmbushTiming;

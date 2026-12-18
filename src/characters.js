@@ -878,7 +878,7 @@ export class CharacterRenderer {
         ['#f3e3c4','#d8c09a','#a48a6c','#6d5946'],{seg:7});
     }
     if(keeper){
-      const open=gaze?.4+focus*.6:.55;
+      const open=foe.entranceEye??(gaze?.4+focus*.6:.55);
       kit.blob([lean*.6+.36,0,.7],.06,.2,.17*open+.02,['#fff4ec','#f0dad4','#c9aaa6','#8f716f'],{seg:12});
       kit.blob([lean*.6+.4,0,.7],.03,.09,.09*open+.01,gaze?['#ffe9a8','#ffcf70','#e08844','#8f4b2a']:['#d98aa0','#a95a7a','#743c58','#46233a'],{seg:10});
     }

@@ -251,6 +251,7 @@ export class Game {
       else ui.showMenu(ui.menuType?'':'pause');
       return;
     }
+    if(world.arrivalFocus() || combat.eyeFinale.stage==='rise') return;
     if(combat.workshop && action==='padMenu'){
       ui.showMenu('workshop');
       return;

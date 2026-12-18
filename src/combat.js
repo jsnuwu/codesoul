@@ -487,6 +487,7 @@ export class Combat {
     const game = this.game;
     const combat = this;
     if(actor!==game.player && !game.world.sameCombatSpace(actor)) return;
+    if(game.world.arrivalFocus() || game.world.pendingBossArrival(actor)) return;
     if(actor.kind==='spiderQueen'){
       game.world.spiderQueen.damage(actor,damage,impact,sound);
       return;
@@ -1279,6 +1280,11 @@ export class Combat {
     combat.sporeSlow=Math.max(0,(combat.sporeSlow??0)-dt);
     if(world.updatePassages(dt)) return;
     world.updateArena();
+    if(world.arrivalFocus()) return;
+    if(combat.eyeFinale.stage==='rise'){
+      combat.eyeFinale.update(dt);
+      return;
+    }
     if(world.memory) world.memory.elapsed+=dt;
     if(combat.hitStop>0){
       const stopped=Math.min(dt,combat.hitStop);
@@ -1350,6 +1356,7 @@ export class Combat {
       }
     }
     world.updateArena();
+    if(world.arrivalFocus()) return;
     if(combat.workshop){
       combat.updateWorkshop(dt);
       combat.updateProjectiles(dt);

@@ -43,7 +43,7 @@ function splitMother(combat,foe){
   game.ui.notify('Die Madenmutter ist geteilt · Beide Hälften greifen an');
 }
 
-function spitMaggots(combat,foe,intent){
+export function spitMaggots(combat,foe,intent){
   const {game}=combat,{world}=game;
   const count=foe.half?3:2;
   const existing=game.foes.filter(actor=>actor.kind==='maggot' && actor.hp>0).length;

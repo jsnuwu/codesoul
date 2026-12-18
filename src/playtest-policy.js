@@ -16,14 +16,14 @@ export const playtestStyles={
 export const playtestEndings=['share','release'];
 export const playtestModes=['campaign','explore'];
 
-export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey,retries=0}={}){
+export function createPlaytestPlan({style='entdecker',ending='share',mode='campaign',survey,retries=0,allBosses=false}={}){
   if(!Object.hasOwn(playtestStyles,style)) throw new Error('Unbekannter Spielstil: '+style);
   if(!playtestEndings.includes(ending)) throw new Error('Unbekanntes Ende: '+ending);
   if(!playtestModes.includes(mode)) throw new Error('Unbekannter Testmodus: '+mode);
   const tuning=style==='speedrun' && retries>0
     ?{...playtestStyles.speedrun,rush:false,rest:.68}
     :playtestStyles[style];
-  return {mode,survey:survey??{seen:new Set(),attempted:new Set(),spent:new Map()},visits:new Map(),attempts:new Map(),goal:null,focus:0,
+  return {mode,allBosses,survey:survey??{seen:new Set(),attempted:new Set(),spent:new Map()},visits:new Map(),attempts:new Map(),goal:null,focus:0,
     spent:new Map(),progress:'',stuck:new Set(),events:[],
     style,ending,tuning};
 }
@@ -255,6 +255,7 @@ export function chooseAction(state,plan,strategy='weiter'){
   const tile=state.area+'/'+Math.round(player.x)+'/'+Math.round(player.y);
   plan.visits.set(tile,(plan.visits.get(tile)??0)+1);
   if(state.menu) return playtestMenu(state,plan);
+  if(state.bossArrival) return playtestWaitAction('Bossauftritt abwarten',160);
   if(state.enteringDepth) return playtestWaitAction('Landung in der Tiefe abwarten',180);
   if(player.potion || player.recovery>0) return playtestWaitAction();
   if(state.danger?.kind==='armSweep' && state.danger.remaining<=.26 && player.stamina>=27){
@@ -508,6 +509,15 @@ function playtestExpedition(state,plan){
   if(!defeated.includes('ford-raider')) return 'ford';
   if(!defeated.includes('archive-keeper')) return 'archive';
   if(!defeated.includes('root-watcher')) return 'roots';
+  if(plan.allBosses){
+    const depth=undergroundRegions.indexOf(state.area);
+    if(depth>=0) return undergroundRegions[Math.min(depth+1,undergroundRegions.length-1)];
+    if(!defeated.includes('founder')) return 'slag';
+    if(!defeated.includes('sluice-warden')) return discoveries.includes('cistern-drain')?'sluiceworks':'cistern';
+    if(!defeated.includes('frostwing')) return 'aurora';
+    if(!defeated.includes('reaper')) return 'gorge';
+    if(!defeated.includes('grub-mother')) return depthSurface;
+  }
   if(plan.mode==='explore'){
     const depth=undergroundRegions.indexOf(state.area);
     if(depth>=0) return undergroundRegions[Math.min(depth+1,undergroundRegions.length-1)];
@@ -524,8 +534,8 @@ function playtestExpedition(state,plan){
 
 function playtestStorySite(state,site,destination,plan){
   if(site.companion) return true;
-  if(site.hole) return plan.mode==='explore' && !site.blocked &&
-    (site.hole==='fall' && !state.defeated.includes('grub-mother') ||
+  if(site.hole) return (plan.mode==='explore' || plan.allBosses) && !site.blocked &&
+    (site.hole==='fall' && destination===depthSurface && !state.defeated.includes('grub-mother') ||
      site.hole==='up' && state.defeated.includes('grub-mother'));
   if(['hatShop','capeShop'].includes(site.service))
     return plan.mode==='explore' && state.coins>=150 && !state.wardrobeOwned.some(id=>
@@ -540,7 +550,7 @@ function playtestStorySite(state,site,destination,plan){
   if(site.known || destination!==state.area) return false;
   if(state.area==='ford') return site.id==='ford-waterline';
   if(state.area==='cistern') return ['cistern-ledger','cistern-drain'].includes(site.id);
-  return state.area==='gorge' && ['gorge-low','gorge-high'].includes(site.id);
+  return state.area==='gorge' && ['gorge-low','gorge-high','gorge-reaper-grave'].includes(site.id);
 }
 
 function playtestRoute(state,plan,destination){
