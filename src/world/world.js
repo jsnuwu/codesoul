@@ -8,6 +8,7 @@ import { EyeEncounter } from "../enemies/bosses/eye-encounter.js";
 import { SpiderQueenEncounter } from "../enemies/bosses/spider-queen.js";
 import { bossArrivals } from "../enemies/bosses/boss-arrival.js";
 import { spitMaggots } from "../enemies/minions/depth-combat.js";
+import { BanditManager } from "../enemies/minions/bandit.js";
 
 export class World {
   constructor(game) {
@@ -31,6 +32,7 @@ export class World {
     this.areaVisit=0;
     this.spiderQueen=new SpiderQueenEncounter(game);
     this.bossAttempts=new Set();
+    this.bandits=new BanditManager(game);
     this.resetPassages();
   }
 
@@ -53,6 +55,7 @@ export class World {
     this.endingAge=null;
     this.wagon=null;
     this.lastArrival=null;
+    this.bandits?.resetVisit();
   }
 
   arena(region=this.game.area().id){
@@ -144,8 +147,9 @@ export class World {
     return null;
   }
 
-  updateArena(){
+  updateArena(dt=0){
     const {game}=this;
+    this.bandits?.update(dt);
     const room=this.arena();
     if(this.memory) return;
     if(this.bossIntro){

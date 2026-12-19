@@ -307,6 +307,17 @@ export function chooseAction(state,plan,strategy='weiter'){
     (Number(b.hand && b.opening>0)-Number(a.hand && a.opening>0))*4+
     playtestDistance(a,player)-playtestDistance(b,player));
   const nearest=ranked[0];
+  const fleeing=ranked.find(foe=>foe.bandit?.mode==='escape');
+  if(fleeing){
+    return playtestMove(state,fleeing,plan,'Den flüchtenden Banditen einholen',
+      {keys:['Shift'],ms:180,precise:true});
+  }
+  const shadow=ranked.find(foe=>foe.bandit?.shadowPhase==='reveal');
+  if(shadow && player.stamina>=27){
+    const toward=Math.atan2(shadow.y-player.y,shadow.x-player.x);
+    return playtestMove(state,{x:player.x-Math.cos(toward)*2,y:player.y-Math.sin(toward)*2},plan,
+      'Schattenstich ausrollen',{keys:[' '],ms:390,precise:true});
+  }
   const gap=nearest?playtestDistance(nearest,player):Infinity;
   const threat=ranked.find(foe=>playtestDistance(foe,player)<(foe.boss?4.7:3.0) &&
     (foe.lunge || foe.windup>0 && foe.windup<.29));

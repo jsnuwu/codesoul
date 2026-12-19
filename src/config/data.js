@@ -26,6 +26,8 @@ const gradedWeapons=Object.fromEntries(Object.entries(weaponFamilies).flatMap(([
 export const weapons = {
   fists:{name:'Fäuste',tier:0,damage:12,reach:1.04,cost:12,duration:.32,impact:.20,color:'#cacfcc'},
   blade:{name:'Wanderklinge',tier:0,damage:28,reach:2.05,cost:22,duration:.46,impact:.29,length:.88,width:.105,color:'#a8ffe2'},
+  dagger:{name:'Banditendolch',tier:1,grade:1,model:'sword',damage:32,reach:1.72,cost:14,duration:.34,impact:.20,length:.76,width:.08,
+    color:'#9da5ad',metal:['#4a4f58','#23262c','#aab1ba'],style:'sabre',hiddenUntilFound:true},
   axe:{name:'Axt',tier:1,damage:38,reach:1.85,cost:32,duration:.68,impact:.35,length:.82,width:.24,color:'#cdd3d0'},
   spear:{name:'Dornspeer',tier:1,damage:30,reach:2.85,cost:19,duration:.48,impact:.25,length:1.28,width:.071,color:'#bed6ff'},
   ashbow:{name:'Eschenbogen',tier:1,model:'bow',ranged:true,damage:26,reach:7.6,cost:22,duration:.72,impact:.27,
@@ -843,6 +845,7 @@ for(const [branch,cityGate,branchGate,id,boss] of [
 }
 
 export const enemyMoves = {
+  bandit:{range:1.85,reach:1.72,arc:.70,windup:.48,recovery:.72,height:1.28},
   archer:{range:6.4,windup:1.05,spread:[0],recovery:1.22,height:1.45},
   shieldGuard:{range:1.78,reach:2.16,arc:.78,windup:.86,recovery:1.05,height:1.45},
   skeleton:{range:1.77,reach:1.98,arc:.75,windup:.77,recovery:.88,height:1.36},

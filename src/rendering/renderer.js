@@ -9,6 +9,7 @@ import { DepthArt } from "../enemies/minions/depth-art.js";
 import { SpiderArt } from "../enemies/bosses/spider-art.js";
 import basaltSpriteUrl from '../../assets/furt-basalt.png?url';
 import { FoeArt } from '../enemies/minions/foe-art.js';
+import { drawBandit } from '../enemies/minions/bandit-art.js';
 import { VenueArt } from '../world/venue-art.js';
 import { SpiderBiomeArt } from '../world/biome-art.js';
 import { EncounterArt } from './encounter-art.js';
@@ -907,6 +908,11 @@ export class SceneRenderer {
       else if(item.eyeFinale){}
       else if(isDepthFoe(item)) drawDepthFoe(this.depthArt,item);
       else if(item.ambush===true){}
+      else if(item.kind==='bandit'){
+        const turn=item.windup>0||item.lunge>0?item.attackDirection:facing(item,game.player);
+        const pose=item.banditMode==='escape'?'run':item.shadowPhase==='reveal'||item.windup>0?'windup':item.lunge>0?'strike':'idle';
+        drawBandit(this,item,{turn,pose,step:item.gait??game.time*item.speed*.55,vanish:item.vanish??0,time:game.time,size:1});
+      }
       else if(item.ambush==='drop') this.biome.spiderDrop(item,{progress:item.dropAge/.85,foeArt:this.foeArt});
       else if(item.creepy) this.foeArt.creepySpider(item,{turn:facing(item,game.player),size:item.queenBrood?.48:item.big?1.6:1.15,
         pose:item.windup>0?'windup':item.lunge>0?'strike':'idle',scuttle:item.step?game.time*12:0});
