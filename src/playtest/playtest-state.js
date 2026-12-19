@@ -234,7 +234,8 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
       shield:Boolean(game.equipped().block)},
     armor:{...profile.armor},wardrobe:{...profile.wardrobe},wardrobeOwned:[...profile.wardrobeOwned],armorOwned:[...profile.armorOwned],upgrades:{armor:bestArmor,weapon:bestWeapon,weaponValue:current,weaponOffers:weaponOffers.map(offer=>offer.id),canUpgrade:Boolean(canUpgrade)},
     estimatedHits:{normal:hitsFor(false),elite:hitsFor(true)},
-    coins:profile.coins,bankBalance:profile.bankBalance,materials:{...profile.materials},arrows:game.combat.availableArrows(),weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
+    coins:profile.coins,bankBalance:profile.bankBalance,bandit:{stolen:world.bandits.stolen,recovered:world.bandits.recovered,active:Boolean(game.foes.some(foe=>foe.kind==='bandit'&&foe.hp>0))},
+    materials:{...profile.materials},arrows:game.combat.availableArrows(),weaponCount:profile.unlocked.length,points:profile.points,talents:[...profile.talents],abilities:{...game.combat.cooldowns},
     ward:game.combat.wardTime>0,stock:{...profile.stock},potion:profile.potion,healing:profile.stock.heal,
     healingLimit:potionLimit(profile.armor),healingReserve:profile.reserve.heal,
     barTime:Math.max(0,(game.barBuff?.until??0)-game.time),
@@ -277,6 +278,7 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
     foes:game.foes.filter(foe=>foe.hp>0 && !foe.emerging && !['burst','brood'].includes(foe.phase) &&
       world.sameCombatSpace(foe) && visible(foe,9))
       .map(foe=>({...playtestPoint(foe),hp:foe.hp,boss:foe.name??null,ready:Boolean(foe.alert),
+        bandit:foe.kind==='bandit'?{mode:foe.banditMode,stolenCoins:foe.stolenCoins,shadowPhase:foe.shadowPhase??null}:undefined,
         windup:playtestRound(foe.intent?foe.intent.duration-foe.intent.age:foe.windup??0),
         attack:foe.intent?.name,
         opening:playtestRound(foe.opening??0),recovery:playtestRound(Math.max(0,foe.recovery??0)),
@@ -309,6 +311,10 @@ export function readPlaytestState(game,ms=Math.round(game.time*1000)){
 export function playtestConsequences(before,after,action){
   const events=[];
   const describe=(type,message,detail={})=>events.push({type,message,...detail});
+  if(before.bandit.stolen<after.bandit.stolen)
+    describe('bandit-theft','Bandit hat '+(after.bandit.stolen-before.bandit.stolen)+' Taler gestohlen',{coins:after.bandit.stolen-before.bandit.stolen});
+  if(before.bandit.recovered<after.bandit.recovered)
+    describe('bandit-recovered','Gestohlene Taler zurückgeholt',{coins:after.bandit.recovered-before.bandit.recovered});
   for(const [id,title] of [['heal','Heiltrank'],['focus','Ausdauertrank'],['mana','Manatrank']]){
     if(before.stock[id]>after.stock[id] && before.area===after.area && !action.click){
       const life=Math.max(0,Math.round(after.player.hp-before.player.hp));
@@ -357,8 +363,8 @@ export function playtestConsequences(before,after,action){
 }
 
 export function playtestLogState(state){
-  const {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
+  const {ms,active,area,region,menu,player,weapon,armor,stock,coins,bandit,points,shrine,foes,delivery,ending,pet,echo,
     prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,bossFight,bossArrival}=state;
-  return {ms,active,area,region,menu,player,weapon,armor,stock,coins,points,shrine,foes,delivery,ending,pet,echo,
+  return {ms,active,area,region,menu,player,weapon,armor,stock,coins,bandit,points,shrine,foes,delivery,ending,pet,echo,
     prompt,notice,goal,charted,known,defeated,fatalAttack,secrets,arenaBoss:bossFight?.boss??null,bossFight,bossArrival};
 }

@@ -6,6 +6,7 @@ import { EyeEncounter } from "../enemies/bosses/eye-encounter.js";
 import { EyeFinale } from "../enemies/bosses/eye-finale.js";
 import { CombatCompanion } from "../characters/companion.js";
 import { isHuntBoss, updateHuntBoss, updateFoundryFloor, frostFieldAt } from "../enemies/bestiary.js";
+import { updateBandit } from "../enemies/minions/bandit.js";
 
 const meleeNames={stalker:'Sprungangriff des Pirschers',beetle:'Ansturm des Panzerkäfers',
   mite:'Biss der Aschemilbe',newt:'Schnappangriff des Molchs'};
@@ -490,6 +491,12 @@ export class Combat {
   hurt(actor, damage, color, direction, attackName, postureBonus=1, sound=true, impact=null) {
     const game = this.game;
     const combat = this;
+    if(actor.kind==='bandit' && actor.hp>0){
+      actor.banditMode='combat';
+      actor.alert=true;
+      actor.escapeAge=0;
+      actor.shadowCooldown=Math.max(actor.shadowCooldown||0,4);
+    }
     if(actor===game.player && game.adminGod){
       actor.hp=game.maxLife();
       return;
@@ -607,6 +614,20 @@ export class Combat {
     }
     if(defeated.length){
       const reward=difficultyOf(game.profile).reward;
+      for(const foe of defeated){
+        if(foe.kind!=='bandit') continue;
+        const bonus=Math.round((12+Math.floor(foe.stolenCoins*.12))*reward);
+        const recovered=foe.stolenCoins+bonus;
+        game.world.credit(recovered);
+        game.world.bandits.recovered+=recovered;
+        const loot=[['coins',recovered]];
+        if(Math.random()<.12 && !game.profile.unlocked.includes('dagger')){
+          loot.push(...game.world.grantItem('dagger',1));
+        }
+        ui.revealLoot(loot);
+        ui.notify('Bandit gestellt · '+recovered+' Taler zurück'+(loot.some(([id])=>id==='dagger')?' · Banditendolch gefunden':''));
+        game.audio.play('loot');
+      }
       const xp=Math.round(defeated.reduce((sum,foe)=>sum+Math.round((foe.rewardHp??foe.maxHp)*.27),0)*reward);
       const base=defeated.reduce((sum,foe)=>{
         const hp=foe.rewardHp??foe.maxHp;
@@ -878,6 +899,10 @@ export class Combat {
     if(foe.ambush==='drop'){
       foe.dropAge+=dt;
       if(foe.dropAge>=.85){foe.ambush=null;foe.alert=true;foe.recovery=.35;}
+      return;
+    }
+    if(foe.kind==='bandit') {
+      updateBandit(this,foe,dt);
       return;
     }
     const combat = this;
@@ -1359,8 +1384,12 @@ export class Combat {
       const wading=world.floodwater(game.player.x,game.player.y);
       const {x,y}=game.player;
       const speed=combat.weaponCharge?0:guarding?2.45:combat.usingItem?2:combat.sprinting?6.65:4.05;
+      const sanded=(game.banditSandUntil??0)>game.time;
       const brokenGround=game.area().id==='heart' && combat.eyeEncounter.crossesFissure(x,y);
-      world.move(game.player,game.aim,dt*speed*(world.spiderQueen.webbed(game.player)?.39:combat.sporeSlow?.68:frozen?.68:wading?.74:brokenGround?.51:1));
+      const slow=sanded?.68:
+        world.spiderQueen.webbed(game.player)?.39:
+        combat.sporeSlow?.68:frozen?.68:wading?.74:brokenGround?.51:1;
+      world.move(game.player,game.aim,dt*speed*slow);
       if(game.player.x!==x || game.player.y!==y) game.audio.step(combat.sprinting,Boolean(combat.usingItem));
       const exit=combat.weaponCharge?null:world.exitAlong(game.aim);
       if(exit) world.travel(exit);
@@ -1385,7 +1414,7 @@ export class Combat {
         }
       }
     }
-    world.updateArena();
+    world.updateArena(dt);
     if(world.arrivalFocus()) return;
     if(combat.workshop){
       combat.updateWorkshop(dt);

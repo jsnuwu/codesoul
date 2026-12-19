@@ -18,6 +18,8 @@ if(!meadow || !meadow.entry || !meadow.campfire || meadow.treasure.length!==2 ||
   problems.push('Der Start der Mooswiese ist nicht sicher oder hat nicht zwei Zufallstruhen.');
 if(areas.some(area=>!Array.isArray(area.lootTable)||!area.lootTable.length))
   problems.push('Mindestens ein Gebiet hat keine Beutetabelle.');
+if(!areas.some(area=>area.id==='meadow') || !areas.find(area=>area.id==='meadow').lootTable)
+  problems.push('Die Mooswiese hat keine gültige Beutetabelle.');
 try {
   for (const slot of [1, 2]) {
     const page = await browser.page({ search: '?renderer=webgl', disableWebGL: slot === 2 });

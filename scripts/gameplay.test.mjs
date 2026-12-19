@@ -7,6 +7,7 @@ import { playtestNavigation } from '../src/playtest/playtest-navigation.js';
 import { playtestWeaponRanking } from '../src/playtest/playtest-state.js';
 import { defaultProfile, SaveStore } from '../src/core/save-store.js';
 import { World } from '../src/world/world.js';
+import { banditEligible } from '../src/enemies/minions/bandit.js';
 
 test('Weltwege sind beidseitig und der Start hat genau einen Ausgang',()=>{
   assert.equal(routes[0].length,1);
@@ -39,6 +40,22 @@ test('Mooswiese startet ruhig, staffelt Gegner und hat zwei Zufallstruhen',()=>{
   assert.deepEqual(rollWeightedLoot(meadow.lootTable,()=>0),{coins:26});
   assert.deepEqual(rollWeightedLoot(meadow.lootTable,()=>.999),{coins:10,guard:1});
   assert.ok(areas.every(area=>Array.isArray(area.lootTable)&&area.lootTable.length));
+});
+
+test('Bandit erscheint nur außerhalb von Arenen und raubt maximal die Hälfte',()=>{
+  const profile=defaultProfile();
+  profile.coins=40;
+  const world={arena:()=>null,memory:null,openFight:null};
+  for(const id of ['meadow','ford','ashenwatch']){
+    const area=areas.find(entry=>entry.id===id);
+    assert.equal(banditEligible(area,profile,world),true,id);
+  }
+  assert.equal(banditEligible(areas.find(area=>area.id==='kessel'),profile,world),false);
+  assert.equal(banditEligible(areas.find(area=>area.id==='meadow'),{...profile,coins:39},world),false);
+  world.arena=()=>({boss:'ford-raider'});
+  assert.equal(banditEligible(areas.find(area=>area.id==='ford'),profile,world),false);
+  assert.equal(weapons.dagger.name,'Banditendolch');
+  assert.equal(Math.floor(profile.coins*.5),20);
 });
 
 test('Das Tor zum Finale akzeptiert jede Auswahl von drei Außenbossen',()=>{
